@@ -17,10 +17,14 @@
     "db:up": "docker compose -f deploy/docker/compose.dev.yaml up -d",
     "db:down": "docker compose -f deploy/docker/compose.dev.yaml down",
     "db:generate": "pnpm --filter @clyra/db generate",
-    "db:migrate": "pnpm --filter @clyra/db migrate"
+    "db:migrate": "pnpm --filter @clyra/db migrate",
+    "db:studio": "pnpm --filter @clyra/db studio",
+    "db:reset": "pnpm --filter @clyra/server reset",
+    "e2e": "playwright test"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "dependency-cruiser": "^18.9.1",
     "turbo": "^2.11.17",

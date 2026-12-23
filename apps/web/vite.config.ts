@@ -21,6 +21,7 @@ export default defineConfig({
       "/api": "http://localhost:3000",
       "/sync": { target: "http://localhost:3000", ws: true },
       "/healthz": "http://localhost:3000",
+      "/uploads": "http://localhost:3000",
     },
   },
 });

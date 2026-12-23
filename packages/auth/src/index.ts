@@ -1,0 +1,164 @@
+import { type Database, schema } from "@clyra/db";
+import { newId } from "@clyra/domain";
+import { type Mailer, resetPasswordEmail, verifyEmail } from "@clyra/email";
+import { type BetterAuthOptions, betterAuth } from "better-auth";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError } from "better-auth/api";
+import { and, count, eq, gt, sql } from "drizzle-orm";
+
+export type AuthOptions = {
+  db: Database;
+  /** Public URL of the app, e.g. https://clyra.example.com */
+  baseUrl: string;
+  secret: string;
+  mailer: Mailer;
+  google?: { clientId: string; clientSecret: string } | undefined;
+  /** Block password sign-in until the email is verified. */
+  requireEmailVerification?: boolean;
+  /** invite-only: after the first user, only emails with a pending invitation can sign up. */
+  signup?: "open" | "invite-only";
+  /** Per-IP throttling of auth endpoints. */
+  rateLimit?: boolean;
+  /** Redis-backed cache for session lookups and rate-limit counters, shared by all servers. */
+  secondaryStorage?: BetterAuthOptions["secondaryStorage"];
+};
+
+/** Authentication only ("who is this"). Authorization lives in the command layer (ADR-0005). */
+export function createAuth(opts: AuthOptions) {
+  const { db, mailer } = opts;
+
+  // Email delivery must never fail the request, and its timing must not reveal whether an
+  // account exists, so send in the background.
+  const sendLater = (p: Promise<void>) => {
+    p.catch((err) => console.error("email delivery failed", err));
+  };
+
+  return betterAuth({
+    baseURL: opts.baseUrl,
+    basePath: "/api/auth",
+    secret: opts.secret,
+    trustedOrigins: [new URL(opts.baseUrl).origin],
+    telemetry: { enabled: false },
+    ...(opts.secondaryStorage && {
+      secondaryStorage: opts.secondaryStorage,
+      // Postgres stays the source of truth: losing Redis loses no reset or verification link.
+      verification: { storeInDatabase: true },
+    }),
+    database: drizzleAdapter(db, {
+      provider: "pg",
+      schema: {
+        user: schema.user,
+        session: schema.session,
+        account: schema.account,
+        verification: schema.verification,
+      },
+    }),
+    advanced: {
+      database: { generateId: () => newId() },
+    },
+    emailAndPassword: {
+      enabled: true,
+      minPasswordLength: 8,
+      maxPasswordLength: 128,
+      autoSignIn: !opts.requireEmailVerification,
+      requireEmailVerification: Boolean(opts.requireEmailVerification),
+      resetPasswordTokenExpiresIn: 60 * 60, // 1 hour
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async ({ user, url }) => {
+        sendLater(mailer.send(resetPasswordEmail(user.email, url)));
+      },
+    },
+    emailVerification: {
+      sendOnSignUp: true,
+      sendOnSignIn: Boolean(opts.requireEmailVerification),
+      autoSignInAfterVerification: true,
+      expiresIn: 60 * 60 * 24, // 24 hours
+      sendVerificationEmail: async ({ user, url }) => {
+        sendLater(mailer.send(verifyEmail(user.email, url)));
+      },
+    },
+    account: {
+      accountLinking: {
+        enabled: true,
+        // Google verifies email ownership, so a Google sign-in may attach to an existing
+        // account with the same email, but only if that account's email is verified too
+        // (Better Auth's pre-registration takeover guard).
+        trustedProviders: ["google"],
+      },
+    },
+    // Send OAuth/verification errors to our sign-in page instead of Better Auth's default page.
+    onAPIError: { errorURL: new URL("/login", opts.baseUrl).toString() },
+    socialProviders: opts.google
+      ? { google: { clientId: opts.google.clientId, clientSecret: opts.google.clientSecret } }
+      : {},
+    rateLimit: {
+      enabled: opts.rateLimit ?? true,
+      // Shared counters across servers when Redis is there; per-process memory otherwise.
+      storage: opts.secondaryStorage ? "secondary-storage" : "memory",
+      window: 60,
+      max: 100,
+      customRules: {
+        "/sign-in/email": { window: 60, max: 10 },
+        "/sign-up/email": { window: 60, max: 5 },
+        "/request-password-reset": { window: 60, max: 3 },
+        "/send-verification-email": { window: 60, max: 3 },
+      },
+    },
+    user: {
+      additionalFields: {
+        profileCompletedAt: { type: "date", required: false, input: false },
+        productUpdates: { type: "boolean", required: false, defaultValue: false, input: false },
+      },
+    },
+    session: {
+      expiresIn: 60 * 60 * 24 * 30, // 30 days
+      updateAge: 60 * 60 * 24, // refresh daily
+      // With Redis, sessions are cached there but still written to Postgres, so losing Redis
+      // signs nobody out (lookups fall back to the database).
+      storeSessionInDatabase: true,
+    },
+    databaseHooks: {
+      user: {
+        create: {
+          before: async (user) => {
+            if (opts.signup === "invite-only" && !(await maySignUp(db, user.email))) {
+              throw new APIError("FORBIDDEN", {
+                code: "SIGNUP_INVITE_ONLY",
+                message: "Sign-up is by invitation only. Ask a workspace admin to invite you.",
+              });
+            }
+            return { data: { ...user, email: user.email.toLowerCase() } };
+          },
+          // Every user is also a principal, so agents can join the same tables later.
+          after: async (created) => {
+            await db
+              .insert(schema.principal)
+              .values({ id: created.id, kind: "user" })
+              .onConflictDoNothing();
+          },
+        },
+      },
+    },
+  });
+}
+
+/** Invite-only installs: the very first user (the admin), or anyone with a live invitation. */
+async function maySignUp(db: Database, email: string): Promise<boolean> {
+  const [users] = await db.select({ n: count() }).from(schema.user);
+  if ((users?.n ?? 0) === 0) return true;
+  const [inv] = await db
+    .select({ id: schema.invitation.id })
+    .from(schema.invitation)
+    .where(
+      and(
+        sql`lower(${schema.invitation.email}) = ${email.toLowerCase()}`,
+        eq(schema.invitation.status, "pending"),
+        gt(schema.invitation.expiresAt, new Date()),
+      ),
+    )
+    .limit(1);
+  return Boolean(inv);
+}
+
+export type Auth = ReturnType<typeof createAuth>;
+export type Session = Auth["$Infer"]["Session"];

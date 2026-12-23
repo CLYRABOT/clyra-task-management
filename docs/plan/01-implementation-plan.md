@@ -78,18 +78,22 @@ If any fails and can't be fixed within the second week, we adopt Zero and update
 
 ### M1: Core tracker on sync (weeks 3–6)
 
-- [ ] Auth with Better Auth: email + password, magic link, Google/GitHub OAuth, generic OIDC
-- [ ] Workspaces, members, roles (owner/admin/member/guest), invitations by email
-- [ ] Teams (key, name, public/private, sub-teams), team membership
-- [ ] Workflow states per team with types; default workflow on team creation
-- [ ] Policy engine (`can(...)`) + sync-group derivation
-- [ ] Command layer for workspace, team, state, issue and label
-- [ ] Production sync engine (from the spike): eager/lazy split, schema version, keepalive, multi-tab leader
-- [ ] Issues: title, description (plain markdown for now), state, assignee, priority, estimate, labels, parent/sub-issues, relations (blocks, related, duplicate), due date
-- [ ] Issue identifiers (`ENG-123`), aliases on team move
-- [ ] Issue history (activity feed)
-- [ ] Basic UI: sidebar, team issue list, board view, issue detail panel, create-issue modal
-- [ ] Offline indicator and pending-changes state; rejected-transaction toasts
+- [x] Auth with Better Auth: email + password, password reset, optional email verification, Google OAuth, rate limiting, invite-only sign-up mode
+- [ ] Auth, later: magic link, GitHub OAuth (SSO/OIDC/SAML deferred to the enterprise edition)
+- [x] Onboarding: profile → workspace (or join an invitation) → first team → invite teammates, with live app preview
+- [x] Workspaces, members, roles (owner/admin/member/guest), invitations by email (send, accept by link, revoke)
+- [x] Teams (key, name), team membership; members join public teams on accepting an invitation
+- [ ] Teams: private teams, sub-teams
+- [x] Workflow states per team with types; default workflow on team creation
+- [x] Email delivery: SMTP via nodemailer, log fallback, Mailpit in dev (moves onto the job queue in M2)
+- [x] Policy engine (`can(...)`) + sync-group derivation (private teams and guests need a team membership)
+- [x] Command layer for workspace, team, state, issue and label
+- [x] Production sync engine (from the spike): eager/lazy split, schema version, keepalive, multi-tab leader; cross-node presence (who's online)
+- [x] Issues: title, description (plain markdown for now), state, assignee, priority, estimate, labels, parent/sub-issues, relations (blocks, related, duplicate), due date
+- [x] Issue identifiers (`ENG-123`), aliases on team move
+- [x] Issue history (recorded server-side, served lazily) · [ ] activity feed UI
+- [x] Basic UI: sidebar, team issue list, board view, issue detail panel, create-issue modal wired to the sync engine; live users in the header
+- [x] Offline indicator and pending-changes state; rejected-transaction toasts
 
 **Exit:** two browsers show each other's changes in under 300 ms; an edit made offline syncs after reconnect; a guest sees only invited teams.
 
@@ -120,7 +124,7 @@ If any fails and can't be fixed within the second week, we adopt Zero and update
 - [ ] Search: instant local search over synced data + server FTS for archived/lazy data
 - [ ] Bulk actions on multi-select
 - [ ] Performance budgets in CI: bootstrap time on a 10k fixture, mutate p95, app-shell bundle under 300 KB gzipped
-- [ ] Dark/light themes, polish pass with founder's reference screens
+- [x] Themes: light/dark/system, 7 accent colours, density, modern/classic layout, 6 bundled fonts, saved per user · [ ] polish pass with founder's reference screens
 
 **Exit:** every common action is reachable by keyboard; filtering 10k issues responds in under 50 ms.
 

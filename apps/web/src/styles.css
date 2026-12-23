@@ -1,21 +1,11 @@
-@import "tailwindcss";
+/* Bundled fonts (OFL). Each loads only when the chosen font uses it. */
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+@import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource-variable/source-serif-4";
+@import "@fontsource-variable/literata";
+@import "@clyra/ui/globals.css";
 
-@theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --color-canvas: #0f1011;
-  --color-panel: #17181a;
-  --color-line: #26272b;
-  --color-ink: #e6e6e8;
-  --color-ink-muted: #8a8f98;
-  --color-accent: #5e6ad2;
-}
-
-html,
-body,
-#root {
-  height: 100%;
-}
-
-body {
-  @apply bg-canvas text-ink antialiased font-sans text-sm;
-}
+/* Scan this app's files for Tailwind classes (the UI package scans its own). */
+@source "./";

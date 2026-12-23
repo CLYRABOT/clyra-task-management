@@ -1,0 +1,210 @@
+/*
+ * Clyra design tokens. shadcn/ui token names, Tailwind v4 theme.
+ * Primary is blue. Light theme is the default; `.dark` on <html> switches.
+ * Personal appearance is set with attributes on <html>: data-accent (primary colour),
+ * data-density="compact", data-layout="classic" (flat app frame) and data-font.
+ * Apps import this file once and add `@source` for their own files.
+ */
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@source "../components";
+
+@custom-variant dark (&:is(.dark *));
+/* Flat app frame instead of the inset panel. Apps keep phones on it regardless. */
+@custom-variant classic (&:where([data-layout="classic"] *));
+
+:root {
+  --radius: 0.5rem;
+  --app-font-sans:
+    "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.21 0.006 285.9);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.21 0.006 285.9);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.21 0.006 285.9);
+
+  /* Blue primary (≈ #2563eb) */
+  --primary: oklch(0.546 0.215 262.9);
+  --primary-foreground: oklch(0.985 0 0);
+
+  --secondary: oklch(0.967 0.001 286.4);
+  --secondary-foreground: oklch(0.21 0.006 285.9);
+  --muted: oklch(0.967 0.001 286.4);
+  --muted-foreground: oklch(0.552 0.016 285.9);
+  --accent: oklch(0.967 0.001 286.4);
+  --accent-foreground: oklch(0.21 0.006 285.9);
+  --destructive: oklch(0.577 0.245 27.3);
+  --success: oklch(0.596 0.145 163.2);
+
+  --border: oklch(0.92 0.004 286.3);
+  --input: oklch(0.92 0.004 286.3);
+  --ring: oklch(0.623 0.188 259.8);
+
+  /* Surfaces used by app chrome */
+  --subtle: oklch(0.975 0.001 286.4);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.21 0.006 285.9);
+  --sidebar-border: oklch(0.92 0.004 286.3);
+  --sidebar-accent: oklch(0.955 0.002 286.3);
+  --sidebar-accent-foreground: oklch(0.21 0.006 285.9);
+}
+
+.dark {
+  --background: oklch(0.17 0.004 285.9);
+  --foreground: oklch(0.96 0.002 286.3);
+  --card: oklch(0.2 0.005 285.9);
+  --card-foreground: oklch(0.96 0.002 286.3);
+  --popover: oklch(0.21 0.006 285.9);
+  --popover-foreground: oklch(0.96 0.002 286.3);
+
+  --primary: oklch(0.623 0.188 259.8);
+  --primary-foreground: oklch(0.985 0 0);
+
+  --secondary: oklch(0.27 0.006 286);
+  --secondary-foreground: oklch(0.96 0.002 286.3);
+  --muted: oklch(0.27 0.006 286);
+  --muted-foreground: oklch(0.705 0.015 286.1);
+  --accent: oklch(0.27 0.006 286);
+  --accent-foreground: oklch(0.96 0.002 286.3);
+  --destructive: oklch(0.704 0.191 22.2);
+  --success: oklch(0.696 0.17 162.5);
+
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 14%);
+  --ring: oklch(0.623 0.188 259.8);
+
+  --subtle: oklch(0.2 0.005 285.9);
+  --sidebar: oklch(0.19 0.005 285.9);
+  --sidebar-foreground: oklch(0.96 0.002 286.3);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-accent: oklch(0.27 0.006 286);
+  --sidebar-accent-foreground: oklch(0.96 0.002 286.3);
+}
+
+/* ---- Accent colours. Blue is the base above; each one sets primary and the focus ring. ---- */
+[data-accent="neutral"] {
+  --primary: oklch(0.21 0.006 285.9);
+  --primary-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.55 0.016 285.9);
+}
+[data-accent="violet"] {
+  --primary: oklch(0.541 0.247 293);
+  --ring: oklch(0.606 0.25 292.7);
+}
+[data-accent="rose"] {
+  --primary: oklch(0.586 0.222 17.6);
+  --ring: oklch(0.645 0.246 16.4);
+}
+[data-accent="orange"] {
+  --primary: oklch(0.62 0.2 41.1);
+  --ring: oklch(0.705 0.213 47.6);
+}
+[data-accent="green"] {
+  --primary: oklch(0.55 0.16 150);
+  --ring: oklch(0.627 0.194 149.2);
+}
+[data-accent="teal"] {
+  --primary: oklch(0.511 0.096 186.4);
+  --ring: oklch(0.6 0.118 184.7);
+}
+.dark[data-accent="neutral"] {
+  --primary: oklch(0.92 0.004 286.3);
+  --primary-foreground: oklch(0.21 0.006 285.9);
+  --ring: oklch(0.705 0.015 286.1);
+}
+.dark[data-accent="violet"] {
+  --primary: oklch(0.606 0.25 292.7);
+  --ring: oklch(0.606 0.25 292.7);
+}
+.dark[data-accent="rose"] {
+  --primary: oklch(0.645 0.246 16.4);
+  --ring: oklch(0.645 0.246 16.4);
+}
+.dark[data-accent="orange"] {
+  --primary: oklch(0.65 0.2 45);
+  --ring: oklch(0.705 0.213 47.6);
+}
+.dark[data-accent="green"] {
+  --primary: oklch(0.6 0.17 150);
+  --ring: oklch(0.627 0.194 149.2);
+}
+.dark[data-accent="teal"] {
+  --primary: oklch(0.6 0.118 184.7);
+  --ring: oklch(0.6 0.118 184.7);
+}
+
+/* ---- Density: compact tightens every spacing step (padding, gaps, control heights). ---- */
+[data-density="compact"] {
+  --spacing: 0.22rem;
+}
+
+/* ---- Fonts. The app bundles these (no font CDN); unknown names fall back to the system font. ---- */
+[data-font="geist"] {
+  --app-font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+}
+[data-font="geist-mono"] {
+  --app-font-sans: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+[data-font="jetbrains-mono"] {
+  --app-font-sans: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+[data-font="source-serif-4"] {
+  --app-font-sans: "Source Serif 4 Variable", ui-serif, Georgia, serif;
+}
+[data-font="literata"] {
+  --app-font-sans: "Literata Variable", ui-serif, Georgia, serif;
+}
+
+@theme inline {
+  --font-sans: var(--app-font-sans);
+  --font-mono:
+    "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-subtle: var(--subtle);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html,
+  body {
+    @apply h-full;
+  }
+  body {
+    @apply bg-background text-foreground font-sans text-sm antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+}

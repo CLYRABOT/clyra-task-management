@@ -1,11 +1,179 @@
-import { bigint, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  boolean,
+  char,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { user } from "./auth.ts";
+
+const ts = (name: string) => timestamp(name, { withTimezone: true });
+
+/** Supertype of everything that can act: users now, agents and integrations later (design §4.2). */
+export const principalKind = pgEnum("principal_kind", ["user", "agent", "integration"]);
+export const principal = pgTable("principal", {
+  id: uuid("id").primaryKey(),
+  kind: principalKind("kind").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
 
 export const workspace = pgTable("workspace", {
   id: uuid("id").primaryKey(),
   name: text("name").notNull(),
   urlKey: text("url_key").notNull().unique(),
+  logoUrl: text("logo_url"),
+  createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
   /** Gapless, per-workspace sync counter. Incremented inside every write transaction (design §5.3). */
   lastSyncId: bigint("last_sync_id", { mode: "number" }).notNull().default(0),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
 });
+
+export const memberRole = pgEnum("member_role", ["owner", "admin", "member", "guest"]);
+export const member = pgTable(
+  "member",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspace.id, { onDelete: "cascade" }),
+    principalId: uuid("principal_id")
+      .notNull()
+      .references(() => principal.id, { onDelete: "cascade" }),
+    role: memberRole("role").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("member_workspace_principal_uq").on(t.workspaceId, t.principalId)],
+);
+
+export const team = pgTable(
+  "team",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspace.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** Short uppercase key used in issue identifiers, e.g. ENG → ENG-123. */
+    key: text("key").notNull(),
+    icon: text("icon"),
+    color: text("color"),
+    private: boolean("private").notNull().default(false),
+    issueSeq: integer("issue_seq").notNull().default(0),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("team_workspace_key_uq").on(t.workspaceId, t.key)],
+);
+
+export const teamMember = pgTable(
+  "team_member",
+  {
+    // Own id so sync actions can address the row (sync_action.model_id is a uuid).
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    teamId: uuid("team_id")
+      .notNull()
+      .references(() => team.id, { onDelete: "cascade" }),
+    principalId: uuid("principal_id")
+      .notNull()
+      .references(() => principal.id, { onDelete: "cascade" }),
+    workspaceId: uuid("workspace_id").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("team_member_team_principal_uq").on(t.teamId, t.principalId)],
+);
+
+export const workflowStateType = pgEnum("workflow_state_type", [
+  "triage",
+  "backlog",
+  "unstarted",
+  "started",
+  "completed",
+  "canceled",
+]);
+export const workflowState = pgTable(
+  "workflow_state",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: uuid("workspace_id").notNull(),
+    teamId: uuid("team_id")
+      .notNull()
+      .references(() => team.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    type: workflowStateType("type").notNull(),
+    color: text("color").notNull(),
+    position: integer("position").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("workflow_state_team_idx").on(t.teamId)],
+);
+
+export const invitationStatus = pgEnum("invitation_status", [
+  "pending",
+  "accepted",
+  "revoked",
+  "expired",
+]);
+export const invitation = pgTable(
+  "invitation",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspace.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    role: memberRole("role").notNull(),
+    invitedBy: uuid("invited_by").references(() => principal.id, { onDelete: "set null" }),
+    tokenHash: text("token_hash").notNull(),
+    status: invitationStatus("status").notNull().default("pending"),
+    expiresAt: ts("expires_at").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("invitation_pending_email_uq")
+      .on(t.workspaceId, t.email)
+      .where(sql`${t.status} = 'pending'`),
+  ],
+);
+
+/** Append-only change log consumed by clients (design §5.3). */
+export const syncAction = pgTable(
+  "sync_action",
+  {
+    workspaceId: uuid("workspace_id").notNull(),
+    syncId: bigint("sync_id", { mode: "number" }).notNull(),
+    model: text("model").notNull(),
+    modelId: uuid("model_id").notNull(),
+    action: char("action", { length: 1 }).notNull(),
+    syncGroups: text("sync_groups").array().notNull(),
+    data: jsonb("data"),
+    actorId: uuid("actor_id"),
+    clientTxId: uuid("client_tx_id"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.workspaceId, t.syncId] })],
+);
+
+/** Exactly-once processing of client transactions. */
+export const clientTransaction = pgTable(
+  "client_transaction",
+  {
+    workspaceId: uuid("workspace_id").notNull(),
+    clientTxId: uuid("client_tx_id").notNull(),
+    principalId: uuid("principal_id").notNull(),
+    syncId: bigint("sync_id", { mode: "number" }).notNull(),
+    /** What the server answered, returned again when the client retries (exactly-once). */
+    result: jsonb("result"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.workspaceId, t.clientTxId] })],
+);

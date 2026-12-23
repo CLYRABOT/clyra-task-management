@@ -1,0 +1,169 @@
+import {
+  type CommandContext,
+  CommandError,
+  createIssue,
+  createIssueRelation,
+  createLabel,
+  createWorkflowState,
+  deleteIssue,
+  deleteIssueRelation,
+  deleteLabel,
+  deleteWorkflowState,
+  setIssueLabels,
+  updateIssue,
+  updateLabel,
+  updateTeam,
+  updateWorkflowState,
+} from "@clyra/commands";
+import { type Database, schema } from "@clyra/db";
+import type { MutateOp, MutateResult, MutateTx } from "@clyra/domain";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+
+// biome-ignore lint/suspicious/noExplicitAny: each command validates its own input with Zod
+type Any = any;
+
+/** One op → one command. The command layer validates, authorizes and writes (single write path). */
+async function apply(ctx: CommandContext, workspaceId: string, op: MutateOp) {
+  const d = ("data" in op ? op.data : {}) as Any;
+  switch (`${op.op}:${op.model}`) {
+    case "create:issue":
+      return createIssue(ctx, workspaceId, d);
+    case "update:issue":
+      return updateIssue(ctx, workspaceId, (op as { id: string }).id, d);
+    case "delete:issue":
+      return deleteIssue(ctx, workspaceId, (op as { id: string }).id);
+    case "setLabels:issue":
+      return setIssueLabels(ctx, workspaceId, (op as { id: string }).id, d);
+    case "create:label":
+      return createLabel(ctx, workspaceId, d);
+    case "update:label":
+      return updateLabel(ctx, workspaceId, (op as { id: string }).id, d);
+    case "delete:label":
+      return deleteLabel(ctx, workspaceId, (op as { id: string }).id);
+    case "create:issue_relation":
+      return createIssueRelation(ctx, workspaceId, d);
+    case "delete:issue_relation":
+      return deleteIssueRelation(ctx, workspaceId, (op as { id: string }).id);
+    case "create:workflow_state":
+      return createWorkflowState(ctx, workspaceId, d);
+    case "update:workflow_state":
+      return updateWorkflowState(ctx, workspaceId, (op as { id: string }).id, d);
+    case "delete:workflow_state":
+      return deleteWorkflowState(ctx, workspaceId, (op as { id: string }).id, d);
+    case "update:team":
+      return updateTeam(ctx, workspaceId, (op as { id: string }).id, d);
+    default:
+      throw new CommandError("validation", `Unsupported operation ${op.op} on ${op.model}`);
+  }
+}
+
+const opSchema = z.object({
+  op: z.enum(["create", "update", "delete", "setLabels"]),
+  model: z.string().max(32),
+  id: z.uuid().optional(),
+  data: z.record(z.string(), z.unknown()).optional(),
+});
+export const mutateRequestSchema = z.object({
+  workspaceId: z.uuid(),
+  transactions: z
+    .array(z.object({ clientTxId: z.uuid(), ops: z.array(opSchema).min(1).max(100) }))
+    .min(1)
+    .max(50),
+});
+
+/** Postgres deadlock / serialization failure: the whole transaction is safe to run again. */
+const RETRYABLE = new Set(["40P01", "40001"]);
+
+async function retryOnLockConflict<T>(fn: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      const code =
+        (err as { code?: string; cause?: { code?: string } }).code ??
+        (err as { cause?: { code?: string } }).cause?.code;
+      if (!code || !RETRYABLE.has(code) || attempt >= 3) throw err;
+      await new Promise((r) => setTimeout(r, 20 * 2 ** attempt + Math.random() * 20));
+    }
+  }
+}
+
+/**
+ * Apply client transactions in order. Each runs in its own database transaction: all its ops
+ * commit together or not at all. A retried transaction (same clientTxId) returns the stored
+ * result instead of running twice (exactly-once, design §5.3).
+ */
+export async function mutate(
+  db: Database,
+  principalId: string,
+  workspaceId: string,
+  transactions: MutateTx[],
+): Promise<MutateResult[]> {
+  const results: MutateResult[] = [];
+  for (const t of transactions) {
+    try {
+      const result = await retryOnLockConflict(() =>
+        db.transaction(async (tx) => {
+          const [done] = await tx
+            .select({
+              result: schema.clientTransaction.result,
+              principalId: schema.clientTransaction.principalId,
+            })
+            .from(schema.clientTransaction)
+            .where(
+              and(
+                eq(schema.clientTransaction.workspaceId, workspaceId),
+                eq(schema.clientTransaction.clientTxId, t.clientTxId),
+              ),
+            );
+          if (done) {
+            if (done.principalId !== principalId)
+              throw new CommandError("conflict", "Duplicate transaction id");
+            return done.result as MutateResult;
+          }
+          // Commands open nested transactions (savepoints) on this one.
+          const ctx: CommandContext = {
+            db: tx as unknown as Database,
+            principalId,
+            clientTxId: t.clientTxId,
+          };
+          for (const op of t.ops) await apply(ctx, workspaceId, op);
+          const [ws] = await tx
+            .select({ last: schema.workspace.lastSyncId })
+            .from(schema.workspace)
+            .where(eq(schema.workspace.id, workspaceId));
+          const ok: MutateResult = { clientTxId: t.clientTxId, ok: true, syncId: ws?.last ?? 0 };
+          await tx.insert(schema.clientTransaction).values({
+            workspaceId,
+            clientTxId: t.clientTxId,
+            principalId,
+            syncId: ok.syncId,
+            result: ok,
+          });
+          return ok;
+        }),
+      );
+      results.push(result);
+    } catch (err) {
+      if (err instanceof CommandError) {
+        results.push({
+          clientTxId: t.clientTxId,
+          ok: false,
+          code: err.code,
+          message: err.message,
+          field: err.field,
+        });
+      } else {
+        console.error(err);
+        results.push({
+          clientTxId: t.clientTxId,
+          ok: false,
+          code: "internal",
+          message: "Something went wrong",
+        });
+      }
+    }
+  }
+  return results;
+}

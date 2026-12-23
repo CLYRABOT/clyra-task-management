@@ -10,11 +10,12 @@
     },
     "test": {
       "dependsOn": ["^build"],
-      "env": ["DATABASE_URL", "CI"]
+      "env": ["DATABASE_URL", "REDIS_URL", "CI"]
     },
     "dev": {
       "cache": false,
       "persistent": true
     }
-  }
+  },
+  "globalPassThroughEnv": ["E2E_BASE_URL", "MAILPIT_URL"]
 }

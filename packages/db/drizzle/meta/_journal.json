@@ -5,8 +5,43 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1798012102167,
+      "when": 1798016245896,
       "tag": "0000_init",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798018298823,
+      "tag": "0001_sour_mockingbird",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798021243246,
+      "tag": "0002_issues",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798021257151,
+      "tag": "0003_issue_parent_fk",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798022120549,
+      "tag": "0004_relation_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798022324225,
+      "tag": "0005_user_preferences",
       "breakpoints": true
     }
   ]

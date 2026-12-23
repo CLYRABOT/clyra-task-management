@@ -1,0 +1,85 @@
+import type { Preferences } from "@clyra/domain";
+import { queryOptions } from "@tanstack/react-query";
+import { ApiError, api } from "./api.ts";
+
+export type OnboardingStep = "profile" | "workspace" | "team" | "done";
+
+export type InvitationPreview = {
+  id: string;
+  email: string;
+  role: "admin" | "member" | "guest";
+  status: "pending" | "accepted" | "revoked" | "expired";
+  workspace: { id: string; name: string; urlKey: string; logoUrl: string | null };
+  inviterName: string;
+};
+
+export type Me = {
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    emailVerified: boolean;
+    image: string | null;
+    productUpdates: boolean;
+    preferences: Preferences;
+  };
+  pendingInvitations: InvitationPreview[];
+  workspaces: {
+    id: string;
+    name: string;
+    urlKey: string;
+    logoUrl: string | null;
+    role: string;
+    teamCount: number;
+  }[];
+  onboarding: { step: OnboardingStep; workspaceId: string | null };
+};
+
+/** Current user, or null when signed out. */
+export const meQuery = queryOptions({
+  queryKey: ["me"],
+  queryFn: async (): Promise<Me | null> => {
+    try {
+      return await api<Me>("/api/v1/me");
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return null;
+      throw e;
+    }
+  },
+  staleTime: 10_000,
+});
+
+export type PublicConfig = {
+  googleAuth: boolean;
+  signup: "open" | "invite-only";
+  requireEmailVerification: boolean;
+};
+
+export const configQuery = queryOptions({
+  queryKey: ["config"],
+  queryFn: () => api<PublicConfig>("/api/config"),
+  staleTime: Number.POSITIVE_INFINITY,
+});
+
+/** Where a signed-in user belongs right now. */
+export function stepPath(me: Me): string {
+  switch (me.onboarding.step) {
+    case "profile":
+      return "/onboarding/profile";
+    case "workspace":
+      return "/onboarding/workspace";
+    case "team":
+      return "/onboarding/team";
+    default:
+      return `/${me.workspaces[0]?.urlKey ?? ""}`;
+  }
+}
+
+export function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join("");
+}

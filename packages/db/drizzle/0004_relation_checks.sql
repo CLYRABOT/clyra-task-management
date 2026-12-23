@@ -1,0 +1,2 @@
+ALTER TABLE "issue" ADD CONSTRAINT "issue_not_own_parent" CHECK ("issue"."parent_id" is null or "issue"."parent_id" <> "issue"."id");--> statement-breakpoint
+ALTER TABLE "issue_relation" ADD CONSTRAINT "issue_relation_not_self" CHECK ("issue_relation"."issue_id" <> "issue_relation"."related_issue_id");

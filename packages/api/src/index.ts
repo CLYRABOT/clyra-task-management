@@ -1,0 +1,270 @@
+import type { Auth } from "@clyra/auth";
+import {
+  acceptInvitation,
+  CommandError,
+  checkUrlKey,
+  createTeam,
+  createWorkspace,
+  getInvitationByToken,
+  inviteMembers,
+  listInvitations,
+  pendingInvitationsFor,
+  revokeInvitation,
+  updatePreferences,
+  updateProfile,
+} from "@clyra/commands";
+import { type Database, schema } from "@clyra/db";
+import { type PreferencesPatch, readPreferences } from "@clyra/domain";
+import { invitationEmail, type Mailer } from "@clyra/email";
+import { and, count, eq, inArray } from "drizzle-orm";
+import { Hono } from "hono";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
+import { type FileStore, MAX_IMAGE_BYTES, sniffImageType } from "./files.ts";
+
+export { type FileStore, localFileStore } from "./files.ts";
+
+type Vars = { userId: string };
+
+const STATUS: Record<CommandError["code"], ContentfulStatusCode> = {
+  validation: 400,
+  forbidden: 403,
+  not_found: 404,
+  conflict: 409,
+};
+
+/** Public REST API under /api/v1. Every write calls the command layer. */
+export function createApi(deps: {
+  db: Database;
+  auth: Auth;
+  files: FileStore;
+  mailer: Mailer;
+  /** Public app URL, used for links in emails. */
+  baseUrl: string;
+}) {
+  const { db, auth, files, mailer, baseUrl } = deps;
+  const api = new Hono<{ Variables: Vars }>();
+
+  api.onError((err, c) => {
+    if (err instanceof CommandError) {
+      return c.json(
+        { error: { code: err.code, message: err.message, field: err.field } },
+        STATUS[err.code],
+      );
+    }
+    console.error(err);
+    return c.json({ error: { code: "internal", message: "Something went wrong" } }, 500);
+  });
+
+  // Public: invitation preview for the /invite/:token page (the token is the credential).
+  api.get("/api/invitations/:token", async (c) => {
+    const preview = await getInvitationByToken(db, c.req.param("token"));
+    if (!preview)
+      return c.json(
+        { error: { code: "not_found", message: "This invitation link isn't valid" } },
+        404,
+      );
+    return c.json({ invitation: preview });
+  });
+
+  // Every /api/v1 route requires a session.
+  api.use("/api/v1/*", async (c, next) => {
+    const session = await auth.api.getSession({ headers: c.req.raw.headers });
+    if (!session)
+      return c.json({ error: { code: "unauthorized", message: "Sign in required" } }, 401);
+    c.set("userId", session.user.id);
+    await next();
+  });
+
+  api.get("/api/v1/me", async (c) => {
+    const userId = c.get("userId");
+    const [user] = await db.select().from(schema.user).where(eq(schema.user.id, userId));
+    if (!user) return c.json({ error: { code: "not_found", message: "User not found" } }, 404);
+    const workspaces = await db
+      .select({
+        id: schema.workspace.id,
+        name: schema.workspace.name,
+        urlKey: schema.workspace.urlKey,
+        logoUrl: schema.workspace.logoUrl,
+        role: schema.member.role,
+      })
+      .from(schema.member)
+      .innerJoin(schema.workspace, eq(schema.workspace.id, schema.member.workspaceId))
+      .where(eq(schema.member.principalId, userId));
+    const teamCounts = workspaces.length
+      ? await db
+          .select({ workspaceId: schema.team.workspaceId, n: count() })
+          .from(schema.team)
+          .where(
+            inArray(
+              schema.team.workspaceId,
+              workspaces.map((w) => w.id),
+            ),
+          )
+          .groupBy(schema.team.workspaceId)
+      : [];
+    const withTeams = workspaces.map((w) => ({
+      ...w,
+      teamCount: teamCounts.find((t) => t.workspaceId === w.id)?.n ?? 0,
+    }));
+    const first = withTeams[0];
+    const step = !user.profileCompletedAt
+      ? "profile"
+      : !first
+        ? "workspace"
+        : first.teamCount === 0
+          ? "team"
+          : "done";
+    const pendingInvitations = first ? [] : await pendingInvitationsFor(db, user.email);
+    return c.json({
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        emailVerified: user.emailVerified,
+        image: user.image,
+        productUpdates: user.productUpdates,
+        preferences: readPreferences(user.preferences),
+      },
+      workspaces: withTeams,
+      pendingInvitations,
+      onboarding: { step, workspaceId: first?.id ?? null },
+    });
+  });
+
+  api.patch("/api/v1/me/preferences", async (c) => {
+    const preferences = await updatePreferences(
+      { db, principalId: c.get("userId") },
+      (await c.req.json().catch(() => ({}))) as PreferencesPatch,
+    );
+    return c.json({ preferences });
+  });
+
+  api.patch("/api/v1/me/profile", async (c) => {
+    const user = await updateProfile({ db, principalId: c.get("userId") }, await c.req.json());
+    return c.json({ user });
+  });
+
+  api.get("/api/v1/workspaces/check-url", async (c) => {
+    return c.json(await checkUrlKey(db, c.req.query("key") ?? ""));
+  });
+
+  api.post("/api/v1/workspaces", async (c) => {
+    const workspace = await createWorkspace(
+      { db, principalId: c.get("userId") },
+      await c.req.json(),
+    );
+    return c.json({ workspace }, 201);
+  });
+
+  api.post("/api/v1/workspaces/:id/teams", async (c) => {
+    const team = await createTeam(
+      { db, principalId: c.get("userId") },
+      c.req.param("id"),
+      await c.req.json(),
+    );
+    return c.json({ team }, 201);
+  });
+
+  api.get("/api/v1/workspaces/:id/teams", async (c) => {
+    const userId = c.get("userId");
+    const workspaceId = c.req.param("id");
+    const [m] = await db
+      .select()
+      .from(schema.member)
+      .where(
+        and(eq(schema.member.workspaceId, workspaceId), eq(schema.member.principalId, userId)),
+      );
+    if (!m) return c.json({ error: { code: "not_found", message: "Workspace not found" } }, 404);
+    const teams = await db
+      .select()
+      .from(schema.team)
+      .where(eq(schema.team.workspaceId, workspaceId));
+    return c.json({ teams });
+  });
+
+  api.post("/api/v1/workspaces/:id/invitations", async (c) => {
+    const result = await inviteMembers(
+      { db, principalId: c.get("userId") },
+      c.req.param("id"),
+      await c.req.json(),
+    );
+    // After commit. Delivery failures are logged, not surfaced: the invite exists and can be
+    // re-sent. (Moves to the job queue with M2.)
+    for (const { email, token } of result.tokens) {
+      mailer
+        .send(
+          invitationEmail({
+            to: email,
+            url: new URL(`/invite/${token}`, baseUrl).toString(),
+            inviterName: result.inviterName,
+            workspaceName: result.workspaceName,
+          }),
+        )
+        .catch((err) => console.error("invitation email failed", err));
+    }
+    return c.json({ invited: result.invited, skipped: result.skipped }, 201);
+  });
+
+  api.get("/api/v1/workspaces/:id/invitations", async (c) => {
+    const invitations = await listInvitations(
+      { db, principalId: c.get("userId") },
+      c.req.param("id"),
+    );
+    return c.json({ invitations });
+  });
+
+  api.delete("/api/v1/workspaces/:id/invitations/:invitationId", async (c) => {
+    await revokeInvitation(
+      { db, principalId: c.get("userId") },
+      c.req.param("id"),
+      c.req.param("invitationId"),
+    );
+    return c.body(null, 204);
+  });
+
+  api.post("/api/v1/invitations/accept", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      token?: unknown;
+      invitationId?: unknown;
+    };
+    const by =
+      typeof body.token === "string"
+        ? { token: body.token }
+        : typeof body.invitationId === "string"
+          ? { invitationId: body.invitationId }
+          : null;
+    if (!by) throw new CommandError("validation", "Provide token or invitationId");
+    const result = await acceptInvitation({ db, principalId: c.get("userId") }, by);
+    return c.json(result);
+  });
+
+  api.post("/api/v1/uploads", async (c) => {
+    const body = await c.req.parseBody();
+    const file = body.file;
+    if (!(file instanceof File))
+      return c.json({ error: { code: "validation", message: "No file" } }, 400);
+    if (file.size > MAX_IMAGE_BYTES)
+      return c.json({ error: { code: "validation", message: "Max file size is 10 MB" } }, 400);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const type = sniffImageType(bytes);
+    if (!type)
+      return c.json(
+        { error: { code: "validation", message: "Use a PNG, JPEG, WebP or GIF image" } },
+        400,
+      );
+    const name = await files.put(bytes, type);
+    return c.json({ url: `/uploads/${name}` }, 201);
+  });
+
+  api.get("/uploads/:name", async (c) => {
+    const file = await files.get(c.req.param("name"));
+    if (!file) return c.notFound();
+    return c.body(file.bytes as Uint8Array<ArrayBuffer>, 200, {
+      "content-type": file.contentType,
+      "cache-control": "public, max-age=31536000, immutable",
+      "x-content-type-options": "nosniff",
+    });
+  });
+
+  return api;
+}

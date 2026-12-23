@@ -1,0 +1,50 @@
+/**
+ * Personal appearance settings. Stored on the user (server) so they follow you across devices;
+ * the web app also caches them locally to paint the right theme before the first request.
+ */
+import { z } from "zod";
+
+export const APPEARANCES = ["light", "dark", "system"] as const;
+export const ACCENTS = ["neutral", "blue", "violet", "rose", "orange", "green", "teal"] as const;
+export const DENSITIES = ["comfortable", "compact"] as const;
+export const LAYOUTS = ["modern", "classic"] as const;
+export const FONTS = [
+  "inter",
+  "geist",
+  "geist-mono",
+  "jetbrains-mono",
+  "source-serif-4",
+  "literata",
+] as const;
+
+export const preferencesSchema = z.object({
+  appearance: z.enum(APPEARANCES),
+  accent: z.enum(ACCENTS),
+  density: z.enum(DENSITIES),
+  layout: z.enum(LAYOUTS),
+  font: z.enum(FONTS),
+});
+export type Preferences = z.infer<typeof preferencesSchema>;
+
+export const DEFAULT_PREFERENCES: Preferences = {
+  appearance: "system",
+  accent: "blue",
+  density: "comfortable",
+  layout: "modern",
+  font: "inter",
+};
+
+export const preferencesPatchSchema = preferencesSchema.partial();
+export type PreferencesPatch = z.infer<typeof preferencesPatchSchema>;
+
+/** Stored JSON may predate a field or hold a value we've since removed: fall back per field. */
+export function readPreferences(raw: unknown): Preferences {
+  const out = { ...DEFAULT_PREFERENCES };
+  if (raw && typeof raw === "object") {
+    for (const key of Object.keys(DEFAULT_PREFERENCES) as (keyof Preferences)[]) {
+      const parsed = preferencesSchema.shape[key].safeParse((raw as Record<string, unknown>)[key]);
+      if (parsed.success) (out as Record<string, unknown>)[key] = parsed.data;
+    }
+  }
+  return out;
+}

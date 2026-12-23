@@ -17,6 +17,17 @@ services:
       timeout: 3s
       retries: 10
 
+  # Valkey: the BSD-licensed, Redis-compatible fork. Any Redis 7+ works the same.
+  valkey:
+    image: valkey/valkey:8-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   mailpit:
     image: axllent/mailpit:latest
     ports:

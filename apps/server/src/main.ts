@@ -1,5 +1,12 @@
+import type { Server } from "node:http";
+import { join, resolve } from "node:path";
+import { createApi, localFileStore } from "@clyra/api";
+import { createAuth } from "@clyra/auth";
+import { authSecondaryStorage, type Cache, memoryCache, redisCache } from "@clyra/cache";
 import { createLogger, loadEnv } from "@clyra/config";
 import { createDb, pingDb, runMigrations } from "@clyra/db";
+import { createMailer } from "@clyra/email";
+import { createSyncService } from "@clyra/sync";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.ts";
 
@@ -18,24 +25,71 @@ try {
 }
 log.info("migrations up to date");
 
-const { pool } = createDb(env.DATABASE_URL);
+const { db, pool } = createDb(env.DATABASE_URL);
 let shuttingDown = false;
+
+const google =
+  env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+    ? { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET }
+    : undefined;
+// Dev uses the Mailpit container from `pnpm db:up` (UI at http://localhost:8025).
+const smtpUrl =
+  env.SMTP_URL ?? (env.NODE_ENV === "development" ? "smtp://localhost:1025" : undefined);
+const mailer = createMailer({ smtpUrl, from: env.MAIL_FROM, log });
+if (!smtpUrl) log.warn("SMTP_URL is not set: emails will be written to the log instead of sent");
+
+// Dev uses the Valkey container from `pnpm db:up`. Without Redis, a per-process cache is used.
+const redisUrl =
+  env.REDIS_URL ?? (env.NODE_ENV === "development" ? "redis://localhost:6379" : undefined);
+const cache: Cache = redisUrl ? redisCache({ url: redisUrl, log }) : memoryCache();
+if (!redisUrl) log.info("REDIS_URL is not set: using an in-process cache (fine for one server)");
+
+const auth = createAuth({
+  db,
+  baseUrl: env.CLYRA_URL,
+  secret: env.CLYRA_SECRET_KEY,
+  mailer,
+  google,
+  requireEmailVerification: env.CLYRA_REQUIRE_EMAIL_VERIFICATION,
+  signup: env.CLYRA_SIGNUP,
+  rateLimit: env.CLYRA_AUTH_RATE_LIMIT ?? env.NODE_ENV === "production",
+  secondaryStorage: cache.kind === "redis" ? authSecondaryStorage(cache, log) : undefined,
+});
+const sync = createSyncService({
+  db,
+  databaseUrl: env.DATABASE_URL,
+  allowedOrigins: [new URL(env.CLYRA_URL).origin],
+  authenticate: async (headers) => (await auth.api.getSession({ headers }))?.user.id ?? null,
+  log,
+});
+const files = localFileStore(join(resolve(env.CLYRA_DATA_DIR), "uploads"));
 
 const app = createApp({
   version: VERSION,
   isReady: async () => !shuttingDown && (await pingDb(pool)),
+  authHandler: (req) => auth.handler(req),
+  api: createApi({ db, auth, files, mailer, baseUrl: env.CLYRA_URL }),
+  sync: sync.routes,
+  publicConfig: {
+    googleAuth: Boolean(google),
+    signup: env.CLYRA_SIGNUP,
+    requireEmailVerification: env.CLYRA_REQUIRE_EMAIL_VERIFICATION,
+  },
 });
 
 const server = serve({ fetch: app.fetch, port: env.CLYRA_PORT }, (info) => {
   log.info({ port: info.port }, "http server listening");
 });
+sync.hub.attach(server as unknown as Server);
+sync.hub.start();
 
 async function shutdown(signal: string) {
   if (shuttingDown) return;
   shuttingDown = true;
   log.info({ signal }, "shutting down");
+  await sync.hub.stop();
   server.close();
-  await pool.end();
+  await Promise.all([pool.end(), cache.close()]);
   process.exit(0);
 }
 

@@ -1,0 +1,17 @@
+{
+  "name": "@clyra/sync-client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@clyra/domain": "workspace:*",
+    "@tanstack/db": "1.0.0-rc.1.10"
+  }
+}

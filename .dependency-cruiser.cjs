@@ -18,14 +18,40 @@ module.exports = {
       comment: "packages/domain is shared with the browser: no server-only dependencies.",
       severity: "error",
       from: { path: "^packages/domain/" },
-      to: { path: "^packages/(db|config)/|node_modules/(pg|pino|drizzle-orm)/" },
+      to: { path: "^packages/(db|config|cache)/|node_modules/(pg|pino|drizzle-orm|ioredis)/" },
     },
     {
       name: "web-is-client-only",
       comment: "The browser bundle must not pull in server packages.",
       severity: "error",
       from: { path: "^apps/web/" },
-      to: { path: "^packages/(db|config)/|^apps/server/" },
+      to: { path: "^packages/(db|config|cache|email|auth|commands|api|sync)/|^apps/server/" },
+    },
+    {
+      name: "web-shared-is-leaf",
+      comment:
+        "apps/web/src/shared is used by features; it must not reach back into features or routes.",
+      severity: "error",
+      from: { path: "^apps/web/src/shared/" },
+      to: { path: "^apps/web/src/(features|routes)/" },
+    },
+    {
+      name: "web-features-not-routes",
+      comment: "Routes compose features, never the other way round.",
+      severity: "error",
+      from: { path: "^apps/web/src/features/" },
+      to: { path: "^apps/web/src/routes/" },
+    },
+    {
+      name: "web-feature-public-api",
+      comment:
+        "Outside a feature, import it only through its index.ts. Keeps feature internals private.",
+      severity: "error",
+      from: { path: "^apps/web/src/(features/([^/]+)/|routes/)" },
+      to: {
+        path: "^apps/web/src/features/[^/]+/.+",
+        pathNot: ["^apps/web/src/features/$2/", "^apps/web/src/features/[^/]+/index\\.ts$"],
+      },
     },
     {
       name: "core-never-imports-ee",
