@@ -12,6 +12,9 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  // The SPA-shell prerender step runs a temporary preview server. Bind it to an explicit
+  // IPv4 address: inside containers "localhost" can resolve differently for server and client.
+  preview: { host: "127.0.0.1" },
   server: {
     port: 5173,
     proxy: {
