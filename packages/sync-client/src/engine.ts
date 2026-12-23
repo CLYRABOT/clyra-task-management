@@ -245,7 +245,9 @@ export function createSyncEngine(opts: SyncEngineOptions) {
       void onMessage(msg);
     };
     s.onclose = (ev) => {
-      if (socket === s) socket = null;
+      // A socket we already replaced: its close says nothing about the current connection.
+      if (socket !== s) return;
+      socket = null;
       if (disposed) return;
       setStatus({ connection: "offline", online: [] });
       relay({ kind: "leader", online: false });
@@ -253,7 +255,10 @@ export function createSyncEngine(opts: SyncEngineOptions) {
       if (ev.code === 4003) return; // no longer a member
       // Exponential backoff with jitter, capped at 15 s.
       const delay = Math.min(15_000, 500 * 2 ** attempt) * (0.5 + Math.random() / 2);
-      setTimeout(() => connect(attempt + 1), delay);
+      // Skip if something (the "online" event) already opened a newer socket meanwhile.
+      setTimeout(() => {
+        if (!socket) connect(attempt + 1);
+      }, delay);
     };
   }
 
@@ -262,11 +267,24 @@ export function createSyncEngine(opts: SyncEngineOptions) {
     if (socket?.readyState === WebSocket.OPEN && Date.now() - lastSeen > 60_000) socket.close();
   }, 10_000);
 
+  // The browser knows about network loss before the socket does (a dead TCP connection can look
+  // open for a long time), so react to its events directly: show offline now, reconnect at once.
   const onOnline = () => {
-    if (status.isLeader && !socket) connect();
+    if (status.isLeader && socket?.readyState !== WebSocket.OPEN) {
+      const stale = socket;
+      socket = null;
+      stale?.close();
+      connect();
+    }
     void drain();
   };
-  if (typeof window !== "undefined") window.addEventListener("online", onOnline);
+  const onOffline = () => {
+    if (status.isLeader) socket?.close();
+  };
+  if (typeof window !== "undefined") {
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+  }
 
   // ---- leader election
   function becomeLeader() {
@@ -459,7 +477,10 @@ export function createSyncEngine(opts: SyncEngineOptions) {
     dispose() {
       disposed = true;
       clearInterval(watchdog);
-      if (typeof window !== "undefined") window.removeEventListener("online", onOnline);
+      if (typeof window !== "undefined") {
+        window.removeEventListener("online", onOnline);
+        window.removeEventListener("offline", onOffline);
+      }
       socket?.close(1000);
       channel?.close();
       releaseLock?.();

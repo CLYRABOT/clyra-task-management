@@ -18,6 +18,14 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
+      testIgnore: /latency\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
+    },
+    {
+      // Timing checks run alone, after everything else, so parallel tests don't skew them.
+      name: "latency",
+      testMatch: /latency\.spec\.ts/,
+      dependencies: ["chromium"],
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
     },
   ],

@@ -9,6 +9,7 @@ import {
   createIssueRelation,
   createLabel,
   createTeam,
+  createWorkflowState,
   createWorkspace,
   deleteIssue,
   deleteIssueRelation,
@@ -18,6 +19,7 @@ import {
   setIssueLabels,
   syncGroupsFor,
   updateIssue,
+  updateTeam,
 } from "./index.ts";
 
 const url = process.env.DATABASE_URL ?? "";
@@ -205,6 +207,15 @@ describe.skipIf(!url)("issues", () => {
     expect(syncGroupsFor(g2)).not.toContain(`team:${ops}`);
     const made = await createIssue({ db, principalId: guest }, ws, input({ title: "From guest" }));
     expect(made.creatorId).toBe(guest);
+    // Being on a team doesn't let a guest manage it: no adding people, no renaming.
+    const other = await makeUser("guest2");
+    await addMember(other, "guest");
+    await expect(
+      addTeamMember({ db, principalId: guest }, ws, eng, { principalId: other }),
+    ).rejects.toMatchObject({ code: "forbidden" });
+    await expect(
+      updateTeam({ db, principalId: guest }, ws, eng, { name: "Guest rename" }),
+    ).rejects.toMatchObject({ code: "forbidden" });
 
     const member = await makeUser("member");
     await addMember(member, "member");
@@ -355,5 +366,45 @@ describe.skipIf(!url)("issues", () => {
       });
       await deleteIssueRelation(ctx(), ws, r.id);
     });
+  });
+
+  it("an admin can't reach into another workspace's teams by id", async () => {
+    // The owner of `ws` also owns a second workspace; its team id must not work through `ws`.
+    const other = await createWorkspace(ctx(), {
+      name: "Other",
+      urlKey: `oth-${tag}`,
+      logoUrl: null,
+    });
+    const foreignTeam = (await createTeam(ctx(), other?.id ?? "", { name: "Foreign", key: "FOR" }))
+      .id;
+    const mate = await makeUser("crossws");
+    await addMember(mate, "member");
+
+    const expectNotFound = (p: Promise<unknown>) =>
+      expect(p).rejects.toMatchObject({ code: "not_found" });
+    await expectNotFound(addTeamMember(ctx(), ws, foreignTeam, { principalId: mate }));
+    await expectNotFound(
+      createWorkflowState(ctx(), ws, {
+        id: newId(),
+        teamId: foreignTeam,
+        name: "Sneaky",
+        type: "started",
+        color: "#888888",
+      }),
+    );
+    await expectNotFound(updateTeam(ctx(), ws, foreignTeam, { name: "Renamed" }));
+
+    const rows = await db
+      .select()
+      .from(schema.teamMember)
+      .where(eq(schema.teamMember.teamId, foreignTeam));
+    expect(rows.every((r) => r.workspaceId === other?.id)).toBe(true);
+    const states = await db
+      .select()
+      .from(schema.workflowState)
+      .where(
+        and(eq(schema.workflowState.teamId, foreignTeam), eq(schema.workflowState.name, "Sneaky")),
+      );
+    expect(states).toHaveLength(0);
   });
 });
