@@ -18,6 +18,7 @@
     "@clyra/db": "workspace:*",
     "@clyra/domain": "workspace:*",
     "@clyra/email": "workspace:*",
+    "@clyra/jobs": "workspace:*",
     "@clyra/sync": "workspace:*",
     "@hono/node-server": "^2.1.13",
     "hono": "^5.0.4"

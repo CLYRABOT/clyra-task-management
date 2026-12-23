@@ -16,6 +16,7 @@ import { isUniqueViolation } from "./access.ts";
 import type { CommandContext, Tx } from "./context.ts";
 import { CommandError } from "./errors.ts";
 import { MODELS, toSyncedIssue, toSyncedIssueLabel, toSyncedRelation } from "./models.ts";
+import { emit } from "./outbox.ts";
 import { type Actor, authorize, loadActor } from "./policy.ts";
 import { appendSyncActions, groups, type PendingAction } from "./sync.ts";
 import { parse } from "./validate.ts";
@@ -304,6 +305,17 @@ export async function createIssue(
         changes: {},
       };
       await tx.insert(schema.issueHistory).values(history);
+      await emit(tx, workspaceId, ctx.principalId, [
+        {
+          topic: "issue.created",
+          payload: {
+            issueId: issue.id,
+            teamId: issue.teamId,
+            assigneeId: issue.assigneeId,
+            parentId: issue.parentId,
+          },
+        },
+      ]);
 
       const g = [groups.team(issue.teamId)];
       await appendSyncActions(
@@ -517,6 +529,9 @@ export async function updateIssue(
       };
       await tx.insert(schema.issueHistory).values(history);
       actions.push(historyAction(workspaceId, teamId, history));
+      await emit(tx, workspaceId, ctx.principalId, [
+        { topic: "issue.updated", payload: { issueId, teamId, changes } },
+      ]);
     }
 
     await appendSyncActions(tx, workspaceId, ctx.principalId, actions, ctx.clientTxId ?? null);
@@ -570,6 +585,9 @@ export async function deleteIssue(ctx: CommandContext, workspaceId: string, issu
       changes: {},
     };
     await tx.insert(schema.issueHistory).values(history);
+    await emit(tx, workspaceId, ctx.principalId, [
+      { topic: "issue.deleted", payload: { issueId, teamId: prev.teamId } },
+    ]);
     await appendSyncActions(
       tx,
       workspaceId,

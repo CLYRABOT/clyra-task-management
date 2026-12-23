@@ -1,0 +1,39 @@
+import type { JobDefinition } from "./definitions.ts";
+
+/** How long rows that only matter briefly are kept before the daily prune removes them. */
+export const RETENTION = {
+  /** Relayed events: kept a week to help debug a side effect that went wrong. */
+  outboxDays: 7,
+  /** Exactly-once results: a client retries a lost request within minutes, not days. */
+  clientTransactionDays: 7,
+  /** Expired verification tokens (email verification, password reset) have no use at all. */
+  expiredVerificationDays: 1,
+} as const;
+
+/**
+ * Daily cleanup of tables that otherwise grow forever. Each delete is bounded by age, so running
+ * it twice (a retry) does no harm.
+ */
+export const pruneJob: JobDefinition = {
+  name: "maintenance.prune",
+  cron: "17 3 * * *",
+  queue: { retryLimit: 2, expireInSeconds: 600 },
+  concurrency: 1,
+  async handle(_job, { pool, log }) {
+    const deleted = async (text: string, days: number) =>
+      (await pool.query(text, [`${days} days`])).rowCount ?? 0;
+    const outbox = await deleted(
+      "delete from outbox where relayed_at is not null and relayed_at < now() - $1::interval",
+      RETENTION.outboxDays,
+    );
+    const clientTransactions = await deleted(
+      "delete from client_transaction where created_at < now() - $1::interval",
+      RETENTION.clientTransactionDays,
+    );
+    const verifications = await deleted(
+      "delete from verification where expires_at < now() - $1::interval",
+      RETENTION.expiredVerificationDays,
+    );
+    log.info({ outbox, clientTransactions, verifications }, "pruned old rows");
+  },
+};

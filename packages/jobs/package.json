@@ -1,0 +1,23 @@
+{
+  "name": "@clyra/jobs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@clyra/commands": "workspace:*",
+    "@clyra/db": "workspace:*",
+    "pg-boss": "^12.43.0"
+  },
+  "devDependencies": {
+    "@clyra/domain": "workspace:*",
+    "@types/pg": "^8.23.1",
+    "vitest": "^5.1.2"
+  }
+}

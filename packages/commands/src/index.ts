@@ -22,6 +22,7 @@ export {
 } from "./issues.ts";
 export { createLabel, deleteLabel, updateLabel } from "./labels.ts";
 export * from "./models.ts";
+export { type DomainEvent, type EventTopic, emit, type OutboxEvent } from "./outbox.ts";
 export {
   type Action,
   type Actor,

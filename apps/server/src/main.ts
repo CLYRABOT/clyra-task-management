@@ -6,6 +6,7 @@ import { authSecondaryStorage, type Cache, memoryCache, redisCache } from "@clyr
 import { createLogger, loadEnv } from "@clyra/config";
 import { createDb, pingDb, runMigrations } from "@clyra/db";
 import { createMailer } from "@clyra/email";
+import { createJobRunner, type JobRunner } from "@clyra/jobs";
 import { createSyncService } from "@clyra/sync";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.ts";
@@ -64,31 +65,52 @@ const sync = createSyncService({
 });
 const files = localFileStore(join(resolve(env.CLYRA_DATA_DIR), "uploads"));
 
+// Roles (design §2): `all` runs everything; `web` serves HTTP and sync; `worker` runs background
+// jobs and only answers health checks, so it can sit behind the same probes.
+const serveWeb = env.CLYRA_ROLE !== "worker";
+const runJobs = env.CLYRA_ROLE !== "web";
+
 const app = createApp({
   version: VERSION,
   isReady: async () => !shuttingDown && (await pingDb(pool)),
-  authHandler: (req) => auth.handler(req),
-  api: createApi({ db, auth, files, mailer, baseUrl: env.CLYRA_URL }),
-  sync: sync.routes,
-  publicConfig: {
-    googleAuth: Boolean(google),
-    signup: env.CLYRA_SIGNUP,
-    requireEmailVerification: env.CLYRA_REQUIRE_EMAIL_VERIFICATION,
-  },
+  ...(serveWeb && {
+    authHandler: (req: Request) => auth.handler(req),
+    api: createApi({ db, auth, files, mailer, baseUrl: env.CLYRA_URL }),
+    sync: sync.routes,
+    publicConfig: {
+      googleAuth: Boolean(google),
+      signup: env.CLYRA_SIGNUP,
+      requireEmailVerification: env.CLYRA_REQUIRE_EMAIL_VERIFICATION,
+    },
+  }),
 });
 
 const server = serve({ fetch: app.fetch, port: env.CLYRA_PORT }, (info) => {
   log.info({ port: info.port }, "http server listening");
 });
-sync.hub.attach(server as unknown as Server);
-sync.hub.start();
+if (serveWeb) {
+  sync.hub.attach(server as unknown as Server);
+  sync.hub.start();
+}
+
+let jobs: JobRunner | null = null;
+if (runJobs) {
+  jobs = createJobRunner({ databaseUrl: env.DATABASE_URL, db, pool, log });
+  try {
+    await jobs.start();
+  } catch (err) {
+    log.fatal({ err }, "could not start background jobs");
+    process.exit(1);
+  }
+}
 
 async function shutdown(signal: string) {
   if (shuttingDown) return;
   shuttingDown = true;
   log.info({ signal }, "shutting down");
-  await sync.hub.stop();
+  if (serveWeb) await sync.hub.stop();
   server.close();
+  await jobs?.stop();
   await Promise.all([pool.end(), cache.close()]);
   process.exit(0);
 }

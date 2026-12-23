@@ -113,7 +113,7 @@ runs alone after the suite); offline edit syncs after reconnect and a guest sees
 - [ ] **Custom fields**: definitions per workspace or team (text, number, select, multi-select, date, user, url); shown in the issue panel and usable in filters
 - [ ] **Issue templates** per team (title, description, labels, fields pre-filled)
 - [ ] Inbox and notifications: assigned, mentioned, subscribed, state changes; email digest via SMTP
-- [ ] Outbox + pg-boss workers for notifications and the snapshot job
+- [x] Outbox + pg-boss: `outbox` written by commands, exactly-once relay to jobs, worker role, cron, daily prune · [ ] notification and snapshot jobs (land with inbox and rich text)
 - [ ] Trash and restore (30 days)
 
 **Exit:** a team can run a full two-week cycle in Clyra: triage → plan → work → review progress.

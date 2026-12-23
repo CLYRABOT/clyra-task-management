@@ -19,6 +19,8 @@ Every write goes through `packages/commands`. Pattern (see `src/workspace.ts` fo
        // 1. membership/role check → CommandError("not_found") for outsiders, ("forbidden") for low role
        // 2. writes (ids from newId())
        // 3. await appendSyncActions(tx, workspaceId, ctx.principalId, [{ model, modelId, action, data, group }])
+       // 4. if something should happen afterwards (notify, webhook, email): await emit(tx, workspaceId,
+       //    ctx.principalId, [{ topic, payload }]). Never send email or call out from inside the command
      });
    }
    ```
@@ -27,6 +29,9 @@ Every write goes through `packages/commands`. Pattern (see `src/workspace.ts` fo
    - Map unique violations (pg code `23505`) to `CommandError("conflict", msg, field)`.
    - Pick sync groups carefully: `groups.workspace(id)`, `groups.team(id)`, `groups.user(id)`. Private-team
      data must go only to the team group.
+   - Side effects go through the outbox: add the event type to `DomainEvent` in `packages/commands/src/outbox.ts`,
+     `emit` it in the transaction, and handle it with a job in `packages/jobs` (`onEvent({ name, on, handle })`,
+     registered in `JOBS`). Handlers must be idempotent; jobs are retried.
 3. Export it from `packages/commands/src/index.ts`.
 4. **Route** in `packages/api/src/index.ts`: parse params/body → call command → `c.json(result, 201)`. No logic here.
 5. **Tests**: a command test against Postgres (skipped without `DATABASE_URL`) covering success, validation,

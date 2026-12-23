@@ -25,7 +25,7 @@ module.exports = {
       comment: "The browser bundle must not pull in server packages.",
       severity: "error",
       from: { path: "^apps/web/" },
-      to: { path: "^packages/(db|config|cache|email|auth|commands|api|sync)/|^apps/server/" },
+      to: { path: "^packages/(db|config|cache|email|auth|commands|api|sync|jobs)/|^apps/server/" },
     },
     {
       name: "web-shared-is-leaf",
