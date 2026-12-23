@@ -19,6 +19,8 @@ export type Actor = {
   teamIds: ReadonlySet<string>;
   /** Teams the actor explicitly belongs to (team_member rows). */
   memberOfTeamIds: ReadonlySet<string>;
+  /** Every team in this workspace, visible or not. Ids from other workspaces are never in it. */
+  workspaceTeamIds: ReadonlySet<string>;
 };
 
 export type Action =
@@ -63,6 +65,7 @@ export async function loadActor(db: Db, workspaceId: string, principalId: string
     role: m.role,
     teamIds: new Set(visible),
     memberOfTeamIds: memberOf,
+    workspaceTeamIds: new Set(teams.map((t) => t.id)),
   };
 }
 
@@ -78,7 +81,13 @@ export function can(actor: Actor, action: Action, resource: { teamId?: string | 
       return actor.role !== "guest";
     case "team.manage":
     case "workflow.manage":
-      return isAdmin(actor) || (sees && actor.memberOfTeamIds.has(teamId as string));
+      // Admins may manage any team of *this* workspace (private ones too); a team id from
+      // another workspace must never pass, or a command would write into that workspace.
+      if (teamId === null || !actor.workspaceTeamIds.has(teamId)) return false;
+      // Team members manage their own team; guests never do (they could widen their own access).
+      return (
+        isAdmin(actor) || (sees && actor.memberOfTeamIds.has(teamId) && actor.role !== "guest")
+      );
     case "label.manage":
       // Workspace labels: admins. Team labels: anyone but guests who can see the team.
       return teamId === null ? isAdmin(actor) : sees && actor.role !== "guest";

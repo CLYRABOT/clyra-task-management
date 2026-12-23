@@ -1,6 +1,7 @@
 import type { Auth } from "@clyra/auth";
 import {
   acceptInvitation,
+  addTeamMember,
   CommandError,
   checkUrlKey,
   createTeam,
@@ -8,7 +9,9 @@ import {
   getInvitationByToken,
   inviteMembers,
   listInvitations,
+  loadActor,
   pendingInvitationsFor,
+  removeTeamMember,
   revokeInvitation,
   updatePreferences,
   updateProfile,
@@ -166,20 +169,42 @@ export function createApi(deps: {
   });
 
   api.get("/api/v1/workspaces/:id/teams", async (c) => {
-    const userId = c.get("userId");
     const workspaceId = c.req.param("id");
-    const [m] = await db
-      .select()
-      .from(schema.member)
-      .where(
-        and(eq(schema.member.workspaceId, workspaceId), eq(schema.member.principalId, userId)),
-      );
-    if (!m) return c.json({ error: { code: "not_found", message: "Workspace not found" } }, 404);
-    const teams = await db
-      .select()
-      .from(schema.team)
-      .where(eq(schema.team.workspaceId, workspaceId));
+    // Only teams this person may see: guests and private teams need a team membership.
+    const actor = await loadActor(db, workspaceId, c.get("userId"));
+    const teams =
+      actor.teamIds.size === 0
+        ? []
+        : await db
+            .select()
+            .from(schema.team)
+            .where(
+              and(
+                eq(schema.team.workspaceId, workspaceId),
+                inArray(schema.team.id, [...actor.teamIds]),
+              ),
+            );
     return c.json({ teams });
+  });
+
+  api.post("/api/v1/workspaces/:id/teams/:teamId/members", async (c) => {
+    await addTeamMember(
+      { db, principalId: c.get("userId") },
+      c.req.param("id"),
+      c.req.param("teamId"),
+      await c.req.json(),
+    );
+    return c.body(null, 204);
+  });
+
+  api.delete("/api/v1/workspaces/:id/teams/:teamId/members/:principalId", async (c) => {
+    await removeTeamMember(
+      { db, principalId: c.get("userId") },
+      c.req.param("id"),
+      c.req.param("teamId"),
+      { principalId: c.req.param("principalId") },
+    );
+    return c.body(null, 204);
   });
 
   api.post("/api/v1/workspaces/:id/invitations", async (c) => {
