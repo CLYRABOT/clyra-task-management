@@ -1,0 +1,13 @@
+# Architecture decision records
+
+Format: context → decision → consequences. An accepted ADR is changed only by a new ADR that supersedes it.
+
+| #                                           | Decision                                                                 | Status                         |
+| ------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------ |
+| [0001](0001-typescript-modular-monolith.md) | TypeScript modular monolith, one image with roles                        | Accepted                       |
+| [0002](0002-custom-sync-engine.md)          | Build a Linear-style sync engine (Zero as fallback)                      | Proposed, pending week-1 spike |
+| [0003](0003-postgres-only-dependency.md)    | Postgres is the only required dependency                                 | Accepted                       |
+| [0004](0004-open-core-licensing.md)         | AGPL core + `ee/` under a commercial license, offline signed keys        | Accepted                       |
+| [0005](0005-auth-better-auth.md)            | Better Auth for authentication; OIDC free, SAML/SCIM enterprise          | Accepted                       |
+| [0006](0006-ai-providers-and-credits.md)    | Claude via the Anthropic API, provider abstraction, credits ledger, BYOK | Accepted (Phase 2)             |
+| [0007](0007-cloudflare-edge.md)             | Cloudflare at the edge for cloud, optional for self-hosters              | Accepted                       |

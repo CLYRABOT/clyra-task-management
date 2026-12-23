@@ -1,0 +1,184 @@
+# Clyra implementation plan: Phase 1 (MVP)
+
+**Status:** Draft for approval
+**Date:** 2026-12-23
+**Based on:** [system design v0.3](../design/01-system-design.md) · [ADRs](../adr/README.md)
+
+Phase 1 delivers a solid, fast core tracker that teams can self-host. It contains **no AI**. AI, agents and MCP are Phase 2.
+
+---
+
+## 1. Roles
+
+| Who                         | Responsibility                                                                                                                                                              |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Founder**                 | Product decisions and priorities, accounts and legal (domain, GitHub org, licenses), design taste and reference screens, design-partner outreach, reviewing and merging PRs |
+| **Claude (in Claude Code)** | Writing code, tests, migrations, CI and docs per this plan; proposing ADRs when a decision comes up; keeping the plan's checkboxes current                                  |
+
+**Working rules**
+
+- Work happens in small PRs (one feature or fix each), on branches named `feat/…`, `fix/…` or `chore/…`, and each is reviewed by the founder before merge.
+- Conventional Commits (`feat(sync): …`). Commits and PRs carry no AI attribution.
+- Every PR must pass CI (lint, typecheck, unit tests, integration tests, build).
+- New decisions are recorded as ADRs. Changes in scope are recorded in this file.
+
+---
+
+## 2. Milestones at a glance
+
+Durations are rough estimates for one founder working with Claude full time. They will be re-estimated after M0.
+
+| #   | Milestone                | Weeks   | Exit criteria (summary)                                                                                   |
+| --- | ------------------------ | ------- | --------------------------------------------------------------------------------------------------------- |
+| M0  | Foundations + sync spike | 2       | Monorepo, CI and dev environment work; the sync spike passes ADR-0002's 4 criteria (or we switch to Zero) |
+| M1  | Core tracker on sync     | 4       | Sign up → workspace → team → create, edit and move issues, live across two browsers, works offline        |
+| M2  | Planning features        | 4       | Projects, milestones, cycles, triage, comments and rich text, custom fields, templates, inbox             |
+| M3  | Speed and navigation     | 3       | Views and filters, command palette, full keyboard navigation, search, performance budgets enforced in CI  |
+| M4  | Connect and migrate      | 3       | REST API + OpenAPI, webhooks, GitHub integration, Linear / Jira CSV / GitHub importers                    |
+| M5  | Ship it self-hosted      | 3       | Compose install under 5 minutes, backups, upgrade tests, admin panel, docs. Then the design-partner beta  |
+|     | **Total**                | **~19** | About 4.5 months to beta                                                                                  |
+
+---
+
+## 3. Milestone details
+
+### M0: Foundations + sync spike (weeks 1–2)
+
+**Repo and tooling**
+
+- [ ] `git init`, GitHub repo (private until beta), branch protection on `main`
+- [ ] pnpm + Turborepo monorepo with the layout from design §13 (only the packages needed now)
+- [ ] TypeScript strict config, Biome or ESLint + Prettier, dependency-cruiser module-boundary rules
+- [ ] `docker compose -f compose.dev.yaml up` → Postgres 17 + pgvector for local development
+- [ ] `apps/server` skeleton (Hono, config validated by Zod, pino logs, `/healthz`, `/readyz`)
+- [ ] `apps/web` skeleton (Vite, React 19, TanStack Router, Tailwind v4)
+- [ ] Drizzle setup, a migration runner with an advisory lock, a seed script
+- [ ] Vitest + Testcontainers; Playwright smoke test
+- [ ] GitHub Actions CI: lint, typecheck, test, build; Docker image build
+- [ ] `LICENSE` (AGPL-3.0), `ee/LICENSE` placeholder, `CONTRIBUTING.md`, CLA decision
+
+**Sync spike (throwaway branch, then rebuilt properly in M1)**
+
+- [ ] Minimal `issue` + `sync_action` tables, per-workspace `last_sync_id`
+- [ ] `/sync/bootstrap` (NDJSON), `/sync/mutate` (idempotent), WebSocket deltas with NOTIFY fan-out
+- [ ] Minimal client: MobX graph, IndexedDB store, transaction queue, rebase on delta
+- [ ] Convergence harness: 3 simulated clients × 1,000 random ops with disconnects
+
+**Exit criteria (ADR-0002)**
+
+1. All clients converge to the server state in the harness.
+2. Mutation round trip under 100 ms locally; remote delta delivery under 300 ms.
+3. 10k-issue bootstrap under 3 s.
+4. Revoking team access stops deltas and removes the data on the client.
+
+If any fails and can't be fixed within the second week, we adopt Zero and update ADR-0002.
+
+### M1: Core tracker on sync (weeks 3–6)
+
+- [ ] Auth with Better Auth: email + password, magic link, Google/GitHub OAuth, generic OIDC
+- [ ] Workspaces, members, roles (owner/admin/member/guest), invitations by email
+- [ ] Teams (key, name, public/private, sub-teams), team membership
+- [ ] Workflow states per team with types; default workflow on team creation
+- [ ] Policy engine (`can(...)`) + sync-group derivation
+- [ ] Command layer for workspace, team, state, issue and label
+- [ ] Production sync engine (from the spike): eager/lazy split, schema version, keepalive, multi-tab leader
+- [ ] Issues: title, description (plain markdown for now), state, assignee, priority, estimate, labels, parent/sub-issues, relations (blocks, related, duplicate), due date
+- [ ] Issue identifiers (`ENG-123`), aliases on team move
+- [ ] Issue history (activity feed)
+- [ ] Basic UI: sidebar, team issue list, board view, issue detail panel, create-issue modal
+- [ ] Offline indicator and pending-changes state; rejected-transaction toasts
+
+**Exit:** two browsers show each other's changes in under 300 ms; an edit made offline syncs after reconnect; a guest sees only invited teams.
+
+### M2: Planning features (weeks 7–10)
+
+- [ ] Projects (multi-team, lead, status, dates), milestones, project page
+- [ ] Project updates (health: on track / at risk / off track)
+- [ ] Cycles: per-team schedule, auto-create, carry over unfinished issues, cycle progress
+- [ ] Triage: per-team toggle, accept / decline / mark duplicate / snooze
+- [ ] Rich text: Tiptap + Yjs via the collab service; markdown snapshot job; @mentions; issue links
+- [ ] Comments with threads and reactions
+- [ ] Attachments: upload to local disk / S3, image paste, previews
+- [ ] **Custom fields**: definitions per workspace or team (text, number, select, multi-select, date, user, url); shown in the issue panel and usable in filters
+- [ ] **Issue templates** per team (title, description, labels, fields pre-filled)
+- [ ] Inbox and notifications: assigned, mentioned, subscribed, state changes; email digest via SMTP
+- [ ] Outbox + pg-boss workers for notifications and the snapshot job
+- [ ] Trash and restore (30 days)
+
+**Exit:** a team can run a full two-week cycle in Clyra: triage → plan → work → review progress.
+
+### M3: Speed and navigation (weeks 11–13)
+
+- [ ] Filter AST in `packages/domain`: a client evaluator + SQL compiler, property tests to prove they agree
+- [ ] Views: list / board, group by, sort, display options; saved views (personal, team, workspace)
+- [ ] My Issues, Active / Backlog / All presets
+- [ ] Command palette (⌘K) with actions for everything
+- [ ] Full keyboard navigation and shortcuts (j/k, c to create, a to assign, s for status, …); shortcut help sheet
+- [ ] Search: instant local search over synced data + server FTS for archived/lazy data
+- [ ] Bulk actions on multi-select
+- [ ] Performance budgets in CI: bootstrap time on a 10k fixture, mutate p95, app-shell bundle under 300 KB gzipped
+- [ ] Dark/light themes, polish pass with founder's reference screens
+
+**Exit:** every common action is reachable by keyboard; filtering 10k issues responds in under 50 ms.
+
+### M4: Connect and migrate (weeks 14–16)
+
+- [ ] Public REST API `/api/v1` from Zod schemas, OpenAPI 3.1 docs, personal API keys, rate limits
+- [ ] Webhooks: subscriptions, HMAC signatures, retries, delivery log UI, SSRF protection
+- [ ] GitHub App: guided setup for self-hosters, PR/branch/commit linking by identifier, magic words, status automation per team
+- [ ] Importers as jobs with progress: Linear (API), Jira (CSV), GitHub Issues
+- [ ] Data export (JSON/CSV) per workspace
+
+**Exit:** a real team's Linear workspace imports cleanly; PRs move issues automatically.
+
+### M5: Ship it self-hosted (weeks 17–19)
+
+- [ ] Production Dockerfile: multi-arch (amd64/arm64), non-root, about 200 MB, `all|web|worker` roles
+- [ ] `compose.yaml` (clyra + postgres, optional caddy profile for TLS), `.env.example`
+- [ ] `install.sh` that writes the compose file and generates secrets
+- [ ] Encrypted secrets at rest (`CLYRA_SECRET_KEY`)
+- [ ] Admin panel: instance settings, SMTP, auth providers, storage, system health, version and changelog
+- [ ] `clyra backup` / `clyra restore` (pg_dump + files), scheduled backups
+- [ ] Upgrade tests in CI: every released version → HEAD
+- [ ] Prometheus `/metrics`, optional OTLP traces, documented opt-out telemetry
+- [ ] Docs: install, upgrade, backup, reverse proxy, Cloudflare Tunnel guide, configuration reference
+- [ ] Sign images (cosign), SBOM
+- [ ] Load test: 50 concurrent users on 2 vCPU / 2 GB
+
+**Exit:** a fresh Linux VM goes from zero to a running Clyra in under 5 minutes; upgrade from the previous build passes; 3–5 design-partner teams onboard.
+
+---
+
+## 4. Definition of done (every task)
+
+- Code merged to `main` through a reviewed PR with green CI
+- Tests: unit tests for logic, integration tests for commands and sync paths, a Playwright test for each new user flow
+- Permissions checked through the policy engine; no direct DB writes outside the command layer
+- Migrations follow expand/contract
+- Keyboard shortcut and command-palette entry added for new actions
+- Docs updated when behavior or configuration changes
+
+---
+
+## 5. Checkpoints
+
+| When      | Question                                                    | Possible outcome                            |
+| --------- | ----------------------------------------------------------- | ------------------------------------------- |
+| End of M0 | Did the sync spike pass?                                    | Continue, or switch to Zero (+1–2 weeks)    |
+| End of M2 | Is scope on track?                                          | Trim M3/M4 scope rather than slip the beta  |
+| End of M3 | Does it feel as fast as Linear? Founder + 2 outside testers | Fix performance before adding integrations  |
+| End of M5 | Design-partner feedback                                     | Plan Phase 2 (AI) and Phase 3 (paid launch) |
+
+---
+
+## 6. What's needed from the founder, and when
+
+| Needed by            | Item                                                                                                                                                                                          |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Before M0 starts** | Confirm the name "Clyra" (quick trademark search); buy the domain; create a GitHub org + private repo; confirm Node 26 / pnpm / Docker on the dev machine (already verified 2026-12-23)       |
+| During M0            | Choose CLA (CLA Assistant) or DCO; approve the AGPL `LICENSE` and `ee/` placement                                                                                                             |
+| Before M1 UI work    | 10–20 reference screenshots of Linear flows you like (issue list, board, issue panel, command palette, settings) and any brand direction (colors, logo, font). Placeholders are fine to start |
+| During M2            | SMTP credentials for testing email (any provider, or Mailpit locally)                                                                                                                         |
+| Before M4            | A GitHub App registered for development (Claude will give the exact settings); a sample Linear workspace / Jira CSV to test importers                                                         |
+| During M5            | A Cloudflare account and domain DNS (for docs site and installer); 3–5 design-partner teams lined up                                                                                          |
+| Before Phase 2       | Anthropic API account (Commercial Terms); legal review of Anthropic's Usage Policy                                                                                                            |
