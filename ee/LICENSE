@@ -1,0 +1,7 @@
+Clyra Enterprise License
+
+Placeholder. The final text will be drafted and reviewed by counsel before any
+code is added to this directory (see docs/adr/0004-open-core-licensing.md).
+
+Until then this directory contains no code. Everything outside the /ee directory
+is licensed under the GNU Affero General Public License v3.0 (see /LICENSE).

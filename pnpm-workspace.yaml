@@ -1,0 +1,6 @@
+packages:
+  - apps/*
+  - packages/*
+  - ee
+allowBuilds:
+  esbuild: true

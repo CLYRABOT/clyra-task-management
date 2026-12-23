@@ -1,0 +1,27 @@
+# Local development dependencies. Start with: pnpm db:up
+name: clyra-dev
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: clyra
+      POSTGRES_PASSWORD: clyra
+      POSTGRES_DB: clyra
+    ports:
+      - "5432:5432"
+    volumes:
+      - clyra-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clyra -d clyra"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+
+volumes:
+  clyra-pg:
