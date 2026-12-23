@@ -46,16 +46,16 @@ Durations are rough estimates for one founder working with Claude full time. The
 
 **Repo and tooling**
 
-- [ ] `git init`, GitHub repo (private until beta), branch protection on `main`
-- [ ] pnpm + Turborepo monorepo with the layout from design §13 (only the packages needed now)
-- [ ] TypeScript strict config, Biome or ESLint + Prettier, dependency-cruiser module-boundary rules
-- [ ] `docker compose -f compose.dev.yaml up` → Postgres 17 + pgvector for local development
-- [ ] `apps/server` skeleton (Hono, config validated by Zod, pino logs, `/healthz`, `/readyz`)
-- [ ] `apps/web` skeleton (Vite, React 19, TanStack Router, Tailwind v4)
-- [ ] Drizzle setup, a migration runner with an advisory lock, a seed script
-- [ ] Vitest + Testcontainers; Playwright smoke test
-- [ ] GitHub Actions CI: lint, typecheck, test, build; Docker image build
-- [ ] `LICENSE` (AGPL-3.0), `ee/LICENSE` placeholder, `CONTRIBUTING.md`, CLA decision
+- [x] `git init` · [ ] GitHub repo (private until beta), branch protection on `main` — waiting on GitHub org
+- [x] pnpm + Turborepo monorepo with the layout from design §13 (only the packages needed now)
+- [x] TypeScript strict config (TS 7), Biome, dependency-cruiser module-boundary rules
+- [x] `pnpm db:up` (`deploy/docker/compose.dev.yaml`) → Postgres 17 + pgvector for local development
+- [x] `apps/server` skeleton (Hono, config validated by Zod, pino logs, `/healthz`, `/readyz`)
+- [x] `apps/web` skeleton (Vite, React 19, TanStack Router, Tailwind v4)
+- [x] Drizzle setup, a migration runner with an advisory lock · [ ] seed script
+- [x] Vitest; DB integration tests run against `DATABASE_URL` (local compose or CI service) · [ ] Playwright smoke test
+- [x] GitHub Actions CI: lint, typecheck, test, build; Docker image build
+- [x] `LICENSE` (AGPL-3.0), `ee/LICENSE` placeholder, `CONTRIBUTING.md` · [ ] CLA decision
 
 **Sync spike (throwaway branch, then rebuilt properly in M1)**
 
