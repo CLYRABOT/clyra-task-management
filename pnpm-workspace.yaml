@@ -2,5 +2,6 @@ packages:
   - apps/*
   - packages/*
   - ee
+  - spikes/*
 allowBuilds:
   esbuild: true

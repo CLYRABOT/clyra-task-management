@@ -1,6 +1,6 @@
 # ADR-0008: TanStack Start (SPA mode) and the TanStack library family for the frontend
 
-**Status:** Accepted · 2026-12-23 (client store choice is decided by the M0 spike)
+**Status:** Accepted · 2026-12-23. The M0 spike selected **TanStack DB** as the client store ([results](../../spikes/sync/RESULTS.md)); persistence and cold start are verified in M1.
 
 ## Context
 

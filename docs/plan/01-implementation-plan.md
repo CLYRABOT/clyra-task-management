@@ -59,11 +59,11 @@ Durations are rough estimates for one founder working with Claude full time. The
 
 **Sync spike (throwaway branch, then rebuilt properly in M1)**
 
-- [ ] Minimal `issue` + `sync_action` tables, per-workspace `last_sync_id`
-- [ ] `/sync/bootstrap` (NDJSON), `/sync/mutate` (idempotent), WebSocket deltas with NOTIFY fan-out
-- [ ] Minimal client: TanStack DB custom-sync collection (MobX as fallback), IndexedDB store, transaction queue, rebase on delta
-- [ ] Client-store measurements from ADR-0008: live-query update under 16 ms on 10k issues, offline queue on top of DB optimistic state, cold start from IndexedDB, memory at 10k/50k issues
-- [ ] Convergence harness: 3 simulated clients × 1,000 random ops with disconnects
+- [x] Minimal `issue` + `sync_action` tables, per-workspace `last_sync_id`
+- [x] `/sync/bootstrap` (NDJSON), `/sync/mutate` (idempotent), WebSocket deltas with NOTIFY fan-out
+- [x] Minimal client: TanStack DB custom-sync collection (MobX as fallback), IndexedDB store, transaction queue, rebase on delta
+- [x] Client-store measurements from ADR-0008: live-query update under 16 ms on 10k issues, offline queue on top of DB optimistic state, cold start from IndexedDB, memory at 10k/50k issues
+- [x] Convergence harness: 3 simulated clients × 1,000 random ops with disconnects
 
 **Exit criteria (ADR-0002)**
 
@@ -73,6 +73,8 @@ Durations are rough estimates for one founder working with Claude full time. The
 4. Revoking team access stops deltas and removes the data on the client.
 
 If any fails and can't be fixed within the second week, we adopt Zero and update ADR-0002.
+
+**Result (2026-12-23): all four criteria passed by a wide margin. See [spikes/sync/RESULTS.md](../../spikes/sync/RESULTS.md).**
 
 ### M1: Core tracker on sync (weeks 3–6)
 

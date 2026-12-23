@@ -1,6 +1,6 @@
 # ADR-0002: Build a Linear-style sync engine, with Zero as fallback
 
-**Status:** Proposed. Becomes Accepted or is superseded after the week-1 spike · 2026-12-23
+**Status:** Accepted · 2026-12-23. The M0 spike passed all four criteria ([results](../../spikes/sync/RESULTS.md)).
 
 ## Context
 
