@@ -44,14 +44,15 @@ test("an invalid reset link explains what to do", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Request a new link" })).toBeVisible();
 });
 
-test("open redirects are ignored", async ({ page }) => {
+test("open redirects are ignored", async ({ page, baseURL }) => {
   const id = unique();
   await page.goto("/signup?redirect=https://evil.example.com");
   await chooseEmail(page);
   await page.getByLabel("Email").fill(`redir.${id}@example.com`);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page).toHaveURL(/localhost:5173\/onboarding\/profile$/);
+  // Stays on Clyra: the external redirect target is dropped.
+  await expect(page).toHaveURL(`${baseURL}/onboarding/profile`);
 });
 
 test("OAuth errors land on the login page with an explanation", async ({ page }) => {

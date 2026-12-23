@@ -43,6 +43,13 @@
       "when": 1798022324225,
       "tag": "0005_user_preferences",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798025488049,
+      "tag": "0006_faulty_living_lightning",
+      "breakpoints": true
     }
   ]
 }

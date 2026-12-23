@@ -1,6 +1,6 @@
 import { createDb, runMigrations, schema } from "@clyra/db";
 import { type CreateIssueInput, newId } from "@clyra/domain";
-import { and, asc, eq, gt } from "drizzle-orm";
+import { and, asc, eq, gt, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   addTeamMember,
@@ -406,5 +406,41 @@ describe.skipIf(!url)("issues", () => {
         and(eq(schema.workflowState.teamId, foreignTeam), eq(schema.workflowState.name, "Sneaky")),
       );
     expect(states).toHaveLength(0);
+  });
+
+  it("issue commands record domain events in the same transaction", async () => {
+    const events = async (issueId: string) =>
+      db
+        .select({ topic: schema.outbox.topic, payload: schema.outbox.payload })
+        .from(schema.outbox)
+        .where(sql`${schema.outbox.payload}->>'issueId' = ${issueId}`)
+        .orderBy(asc(schema.outbox.id));
+
+    const issue = await createIssue(ctx(), ws, input({ title: "Evented" }));
+    await updateIssue(ctx(), ws, issue.id, { priority: 1 });
+    // A no-op update changes nothing, so it records nothing either.
+    await updateIssue(ctx(), ws, issue.id, { priority: 1 });
+    await deleteIssue(ctx(), ws, issue.id);
+
+    expect(await events(issue.id)).toEqual([
+      {
+        topic: "issue.created",
+        payload: { issueId: issue.id, teamId: eng, assigneeId: null, parentId: null },
+      },
+      {
+        topic: "issue.updated",
+        payload: {
+          issueId: issue.id,
+          teamId: eng,
+          changes: { priority: { from: issue.priority, to: 1 } },
+        },
+      },
+      { topic: "issue.deleted", payload: { issueId: issue.id, teamId: eng } },
+    ]);
+
+    // A rejected command leaves no event behind.
+    const rejected = input({ title: "" });
+    await expect(createIssue(ctx(), ws, rejected)).rejects.toBeInstanceOf(CommandError);
+    expect(await events(rejected.id)).toEqual([]);
   });
 });

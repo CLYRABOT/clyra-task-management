@@ -1,0 +1,63 @@
+import { schema } from "@clyra/db";
+import { newId } from "@clyra/domain";
+import { sql } from "drizzle-orm";
+import type { Tx } from "./context.ts";
+
+/**
+ * Domain events: what happened, for side effects that run later in the worker (notifications,
+ * webhooks, integrations). Payloads carry ids and the facts a consumer needs to decide whether
+ * to act; consumers load anything else fresh, since the data may have changed since.
+ */
+export type DomainEvent =
+  | {
+      topic: "issue.created";
+      payload: {
+        issueId: string;
+        teamId: string;
+        assigneeId: string | null;
+        parentId: string | null;
+      };
+    }
+  | {
+      topic: "issue.updated";
+      payload: {
+        issueId: string;
+        teamId: string;
+        /** Fields that changed, with old and new values (same shape as issue history). */
+        changes: Record<string, { from: unknown; to: unknown }>;
+      };
+    }
+  | { topic: "issue.deleted"; payload: { issueId: string; teamId: string } };
+
+export type EventTopic = DomainEvent["topic"];
+
+/** A stored event as the worker reads it back. */
+export type OutboxEvent<T extends EventTopic = EventTopic> = Extract<DomainEvent, { topic: T }> & {
+  id: string;
+  workspaceId: string;
+  actorId: string | null;
+  createdAt: string;
+};
+
+/**
+ * Record events in the command's transaction, so they exist exactly when the change commits. The
+ * NOTIFY wakes the relay at commit; it also polls, so a missed notification only adds delay.
+ */
+export async function emit(
+  tx: Tx,
+  workspaceId: string,
+  actorId: string | null,
+  events: DomainEvent[],
+): Promise<void> {
+  if (events.length === 0) return;
+  await tx.insert(schema.outbox).values(
+    events.map((e) => ({
+      id: newId(),
+      workspaceId,
+      topic: e.topic,
+      actorId,
+      payload: e.payload,
+    })),
+  );
+  await tx.execute(sql`select pg_notify('outbox', '')`);
+}

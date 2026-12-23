@@ -38,6 +38,7 @@ packages/auth   Better Auth configuration
 packages/config Env (Zod) + pino logger. Server only
 packages/sync   Sync service: NDJSON bootstrap, /sync/batch, /sync/mutate (exactly-once), WebSocket hub + presence
 packages/sync-client  Browser sync engine: TanStack DB collections, outbox, replica, multi-tab leader
+packages/jobs   Background jobs: pg-boss runner, outbox relay, cron (maintenance.prune). Server only
 packages/cache  Cache interface: Redis/Valkey (REDIS_URL) or in-memory fallback (ADR-0009). Server only
 packages/email  Mailer (SMTP via nodemailer, log fallback) + email templates. Server only
 packages/ui     Design system: shadcn/ui + Tailwind v4 + Radix. See packages/ui/README.md
@@ -51,6 +52,9 @@ spikes/         Throwaway experiments (sync spike results in spikes/sync/RESULTS
   checks membership/role, runs in one transaction, and calls `appendSyncActions` with the right sync groups
   (`ws:`, `team:`, `user:`). Throw `CommandError(code, message, field)`; the API maps codes to 400/403/404/409.
   Don't write to the DB from routes, auth hooks or scripts, except the principal row Better Auth creates.
+- **Side effects go through the outbox.** A command `emit`s domain events in its transaction; the worker relays
+  them to pg-boss jobs in `packages/jobs`. Commands never send email or call external services themselves.
+  Job handlers must be idempotent (retries). Roles: `CLYRA_ROLE=all|web|worker` (jobs run in `all` and `worker`).
 - **Sync is server-authoritative.** Per-workspace gapless `sync_id`, which gets its order from
   `UPDATE workspace SET last_sync_id = last_sync_id + n`. Field-level LWW; Yjs only for rich text.
 - **Validation is shared.** The web forms and the commands use the same Zod schemas from `@clyra/domain`.
