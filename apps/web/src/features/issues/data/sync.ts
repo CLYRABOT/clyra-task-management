@@ -1,0 +1,103 @@
+/**
+ * One sync engine per open workspace, mirrored into the issues store the hooks read from.
+ * Collections include optimistic changes, so the UI updates instantly and rolls back on rejection.
+ */
+
+import { createSyncEngine, type SyncEngine, type SyncStatus } from "@clyra/sync-client";
+import { toast } from "@clyra/ui/components/sonner";
+import { useSyncExternalStore } from "react";
+import { type IssuesState, issuesStore } from "./store.ts";
+
+type StoreKey = Exclude<keyof IssuesState, "loaded" | "viewerId">;
+
+const MODEL_TO_KEY = {
+  team: "teams",
+  workflow_state: "states",
+  issue: "issues",
+  label: "labels",
+  issue_label: "issueLabels",
+  user: "users",
+  issue_relation: "relations",
+} as const satisfies Partial<Record<keyof SyncEngine["collections"], StoreKey>>;
+
+const engines = new Map<string, SyncEngine>();
+
+/** Copy one collection into the store, replacing only this workspace's rows. */
+function mirror(workspaceId: string, engine: SyncEngine) {
+  for (const [model, key] of Object.entries(MODEL_TO_KEY) as [
+    keyof typeof MODEL_TO_KEY,
+    StoreKey,
+  ][]) {
+    const collection = engine.collections[model];
+    let scheduled = false;
+    const flush = () => {
+      scheduled = false;
+      const rows = collection.toArray as unknown as IssuesState[StoreKey];
+      issuesStore.setState((s) => ({
+        ...s,
+        [key]: [
+          ...(s[key] as { workspaceId: string }[]).filter((r) => r.workspaceId !== workspaceId),
+          ...rows,
+        ],
+      }));
+    };
+    // Many changes in one tick (a delta, a bootstrap) become one store update.
+    collection.subscribeChanges(
+      () => {
+        if (scheduled) return;
+        scheduled = true;
+        queueMicrotask(flush);
+      },
+      { includeInitialState: true },
+    );
+  }
+}
+
+export function engineFor(workspaceId: string): SyncEngine {
+  let engine = engines.get(workspaceId);
+  if (engine) return engine;
+  engine = createSyncEngine({
+    workspaceId,
+    onReject: (err) => toast.error(err.message),
+    onUnauthorized: () => window.location.assign("/login"),
+    onReloadRequired: () => window.location.reload(),
+  });
+  engines.set(workspaceId, engine);
+  mirror(workspaceId, engine);
+  return engine;
+}
+
+export function waitUntilReady(engine: SyncEngine): Promise<void> {
+  if (engine.getStatus().ready) return Promise.resolve();
+  return new Promise((resolve) => {
+    const off = engine.subscribe(() => {
+      if (!engine.getStatus().ready) return;
+      off();
+      resolve();
+    });
+  });
+}
+
+const OFFLINE: SyncStatus = {
+  ready: false,
+  connection: "connecting",
+  pending: 0,
+  isLeader: false,
+  online: [],
+};
+
+/** Connection, pending changes and who's online, for the header. */
+export function useSyncStatus(workspaceId: string | undefined): SyncStatus {
+  const engine = workspaceId ? engines.get(workspaceId) : undefined;
+  return useSyncExternalStore(
+    (cb) => engine?.subscribe(cb) ?? (() => {}),
+    () => engine?.getStatus() ?? OFFLINE,
+    () => OFFLINE,
+  );
+}
+
+/** Close every engine (sign-out): drops sockets and local data. */
+export function disposeEngines() {
+  for (const e of engines.values()) e.dispose();
+  engines.clear();
+}

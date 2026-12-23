@@ -1,0 +1,154 @@
+/**
+ * Writes. Each applies optimistically to the local collections and sends the matching command to
+ * the server in one sync transaction; a rejection rolls the local change back and shows a toast.
+ */
+import {
+  type CreateIssueInput,
+  type IssueRelationInput,
+  newId,
+  type SyncedIssue,
+  type UpdateIssueInput,
+} from "@clyra/domain";
+import { issuesStore } from "./store.ts";
+import { engineFor } from "./sync.ts";
+
+type Draft = Record<string, unknown>;
+
+function lifecycle(stateId: string, prev: SyncedIssue | null, now: string) {
+  const type = issuesStore.state.states.find((s) => s.id === stateId)?.type;
+  return {
+    startedAt:
+      type === "started" || type === "completed"
+        ? (prev?.startedAt ?? now)
+        : (prev?.startedAt ?? null),
+    completedAt: type === "completed" ? (prev?.completedAt ?? now) : null,
+    canceledAt: type === "canceled" ? (prev?.canceledAt ?? now) : null,
+  };
+}
+
+export async function createIssue(
+  workspaceId: string,
+  input: CreateIssueInput,
+): Promise<SyncedIssue> {
+  const s = issuesStore.state;
+  const teamIssues = s.issues.filter((i) => i.teamId === input.teamId);
+  const stateId =
+    input.stateId ??
+    s.states
+      .filter((st) => st.teamId === input.teamId && st.type === "unstarted")
+      .sort((a, b) => a.position - b.position)[0]?.id ??
+    s.states
+      .filter((st) => st.teamId === input.teamId && st.type === "backlog")
+      .sort((a, b) => a.position - b.position)[0]?.id;
+  if (!stateId) throw new Error("The team has no workflow states");
+  const now = new Date().toISOString();
+  // Provisional number until the server assigns the real one (it arrives with the delta).
+  const issue: SyncedIssue = {
+    id: input.id,
+    workspaceId,
+    teamId: input.teamId,
+    number: teamIssues.reduce((max, i) => Math.max(max, i.number), 0) + 1,
+    title: input.title.trim(),
+    description: input.description,
+    stateId,
+    assigneeId: input.assigneeId,
+    creatorId: s.viewerId[workspaceId] ?? null,
+    priority: input.priority as SyncedIssue["priority"],
+    estimate: input.estimate,
+    parentId: input.parentId,
+    dueDate: input.dueDate,
+    sortOrder: teamIssues.reduce((min, i) => Math.min(min, i.sortOrder), 0) - 1,
+    ...lifecycle(stateId, null, now),
+    createdAt: now,
+    updatedAt: now,
+  };
+  const engine = engineFor(workspaceId);
+  const done = engine.mutate([{ op: "create", model: "issue", data: input }], () => {
+    engine.collections.issue.insert(issue);
+    for (const labelId of new Set(input.labelIds))
+      engine.collections.issue_label.insert({
+        id: newId(),
+        workspaceId,
+        issueId: issue.id,
+        labelId,
+      });
+  });
+  // The UI moves on at once; errors surface as a toast and the row disappears again.
+  done.catch(() => {});
+  return issue;
+}
+
+export async function updateIssue(
+  workspaceId: string,
+  issueId: string,
+  patch: UpdateIssueInput,
+): Promise<void> {
+  const engine = engineFor(workspaceId);
+  const prev = issuesStore.state.issues.find((i) => i.id === issueId) ?? null;
+  const now = new Date().toISOString();
+  await engine.mutate([{ op: "update", model: "issue", id: issueId, data: patch }], () => {
+    engine.collections.issue.update(issueId, (draft: Draft) => {
+      Object.assign(draft, patch, { updatedAt: now });
+      if (patch.stateId && patch.stateId !== prev?.stateId)
+        Object.assign(draft, lifecycle(patch.stateId, prev, now));
+    });
+  });
+}
+
+export async function setIssueLabels(
+  workspaceId: string,
+  issueId: string,
+  labelIds: string[],
+): Promise<void> {
+  const engine = engineFor(workspaceId);
+  const wanted = new Set(labelIds);
+  const current = issuesStore.state.issueLabels.filter((j) => j.issueId === issueId);
+  const have = new Set(current.map((j) => j.labelId));
+  await engine.mutate(
+    [{ op: "setLabels", model: "issue", id: issueId, data: { labelIds } }],
+    () => {
+      for (const j of current)
+        if (!wanted.has(j.labelId)) engine.collections.issue_label.delete(j.id);
+      for (const labelId of wanted)
+        if (!have.has(labelId))
+          engine.collections.issue_label.insert({ id: newId(), workspaceId, issueId, labelId });
+    },
+  );
+}
+
+/** Mirrors the server: sub-issues are detached, labels and relations go with the issue. */
+export async function deleteIssue(workspaceId: string, issueId: string): Promise<void> {
+  const engine = engineFor(workspaceId);
+  const s = issuesStore.state;
+  await engine.mutate([{ op: "delete", model: "issue", id: issueId }], () => {
+    engine.collections.issue.delete(issueId);
+    for (const child of s.issues.filter((i) => i.parentId === issueId))
+      engine.collections.issue.update(child.id, (d: Draft) => {
+        d.parentId = null;
+      });
+    for (const j of s.issueLabels.filter((j) => j.issueId === issueId))
+      engine.collections.issue_label.delete(j.id);
+    for (const r of s.relations.filter(
+      (r) => r.issueId === issueId || r.relatedIssueId === issueId,
+    ))
+      engine.collections.issue_relation.delete(r.id);
+  });
+}
+
+export async function createIssueRelation(
+  workspaceId: string,
+  input: Omit<IssueRelationInput, "id">,
+): Promise<void> {
+  const engine = engineFor(workspaceId);
+  const rel = { ...input, id: newId(), workspaceId };
+  await engine.mutate([{ op: "create", model: "issue_relation", data: rel }], () => {
+    engine.collections.issue_relation.insert(rel);
+  });
+}
+
+export async function deleteIssueRelation(workspaceId: string, relationId: string): Promise<void> {
+  const engine = engineFor(workspaceId);
+  await engine.mutate([{ op: "delete", model: "issue_relation", id: relationId }], () => {
+    engine.collections.issue_relation.delete(relationId);
+  });
+}

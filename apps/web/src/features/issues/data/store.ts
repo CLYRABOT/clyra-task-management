@@ -1,0 +1,44 @@
+/**
+ * Local issue store, filled by the sync engine (sync.ts). Components never read it
+ * directly; they go through hooks.ts (reads) and mutations.ts (writes).
+ */
+
+import type {
+  SyncedIssue,
+  SyncedIssueLabel,
+  SyncedIssueRelation,
+  SyncedLabel,
+  SyncedTeam,
+  SyncedUser,
+  SyncedWorkflowState,
+} from "@clyra/domain";
+import { Store } from "@tanstack/react-store";
+
+export type WorkspaceData = {
+  teams: SyncedTeam[];
+  states: SyncedWorkflowState[];
+  issues: SyncedIssue[];
+  labels: SyncedLabel[];
+  issueLabels: SyncedIssueLabel[];
+  users: SyncedUser[];
+  relations: SyncedIssueRelation[];
+};
+
+export type IssuesState = WorkspaceData & {
+  /** Workspaces whose data is loaded. */
+  loaded: Record<string, true>;
+  /** The signed-in user per workspace (creator of new issues). */
+  viewerId: Record<string, string>;
+};
+
+export const issuesStore = new Store<IssuesState>({
+  loaded: {},
+  viewerId: {},
+  teams: [],
+  states: [],
+  issues: [],
+  labels: [],
+  issueLabels: [],
+  users: [],
+  relations: [],
+});

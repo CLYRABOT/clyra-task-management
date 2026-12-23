@@ -11,7 +11,10 @@ playwright-report/
 test-results/
 .DS_Store
 *.log
-data/
+# Runtime data (CLYRA_DATA_DIR defaults to ./data in the process's folder). Anchored so source
+# folders named data/ (e.g. apps/web/src/features/issues/data) are not ignored.
+/data/
+apps/*/data/
 .tanstack/
 .output/
 
