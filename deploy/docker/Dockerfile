@@ -22,7 +22,7 @@ COPY packages/domain/package.json packages/domain/
 RUN pnpm install --frozen-lockfile --prod --filter "@clyra/server..."
 COPY packages packages
 COPY apps/server apps/server
-COPY --from=web-build /app/apps/web/dist apps/web/dist
+COPY --from=web-build /app/apps/web/dist/client apps/web/dist/client
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=3s CMD node -e "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"

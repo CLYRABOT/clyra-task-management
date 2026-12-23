@@ -51,7 +51,7 @@ Durations are rough estimates for one founder working with Claude full time. The
 - [x] TypeScript strict config (TS 7), Biome, dependency-cruiser module-boundary rules
 - [x] `pnpm db:up` (`deploy/docker/compose.dev.yaml`) → Postgres 17 + pgvector for local development
 - [x] `apps/server` skeleton (Hono, config validated by Zod, pino logs, `/healthz`, `/readyz`)
-- [x] `apps/web` skeleton (Vite, React 19, TanStack Router, Tailwind v4)
+- [x] `apps/web` skeleton, moved to TanStack Start in SPA mode + TanStack Query (ADR-0008) (Vite, React 19, TanStack Router, Tailwind v4)
 - [x] Drizzle setup, a migration runner with an advisory lock · [ ] seed script
 - [x] Vitest; DB integration tests run against `DATABASE_URL` (local compose or CI service) · [ ] Playwright smoke test
 - [x] GitHub Actions CI: lint, typecheck, test, build; Docker image build
@@ -61,7 +61,8 @@ Durations are rough estimates for one founder working with Claude full time. The
 
 - [ ] Minimal `issue` + `sync_action` tables, per-workspace `last_sync_id`
 - [ ] `/sync/bootstrap` (NDJSON), `/sync/mutate` (idempotent), WebSocket deltas with NOTIFY fan-out
-- [ ] Minimal client: MobX graph, IndexedDB store, transaction queue, rebase on delta
+- [ ] Minimal client: TanStack DB custom-sync collection (MobX as fallback), IndexedDB store, transaction queue, rebase on delta
+- [ ] Client-store measurements from ADR-0008: live-query update under 16 ms on 10k issues, offline queue on top of DB optimistic state, cold start from IndexedDB, memory at 10k/50k issues
 - [ ] Convergence harness: 3 simulated clients × 1,000 random ops with disconnects
 
 **Exit criteria (ADR-0002)**
