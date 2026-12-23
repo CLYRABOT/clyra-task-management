@@ -97,6 +97,10 @@ If any fails and can't be fixed within the second week, we adopt Zero and update
 
 **Exit:** two browsers show each other's changes in under 300 ms; an edit made offline syncs after reconnect; a guest sees only invited teams.
 
+**Exit status: met** (e2e, 2026-12-23). Cross-browser latency median 36 ms on the dev stack (`e2e/latency.spec.ts`,
+runs alone after the suite); offline edit syncs after reconnect and a guest sees only teams they're added to
+(`e2e/m1-exit.spec.ts`). Follow-ups: run e2e in CI; team membership UI (API exists); private teams and sub-teams.
+
 ### M2: Planning features (weeks 7–10)
 
 - [ ] Projects (multi-team, lead, status, dates), milestones, project page
