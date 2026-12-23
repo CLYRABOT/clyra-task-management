@@ -1,0 +1,11 @@
+/* Bundled fonts (OFL). Each loads only when the chosen font uses it. */
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+@import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource-variable/source-serif-4";
+@import "@fontsource-variable/literata";
+@import "@clyra/ui/globals.css";
+
+/* Scan this app's files for Tailwind classes (the UI package scans its own). */
+@source "./";

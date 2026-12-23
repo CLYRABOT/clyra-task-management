@@ -1,0 +1,391 @@
+import {
+  type CreateIssueInput,
+  createIssueSchema,
+  issueIdentifier,
+  newId,
+  PRIORITIES,
+} from "@clyra/domain";
+import { Button } from "@clyra/ui/components/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@clyra/ui/components/dialog";
+import { Kbd } from "@clyra/ui/components/kbd";
+import { Label } from "@clyra/ui/components/label";
+import { toast } from "@clyra/ui/components/sonner";
+import { Switch } from "@clyra/ui/components/switch";
+import { cn } from "@clyra/ui/lib/utils";
+import { useStore } from "@tanstack/react-form";
+import { useNavigate, useParams } from "@tanstack/react-router";
+import { CalendarClock, ChevronRight, Tag, Triangle, UserRound } from "lucide-react";
+import { type ComponentProps, useEffect, useState } from "react";
+import { PriorityIcon } from "#/shared/components/status-icon.tsx";
+import { UserAvatar } from "#/shared/components/user-avatar.tsx";
+import { FormAlert, toErrors, useAppForm } from "#/shared/form/index.ts";
+import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
+import { useLabels, useTeams, useUsers, useWorkflowStates } from "../data/hooks.ts";
+import { createIssue } from "../data/mutations.ts";
+import { dueInfo } from "../lib/format.ts";
+import { orderedStates } from "../lib/view.ts";
+import { closeCreateIssue, openCreateIssue, restartCreateIssue, useIssuesUi } from "../ui-store.ts";
+import { StateIcon, TeamIcon } from "./bits.tsx";
+import {
+  AssigneePicker,
+  DueDatePicker,
+  EstimatePicker,
+  LabelsPicker,
+  PriorityPicker,
+  StatusPicker,
+  TeamPicker,
+} from "./pickers.tsx";
+
+function isTyping(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return (
+    target.isContentEditable ||
+    target.tagName === "INPUT" ||
+    target.tagName === "TEXTAREA" ||
+    target.tagName === "SELECT"
+  );
+}
+
+/**
+ * The create-issue dialog plus its global "c" shortcut. Mount once in the app shell; open it
+ * from anywhere with `openCreateIssue(defaults)`.
+ */
+export function CreateIssueDialog() {
+  const open = useIssuesUi((s) => s.create.open);
+  const session = useIssuesUi((s) => s.create.session);
+  const defaults = useIssuesUi((s) => s.create.defaults);
+  const { teamKey } = useParams({ strict: false });
+  const workspace = useCurrentWorkspace();
+  const teams = useTeams(workspace.id);
+  const routeTeam = teams.find((t) => t.key.toLowerCase() === teamKey?.toLowerCase());
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "c" || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      if (isTyping(e.target) || document.querySelector("[role=dialog],[role=menu]")) return;
+      e.preventDefault();
+      openCreateIssue(routeTeam ? { teamId: routeTeam.id } : {});
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [routeTeam]);
+
+  const teamId = defaults.teamId ?? routeTeam?.id ?? teams[0]?.id;
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && closeCreateIssue()}>
+      <DialogContent
+        showCloseButton={false}
+        className="top-[12%] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-[640px]"
+      >
+        {teamId && (
+          <CreateIssueForm
+            key={session}
+            workspaceId={workspace.id}
+            workspaceKey={workspace.urlKey}
+            defaults={{ ...defaults, teamId }}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function CreateIssueForm({
+  workspaceId,
+  workspaceKey,
+  defaults,
+}: {
+  workspaceId: string;
+  workspaceKey: string;
+  defaults: Partial<CreateIssueInput> & { teamId: string };
+}) {
+  const navigate = useNavigate();
+  const teams = useTeams(workspaceId);
+  const users = useUsers(workspaceId);
+  const labels = useLabels(workspaceId);
+  const createMore = useCreateMore();
+  const [formError, setFormError] = useState<string | null>(null);
+
+  // Computed once per mount: a new defaultValues object on every render would reset the form.
+  const [initial] = useState<CreateIssueInput>(() => ({
+    id: newId(),
+    teamId: defaults.teamId,
+    title: "",
+    description: "" as string | null,
+    stateId: defaults.stateId ?? null,
+    assigneeId: defaults.assigneeId ?? null,
+    priority: defaults.priority ?? 0,
+    estimate: defaults.estimate ?? null,
+    labelIds: defaults.labelIds ?? [],
+    parentId: defaults.parentId ?? null,
+    dueDate: defaults.dueDate ?? null,
+  }));
+
+  const form = useAppForm({
+    defaultValues: initial,
+    validators: { onSubmit: createIssueSchema },
+    onSubmit: async ({ value }) => {
+      setFormError(null);
+      try {
+        const issue = await createIssue(workspaceId, {
+          ...value,
+          description: value.description?.trim() ? value.description : null,
+        });
+        const key = teams.find((t) => t.id === issue.teamId)?.key ?? "?";
+        const identifier = issueIdentifier(key, issue.number);
+        toast.success(`Created ${identifier}`, {
+          description: issue.title,
+          action: {
+            label: "View",
+            onClick: () =>
+              void navigate({
+                to: "/$workspace/issue/$identifier",
+                params: { workspace: workspaceKey, identifier },
+              }),
+          },
+        });
+        if (createMore.value) restartCreateIssue();
+        else closeCreateIssue();
+      } catch (e) {
+        setFormError(e instanceof Error ? e.message : "Couldn't create the issue");
+      }
+    },
+  });
+
+  // ⌘/Ctrl+Enter submits from anywhere in the dialog, including after a picker closes and
+  // focus lands outside the form.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        void form.handleSubmit();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [form]);
+
+  const v = useStore(form.store, (s) => s.values);
+  const states = useWorkflowStates(v.teamId);
+  const team = teams.find((t) => t.id === v.teamId);
+  const state =
+    states.find((s) => s.id === v.stateId) ??
+    orderedStates(states).find((s) => s.type === "unstarted" || s.type === "backlog");
+  const assignee = users.find((u) => u.id === v.assigneeId);
+  const chosenLabels = labels.filter((l) => v.labelIds.includes(l.id));
+
+  return (
+    <form
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        void form.handleSubmit();
+      }}
+    >
+      <div className="flex items-center gap-1.5 px-4 pt-4 text-[13px]">
+        {team && (
+          <TeamPicker
+            teams={teams}
+            value={v.teamId}
+            onChange={(id) => {
+              form.setFieldValue("teamId", id);
+              form.setFieldValue("stateId", null);
+            }}
+          >
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              className="h-6 gap-1.5 px-1.5 text-[12px] font-medium"
+              aria-label={`Team: ${team.name}`}
+            >
+              <TeamIcon team={team} className="size-3.5 text-[8px]" />
+              {team.key}
+            </Button>
+          </TeamPicker>
+        )}
+        <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
+        <DialogTitle className="text-[13px] font-medium">New issue</DialogTitle>
+        <DialogDescription className="sr-only">
+          Give the issue a title, then set its properties.
+        </DialogDescription>
+      </div>
+
+      <div className="px-4 pt-3">
+        <form.Field name="title">
+          {(f) => {
+            const invalid = f.state.meta.isTouched && !f.state.meta.isValid;
+            return (
+              <>
+                <input
+                  // biome-ignore lint/a11y/noAutofocus: the dialog exists to type a title
+                  autoFocus
+                  aria-label="Issue title"
+                  aria-invalid={invalid}
+                  placeholder="Issue title"
+                  value={f.state.value}
+                  onChange={(e) => f.handleChange(e.target.value)}
+                  onBlur={f.handleBlur}
+                  className="w-full bg-transparent text-lg font-semibold tracking-tight outline-none placeholder:text-muted-foreground/60"
+                />
+                {invalid && (
+                  <p role="alert" className="mt-1 text-xs text-destructive">
+                    {toErrors(f.state.meta.errors)[0]?.message}
+                  </p>
+                )}
+              </>
+            );
+          }}
+        </form.Field>
+        <form.Field name="description">
+          {(f) => (
+            <textarea
+              aria-label="Description"
+              placeholder="Add description…"
+              rows={4}
+              value={f.state.value ?? ""}
+              onChange={(e) => f.handleChange(e.target.value)}
+              className="mt-2 w-full resize-none bg-transparent text-[14px] leading-relaxed outline-none placeholder:text-muted-foreground/60"
+            />
+          )}
+        </form.Field>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5 px-4 pb-3">
+        <StatusPicker
+          states={states}
+          value={state?.id ?? null}
+          onChange={(id) => form.setFieldValue("stateId", id)}
+        >
+          <Pill aria-label={`Status: ${state?.name ?? "None"}`}>
+            <StateIcon state={state} states={states} />
+            {state?.name ?? "Status"}
+          </Pill>
+        </StatusPicker>
+        <PriorityPicker value={v.priority as 0} onChange={(p) => form.setFieldValue("priority", p)}>
+          <Pill aria-label={`Priority: ${PRIORITIES[v.priority]?.label}`}>
+            <PriorityIcon level={v.priority as 0} className="text-muted-foreground" />
+            {v.priority === 0 ? "Priority" : PRIORITIES[v.priority]?.label}
+          </Pill>
+        </PriorityPicker>
+        <AssigneePicker
+          users={users}
+          value={v.assigneeId}
+          onChange={(id) => form.setFieldValue("assigneeId", id)}
+        >
+          <Pill aria-label={`Assignee: ${assignee?.name ?? "None"}`}>
+            {assignee ? (
+              <UserAvatar name={assignee.name} image={assignee.image} className="size-4" />
+            ) : (
+              <UserRound className="size-3.5 text-muted-foreground" aria-hidden="true" />
+            )}
+            {assignee?.name ?? "Assignee"}
+          </Pill>
+        </AssigneePicker>
+        <LabelsPicker
+          labels={labels}
+          value={v.labelIds}
+          onChange={(ids) => form.setFieldValue("labelIds", ids)}
+        >
+          <Pill aria-label="Labels">
+            {chosenLabels.length > 0 ? (
+              <span className="flex -space-x-0.5">
+                {chosenLabels.map((l) => (
+                  <span
+                    key={l.id}
+                    aria-hidden="true"
+                    className="size-2 rounded-full ring-1 ring-background"
+                    style={{ backgroundColor: l.color }}
+                  />
+                ))}
+              </span>
+            ) : (
+              <Tag className="size-3.5 text-muted-foreground" aria-hidden="true" />
+            )}
+            {chosenLabels.length === 0
+              ? "Labels"
+              : chosenLabels.length === 1
+                ? chosenLabels[0]?.name
+                : `${chosenLabels.length} labels`}
+          </Pill>
+        </LabelsPicker>
+        <EstimatePicker value={v.estimate} onChange={(e) => form.setFieldValue("estimate", e)}>
+          <Pill aria-label={`Estimate: ${v.estimate ?? "None"}`}>
+            <Triangle className="size-3 text-muted-foreground" aria-hidden="true" />
+            {v.estimate === null ? "Estimate" : `${v.estimate} pts`}
+          </Pill>
+        </EstimatePicker>
+        <DueDatePicker value={v.dueDate} onChange={(d) => form.setFieldValue("dueDate", d)}>
+          <Pill aria-label={`Due date: ${v.dueDate ?? "None"}`}>
+            <CalendarClock className="size-3.5 text-muted-foreground" aria-hidden="true" />
+            {v.dueDate ? dueInfo(v.dueDate).label : "Due date"}
+          </Pill>
+        </DueDatePicker>
+      </div>
+
+      {formError && (
+        <div className="px-4 pb-3">
+          <FormAlert message={formError} />
+        </div>
+      )}
+
+      <div className="flex items-center justify-end gap-3 border-t bg-subtle/60 px-4 py-2.5">
+        <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
+          <Switch
+            id="create-more"
+            checked={createMore.value}
+            onCheckedChange={createMore.set}
+            className="scale-90"
+          />
+          <Label htmlFor="create-more" className="cursor-pointer text-[13px] font-normal">
+            Create more
+          </Label>
+        </div>
+        <form.Subscribe selector={(s) => s.isSubmitting}>
+          {(submitting) => (
+            <Button type="submit" size="sm" className="h-8 gap-2" disabled={submitting}>
+              Create issue
+              <span className="hidden items-center gap-0.5 sm:flex">
+                <Kbd className="h-4 min-w-4 bg-primary-foreground/20 px-1 text-[10px] text-primary-foreground">
+                  ⌘
+                </Kbd>
+                <Kbd className="h-4 min-w-4 bg-primary-foreground/20 px-1 text-[10px] text-primary-foreground">
+                  ↵
+                </Kbd>
+              </span>
+            </Button>
+          )}
+        </form.Subscribe>
+      </div>
+    </form>
+  );
+}
+
+/** "Create more" survives the form remount between issues, so it lives outside the form. */
+let createMoreValue = false;
+function useCreateMore() {
+  const [value, setValue] = useState(createMoreValue);
+  return {
+    value,
+    set: (v: boolean) => {
+      createMoreValue = v;
+      setValue(v);
+    },
+  };
+}
+
+function Pill({ className, children, ...props }: ComponentProps<"button">) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        "inline-flex h-7 max-w-48 items-center gap-1.5 truncate rounded-md border bg-background px-2 text-[12px] font-medium text-foreground/80 shadow-xs transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50",
+        className,
+      )}
+      {...props}
+    >
+      {children}
+    </button>
+  );
+}

@@ -1,0 +1,34 @@
+{
+  "name": "clyra",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "deps:check": "depcruise apps packages --config .dependency-cruiser.cjs",
+    "db:up": "docker compose -f deploy/docker/compose.dev.yaml up -d",
+    "db:down": "docker compose -f deploy/docker/compose.dev.yaml down",
+    "db:generate": "pnpm --filter @clyra/db generate",
+    "db:migrate": "pnpm --filter @clyra/db migrate",
+    "db:studio": "pnpm --filter @clyra/db studio",
+    "db:reset": "pnpm --filter @clyra/server reset",
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "dependency-cruiser": "^18.9.1",
+    "turbo": "^2.11.17",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

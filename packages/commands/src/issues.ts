@@ -1,0 +1,818 @@
+import { schema } from "@clyra/db";
+import {
+  type CreateIssueInput,
+  createIssueSchema,
+  type IssueRelationInput,
+  issueIdentifier,
+  issueRelationSchema,
+  newId,
+  type UpdateIssueInput,
+  updateIssueSchema,
+  type WorkflowStateType,
+} from "@clyra/domain";
+import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { z } from "zod";
+import { isUniqueViolation } from "./access.ts";
+import type { CommandContext, Tx } from "./context.ts";
+import { CommandError } from "./errors.ts";
+import { MODELS, toSyncedIssue, toSyncedIssueLabel, toSyncedRelation } from "./models.ts";
+import { type Actor, authorize, loadActor } from "./policy.ts";
+import { appendSyncActions, groups, type PendingAction } from "./sync.ts";
+import { parse } from "./validate.ts";
+
+type IssueRow = typeof schema.issue.$inferSelect;
+type RelationRow = typeof schema.issueRelation.$inferSelect;
+
+const run = <T>(ctx: CommandContext, fn: (tx: Tx) => Promise<T>) => ctx.db.transaction(fn);
+
+async function lockIssue(tx: Tx, workspaceId: string, issueId: string): Promise<IssueRow> {
+  // Row lock: concurrent writers to one issue serialize here, so field-level LWW follows commit order.
+  const [row] = await tx
+    .select()
+    .from(schema.issue)
+    .where(
+      and(
+        eq(schema.issue.id, issueId),
+        eq(schema.issue.workspaceId, workspaceId),
+        isNull(schema.issue.deletedAt),
+      ),
+    )
+    .for("update");
+  if (!row) throw new CommandError("not_found", "Issue not found");
+  return row;
+}
+
+/**
+ * Serializes changes to the issue graph (parents and relations) within a workspace. Loop checks
+ * read rows other than the ones being written, so without this two concurrent edits (A→B and
+ * B→A) could each pass their check and together create a loop.
+ */
+async function lockIssueGraph(tx: Tx, workspaceId: string) {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`issue-graph:${workspaceId}`}, 0))`,
+  );
+}
+
+async function teamStates(tx: Tx, teamId: string) {
+  return tx
+    .select()
+    .from(schema.workflowState)
+    .where(eq(schema.workflowState.teamId, teamId))
+    .orderBy(asc(schema.workflowState.position));
+}
+
+/** The state a new issue lands in when none is picked: the first unstarted state, else backlog. */
+function defaultState(states: Awaited<ReturnType<typeof teamStates>>) {
+  return (
+    states.find((s) => s.type === "unstarted") ??
+    states.find((s) => s.type === "backlog") ??
+    states[0]
+  );
+}
+
+async function requireAssignable(tx: Tx, actor: Actor, teamId: string, assigneeId: string) {
+  if (assigneeId === actor.principalId && actor.teamIds.has(teamId)) return;
+  const assignee = await loadActor(tx, actor.workspaceId, assigneeId).catch(() => null);
+  if (!assignee?.teamIds.has(teamId))
+    throw new CommandError(
+      "validation",
+      "That person can't be assigned in this team",
+      "assigneeId",
+    );
+}
+
+async function requireLabels(tx: Tx, workspaceId: string, teamId: string, labelIds: string[]) {
+  if (labelIds.length === 0) return;
+  const found = await tx
+    .select({ id: schema.label.id })
+    .from(schema.label)
+    .where(
+      and(
+        eq(schema.label.workspaceId, workspaceId),
+        inArray(schema.label.id, labelIds),
+        or(isNull(schema.label.teamId), eq(schema.label.teamId, teamId)),
+      ),
+    );
+  if (found.length !== new Set(labelIds).size)
+    throw new CommandError("validation", "A label doesn't belong to this team", "labelIds");
+}
+
+const MAX_PARENT_DEPTH = 50;
+
+/** A parent must exist, be visible, and not create a loop (A → B → A). Takes the graph lock. */
+async function requireParent(tx: Tx, actor: Actor, issueId: string, parentId: string) {
+  if (parentId === issueId)
+    throw new CommandError("validation", "An issue can't be its own parent", "parentId");
+  await lockIssueGraph(tx, actor.workspaceId);
+  const rows = await tx.execute<{ id: string; team_id: string; depth: number }>(sql`
+    with recursive up(id, team_id, parent_id, depth) as (
+      select id, team_id, parent_id, 0 from issue
+        where id = ${parentId} and workspace_id = ${actor.workspaceId} and deleted_at is null
+      union all
+      select i.id, i.team_id, i.parent_id, up.depth + 1 from issue i
+        join up on i.id = up.parent_id
+        where up.depth < ${MAX_PARENT_DEPTH} and i.deleted_at is null
+    )
+    select id, team_id, depth from up`);
+  const chain = rows.rows;
+  if (chain.length === 0 || !actor.teamIds.has(chain[0]?.team_id ?? ""))
+    throw new CommandError("validation", "Parent issue not found", "parentId");
+  if (chain.some((r) => r.id === issueId))
+    throw new CommandError("validation", "That would make a loop of sub-issues", "parentId");
+  if (chain.length >= MAX_PARENT_DEPTH)
+    throw new CommandError("validation", "Sub-issues are nested too deeply", "parentId");
+}
+
+/**
+ * Relation rules:
+ * - related: symmetric, so B↔A is the same link as A↔B.
+ * - duplicate: "A duplicates B" and "B duplicates A" contradict each other.
+ * - blocks: no loops, direct (B blocks A) or transitive (A→B→C→A), or nothing could ever start.
+ * Callers hold the graph lock.
+ */
+async function requireRelationAllowed(
+  tx: Tx,
+  workspaceId: string,
+  issueId: string,
+  relatedIssueId: string,
+  type: IssueRelationInput["type"],
+) {
+  const [reverse] = await tx
+    .select({ id: schema.issueRelation.id })
+    .from(schema.issueRelation)
+    .where(
+      and(
+        eq(schema.issueRelation.issueId, relatedIssueId),
+        eq(schema.issueRelation.relatedIssueId, issueId),
+        eq(schema.issueRelation.type, type),
+      ),
+    );
+  if (reverse && type === "related")
+    throw new CommandError("conflict", "These issues are already related");
+  if (reverse && type === "duplicate")
+    throw new CommandError(
+      "conflict",
+      "The other issue is already marked as a duplicate of this one",
+    );
+  if (type === "blocks") {
+    // If relatedIssueId already (transitively) blocks issueId, adding issueId → relatedIssueId closes a loop.
+    const loop = await tx.execute<{ id: string }>(sql`
+      with recursive chain(id, depth) as (
+        select related_issue_id, 1 from issue_relation
+          where issue_id = ${relatedIssueId} and type = 'blocks' and workspace_id = ${workspaceId}
+        union
+        select r.related_issue_id, chain.depth + 1 from issue_relation r
+          join chain on r.issue_id = chain.id
+          where r.type = 'blocks' and chain.depth < 200
+      )
+      select id from chain where id = ${issueId} limit 1`);
+    if (loop.rows.length)
+      throw new CommandError(
+        "conflict",
+        "That would make a loop of blocking issues",
+        "relatedIssueId",
+      );
+  }
+}
+
+/** A relation is visible to both issues' teams, so its actions go to both groups. */
+async function relationGroups(tx: Tx, rels: RelationRow[]) {
+  const ids = [...new Set(rels.flatMap((r) => [r.issueId, r.relatedIssueId]))];
+  const teamOf = new Map(
+    ids.length
+      ? (
+          await tx
+            .select({ id: schema.issue.id, teamId: schema.issue.teamId })
+            .from(schema.issue)
+            .where(inArray(schema.issue.id, ids))
+        ).map((i) => [i.id, i.teamId])
+      : [],
+  );
+  return (r: RelationRow) =>
+    [r.issueId, r.relatedIssueId]
+      .map((id) => teamOf.get(id))
+      .filter((t): t is string => Boolean(t))
+      .map(groups.team)
+      .filter((g, i, all) => all.indexOf(g) === i);
+}
+
+/** started/completed/canceled timestamps follow the state type, like Linear. */
+function stateTimestamps(prev: IssueRow | null, type: WorkflowStateType, now: Date) {
+  return {
+    startedAt:
+      type === "started" || type === "completed"
+        ? (prev?.startedAt ?? now)
+        : (prev?.startedAt ?? null),
+    completedAt: type === "completed" ? (prev?.completedAt ?? now) : null,
+    canceledAt: type === "canceled" ? (prev?.canceledAt ?? now) : null,
+  };
+}
+
+function historyAction(
+  workspaceId: string,
+  teamId: string,
+  row: typeof schema.issueHistory.$inferInsert,
+): PendingAction {
+  return {
+    model: MODELS.issueHistory,
+    modelId: row.id,
+    action: "I",
+    syncGroups: [groups.team(teamId)],
+    data: {
+      id: row.id,
+      workspaceId,
+      issueId: row.issueId,
+      actorId: row.actorId ?? null,
+      kind: row.kind,
+      changes: row.changes ?? {},
+      createdAt: new Date().toISOString(),
+    },
+  };
+}
+
+export async function createIssue(
+  ctx: CommandContext,
+  workspaceId: string,
+  input: CreateIssueInput,
+) {
+  const data = parse(createIssueSchema, input);
+  try {
+    return await run(ctx, async (tx) => {
+      const actor = await loadActor(tx, workspaceId, ctx.principalId);
+      authorize(actor, "issue.write", { teamId: data.teamId });
+
+      const states = await teamStates(tx, data.teamId);
+      const state = data.stateId ? states.find((s) => s.id === data.stateId) : defaultState(states);
+      if (!state) throw new CommandError("validation", "Pick a status from this team", "stateId");
+      if (data.assigneeId) await requireAssignable(tx, actor, data.teamId, data.assigneeId);
+      await requireLabels(tx, workspaceId, data.teamId, data.labelIds);
+      if (data.parentId) await requireParent(tx, actor, data.id, data.parentId);
+
+      // The team row lock serializes numbering, so ENG-123 is never handed out twice.
+      const [seq] = await tx
+        .update(schema.team)
+        .set({ issueSeq: sql`${schema.team.issueSeq} + 1` })
+        .where(eq(schema.team.id, data.teamId))
+        .returning({ n: schema.team.issueSeq });
+      if (!seq) throw new CommandError("not_found", "Team not found");
+
+      // New issues go to the top of their column.
+      const [top] = await tx
+        .select({ min: sql<number | null>`min(${schema.issue.sortOrder})` })
+        .from(schema.issue)
+        .where(and(eq(schema.issue.teamId, data.teamId), eq(schema.issue.stateId, state.id)));
+
+      const now = new Date();
+      const [issue] = await tx
+        .insert(schema.issue)
+        .values({
+          id: data.id,
+          workspaceId,
+          teamId: data.teamId,
+          number: seq.n,
+          title: data.title,
+          description: data.description,
+          stateId: state.id,
+          assigneeId: data.assigneeId,
+          creatorId: ctx.principalId,
+          priority: data.priority,
+          estimate: data.estimate,
+          parentId: data.parentId,
+          dueDate: data.dueDate,
+          sortOrder: (top?.min ?? 1) - 1,
+          ...stateTimestamps(null, state.type, now),
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning();
+      if (!issue) throw new Error("insert failed");
+
+      const labels = [...new Set(data.labelIds)].map((labelId) => ({
+        id: newId(),
+        workspaceId,
+        issueId: issue.id,
+        labelId,
+      }));
+      if (labels.length) await tx.insert(schema.issueLabel).values(labels);
+
+      const history = {
+        id: newId(),
+        workspaceId,
+        issueId: issue.id,
+        actorId: ctx.principalId,
+        kind: "created",
+        changes: {},
+      };
+      await tx.insert(schema.issueHistory).values(history);
+
+      const g = [groups.team(issue.teamId)];
+      await appendSyncActions(
+        tx,
+        workspaceId,
+        ctx.principalId,
+        [
+          {
+            model: MODELS.issue,
+            modelId: issue.id,
+            action: "I",
+            syncGroups: g,
+            data: toSyncedIssue(issue),
+          },
+          ...labels.map((l) => ({
+            model: MODELS.issueLabel,
+            modelId: l.id,
+            action: "I" as const,
+            syncGroups: g,
+            data: toSyncedIssueLabel(l),
+          })),
+          historyAction(workspaceId, issue.teamId, history),
+        ],
+        ctx.clientTxId ?? null,
+      );
+      return toSyncedIssue(issue);
+    });
+  } catch (e) {
+    if (isUniqueViolation(e)) throw new CommandError("conflict", "This issue already exists", "id");
+    throw e;
+  }
+}
+
+const TRACKED_FIELDS = [
+  "title",
+  "description",
+  "stateId",
+  "assigneeId",
+  "priority",
+  "estimate",
+  "parentId",
+  "dueDate",
+  "teamId",
+] as const;
+
+export async function updateIssue(
+  ctx: CommandContext,
+  workspaceId: string,
+  issueId: string,
+  input: UpdateIssueInput,
+) {
+  const patch = parse(updateIssueSchema, input);
+  return run(ctx, async (tx) => {
+    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    // Graph lock before the row lock: the same order requireParent and relations use.
+    if (patch.parentId) await lockIssueGraph(tx, workspaceId);
+    const prev = await lockIssue(tx, workspaceId, issueId);
+    authorize(actor, "issue.write", { teamId: prev.teamId });
+
+    const moving = patch.teamId !== undefined && patch.teamId !== prev.teamId;
+    const teamId = patch.teamId ?? prev.teamId;
+    if (moving) authorize(actor, "issue.write", { teamId });
+
+    const states = await teamStates(tx, teamId);
+    let stateId = patch.stateId ?? prev.stateId;
+    if (moving && patch.stateId === undefined) {
+      // Keep the same kind of status in the new team (In Progress → its first "started" state).
+      const prevType = (await teamStates(tx, prev.teamId)).find((s) => s.id === prev.stateId)?.type;
+      stateId = (states.find((s) => s.type === prevType) ?? defaultState(states))?.id ?? stateId;
+    }
+    const state = states.find((s) => s.id === stateId);
+    if (!state) throw new CommandError("validation", "Pick a status from this team", "stateId");
+
+    const assigneeId = patch.assigneeId === undefined ? prev.assigneeId : patch.assigneeId;
+    if (assigneeId && (patch.assigneeId !== undefined || moving))
+      await requireAssignable(tx, actor, teamId, assigneeId);
+    if (patch.parentId) await requireParent(tx, actor, issueId, patch.parentId);
+
+    const now = new Date();
+    const set: Partial<typeof schema.issue.$inferInsert> = { updatedAt: now };
+    for (const f of [...TRACKED_FIELDS, "sortOrder"] as const) {
+      if (patch[f] !== undefined) (set as Record<string, unknown>)[f] = patch[f];
+    }
+    set.stateId = state.id;
+    if (state.id !== prev.stateId) Object.assign(set, stateTimestamps(prev, state.type, now));
+
+    const actions: PendingAction[] = [];
+    let oldIdentifier: string | null = null;
+    if (moving) {
+      const [seq] = await tx
+        .update(schema.team)
+        .set({ issueSeq: sql`${schema.team.issueSeq} + 1` })
+        .where(eq(schema.team.id, teamId))
+        .returning({ n: schema.team.issueSeq });
+      const [oldTeam] = await tx
+        .select({ key: schema.team.key })
+        .from(schema.team)
+        .where(eq(schema.team.id, prev.teamId));
+      if (!seq || !oldTeam) throw new CommandError("not_found", "Team not found");
+      set.number = seq.n;
+      oldIdentifier = issueIdentifier(oldTeam.key, prev.number);
+      await tx
+        .insert(schema.issueIdentifierAlias)
+        .values({ id: newId(), workspaceId, identifier: oldIdentifier, issueId })
+        .onConflictDoUpdate({
+          target: [schema.issueIdentifierAlias.workspaceId, schema.issueIdentifierAlias.identifier],
+          set: { issueId },
+        });
+      // Team labels don't travel; workspace labels do.
+      const dropped = await tx.execute<{ id: string }>(sql`
+        delete from issue_label il using label l
+        where il.label_id = l.id and il.issue_id = ${issueId} and l.team_id = ${prev.teamId}
+        returning il.id`);
+      for (const r of dropped.rows)
+        actions.push({
+          model: MODELS.issueLabel,
+          modelId: r.id,
+          action: "D",
+          syncGroups: [groups.team(prev.teamId)],
+        });
+    }
+
+    const [next] = await tx
+      .update(schema.issue)
+      .set(set)
+      .where(eq(schema.issue.id, issueId))
+      .returning();
+    if (!next) throw new Error("update failed");
+
+    const changes: Record<string, { from: unknown; to: unknown }> = {};
+    for (const f of TRACKED_FIELDS) {
+      if (next[f] !== prev[f]) changes[f] = { from: prev[f], to: next[f] };
+    }
+    if (oldIdentifier) changes.identifier = { from: oldIdentifier, to: null };
+
+    if (moving) {
+      // Clients that lose sight of the issue drop it (and, locally, its labels and relations);
+      // clients that gain sight get the full row plus everything attached to it. A client that
+      // sees both teams applies D then I and ends up with the complete issue again.
+      actions.push(
+        {
+          model: MODELS.issue,
+          modelId: issueId,
+          action: "D",
+          syncGroups: [groups.team(prev.teamId)],
+        },
+        {
+          model: MODELS.issue,
+          modelId: issueId,
+          action: "I",
+          syncGroups: [groups.team(teamId)],
+          data: toSyncedIssue(next),
+        },
+      );
+      const kept = await tx
+        .select()
+        .from(schema.issueLabel)
+        .where(eq(schema.issueLabel.issueId, issueId));
+      for (const l of kept)
+        actions.push({
+          model: MODELS.issueLabel,
+          modelId: l.id,
+          action: "I",
+          syncGroups: [groups.team(teamId)],
+          data: toSyncedIssueLabel(l),
+        });
+      const rels = await tx
+        .select()
+        .from(schema.issueRelation)
+        .where(
+          or(
+            eq(schema.issueRelation.issueId, issueId),
+            eq(schema.issueRelation.relatedIssueId, issueId),
+          ),
+        );
+      const relGroups = await relationGroups(tx, rels);
+      for (const r of rels)
+        actions.push({
+          model: MODELS.issueRelation,
+          modelId: r.id,
+          action: "I",
+          // To the new team, the other issue's team, and the old team: clients there dropped the
+          // relation locally when they applied the D above, and may still see the other issue.
+          syncGroups: [...new Set([...relGroups(r), groups.team(prev.teamId)])],
+          data: toSyncedRelation(r),
+        });
+    } else {
+      const synced = toSyncedIssue(next);
+      const was = toSyncedIssue(prev);
+      // Only what actually changed travels, so concurrent edits to other fields aren't clobbered.
+      const fields = (Object.keys(synced) as (keyof typeof synced)[]).filter(
+        (k) => synced[k] !== was[k],
+      );
+      actions.push({
+        model: MODELS.issue,
+        modelId: issueId,
+        action: "U",
+        syncGroups: [groups.team(teamId)],
+        data: Object.fromEntries(fields.map((k) => [k, synced[k]])),
+      });
+    }
+
+    if (Object.keys(changes).length) {
+      const history = {
+        id: newId(),
+        workspaceId,
+        issueId,
+        actorId: ctx.principalId,
+        kind: moving ? "moved" : "updated",
+        changes,
+      };
+      await tx.insert(schema.issueHistory).values(history);
+      actions.push(historyAction(workspaceId, teamId, history));
+    }
+
+    await appendSyncActions(tx, workspaceId, ctx.principalId, actions, ctx.clientTxId ?? null);
+    return toSyncedIssue(next);
+  });
+}
+
+/**
+ * Soft delete (restorable from trash in M2). Sub-issues are detached, not deleted. Relations are
+ * removed: a link to an issue nobody can see would dangle in every client.
+ */
+export async function deleteIssue(ctx: CommandContext, workspaceId: string, issueId: string) {
+  return run(ctx, async (tx) => {
+    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    await lockIssueGraph(tx, workspaceId);
+    const prev = await lockIssue(tx, workspaceId, issueId);
+    authorize(actor, "issue.write", { teamId: prev.teamId });
+    const now = new Date();
+    await tx
+      .update(schema.issue)
+      .set({ deletedAt: now, updatedAt: now })
+      .where(eq(schema.issue.id, issueId));
+    const children = await tx
+      .update(schema.issue)
+      .set({ parentId: null, updatedAt: now })
+      .where(and(eq(schema.issue.parentId, issueId), isNull(schema.issue.deletedAt)))
+      .returning({ id: schema.issue.id, teamId: schema.issue.teamId });
+    const rels = await tx
+      .select()
+      .from(schema.issueRelation)
+      .where(
+        or(
+          eq(schema.issueRelation.issueId, issueId),
+          eq(schema.issueRelation.relatedIssueId, issueId),
+        ),
+      );
+    const relGroups = await relationGroups(tx, rels);
+    if (rels.length)
+      await tx.delete(schema.issueRelation).where(
+        inArray(
+          schema.issueRelation.id,
+          rels.map((r) => r.id),
+        ),
+      );
+    const history = {
+      id: newId(),
+      workspaceId,
+      issueId,
+      actorId: ctx.principalId,
+      kind: "deleted",
+      changes: {},
+    };
+    await tx.insert(schema.issueHistory).values(history);
+    await appendSyncActions(
+      tx,
+      workspaceId,
+      ctx.principalId,
+      [
+        ...rels.map((r) => ({
+          model: MODELS.issueRelation,
+          modelId: r.id,
+          action: "D" as const,
+          syncGroups: relGroups(r),
+        })),
+        {
+          model: MODELS.issue,
+          modelId: issueId,
+          action: "D",
+          syncGroups: [groups.team(prev.teamId)],
+        },
+        ...children.map((c) => ({
+          model: MODELS.issue,
+          modelId: c.id,
+          action: "U" as const,
+          syncGroups: [groups.team(c.teamId)],
+          data: { parentId: null, updatedAt: now.toISOString() },
+        })),
+      ],
+      ctx.clientTxId ?? null,
+    );
+  });
+}
+
+const setLabelsSchema = z.object({ labelIds: z.array(z.uuid()).max(20) });
+
+/** Replace an issue's labels; only the difference is written and synced. */
+export async function setIssueLabels(
+  ctx: CommandContext,
+  workspaceId: string,
+  issueId: string,
+  input: { labelIds: string[] },
+) {
+  const { labelIds } = parse(setLabelsSchema, input);
+  return run(ctx, async (tx) => {
+    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const issue = await lockIssue(tx, workspaceId, issueId);
+    authorize(actor, "issue.write", { teamId: issue.teamId });
+    const wanted = new Set(labelIds);
+    await requireLabels(tx, workspaceId, issue.teamId, [...wanted]);
+
+    const current = await tx
+      .select()
+      .from(schema.issueLabel)
+      .where(eq(schema.issueLabel.issueId, issueId));
+    const have = new Set(current.map((l) => l.labelId));
+    const removed = current.filter((l) => !wanted.has(l.labelId));
+    const added = [...wanted]
+      .filter((id) => !have.has(id))
+      .map((labelId) => ({ id: newId(), workspaceId, issueId, labelId }));
+    if (removed.length === 0 && added.length === 0) return;
+
+    if (removed.length)
+      await tx.delete(schema.issueLabel).where(
+        inArray(
+          schema.issueLabel.id,
+          removed.map((l) => l.id),
+        ),
+      );
+    if (added.length) await tx.insert(schema.issueLabel).values(added);
+    const history = {
+      id: newId(),
+      workspaceId,
+      issueId,
+      actorId: ctx.principalId,
+      kind: "labels",
+      changes: { labels: { from: [...have], to: [...wanted] } },
+    };
+    await tx.insert(schema.issueHistory).values(history);
+
+    const g = [groups.team(issue.teamId)];
+    await appendSyncActions(
+      tx,
+      workspaceId,
+      ctx.principalId,
+      [
+        ...removed.map((l) => ({
+          model: MODELS.issueLabel,
+          modelId: l.id,
+          action: "D" as const,
+          syncGroups: g,
+        })),
+        ...added.map((l) => ({
+          model: MODELS.issueLabel,
+          modelId: l.id,
+          action: "I" as const,
+          syncGroups: g,
+          data: toSyncedIssueLabel(l),
+        })),
+        historyAction(workspaceId, issue.teamId, history),
+      ],
+      ctx.clientTxId ?? null,
+    );
+  });
+}
+
+export async function createIssueRelation(
+  ctx: CommandContext,
+  workspaceId: string,
+  input: IssueRelationInput,
+) {
+  const data = parse(issueRelationSchema, input);
+  if (data.issueId === data.relatedIssueId)
+    throw new CommandError("validation", "An issue can't relate to itself", "relatedIssueId");
+  try {
+    return await run(ctx, async (tx) => {
+      const actor = await loadActor(tx, workspaceId, ctx.principalId);
+      await lockIssueGraph(tx, workspaceId);
+      // Lock both rows in id order so two opposite requests can't deadlock.
+      const locked = new Map<string, IssueRow>();
+      for (const id of [data.issueId, data.relatedIssueId].sort())
+        locked.set(id, await lockIssue(tx, workspaceId, id));
+      const a = locked.get(data.issueId) as IssueRow;
+      const b = locked.get(data.relatedIssueId) as IssueRow;
+      authorize(actor, "issue.write", { teamId: a.teamId });
+      authorize(actor, "issue.read", { teamId: b.teamId });
+      await requireRelationAllowed(tx, workspaceId, a.id, b.id, data.type);
+      const [rel] = await tx
+        .insert(schema.issueRelation)
+        .values({ ...data, workspaceId })
+        .returning();
+      if (!rel) throw new Error("insert failed");
+      const history = {
+        id: newId(),
+        workspaceId,
+        issueId: a.id,
+        actorId: ctx.principalId,
+        kind: "relation",
+        changes: { relation: { from: null, to: { type: rel.type, issueId: b.id } } },
+      };
+      await tx.insert(schema.issueHistory).values(history);
+      await appendSyncActions(
+        tx,
+        workspaceId,
+        ctx.principalId,
+        [
+          {
+            model: MODELS.issueRelation,
+            modelId: rel.id,
+            action: "I",
+            syncGroups: [...new Set([groups.team(a.teamId), groups.team(b.teamId)])],
+            data: toSyncedRelation(rel),
+          },
+          historyAction(workspaceId, a.teamId, history),
+        ],
+        ctx.clientTxId ?? null,
+      );
+      return toSyncedRelation(rel);
+    });
+  } catch (e) {
+    if (isUniqueViolation(e))
+      throw new CommandError("conflict", "These issues are already related");
+    throw e;
+  }
+}
+
+/** Anyone who can see either side may remove a link (both teams see it). */
+export async function deleteIssueRelation(
+  ctx: CommandContext,
+  workspaceId: string,
+  relationId: string,
+) {
+  return run(ctx, async (tx) => {
+    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    await lockIssueGraph(tx, workspaceId);
+    const [rel] = await tx
+      .select()
+      .from(schema.issueRelation)
+      .where(
+        and(
+          eq(schema.issueRelation.id, relationId),
+          eq(schema.issueRelation.workspaceId, workspaceId),
+        ),
+      )
+      .for("update");
+    if (!rel) throw new CommandError("not_found", "Relation not found");
+    const relGroups = await relationGroups(tx, [rel]);
+    const teams = relGroups(rel).map((g) => g.slice("team:".length));
+    if (!teams.some((teamId) => actor.teamIds.has(teamId)))
+      throw new CommandError("not_found", "Relation not found");
+    await tx.delete(schema.issueRelation).where(eq(schema.issueRelation.id, relationId));
+    await appendSyncActions(
+      tx,
+      workspaceId,
+      ctx.principalId,
+      [
+        {
+          model: MODELS.issueRelation,
+          modelId: relationId,
+          action: "D",
+          syncGroups: relGroups(rel),
+        },
+      ],
+      ctx.clientTxId ?? null,
+    );
+  });
+}
+
+/** Resolve ENG-123 (or an alias from before a team move) to an issue the actor can see. */
+export async function findIssueByIdentifier(
+  ctx: CommandContext,
+  workspaceId: string,
+  identifier: string,
+) {
+  const m = /^([A-Za-z][A-Za-z0-9]{1,4})-(\d{1,9})$/.exec(identifier.trim());
+  if (!m) throw new CommandError("not_found", "Issue not found");
+  const key = (m[1] as string).toUpperCase();
+  const number = Number(m[2]);
+  const actor = await loadActor(ctx.db, workspaceId, ctx.principalId);
+  const [direct] = await ctx.db
+    .select({ issue: schema.issue })
+    .from(schema.issue)
+    .innerJoin(schema.team, eq(schema.team.id, schema.issue.teamId))
+    .where(
+      and(
+        eq(schema.issue.workspaceId, workspaceId),
+        eq(schema.team.key, key),
+        eq(schema.issue.number, number),
+        isNull(schema.issue.deletedAt),
+      ),
+    );
+  let issue = direct?.issue;
+  if (!issue) {
+    const [alias] = await ctx.db
+      .select({ issue: schema.issue })
+      .from(schema.issueIdentifierAlias)
+      .innerJoin(schema.issue, eq(schema.issue.id, schema.issueIdentifierAlias.issueId))
+      .where(
+        and(
+          eq(schema.issueIdentifierAlias.workspaceId, workspaceId),
+          eq(schema.issueIdentifierAlias.identifier, `${key}-${number}`),
+          isNull(schema.issue.deletedAt),
+        ),
+      );
+    issue = alias?.issue;
+  }
+  if (!issue || !actor.teamIds.has(issue.teamId))
+    throw new CommandError("not_found", "Issue not found");
+  return toSyncedIssue(issue);
+}

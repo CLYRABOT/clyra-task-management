@@ -1,0 +1,197 @@
+/**
+ * Issues, labels and relations: the shapes the sync engine ships to clients and the
+ * validation the create-issue form and the issue commands share.
+ */
+import { z } from "zod";
+
+/** Linear's scale: 0 none, 1 urgent, 2 high, 3 medium, 4 low. Sorting "by priority" puts 0 last. */
+export const PRIORITIES = [
+  { value: 0, label: "No priority" },
+  { value: 1, label: "Urgent" },
+  { value: 2, label: "High" },
+  { value: 3, label: "Medium" },
+  { value: 4, label: "Low" },
+] as const;
+export const prioritySchema = z.number().int().min(0).max(4);
+export type Priority = 0 | 1 | 2 | 3 | 4;
+
+export const WORKFLOW_STATE_TYPES = [
+  "triage",
+  "backlog",
+  "unstarted",
+  "started",
+  "completed",
+  "canceled",
+] as const;
+export type WorkflowStateType = (typeof WORKFLOW_STATE_TYPES)[number];
+
+/** Fibonacci-ish points, like Linear's default estimate scale. */
+export const ESTIMATES = [0, 1, 2, 3, 5, 8, 13] as const;
+export const estimateSchema = z
+  .number()
+  .int()
+  .refine((n) => (ESTIMATES as readonly number[]).includes(n), "Pick a value from the scale");
+
+export const RELATION_TYPES = ["blocks", "related", "duplicate"] as const;
+export type RelationType = (typeof RELATION_TYPES)[number];
+
+const isoDate = z.iso.date("Use YYYY-MM-DD");
+
+export const issueTitleSchema = z
+  .string()
+  .trim()
+  .min(1, "Give the issue a title")
+  .max(255, "Keep the title under 255 characters");
+export const issueDescriptionSchema = z.string().max(100_000, "Description is too long");
+
+export const createIssueSchema = z.object({
+  /** Client-generated UUIDv7 so the issue can be shown optimistically before the server answers. */
+  id: z.uuid(),
+  teamId: z.uuid(),
+  title: issueTitleSchema,
+  description: issueDescriptionSchema.nullable(),
+  /** Omitted: the team's default state (first backlog/unstarted state). */
+  stateId: z.uuid().nullable(),
+  assigneeId: z.uuid().nullable(),
+  priority: prioritySchema,
+  estimate: estimateSchema.nullable(),
+  labelIds: z.array(z.uuid()).max(20),
+  parentId: z.uuid().nullable(),
+  dueDate: isoDate.nullable(),
+});
+export type CreateIssueInput = z.infer<typeof createIssueSchema>;
+
+/** Field-level patch: only the fields present change (last writer wins per field). */
+export const updateIssueSchema = z
+  .object({
+    title: issueTitleSchema,
+    description: issueDescriptionSchema.nullable(),
+    stateId: z.uuid(),
+    assigneeId: z.uuid().nullable(),
+    priority: prioritySchema,
+    estimate: estimateSchema.nullable(),
+    parentId: z.uuid().nullable(),
+    dueDate: isoDate.nullable(),
+    teamId: z.uuid(),
+    /** Manual order inside a column/list (fractional index as a float). */
+    sortOrder: z.number().finite(),
+  })
+  .partial()
+  .refine((p) => Object.keys(p).length > 0, "Nothing to update");
+export type UpdateIssueInput = z.infer<typeof updateIssueSchema>;
+
+export const labelSchema = z.object({
+  id: z.uuid(),
+  /** Null: a workspace label, available to every team. */
+  teamId: z.uuid().nullable(),
+  name: z.string().trim().min(1, "Required").max(48, "At most 48 characters"),
+  color: z.string().regex(/^#[0-9a-f]{6}$/i, "Use a hex color like #4f46e5"),
+});
+export type LabelInput = z.infer<typeof labelSchema>;
+
+export const issueRelationSchema = z.object({
+  id: z.uuid(),
+  issueId: z.uuid(),
+  relatedIssueId: z.uuid(),
+  type: z.enum(RELATION_TYPES),
+});
+export type IssueRelationInput = z.infer<typeof issueRelationSchema>;
+
+/* ---- Synced models: what clients hold in their local store (camelCase JSON, dates as ISO strings). ---- */
+
+export type SyncedIssue = {
+  id: string;
+  workspaceId: string;
+  teamId: string;
+  /** Per-team sequence: ENG-123 → number 123. */
+  number: number;
+  title: string;
+  description: string | null;
+  stateId: string;
+  assigneeId: string | null;
+  creatorId: string | null;
+  priority: Priority;
+  estimate: number | null;
+  parentId: string | null;
+  dueDate: string | null;
+  sortOrder: number;
+  startedAt: string | null;
+  completedAt: string | null;
+  canceledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type SyncedTeam = {
+  id: string;
+  workspaceId: string;
+  name: string;
+  key: string;
+  icon: string | null;
+  color: string | null;
+  private: boolean;
+};
+
+export type SyncedWorkflowState = {
+  id: string;
+  workspaceId: string;
+  teamId: string;
+  name: string;
+  type: WorkflowStateType;
+  color: string;
+  position: number;
+};
+
+export type SyncedLabel = {
+  id: string;
+  workspaceId: string;
+  teamId: string | null;
+  name: string;
+  color: string;
+};
+
+/** Join row: one per label on an issue. */
+export type SyncedIssueLabel = {
+  id: string;
+  workspaceId: string;
+  issueId: string;
+  labelId: string;
+};
+
+export type SyncedIssueRelation = {
+  id: string;
+  workspaceId: string;
+  issueId: string;
+  relatedIssueId: string;
+  type: RelationType;
+};
+
+/** A workspace member as clients see them (people pickers, avatars). */
+export type SyncedUser = {
+  id: string;
+  workspaceId: string;
+  name: string;
+  displayName: string;
+  image: string | null;
+  role: "owner" | "admin" | "member" | "guest";
+};
+
+export type SyncedTeamMember = {
+  id: string;
+  workspaceId: string;
+  teamId: string;
+  principalId: string;
+};
+
+/** ENG + 123 → "ENG-123". */
+export function issueIdentifier(teamKey: string, number: number): string {
+  return `${teamKey}-${number}`;
+}
+
+/** Midpoint ordering: place between two neighbours without renumbering others. */
+export function sortOrderBetween(before: number | null, after: number | null): number {
+  if (before === null && after === null) return 0;
+  if (before === null) return (after as number) - 1;
+  if (after === null) return before + 1;
+  return (before + after) / 2;
+}

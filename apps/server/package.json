@@ -1,0 +1,25 @@
+{
+  "name": "@clyra/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file-if-exists=../../.env --watch src/main.ts",
+    "start": "node src/main.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests",
+    "reset": "node --env-file-if-exists=../../.env src/reset.ts"
+  },
+  "dependencies": {
+    "@clyra/api": "workspace:*",
+    "@clyra/auth": "workspace:*",
+    "@clyra/cache": "workspace:*",
+    "@clyra/config": "workspace:*",
+    "@clyra/db": "workspace:*",
+    "@clyra/domain": "workspace:*",
+    "@clyra/email": "workspace:*",
+    "@clyra/sync": "workspace:*",
+    "@hono/node-server": "^2.1.13",
+    "hono": "^5.0.4"
+  }
+}

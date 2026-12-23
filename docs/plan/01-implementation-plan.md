@@ -46,23 +46,24 @@ Durations are rough estimates for one founder working with Claude full time. The
 
 **Repo and tooling**
 
-- [ ] `git init`, GitHub repo (private until beta), branch protection on `main`
-- [ ] pnpm + Turborepo monorepo with the layout from design §13 (only the packages needed now)
-- [ ] TypeScript strict config, Biome or ESLint + Prettier, dependency-cruiser module-boundary rules
-- [ ] `docker compose -f compose.dev.yaml up` → Postgres 17 + pgvector for local development
-- [ ] `apps/server` skeleton (Hono, config validated by Zod, pino logs, `/healthz`, `/readyz`)
-- [ ] `apps/web` skeleton (Vite, React 19, TanStack Router, Tailwind v4)
-- [ ] Drizzle setup, a migration runner with an advisory lock, a seed script
-- [ ] Vitest + Testcontainers; Playwright smoke test
-- [ ] GitHub Actions CI: lint, typecheck, test, build; Docker image build
-- [ ] `LICENSE` (AGPL-3.0), `ee/LICENSE` placeholder, `CONTRIBUTING.md`, CLA decision
+- [x] `git init` · [ ] GitHub repo (private until beta), branch protection on `main` — waiting on GitHub org
+- [x] pnpm + Turborepo monorepo with the layout from design §13 (only the packages needed now)
+- [x] TypeScript strict config (TS 7), Biome, dependency-cruiser module-boundary rules
+- [x] `pnpm db:up` (`deploy/docker/compose.dev.yaml`) → Postgres 17 + pgvector for local development
+- [x] `apps/server` skeleton (Hono, config validated by Zod, pino logs, `/healthz`, `/readyz`)
+- [x] `apps/web` skeleton, moved to TanStack Start in SPA mode + TanStack Query (ADR-0008) (Vite, React 19, TanStack Router, Tailwind v4)
+- [x] Drizzle setup, a migration runner with an advisory lock · [ ] seed script
+- [x] Vitest; DB integration tests run against `DATABASE_URL` (local compose or CI service) · [ ] Playwright smoke test
+- [x] GitHub Actions CI: lint, typecheck, test, build; Docker image build
+- [x] `LICENSE` (AGPL-3.0), `ee/LICENSE` placeholder, `CONTRIBUTING.md` · [ ] CLA decision
 
 **Sync spike (throwaway branch, then rebuilt properly in M1)**
 
-- [ ] Minimal `issue` + `sync_action` tables, per-workspace `last_sync_id`
-- [ ] `/sync/bootstrap` (NDJSON), `/sync/mutate` (idempotent), WebSocket deltas with NOTIFY fan-out
-- [ ] Minimal client: MobX graph, IndexedDB store, transaction queue, rebase on delta
-- [ ] Convergence harness: 3 simulated clients × 1,000 random ops with disconnects
+- [x] Minimal `issue` + `sync_action` tables, per-workspace `last_sync_id`
+- [x] `/sync/bootstrap` (NDJSON), `/sync/mutate` (idempotent), WebSocket deltas with NOTIFY fan-out
+- [x] Minimal client: TanStack DB custom-sync collection (MobX as fallback), IndexedDB store, transaction queue, rebase on delta
+- [x] Client-store measurements from ADR-0008: live-query update under 16 ms on 10k issues, offline queue on top of DB optimistic state, cold start from IndexedDB, memory at 10k/50k issues
+- [x] Convergence harness: 3 simulated clients × 1,000 random ops with disconnects
 
 **Exit criteria (ADR-0002)**
 
@@ -73,20 +74,26 @@ Durations are rough estimates for one founder working with Claude full time. The
 
 If any fails and can't be fixed within the second week, we adopt Zero and update ADR-0002.
 
+**Result (2026-12-23): all four criteria passed by a wide margin. See [spikes/sync/RESULTS.md](../../spikes/sync/RESULTS.md).**
+
 ### M1: Core tracker on sync (weeks 3–6)
 
-- [ ] Auth with Better Auth: email + password, magic link, Google/GitHub OAuth, generic OIDC
-- [ ] Workspaces, members, roles (owner/admin/member/guest), invitations by email
-- [ ] Teams (key, name, public/private, sub-teams), team membership
-- [ ] Workflow states per team with types; default workflow on team creation
-- [ ] Policy engine (`can(...)`) + sync-group derivation
-- [ ] Command layer for workspace, team, state, issue and label
-- [ ] Production sync engine (from the spike): eager/lazy split, schema version, keepalive, multi-tab leader
-- [ ] Issues: title, description (plain markdown for now), state, assignee, priority, estimate, labels, parent/sub-issues, relations (blocks, related, duplicate), due date
-- [ ] Issue identifiers (`ENG-123`), aliases on team move
-- [ ] Issue history (activity feed)
-- [ ] Basic UI: sidebar, team issue list, board view, issue detail panel, create-issue modal
-- [ ] Offline indicator and pending-changes state; rejected-transaction toasts
+- [x] Auth with Better Auth: email + password, password reset, optional email verification, Google OAuth, rate limiting, invite-only sign-up mode
+- [ ] Auth, later: magic link, GitHub OAuth (SSO/OIDC/SAML deferred to the enterprise edition)
+- [x] Onboarding: profile → workspace (or join an invitation) → first team → invite teammates, with live app preview
+- [x] Workspaces, members, roles (owner/admin/member/guest), invitations by email (send, accept by link, revoke)
+- [x] Teams (key, name), team membership; members join public teams on accepting an invitation
+- [ ] Teams: private teams, sub-teams
+- [x] Workflow states per team with types; default workflow on team creation
+- [x] Email delivery: SMTP via nodemailer, log fallback, Mailpit in dev (moves onto the job queue in M2)
+- [x] Policy engine (`can(...)`) + sync-group derivation (private teams and guests need a team membership)
+- [x] Command layer for workspace, team, state, issue and label
+- [x] Production sync engine (from the spike): eager/lazy split, schema version, keepalive, multi-tab leader; cross-node presence (who's online)
+- [x] Issues: title, description (plain markdown for now), state, assignee, priority, estimate, labels, parent/sub-issues, relations (blocks, related, duplicate), due date
+- [x] Issue identifiers (`ENG-123`), aliases on team move
+- [x] Issue history (recorded server-side, served lazily) · [ ] activity feed UI
+- [x] Basic UI: sidebar, team issue list, board view, issue detail panel, create-issue modal wired to the sync engine; live users in the header
+- [x] Offline indicator and pending-changes state; rejected-transaction toasts
 
 **Exit:** two browsers show each other's changes in under 300 ms; an edit made offline syncs after reconnect; a guest sees only invited teams.
 
@@ -117,7 +124,7 @@ If any fails and can't be fixed within the second week, we adopt Zero and update
 - [ ] Search: instant local search over synced data + server FTS for archived/lazy data
 - [ ] Bulk actions on multi-select
 - [ ] Performance budgets in CI: bootstrap time on a 10k fixture, mutate p95, app-shell bundle under 300 KB gzipped
-- [ ] Dark/light themes, polish pass with founder's reference screens
+- [x] Themes: light/dark/system, 7 accent colours, density, modern/classic layout, 6 bundled fonts, saved per user · [ ] polish pass with founder's reference screens
 
 **Exit:** every common action is reachable by keyboard; filtering 10k issues responds in under 50 ms.
 

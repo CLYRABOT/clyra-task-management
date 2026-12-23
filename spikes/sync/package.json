@@ -1,0 +1,22 @@
+{
+  "name": "@clyra/spike-sync",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@clyra/domain": "workspace:*",
+    "@hono/node-server": "^2.1.13",
+    "@tanstack/db": "1.0.0-rc.1.10",
+    "hono": "^5.0.4",
+    "pg": "^8.23.1",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1",
+    "@types/ws": "^8.18.2",
+    "fake-indexeddb": "^6.2.9"
+  }
+}

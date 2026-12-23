@@ -1,0 +1,38 @@
+# Local development dependencies. Start with: pnpm db:up
+name: clyra-dev
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: clyra
+      POSTGRES_PASSWORD: clyra
+      POSTGRES_DB: clyra
+    ports:
+      - "5432:5432"
+    volumes:
+      - clyra-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clyra -d clyra"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Valkey: the BSD-licensed, Redis-compatible fork. Any Redis 7+ works the same.
+  valkey:
+    image: valkey/valkey:8-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+
+volumes:
+  clyra-pg:

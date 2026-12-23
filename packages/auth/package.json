@@ -1,0 +1,20 @@
+{
+  "name": "@clyra/auth",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@clyra/db": "workspace:*",
+    "@clyra/domain": "workspace:*",
+    "@clyra/email": "workspace:*",
+    "better-auth": "^1.7.31",
+    "drizzle-orm": "^0.45.4"
+  }
+}
