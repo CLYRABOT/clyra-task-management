@@ -327,3 +327,25 @@ export function useTeamMemberCounts(workspaceId: string): Map<string, number> {
     return counts;
   }, [members, workspaceId]);
 }
+
+/** Member count per team (teams of this workspace the viewer syncs). */
+export function useTeamSizes(workspaceId: string): Map<string, number> {
+  const members = useSelector(issuesStore, (s) => s.teamMembers);
+  return useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const m of members)
+      if (m.workspaceId === workspaceId) counts.set(m.teamId, (counts.get(m.teamId) ?? 0) + 1);
+    return counts;
+  }, [members, workspaceId]);
+}
+
+/** Issue count per team, from the replica (which holds no deleted issues). */
+export function useIssueCountsByTeam(workspaceId: string): Map<string, number> {
+  const issues = useSelector(issuesStore, (s) => s.issues);
+  return useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const i of issues)
+      if (i.workspaceId === workspaceId) counts.set(i.teamId, (counts.get(i.teamId) ?? 0) + 1);
+    return counts;
+  }, [issues, workspaceId]);
+}

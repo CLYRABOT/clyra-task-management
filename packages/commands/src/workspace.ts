@@ -107,7 +107,14 @@ export async function createTeam(ctx: CommandContext, workspaceId: string, input
       const id = newId();
       const [team] = await tx
         .insert(schema.team)
-        .values({ id, workspaceId, name: data.name, key: data.key })
+        .values({
+          id,
+          workspaceId,
+          name: data.name,
+          key: data.key,
+          icon: data.icon ?? null,
+          color: data.color?.toLowerCase() ?? null,
+        })
         .returning();
       const teamMemberId = newId();
       await tx

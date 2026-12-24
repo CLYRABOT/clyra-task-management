@@ -38,6 +38,7 @@ import { Route as WorkspaceSettingsAccountSecurityRouteImport } from './routes/$
 import { Route as WorkspaceSettingsAuditLogRouteImport } from './routes/$workspace/settings/audit-log'
 import { Route as WorkspaceSettingsIssueLabelsRouteImport } from './routes/$workspace/settings/issue-labels'
 import { Route as WorkspaceSettingsMembersRouteImport } from './routes/$workspace/settings/members'
+import { Route as WorkspaceSettingsNewTeamRouteImport } from './routes/$workspace/settings/new-team'
 import { Route as WorkspaceSettingsNotificationsRouteImport } from './routes/$workspace/settings/notifications'
 import { Route as WorkspaceSettingsPreferencesRouteImport } from './routes/$workspace/settings/preferences'
 import { Route as WorkspaceSettingsProfileRouteImport } from './routes/$workspace/settings/profile'
@@ -209,6 +210,12 @@ const WorkspaceSettingsMembersRoute =
     path: '/members',
     getParentRoute: () => WorkspaceSettingsRouteRoute,
   } as any)
+const WorkspaceSettingsNewTeamRoute =
+  WorkspaceSettingsNewTeamRouteImport.update({
+    id: '/new-team',
+    path: '/new-team',
+    getParentRoute: () => WorkspaceSettingsRouteRoute,
+  } as any)
 const WorkspaceSettingsNotificationsRoute =
   WorkspaceSettingsNotificationsRouteImport.update({
     id: '/notifications',
@@ -353,6 +360,7 @@ export interface FileRoutesByFullPath {
   '/$workspace/settings/audit-log': typeof WorkspaceSettingsAuditLogRoute
   '/$workspace/settings/issue-labels': typeof WorkspaceSettingsIssueLabelsRoute
   '/$workspace/settings/members': typeof WorkspaceSettingsMembersRoute
+  '/$workspace/settings/new-team': typeof WorkspaceSettingsNewTeamRoute
   '/$workspace/settings/notifications': typeof WorkspaceSettingsNotificationsRoute
   '/$workspace/settings/preferences': typeof WorkspaceSettingsPreferencesRoute
   '/$workspace/settings/profile': typeof WorkspaceSettingsProfileRoute
@@ -400,6 +408,7 @@ export interface FileRoutesByTo {
   '/$workspace/settings/audit-log': typeof WorkspaceSettingsAuditLogRoute
   '/$workspace/settings/issue-labels': typeof WorkspaceSettingsIssueLabelsRoute
   '/$workspace/settings/members': typeof WorkspaceSettingsMembersRoute
+  '/$workspace/settings/new-team': typeof WorkspaceSettingsNewTeamRoute
   '/$workspace/settings/notifications': typeof WorkspaceSettingsNotificationsRoute
   '/$workspace/settings/preferences': typeof WorkspaceSettingsPreferencesRoute
   '/$workspace/settings/profile': typeof WorkspaceSettingsProfileRoute
@@ -451,6 +460,7 @@ export interface FileRoutesById {
   '/$workspace/settings/audit-log': typeof WorkspaceSettingsAuditLogRoute
   '/$workspace/settings/issue-labels': typeof WorkspaceSettingsIssueLabelsRoute
   '/$workspace/settings/members': typeof WorkspaceSettingsMembersRoute
+  '/$workspace/settings/new-team': typeof WorkspaceSettingsNewTeamRoute
   '/$workspace/settings/notifications': typeof WorkspaceSettingsNotificationsRoute
   '/$workspace/settings/preferences': typeof WorkspaceSettingsPreferencesRoute
   '/$workspace/settings/profile': typeof WorkspaceSettingsProfileRoute
@@ -503,6 +513,7 @@ export interface FileRouteTypes {
     | '/$workspace/settings/audit-log'
     | '/$workspace/settings/issue-labels'
     | '/$workspace/settings/members'
+    | '/$workspace/settings/new-team'
     | '/$workspace/settings/notifications'
     | '/$workspace/settings/preferences'
     | '/$workspace/settings/profile'
@@ -550,6 +561,7 @@ export interface FileRouteTypes {
     | '/$workspace/settings/audit-log'
     | '/$workspace/settings/issue-labels'
     | '/$workspace/settings/members'
+    | '/$workspace/settings/new-team'
     | '/$workspace/settings/notifications'
     | '/$workspace/settings/preferences'
     | '/$workspace/settings/profile'
@@ -600,6 +612,7 @@ export interface FileRouteTypes {
     | '/$workspace/settings/audit-log'
     | '/$workspace/settings/issue-labels'
     | '/$workspace/settings/members'
+    | '/$workspace/settings/new-team'
     | '/$workspace/settings/notifications'
     | '/$workspace/settings/preferences'
     | '/$workspace/settings/profile'
@@ -839,6 +852,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspaceSettingsMembersRouteImport
       parentRoute: typeof WorkspaceSettingsRouteRoute
     }
+    '/$workspace/settings/new-team': {
+      id: '/$workspace/settings/new-team'
+      path: '/new-team'
+      fullPath: '/$workspace/settings/new-team'
+      preLoaderRoute: typeof WorkspaceSettingsNewTeamRouteImport
+      parentRoute: typeof WorkspaceSettingsRouteRoute
+    }
     '/$workspace/settings/notifications': {
       id: '/$workspace/settings/notifications'
       path: '/notifications'
@@ -980,6 +1000,7 @@ interface WorkspaceSettingsRouteRouteChildren {
   WorkspaceSettingsAuditLogRoute: typeof WorkspaceSettingsAuditLogRoute
   WorkspaceSettingsIssueLabelsRoute: typeof WorkspaceSettingsIssueLabelsRoute
   WorkspaceSettingsMembersRoute: typeof WorkspaceSettingsMembersRoute
+  WorkspaceSettingsNewTeamRoute: typeof WorkspaceSettingsNewTeamRoute
   WorkspaceSettingsNotificationsRoute: typeof WorkspaceSettingsNotificationsRoute
   WorkspaceSettingsPreferencesRoute: typeof WorkspaceSettingsPreferencesRoute
   WorkspaceSettingsProfileRoute: typeof WorkspaceSettingsProfileRoute
@@ -1001,6 +1022,7 @@ const WorkspaceSettingsRouteRouteChildren: WorkspaceSettingsRouteRouteChildren =
     WorkspaceSettingsAuditLogRoute: WorkspaceSettingsAuditLogRoute,
     WorkspaceSettingsIssueLabelsRoute: WorkspaceSettingsIssueLabelsRoute,
     WorkspaceSettingsMembersRoute: WorkspaceSettingsMembersRoute,
+    WorkspaceSettingsNewTeamRoute: WorkspaceSettingsNewTeamRoute,
     WorkspaceSettingsNotificationsRoute: WorkspaceSettingsNotificationsRoute,
     WorkspaceSettingsPreferencesRoute: WorkspaceSettingsPreferencesRoute,
     WorkspaceSettingsProfileRoute: WorkspaceSettingsProfileRoute,

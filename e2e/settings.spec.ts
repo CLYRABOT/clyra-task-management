@@ -470,3 +470,29 @@ test("members: invite by email into a team, then revoke the invite", async ({ pa
   await page.getByRole("menuitem", { name: "Revoke invite" }).click();
   await expect(row).toHaveCount(0);
 });
+
+test("teams: the table lists teams, and a new team is created from its own page", async ({
+  page,
+}) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  await page.goto(`/${urlKey}/settings/teams`);
+  const table = page.getByRole("table", { name: "Teams" });
+  await expect(table.getByRole("rowheader", { name: /All teams\s*1/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "Create team" }).click();
+  await expect(page).toHaveURL(new RegExp(`/${urlKey}/settings/new-team$`));
+  await expect(page.getByRole("heading", { level: 1, name: "Create a new team" })).toBeVisible();
+  await page.getByLabel("Icon & Name").fill("Design Ops");
+  await expect(page.getByLabel("Identifier")).not.toHaveValue("");
+  await page.getByLabel("Identifier").fill("DSN");
+  await page.getByRole("button", { name: "Create team" }).click();
+  await expect(page).toHaveURL(new RegExp(`/${urlKey}/settings/teams/DSN$`));
+  await expect(page.getByRole("heading", { level: 1, name: "Design Ops" })).toBeVisible();
+
+  await page.goto(`/${urlKey}/settings/teams`);
+  await expect(table.getByRole("rowheader", { name: /All teams\s*2/ })).toBeVisible();
+  await page.getByRole("searchbox", { name: "Filter teams by name" }).fill("design");
+  await expect(table.getByRole("link", { name: /Design Ops/ })).toBeVisible();
+  await expect(table.getByRole("rowheader", { name: /All teams\s*1/ })).toBeVisible();
+});

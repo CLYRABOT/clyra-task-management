@@ -208,6 +208,7 @@ export type SyncedTeam = {
   cycleAutoAddCompleted: boolean;
   autoCloseParent: boolean;
   autoCloseChildren: boolean;
+  createdAt: string;
 };
 
 export type SyncedWorkflowState = {

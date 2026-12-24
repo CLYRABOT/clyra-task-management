@@ -69,6 +69,13 @@ export const teamKeySchema = z
 export const teamSchema = z.object({
   name: z.string().trim().min(2, "At least 2 characters").max(48, "At most 48 characters"),
   key: teamKeySchema,
+  /** A short glyph (usually an emoji) shown on the team's tile; the key's first letter otherwise. */
+  icon: z.string().trim().min(1).max(32).nullable().optional(),
+  color: z
+    .string()
+    .regex(/^#[0-9a-f]{6}$/i, "Use a hex color like #4f46e5")
+    .nullable()
+    .optional(),
 });
 export type TeamInput = z.infer<typeof teamSchema>;
 

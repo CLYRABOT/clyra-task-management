@@ -34,6 +34,7 @@ import {
   updateMember,
   type WorkspaceMember,
 } from "../data/members.ts";
+import { downloadCsv } from "../lib/csv.ts";
 
 const ROLE_LABEL: Record<MemberRole, string> = {
   owner: "Owner",
@@ -177,22 +178,6 @@ function InviteMenu({ invite }: { invite: PendingInvite }) {
       </DropdownMenuContent>
     </DropdownMenu>
   );
-}
-
-function csvCell(v: string | number) {
-  const s = String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-
-function downloadCsv(name: string, rows: (string | number)[][]) {
-  const blob = new Blob([rows.map((r) => r.map(csvCell).join(",")).join("\n")], {
-    type: "text/csv;charset=utf-8",
-  });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(a.href);
 }
 
 function Members() {

@@ -5,6 +5,7 @@ export { AccountSecurityPage } from "./pages/account-security-page.tsx";
 export { AuditLogPage } from "./pages/audit-log-page.tsx";
 export { IssueLabelsPage, ProjectLabelsPage, TeamLabelsPage } from "./pages/labels-page.tsx";
 export { MembersPage } from "./pages/members-page.tsx";
+export { NewTeamPage } from "./pages/new-team-page.tsx";
 export { OverviewPage } from "./pages/overview-page.tsx";
 export { PreferencesPage } from "./pages/preferences-page.tsx";
 export { ProfilePage } from "./pages/profile-page.tsx";
