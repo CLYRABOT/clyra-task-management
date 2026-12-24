@@ -3,6 +3,7 @@
  * sync engine can replace the store without touching components.
  */
 import type {
+  SearchableIssue,
   SyncedComment,
   SyncedIssue,
   SyncedLabel,
@@ -243,4 +244,57 @@ export function useTeam(teamId: string | undefined): SyncedTeam | undefined {
 export function useIssue(issueId: string | null | undefined): SyncedIssue | undefined {
   const issues = useSelector(issuesStore, (s) => s.issues);
   return useMemo(() => issues.find((i) => i.id === issueId), [issues, issueId]);
+}
+
+/** An issue as instant search sees it: identifier, state category and the ids filters use. */
+export type IndexedIssue = SearchableIssue & {
+  teamId: string;
+  stateId: string;
+  assigneeId: string | null;
+  labelIds: string[];
+  createdAt: string;
+};
+
+/** The replica's issues in this workspace, ready for `rankIssues` (S2). */
+export function useSearchIndex(workspaceId: string): IndexedIssue[] {
+  const issues = useSelector(issuesStore, (s) => s.issues);
+  const teams = useSelector(issuesStore, (s) => s.teams);
+  const states = useSelector(issuesStore, (s) => s.states);
+  const joins = useSelector(issuesStore, (s) => s.issueLabels);
+  return useMemo(() => {
+    const keys = new Map(
+      teams.filter((t) => t.workspaceId === workspaceId).map((t) => [t.id, t.key]),
+    );
+    const types = new Map(states.map((s) => [s.id, s.type]));
+    const labels = new Map<string, string[]>();
+    for (const j of joins) labels.set(j.issueId, [...(labels.get(j.issueId) ?? []), j.labelId]);
+    const out: IndexedIssue[] = [];
+    for (const i of issues) {
+      const key = keys.get(i.teamId);
+      if (!key) continue;
+      out.push({
+        id: i.id,
+        identifier: `${key}-${i.number}`,
+        title: i.title,
+        stateType: types.get(i.stateId) ?? null,
+        updatedAt: i.updatedAt,
+        createdAt: i.createdAt,
+        teamId: i.teamId,
+        stateId: i.stateId,
+        assigneeId: i.assigneeId,
+        labelIds: labels.get(i.id) ?? [],
+      });
+    }
+    return out;
+  }, [issues, teams, states, joins, workspaceId]);
+}
+
+/** Every workflow state of every team in the workspace. */
+export function useWorkspaceStates(workspaceId: string): SyncedWorkflowState[] {
+  const teams = useSelector(issuesStore, (s) => s.teams);
+  const states = useSelector(issuesStore, (s) => s.states);
+  return useMemo(() => {
+    const ids = new Set(teams.filter((t) => t.workspaceId === workspaceId).map((t) => t.id));
+    return states.filter((s) => ids.has(s.teamId));
+  }, [teams, states, workspaceId]);
 }

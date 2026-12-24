@@ -122,6 +122,7 @@ export {
   saveRichDoc,
   seedRichDoc,
 } from "./rich-docs.ts";
+export { searchWorkspace } from "./search.ts";
 export { getSecuritySettings, updateSecuritySettings } from "./security.ts";
 export {
   addTeamMember,

@@ -38,6 +38,7 @@ import { PageHeader } from "#/shared/components/page-header.tsx";
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { FavoriteButton } from "#/shared/lib/favorite-slot.tsx";
+import { pushRecent } from "#/shared/lib/recent.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { IssueActivity } from "../components/activity.tsx";
@@ -81,6 +82,12 @@ import { useIssueLookups } from "../lib/lookups.ts";
 export function IssuePage({ identifier }: { identifier: string }) {
   const workspace = useCurrentWorkspace();
   const issue = useIssueByIdentifier(workspace.id, identifier);
+  const me = useMe();
+  // Recent issues (S6): the search screen and O then I list them.
+  const issueId = issue?.id;
+  useEffect(() => {
+    if (issueId) pushRecent("issues", me.user.id, workspace.id, issueId);
+  }, [issueId, me.user.id, workspace.id]);
   if (!issue) {
     return (
       <>

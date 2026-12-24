@@ -22,6 +22,7 @@ import {
   readableAttachment,
   removeTeamMember,
   revokeInvitation,
+  searchWorkspace,
   suspendMember,
   unsuspendMember,
   updateNotificationPreferences,
@@ -132,6 +133,17 @@ export function createApi(deps: {
         description,
       })),
     }),
+  );
+
+  api.get("/api/v1/workspaces/:id/search", async (c) =>
+    c.json(
+      await searchWorkspace(cmd(c), c.req.param("id"), {
+        q: c.req.query("q") ?? "",
+        includeArchived: c.req.query("include_archived") === "1",
+        sort: (c.req.query("sort") as "relevance" | "updated" | "created" | undefined) ?? undefined,
+        cursor: Number(c.req.query("cursor") ?? 0) || 0,
+      }),
+    ),
   );
 
   api.get("/api/v1/workspaces/:id/security", async (c) =>

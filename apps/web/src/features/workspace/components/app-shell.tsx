@@ -6,6 +6,7 @@ import { FavoriteStar, FavoritesPicker } from "#/features/favorites/index.ts";
 import { InboxShortcuts } from "#/features/inbox/index.ts";
 import { CreateIssueDialog } from "#/features/issues/index.ts";
 import { CreateProjectDialog } from "#/features/projects/index.ts";
+import { RecentIssuesButton, RecentIssuesPicker, SearchShortcut } from "#/features/search/index.ts";
 import { FavoriteSlotProvider } from "#/shared/lib/favorite-slot.tsx";
 import { HeaderSlotProvider } from "#/shared/lib/header-slot.tsx";
 import { setShell, useShell } from "#/shared/lib/shell-store.ts";
@@ -45,13 +46,24 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
       >
         <FavoriteSlotProvider value={FavoriteStar}>
-          <HeaderSlotProvider value={<LiveBar />}>{children}</HeaderSlotProvider>
+          <HeaderSlotProvider
+            value={
+              <>
+                <RecentIssuesButton />
+                <LiveBar />
+              </>
+            }
+          >
+            {children}
+          </HeaderSlotProvider>
         </FavoriteSlotProvider>
       </main>
       <CreateIssueDialog />
       <CreateProjectDialog />
       <FavoritesPicker />
       <InboxShortcuts />
+      <RecentIssuesPicker />
+      <SearchShortcut />
     </div>
   );
 }

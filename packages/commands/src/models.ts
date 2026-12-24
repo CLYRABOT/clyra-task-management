@@ -138,7 +138,7 @@ export const toSyncedLabel = (l: Row<typeof schema.label>): SyncedLabel => ({
   color: l.color,
 });
 
-export const toSyncedIssue = (i: Row<typeof schema.issue>): SyncedIssue => ({
+export const toSyncedIssue = (i: Omit<Row<typeof schema.issue>, "searchVector">): SyncedIssue => ({
   id: i.id,
   workspaceId: i.workspaceId,
   teamId: i.teamId,
@@ -172,7 +172,9 @@ export const toSyncedReaction = (r: Row<typeof schema.issueReaction>): SyncedIss
   createdAt: r.createdAt.toISOString(),
 });
 
-export const toSyncedComment = (c: Row<typeof schema.comment>): SyncedComment => ({
+export const toSyncedComment = (
+  c: Omit<Row<typeof schema.comment>, "searchVector">,
+): SyncedComment => ({
   id: c.id,
   workspaceId: c.workspaceId,
   issueId: c.issueId,

@@ -40,6 +40,7 @@ export {
   useFavorites,
 } from "./data/favorites.ts";
 export {
+  type IndexedIssue,
   type IssuesQuery,
   pickableUsers,
   type ReactionGroup,
@@ -48,11 +49,13 @@ export {
   useIssueLabels,
   useIssues,
   useLabels,
+  useSearchIndex,
   useSubIssues,
   useTeamByKey,
   useTeams,
   useUsers,
   useWorkflowStates,
+  useWorkspaceStates,
 } from "./data/hooks.ts";
 export {
   type InitiativeLinks,

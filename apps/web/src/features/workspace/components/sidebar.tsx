@@ -294,15 +294,16 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
         )}
       </div>
 
-      <button
-        type="button"
+      <Link
+        to="/$workspace/search"
+        params={ws}
         className="flex h-8 items-center gap-2 rounded-md border bg-background px-2 text-[13px] text-muted-foreground shadow-xs outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
         aria-label="Search"
       >
         <Search className="size-3.5" aria-hidden="true" />
         Search
-        <Kbd className="ml-auto h-[18px] border bg-subtle px-1 text-[10px]">⌘K</Kbd>
-      </button>
+        <Kbd className="ml-auto h-[18px] border bg-subtle px-1 text-[10px]">/</Kbd>
+      </Link>
 
       <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
         <div className="flex flex-col gap-px">

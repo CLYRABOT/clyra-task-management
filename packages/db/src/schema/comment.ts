@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
   index,
@@ -9,6 +10,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { issue } from "./issue.ts";
+import { tsvector } from "./search.ts";
 
 /**
  * A comment on an issue. Threads are one level deep: a reply points at the thread's first
@@ -37,9 +39,14 @@ export const comment = pgTable(
     /** Thread state, kept on the thread's first comment only. A new reply reopens it. */
     resolvedAt: timestamp("resolved_at", { withTimezone: true }),
     resolvedById: uuid("resolved_by_id"),
+    /** Full-text search (S3): comments find the issue they're on. */
+    searchVector: tsvector("search_vector").generatedAlwaysAs(
+      sql`to_tsvector('simple', coalesce(body_markdown, ''))`,
+    ),
   },
   (t) => [
     index("comment_issue_idx").on(t.issueId, t.createdAt),
+    index("comment_search_idx").using("gin", t.searchVector),
     index("comment_parent_idx").on(t.parentId),
   ],
 );

@@ -71,17 +71,17 @@ Sources: [search](https://linear.app/docs/search) · [profile](https://linear.ap
 
 ### 1.4 Search (M3 "Search" item, detailed)
 
-- [ ] **S1 Query parser** in `packages/domain/src/search/`: a pure function `parseSearchQuery(text) → { ids, phrases, terms, mentions }`.
+- [x] **S1 Query parser** in `packages/domain/src/search/`: a pure function `parseSearchQuery(text) → { ids, phrases, terms, mentions }`.
   - Identifiers match `KEY-123` and the shorthand `key123`, case-insensitive.
   - `"quoted"` text is an exact phrase. Unquoted words drop this stop-word list: a, an, and, are, as, at, be, but, by,
     for, if, in, into, is, it, no, not, of, on, or, such, that, the, their, then, there, these, they, this, to, was,
     will, with.
   - `@token` becomes a mention that the UI resolves to a filter chip (team, user, status, label).
   - Unit tests, plus property tests that the parser never throws.
-- [ ] **S2 Local instant search** over the synced replica (sync-client collections). It matches titles and identifiers with
+- [x] **S2 Local instant search** over the synced replica (sync-client collections). It matches titles and identifiers with
       prefix/partial-word matching and ranks results by state group in this order: unstarted + started, backlog, completed,
       canceled, archived. It must respond in under 50 ms on the 10k fixture.
-- [ ] **S3 Server full-text search** (migration via the `db-migration` skill):
+- [x] **S3 Server full-text search** (migration via the `db-migration` skill):
   - Add a generated `tsvector` column with a GIN index on `issue` (title weight A, description markdown weight B).
   - Add the same for `comment.body_md`, and for documents once they exist (project/initiative docs, updates).
   - `GET /api/v1/workspaces/:id/search?q&include_archived&sort=relevance|updated|created&cursor`, capped at 500 results.
@@ -91,7 +91,7 @@ Sources: [search](https://linear.app/docs/search) · [profile](https://linear.ap
     `include_archived` is off, as long as the user can see it and it matches the active filters.
   - Unquoted terms use `websearch_to_tsquery` with the `simple` config plus prefix matching. Quoted text uses a phrase match.
   - Integration tests cover a private-team leak (a member can't find issues in a team they're not in) and guest scope.
-- [ ] **S4 Search screen.** `/` and a sidebar magnifier button open it.
+- [x] **S4 Search screen.** `/` and a sidebar magnifier button open it.
   - It merges local results (instant) with server results (debounced 150 ms) and highlights matched terms in titles.
   - Controls: an "Include archived" toggle, a sort menu (relevance / last updated / last created), a filter menu that reuses
     the M3 filter AST, and `@` mentions that become filter chips.
@@ -99,10 +99,13 @@ Sources: [search](https://linear.app/docs/search) · [profile](https://linear.ap
   - Tabs: All, Issues, Projects, Documents.
   - e2e: search by title, by `KEY-123` and by `key123`, by a quoted phrase, by archived issue ID, and confirm the
     private-team issue is hidden.
-- [ ] **S5 Find in view** (`Ctrl/⌘+F` inside list, board and inbox views): an inline box next to Display options that filters
+  - _Done without:_ the Documents tab (no documents yet) and the filter menu (waits for the M3 filter AST); `@`
+    chips cover team, assignee, status and label. Archived-issue ID search and the private-team check are covered by
+    the command integration tests; opening an archived result needs an archive view (the replica holds no archived issues).
+- [x] **S5 Find in view** (`Ctrl/⌘+F` inside list, board and inbox views): an inline box next to Display options that filters
       the current view by title as you type. It's transient: it isn't saved into the view, and `Esc` clears it. Only take over the
       shortcut while focus is in the app shell, not inside an editor or input.
-- [ ] **S6 Recent issues.** Track recently opened issues locally (last 50, per user + workspace). `O` then `I` opens a quick
+- [x] **S6 Recent issues.** Track recently opened issues locally (last 50, per user + workspace). `O` then `I` opens a quick
       picker that matches title and ID. Add a clock button in the top bar.
 - [ ] **S7 Command palette scopes** (depends on the M3 palette item). Typing a prefix plus space scopes the palette: `i ` issues,
       `p ` projects, `u ` users, `t ` teams, `l ` labels, `f ` favorites, `d ` documents. Typing an exact identifier + `Enter`

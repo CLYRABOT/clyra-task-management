@@ -8,6 +8,7 @@ import { updateIssue } from "../data/mutations.ts";
 import type { IssueLookups } from "../lib/lookups.ts";
 import { openCreateIssue, useIssuesUi } from "../ui-store.ts";
 import { StateIcon } from "./bits.tsx";
+import { FindBar, useFindFiltered } from "./find-in-view.tsx";
 import { ISSUE_DRAG_TYPE, IssueCard, IssueRow } from "./issue-card.tsx";
 
 type ViewProps = {
@@ -52,7 +53,7 @@ function moveIssue(
   });
 }
 
-export function IssueBoard({
+function IssueBoardView({
   issues,
   states,
   teamStates,
@@ -129,14 +130,7 @@ export function IssueBoard({
   );
 }
 
-export function IssueList({
-  issues,
-  states,
-  teamStates,
-  lookups,
-  workspaceKey,
-  teamId,
-}: ViewProps) {
+function IssueListView({ issues, states, teamStates, lookups, workspaceKey, teamId }: ViewProps) {
   const groups = useMemo(() => groupByState(issues), [issues]);
   const showEmpty = useIssuesUi((s) => s.showEmptyGroups);
 
@@ -179,7 +173,7 @@ export function IssueList({
 }
 
 /** Flat list grouped by each issue's own team states (My issues spans teams). */
-export function CrossTeamIssueList({
+function CrossTeamIssueListView({
   issues,
   lookups,
   workspaceKey,
@@ -225,5 +219,36 @@ export function CrossTeamIssueList({
         );
       })}
     </div>
+  );
+}
+
+// Each view gets Ctrl/⌘+F (find in view, S5) on top of what the page already filtered.
+export function IssueBoard(props: ViewProps) {
+  const issues = useFindFiltered(props.issues);
+  return (
+    <>
+      <FindBar />
+      <IssueBoardView {...props} issues={issues} />
+    </>
+  );
+}
+
+export function IssueList(props: ViewProps) {
+  const issues = useFindFiltered(props.issues);
+  return (
+    <>
+      <FindBar />
+      <IssueListView {...props} issues={issues} />
+    </>
+  );
+}
+
+export function CrossTeamIssueList(props: Parameters<typeof CrossTeamIssueListView>[0]) {
+  const issues = useFindFiltered(props.issues);
+  return (
+    <>
+      <FindBar />
+      <CrossTeamIssueListView {...props} issues={issues} />
+    </>
   );
 }

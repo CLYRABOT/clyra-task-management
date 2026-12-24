@@ -33,7 +33,7 @@ import {
   toSyncedUser,
   type Who,
 } from "@clyra/commands";
-import { type Database, schema } from "@clyra/db";
+import { commentColumns, type Database, issueColumns, schema } from "@clyra/db";
 import {
   type BootstrapLine,
   EAGER_CLOSED_ISSUE_DAYS,
@@ -300,7 +300,7 @@ export async function bootstrap(
         // (so the inbox can show them). Older closed issues load lazily.
         const cutoff = new Date(Date.now() - EAGER_CLOSED_ISSUE_DAYS * 86_400_000);
         const issues = await tx
-          .select()
+          .select(issueColumns)
           .from(schema.issue)
           .where(
             and(
@@ -340,7 +340,7 @@ export async function bootstrap(
             .where(inArray(schema.issueReaction.issueId, issueIds));
           for (const r of reactions) out.push(line("issue_reaction", toSyncedReaction(r)));
           const comments = await tx
-            .select()
+            .select(commentColumns)
             .from(schema.comment)
             .where(inArray(schema.comment.issueId, issueIds))
             .orderBy(schema.comment.createdAt);
@@ -450,7 +450,7 @@ export async function batch(
   if (!actor.teamIds.has(q.teamId)) return [];
   const cutoff = new Date(Date.now() - EAGER_CLOSED_ISSUE_DAYS * 86_400_000);
   const rows = await db
-    .select()
+    .select(issueColumns)
     .from(schema.issue)
     .where(
       and(

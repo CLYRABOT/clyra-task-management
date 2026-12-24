@@ -17,6 +17,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { cycle } from "./cycle.ts";
 import { project, projectMilestone } from "./project.ts";
+import { tsvector } from "./search.ts";
 import { principal, team, workflowState, workspace } from "./workspace.ts";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
@@ -60,9 +61,14 @@ export const issue = pgTable(
     deletedAt: ts("deleted_at"),
     createdAt: ts("created_at").notNull().defaultNow(),
     updatedAt: ts("updated_at").notNull().defaultNow(),
+    /** Full-text search (S3): title weighted above the description. 'simple' keeps code words. */
+    searchVector: tsvector("search_vector").generatedAlwaysAs(
+      sql`setweight(to_tsvector('simple', coalesce(title, '')), 'A') || setweight(to_tsvector('simple', coalesce(description, '')), 'B')`,
+    ),
   },
   (t) => [
     uniqueIndex("issue_team_number_uq").on(t.teamId, t.number),
+    index("issue_search_idx").using("gin", t.searchVector),
     index("issue_workspace_idx").on(t.workspaceId),
     index("issue_team_state_idx").on(t.teamId, t.stateId),
     index("issue_assignee_idx").on(t.assigneeId),
