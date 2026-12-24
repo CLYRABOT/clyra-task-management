@@ -42,6 +42,7 @@ import {
   PriorityPicker,
   StatusPicker,
 } from "../components/pickers.tsx";
+import { SubIssueComposer } from "../components/sub-issue-composer.tsx";
 import {
   useIssue,
   useIssueByIdentifier,
@@ -57,7 +58,6 @@ import { deleteIssue, setIssueLabels, updateIssue } from "../data/mutations.ts";
 import { LazyCommentComposer, LazyCommentThread } from "../editor/lazy-comments.tsx";
 import { LazyDescriptionEditor } from "../editor/lazy-description.tsx";
 import { useIssueLookups } from "../lib/lookups.ts";
-import { openCreateIssue } from "../ui-store.ts";
 
 export function IssuePage({ identifier }: { identifier: string }) {
   const workspace = useCurrentWorkspace();
@@ -89,6 +89,7 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
   const labels = useLabels(workspace.id);
   const issueLabels = useIssueLabels(issue.id);
   const subIssues = useSubIssues(issue.id);
+  const [addingSub, setAddingSub] = useState(false);
   const parent = useIssue(issue.parentId);
   const teamIssues = useIssues({ workspaceId: workspace.id, teamId: issue.teamId });
   const lookups = useIssueLookups(workspace.id);
@@ -342,7 +343,8 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
                   variant="ghost"
                   size="xs"
                   className="ml-auto text-[12px] text-muted-foreground"
-                  onClick={() => openCreateIssue({ teamId: issue.teamId, parentId: issue.id })}
+                  aria-expanded={addingSub}
+                  onClick={() => setAddingSub(true)}
                 >
                   <Plus aria-hidden="true" /> Add sub-issue
                 </Button>
@@ -359,9 +361,16 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
                   ))}
                 </div>
               ) : (
-                <p className="rounded-lg border border-dashed px-4 py-3 text-[13px] text-muted-foreground">
-                  Break this issue into smaller pieces of work.
-                </p>
+                !addingSub && (
+                  <p className="rounded-lg border border-dashed px-4 py-3 text-[13px] text-muted-foreground">
+                    Break this issue into smaller pieces of work.
+                  </p>
+                )
+              )}
+              {addingSub && (
+                <div className="mt-2">
+                  <SubIssueComposer parent={issue} onClose={() => setAddingSub(false)} />
+                </div>
               )}
             </section>
 

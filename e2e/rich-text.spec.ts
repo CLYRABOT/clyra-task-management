@@ -256,3 +256,54 @@ test("comments: mentions with hover cards, threads, reactions, edit and delete",
     .click();
   await expect(thread).toHaveCount(0);
 });
+
+test("sub-issues: created inline with status, due date and the next one ready", async ({
+  page,
+}) => {
+  const id = unique();
+  await onboardOwner(page, id);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await expect(page.getByText("No issues yet")).toBeVisible();
+  await page.keyboard.press("c");
+  const dialog = page.getByRole("dialog", { name: "New issue" });
+  await dialog.getByLabel("Issue title", { exact: true }).fill(`Parent ${id}`);
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await page
+    .getByRole("link", { name: new RegExp(`Parent ${id}`) })
+    .first()
+    .click();
+
+  await page.getByRole("button", { name: "Add sub-issue" }).click();
+  const card = page.getByRole("region", { name: "New sub-issue" });
+  const title = card.getByLabel("Sub-issue title");
+  await expect(title).toBeFocused();
+
+  // Status from the icon left of the title.
+  await card.getByRole("button", { name: /^Status:/ }).click();
+  await page.getByRole("option", { name: /In Progress/ }).click();
+  await expect(card.getByRole("button", { name: "Status: In Progress" })).toBeVisible();
+
+  // "More" reveals the due date chip and opens its picker.
+  await card.getByRole("button", { name: "More properties" }).click();
+  await page.getByRole("menuitem", { name: "Set due date" }).click();
+  await page.getByRole("button", { name: "Tomorrow" }).click();
+  await expect(card.getByRole("button", { name: /^Due date: \d{4}-/ })).toBeVisible();
+
+  await title.fill("First child");
+  await card.getByLabel("Sub-issue description").fill("Details here");
+  await card.getByRole("button", { name: "Create" }).click();
+  const list = page.getByRole("region", { name: "Sub-issues" });
+  await expect(list.getByRole("link", { name: /First child/ })).toBeVisible();
+
+  // The card stays open for the next one, keeping the status; Enter in the title creates.
+  await expect(title).toHaveValue("");
+  await expect(card.getByRole("button", { name: "Status: In Progress" })).toBeVisible();
+  await title.fill("Second child");
+  await title.press("Enter");
+  await expect(list.getByRole("link", { name: /Second child/ })).toBeVisible();
+  await expect(list.getByText("0/2")).toBeVisible();
+
+  // Escape closes it.
+  await title.press("Escape");
+  await expect(card).toHaveCount(0);
+});
