@@ -33,7 +33,9 @@ import { Route as WorkspaceProjectProjectIdIndexRouteImport } from './routes/$wo
 import { Route as WorkspaceProjectProjectIdActivityRouteImport } from './routes/$workspace/project/$projectId/activity'
 import { Route as WorkspaceProjectProjectIdIssuesRouteImport } from './routes/$workspace/project/$projectId/issues'
 import { Route as WorkspaceTeamTeamKeyViewRouteImport } from './routes/$workspace/team/$teamKey/$view'
+import { Route as WorkspaceTeamTeamKeyCyclesRouteImport } from './routes/$workspace/team/$teamKey/cycles'
 import { Route as WorkspaceTeamTeamKeyProjectsRouteImport } from './routes/$workspace/team/$teamKey/projects'
+import { Route as WorkspaceTeamTeamKeyCycleNumberRouteImport } from './routes/$workspace/team/$teamKey/cycle/$number'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -160,10 +162,22 @@ const WorkspaceTeamTeamKeyViewRoute =
     path: '/team/$teamKey/$view',
     getParentRoute: () => WorkspaceRouteRoute,
   } as any)
+const WorkspaceTeamTeamKeyCyclesRoute =
+  WorkspaceTeamTeamKeyCyclesRouteImport.update({
+    id: '/team/$teamKey/cycles',
+    path: '/team/$teamKey/cycles',
+    getParentRoute: () => WorkspaceRouteRoute,
+  } as any)
 const WorkspaceTeamTeamKeyProjectsRoute =
   WorkspaceTeamTeamKeyProjectsRouteImport.update({
     id: '/team/$teamKey/projects',
     path: '/team/$teamKey/projects',
+    getParentRoute: () => WorkspaceRouteRoute,
+  } as any)
+const WorkspaceTeamTeamKeyCycleNumberRoute =
+  WorkspaceTeamTeamKeyCycleNumberRouteImport.update({
+    id: '/team/$teamKey/cycle/$number',
+    path: '/team/$teamKey/cycle/$number',
     getParentRoute: () => WorkspaceRouteRoute,
   } as any)
 
@@ -191,8 +205,10 @@ export interface FileRoutesByFullPath {
   '/$workspace/project/$projectId/activity': typeof WorkspaceProjectProjectIdActivityRoute
   '/$workspace/project/$projectId/issues': typeof WorkspaceProjectProjectIdIssuesRoute
   '/$workspace/team/$teamKey/$view': typeof WorkspaceTeamTeamKeyViewRoute
+  '/$workspace/team/$teamKey/cycles': typeof WorkspaceTeamTeamKeyCyclesRoute
   '/$workspace/team/$teamKey/projects': typeof WorkspaceTeamTeamKeyProjectsRoute
   '/$workspace/project/$projectId/': typeof WorkspaceProjectProjectIdIndexRoute
+  '/$workspace/team/$teamKey/cycle/$number': typeof WorkspaceTeamTeamKeyCycleNumberRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -216,8 +232,10 @@ export interface FileRoutesByTo {
   '/$workspace/project/$projectId/activity': typeof WorkspaceProjectProjectIdActivityRoute
   '/$workspace/project/$projectId/issues': typeof WorkspaceProjectProjectIdIssuesRoute
   '/$workspace/team/$teamKey/$view': typeof WorkspaceTeamTeamKeyViewRoute
+  '/$workspace/team/$teamKey/cycles': typeof WorkspaceTeamTeamKeyCyclesRoute
   '/$workspace/team/$teamKey/projects': typeof WorkspaceTeamTeamKeyProjectsRoute
   '/$workspace/project/$projectId': typeof WorkspaceProjectProjectIdIndexRoute
+  '/$workspace/team/$teamKey/cycle/$number': typeof WorkspaceTeamTeamKeyCycleNumberRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -244,8 +262,10 @@ export interface FileRoutesById {
   '/$workspace/project/$projectId/activity': typeof WorkspaceProjectProjectIdActivityRoute
   '/$workspace/project/$projectId/issues': typeof WorkspaceProjectProjectIdIssuesRoute
   '/$workspace/team/$teamKey/$view': typeof WorkspaceTeamTeamKeyViewRoute
+  '/$workspace/team/$teamKey/cycles': typeof WorkspaceTeamTeamKeyCyclesRoute
   '/$workspace/team/$teamKey/projects': typeof WorkspaceTeamTeamKeyProjectsRoute
   '/$workspace/project/$projectId/': typeof WorkspaceProjectProjectIdIndexRoute
+  '/$workspace/team/$teamKey/cycle/$number': typeof WorkspaceTeamTeamKeyCycleNumberRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -273,8 +293,10 @@ export interface FileRouteTypes {
     | '/$workspace/project/$projectId/activity'
     | '/$workspace/project/$projectId/issues'
     | '/$workspace/team/$teamKey/$view'
+    | '/$workspace/team/$teamKey/cycles'
     | '/$workspace/team/$teamKey/projects'
     | '/$workspace/project/$projectId/'
+    | '/$workspace/team/$teamKey/cycle/$number'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -298,8 +320,10 @@ export interface FileRouteTypes {
     | '/$workspace/project/$projectId/activity'
     | '/$workspace/project/$projectId/issues'
     | '/$workspace/team/$teamKey/$view'
+    | '/$workspace/team/$teamKey/cycles'
     | '/$workspace/team/$teamKey/projects'
     | '/$workspace/project/$projectId'
+    | '/$workspace/team/$teamKey/cycle/$number'
   id:
     | '__root__'
     | '/'
@@ -325,8 +349,10 @@ export interface FileRouteTypes {
     | '/$workspace/project/$projectId/activity'
     | '/$workspace/project/$projectId/issues'
     | '/$workspace/team/$teamKey/$view'
+    | '/$workspace/team/$teamKey/cycles'
     | '/$workspace/team/$teamKey/projects'
     | '/$workspace/project/$projectId/'
+    | '/$workspace/team/$teamKey/cycle/$number'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -510,11 +536,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspaceTeamTeamKeyViewRouteImport
       parentRoute: typeof WorkspaceRouteRoute
     }
+    '/$workspace/team/$teamKey/cycles': {
+      id: '/$workspace/team/$teamKey/cycles'
+      path: '/team/$teamKey/cycles'
+      fullPath: '/$workspace/team/$teamKey/cycles'
+      preLoaderRoute: typeof WorkspaceTeamTeamKeyCyclesRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
+    }
     '/$workspace/team/$teamKey/projects': {
       id: '/$workspace/team/$teamKey/projects'
       path: '/team/$teamKey/projects'
       fullPath: '/$workspace/team/$teamKey/projects'
       preLoaderRoute: typeof WorkspaceTeamTeamKeyProjectsRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
+    }
+    '/$workspace/team/$teamKey/cycle/$number': {
+      id: '/$workspace/team/$teamKey/cycle/$number'
+      path: '/team/$teamKey/cycle/$number'
+      fullPath: '/$workspace/team/$teamKey/cycle/$number'
+      preLoaderRoute: typeof WorkspaceTeamTeamKeyCycleNumberRouteImport
       parentRoute: typeof WorkspaceRouteRoute
     }
   }
@@ -531,8 +571,10 @@ interface WorkspaceRouteRouteChildren {
   WorkspaceProjectProjectIdActivityRoute: typeof WorkspaceProjectProjectIdActivityRoute
   WorkspaceProjectProjectIdIssuesRoute: typeof WorkspaceProjectProjectIdIssuesRoute
   WorkspaceTeamTeamKeyViewRoute: typeof WorkspaceTeamTeamKeyViewRoute
+  WorkspaceTeamTeamKeyCyclesRoute: typeof WorkspaceTeamTeamKeyCyclesRoute
   WorkspaceTeamTeamKeyProjectsRoute: typeof WorkspaceTeamTeamKeyProjectsRoute
   WorkspaceProjectProjectIdIndexRoute: typeof WorkspaceProjectProjectIdIndexRoute
+  WorkspaceTeamTeamKeyCycleNumberRoute: typeof WorkspaceTeamTeamKeyCycleNumberRoute
 }
 
 const WorkspaceRouteRouteChildren: WorkspaceRouteRouteChildren = {
@@ -547,8 +589,10 @@ const WorkspaceRouteRouteChildren: WorkspaceRouteRouteChildren = {
     WorkspaceProjectProjectIdActivityRoute,
   WorkspaceProjectProjectIdIssuesRoute: WorkspaceProjectProjectIdIssuesRoute,
   WorkspaceTeamTeamKeyViewRoute: WorkspaceTeamTeamKeyViewRoute,
+  WorkspaceTeamTeamKeyCyclesRoute: WorkspaceTeamTeamKeyCyclesRoute,
   WorkspaceTeamTeamKeyProjectsRoute: WorkspaceTeamTeamKeyProjectsRoute,
   WorkspaceProjectProjectIdIndexRoute: WorkspaceProjectProjectIdIndexRoute,
+  WorkspaceTeamTeamKeyCycleNumberRoute: WorkspaceTeamTeamKeyCycleNumberRoute,
 }
 
 const WorkspaceRouteRouteWithChildren = WorkspaceRouteRoute._addFileChildren(

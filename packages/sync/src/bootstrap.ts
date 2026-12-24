@@ -4,6 +4,7 @@ import {
   syncGroupsFor,
   toSyncedComment,
   toSyncedCommentReaction,
+  toSyncedCycle,
   toSyncedIssue,
   toSyncedIssueLabel,
   toSyncedLabel,
@@ -99,6 +100,11 @@ export async function bootstrap(
           .from(schema.label)
           .where(inArray(schema.label.teamId, teamIds));
         for (const l of labels) out.push(line("label", toSyncedLabel(l)));
+        const cycles = await tx
+          .select()
+          .from(schema.cycle)
+          .where(inArray(schema.cycle.teamId, teamIds));
+        for (const c of cycles) out.push(line("cycle", toSyncedCycle(c)));
 
         // Projects shared with any visible team, with all their links (a team id the viewer
         // can't see is only an id), milestones and dependencies.

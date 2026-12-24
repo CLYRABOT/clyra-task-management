@@ -27,6 +27,7 @@ export const STORED_MODELS = [
   "project_label",
   "project_update",
   "project_update_reaction",
+  "cycle",
 ] as const satisfies readonly SyncModel[];
 export type StoredModel = (typeof STORED_MODELS)[number];
 
@@ -143,7 +144,7 @@ export class Replica {
     const teams = new Set(teamIds);
     const batches: Batches = new Map();
     const removedIssues = new Set<string>();
-    for (const m of ["team", "team_member", "workflow_state", "label", "issue"] as const) {
+    for (const m of ["team", "team_member", "workflow_state", "label", "cycle", "issue"] as const) {
       const table = this.rows.get(m);
       for (const row of [...(table?.values() ?? [])]) {
         const teamId = m === "team" ? row.id : (row.teamId as string | null | undefined);

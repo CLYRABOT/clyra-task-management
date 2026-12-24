@@ -14,7 +14,9 @@ import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isUniqueViolation } from "./access.ts";
 import type { CommandContext, Tx } from "./context.ts";
+import { autoCycle, cycleIsClosed, openCycle, requireCycle } from "./cycles.ts";
 import { CommandError } from "./errors.ts";
+import { historyAction } from "./issue-history.ts";
 import {
   MODELS,
   toSyncedComment,
@@ -50,6 +52,28 @@ async function lockIssue(tx: Tx, workspaceId: string, issueId: string): Promise<
     .for("update");
   if (!row) throw new CommandError("not_found", "Issue not found");
   return row;
+}
+
+/** Row-locks the issue's team (and a team it is moving to), in id order to avoid deadlocks. */
+async function lockTeamsOf(
+  tx: Tx,
+  workspaceId: string,
+  issueId: string,
+  toTeamId: string | undefined,
+): Promise<string[]> {
+  const [row] = await tx
+    .select({ teamId: schema.issue.teamId })
+    .from(schema.issue)
+    .where(and(eq(schema.issue.id, issueId), eq(schema.issue.workspaceId, workspaceId)));
+  if (!row) throw new CommandError("not_found", "Issue not found");
+  const ids = [...new Set([row.teamId, ...(toTeamId ? [toTeamId] : [])])].sort();
+  for (const id of ids)
+    await tx
+      .select({ id: schema.team.id })
+      .from(schema.team)
+      .where(and(eq(schema.team.id, id), eq(schema.team.workspaceId, workspaceId)))
+      .for("no key update");
+  return ids;
 }
 
 /**
@@ -218,28 +242,6 @@ function stateTimestamps(prev: IssueRow | null, type: WorkflowStateType, now: Da
   };
 }
 
-function historyAction(
-  workspaceId: string,
-  teamId: string,
-  row: typeof schema.issueHistory.$inferInsert,
-): PendingAction {
-  return {
-    model: MODELS.issueHistory,
-    modelId: row.id,
-    action: "I",
-    syncGroups: [groups.team(teamId)],
-    data: {
-      id: row.id,
-      workspaceId,
-      issueId: row.issueId,
-      actorId: row.actorId ?? null,
-      kind: row.kind,
-      changes: row.changes ?? {},
-      createdAt: new Date().toISOString(),
-    },
-  };
-}
-
 export async function createIssue(
   ctx: CommandContext,
   workspaceId: string,
@@ -269,6 +271,10 @@ export async function createIssue(
         .where(eq(schema.team.id, data.teamId))
         .returning({ n: schema.team.issueSeq });
       if (!seq) throw new CommandError("not_found", "Team not found");
+      // After the team row lock, like the cycle scheduler, so a cycle can't be completed or
+      // removed between this check and commit.
+      if (data.cycleId) await requireCycle(tx, data.teamId, data.cycleId);
+      const cycleId = data.cycleId ?? (await autoCycle(tx, data.teamId, state.type));
 
       // New issues go to the top of their column.
       const [top] = await tx
@@ -295,6 +301,7 @@ export async function createIssue(
           dueDate: data.dueDate,
           projectId: data.projectId ?? null,
           milestoneId: data.milestoneId ?? null,
+          cycleId,
           sortOrder: (top?.min ?? 1) - 1,
           ...stateTimestamps(null, state.type, now),
           createdAt: now,
@@ -379,6 +386,7 @@ const TRACKED_FIELDS = [
   "teamId",
   "projectId",
   "milestoneId",
+  "cycleId",
 ] as const;
 
 export async function updateIssue(
@@ -392,8 +400,17 @@ export async function updateIssue(
     const actor = await loadActor(tx, workspaceId, ctx.principalId);
     // Graph lock before the row lock: the same order requireParent and relations use.
     if (patch.parentId) await lockIssueGraph(tx, workspaceId);
+    // A change that can touch the issue's cycle takes the team row lock first (team → issue, the
+    // scheduler's order), so cycles can't be completed or dropped underneath it.
+    const cycleSensitive =
+      patch.cycleId !== undefined || patch.stateId !== undefined || patch.teamId !== undefined;
+    const lockedTeams = cycleSensitive
+      ? await lockTeamsOf(tx, workspaceId, issueId, patch.teamId)
+      : null;
     const prev = await lockIssue(tx, workspaceId, issueId);
     authorize(actor, "issue.write", { teamId: prev.teamId });
+    if (lockedTeams && !lockedTeams.includes(prev.teamId))
+      throw new CommandError("conflict", "The issue moved to another team meanwhile; try again");
 
     const moving = patch.teamId !== undefined && patch.teamId !== prev.teamId;
     const teamId = patch.teamId ?? prev.teamId;
@@ -439,6 +456,26 @@ export async function updateIssue(
     if (!projectId && milestoneId)
       throw new CommandError("validation", "Pick a project first", "milestoneId");
 
+    // Cycles belong to one team, so a move leaves the cycle; reaching started/completed can put
+    // the issue in the running cycle when the team turned that on.
+    let cycleId = patch.cycleId !== undefined ? patch.cycleId : moving ? null : prev.cycleId;
+    if (patch.cycleId) await requireCycle(tx, teamId, patch.cycleId);
+    if (patch.cycleId === undefined && !moving) {
+      const prevType = states.find((s) => s.id === prev.stateId)?.type;
+      const reopened =
+        (prevType === "completed" || prevType === "canceled") &&
+        state.type !== "completed" &&
+        state.type !== "canceled";
+      // Reopened work can't stay in a cycle that's over: it joins the running (or next) one.
+      if (reopened && cycleId && (await cycleIsClosed(tx, cycleId)))
+        cycleId = await openCycle(tx, teamId);
+      // Only reaching a new kind of status auto-adds, so taking an issue out of the cycle by
+      // hand sticks through In Progress → In Review.
+      if (!cycleId && state.type !== prevType) cycleId = await autoCycle(tx, teamId, state.type);
+    } else if (patch.cycleId === undefined && moving) {
+      cycleId = await autoCycle(tx, teamId, state.type);
+    }
+
     const now = new Date();
     const set: Partial<typeof schema.issue.$inferInsert> = { updatedAt: now };
     for (const f of [...TRACKED_FIELDS, "sortOrder"] as const) {
@@ -447,6 +484,7 @@ export async function updateIssue(
     set.stateId = state.id;
     set.projectId = projectId;
     set.milestoneId = milestoneId;
+    set.cycleId = cycleId;
     if (state.id !== prev.stateId) Object.assign(set, stateTimestamps(prev, state.type, now));
 
     const actions: PendingAction[] = [];

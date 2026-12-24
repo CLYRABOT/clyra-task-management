@@ -1,4 +1,10 @@
-import { issueIdentifier, PRIORITIES, type Priority, type SyncedIssue } from "@clyra/domain";
+import {
+  cycleName,
+  issueIdentifier,
+  PRIORITIES,
+  type Priority,
+  type SyncedIssue,
+} from "@clyra/domain";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useSelector } from "@tanstack/react-store";
 import {
@@ -31,6 +37,7 @@ import { engineFor } from "../data/sync.ts";
 import { relativeTime, shortDate } from "../lib/format.ts";
 import type { IssueLookups } from "../lib/lookups.ts";
 import { StateIcon } from "./bits.tsx";
+import { CycleIcon } from "./cycle-bits.tsx";
 import { UserHoverCard } from "./user-hover-card.tsx";
 
 type Change<T = unknown> = { from: T; to: T };
@@ -88,6 +95,11 @@ export function IssueActivity({
   const labelName = useMemo(() => new Map(labels.map((l) => [l.id, l])), [labels]);
   const projects = useSelector(issuesStore, (st) => st.projects);
   const milestones = useSelector(issuesStore, (st) => st.milestones);
+  const cycles = useSelector(issuesStore, (st) => st.cycles);
+  const cycleLabel = (id: unknown) => {
+    const c = cycles.find((x) => x.id === id);
+    return c ? cycleName(c) : "a cycle";
+  };
   const nameIn = (rows: { id: string; name: string }[], id: unknown, fallback: string) =>
     rows.find((r) => r.id === id)?.name ?? fallback;
   const issueById = useMemo(() => new Map(issues.map((i) => [i.id, i])), [issues]);
@@ -252,6 +264,26 @@ export function IssueActivity({
             ),
           });
           break;
+        case "cycleId":
+          lines.push({
+            icon: <CycleIcon phase="past" />,
+            text:
+              from && to ? (
+                <>
+                  moved from <Strong>{cycleLabel(from)}</Strong> to{" "}
+                  <Strong>{cycleLabel(to)}</Strong>
+                </>
+              ) : to ? (
+                <>
+                  added to <Strong>{cycleLabel(to)}</Strong>
+                </>
+              ) : (
+                <>
+                  removed from <Strong>{cycleLabel(from)}</Strong>
+                </>
+              ),
+          });
+          break;
         case "milestoneId":
           // Cleared as a side effect of leaving a project: the project line already says it.
           if (!to && entry.changes.projectId) break;
@@ -323,7 +355,8 @@ export function IssueActivity({
                   </button>
                 </UserHoverCard>
               ) : (
-                <Strong>Someone</Strong>
+                // No actor: the cycle scheduler (or another system job) made the change.
+                <Strong>{entry.actorId ? "Someone" : "Clyra"}</Strong>
               )}{" "}
               {text}
               <span aria-hidden="true"> · </span>

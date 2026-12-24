@@ -29,6 +29,7 @@ import {
   LogOut,
   Palette,
   PanelLeft,
+  RefreshCw,
   Search,
   Settings,
   SquarePen,
@@ -260,6 +261,14 @@ function TeamNav({ team, workspace }: { team: SyncedTeam; workspace: CurrentWork
           }
           label="Backlog"
           count={backlog.length}
+        />
+        {/* Shown before cycles are on too: there's no team settings screen yet, so the
+            Cycles page is where they get turned on. */}
+        <NavLink
+          to="/$workspace/team/$teamKey/cycles"
+          params={params}
+          icon={<RefreshCw className="size-3.5 shrink-0" aria-hidden="true" />}
+          label="Cycles"
         />
         <NavLink
           to="/$workspace/team/$teamKey/projects"
