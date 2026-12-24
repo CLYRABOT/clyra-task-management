@@ -1,8 +1,20 @@
 /** Read hooks for projects, over the same local store as hooks.ts. */
-import type { SyncedMilestone, SyncedProject, SyncedProjectLabel } from "@clyra/domain";
+import type {
+  ProjectHistoryEntry,
+  SyncedIssue,
+  SyncedMilestone,
+  SyncedProject,
+  SyncedProjectDependency,
+  SyncedProjectLabel,
+  SyncedProjectUpdate,
+  WorkflowStateType,
+} from "@clyra/domain";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useSelector } from "@tanstack/react-store";
 import { useMemo } from "react";
+import { groupReactions, type ReactionGroup } from "./hooks.ts";
 import { issuesStore } from "./store.ts";
+import { engineFor } from "./sync.ts";
 
 /** The workspace's projects, in manual order (newest first by default). */
 export function useProjects(workspaceId: string): SyncedProject[] {
@@ -64,4 +76,117 @@ export function useProjectProgress(
     }
     return map;
   }, [issues, states, workspaceId]);
+}
+
+/** A project's updates, newest first. The first one is the project's current health. */
+export function useProjectUpdates(projectId: string | null | undefined): SyncedProjectUpdate[] {
+  const updates = useSelector(issuesStore, (s) => s.projectUpdates);
+  return useMemo(
+    () =>
+      updates
+        .filter((u) => u.projectId === projectId)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [updates, projectId],
+  );
+}
+
+/** projectId → its latest update, for health in lists. */
+export function useLatestProjectUpdates(workspaceId: string): Map<string, SyncedProjectUpdate> {
+  const updates = useSelector(issuesStore, (s) => s.projectUpdates);
+  return useMemo(() => {
+    const map = new Map<string, SyncedProjectUpdate>();
+    for (const u of updates) {
+      if (u.workspaceId !== workspaceId) continue;
+      const cur = map.get(u.projectId);
+      if (!cur || u.createdAt > cur.createdAt) map.set(u.projectId, u);
+    }
+    return map;
+  }, [updates, workspaceId]);
+}
+
+export function useProjectUpdateReactions(updateId: string, viewerId: string): ReactionGroup[] {
+  const reactions = useSelector(issuesStore, (s) => s.projectUpdateReactions);
+  return useMemo(
+    () =>
+      groupReactions(
+        reactions.filter((r) => r.updateId === updateId),
+        viewerId,
+      ),
+    [reactions, updateId, viewerId],
+  );
+}
+
+/** What blocks this project and what it blocks. */
+export function useProjectDependencies(projectId: string): {
+  blockedBy: SyncedProjectDependency[];
+  blocking: SyncedProjectDependency[];
+} {
+  const deps = useSelector(issuesStore, (s) => s.projectDependencies);
+  return useMemo(
+    () => ({
+      blockedBy: deps.filter((d) => d.projectId === projectId),
+      blocking: deps.filter((d) => d.blockedById === projectId),
+    }),
+    [deps, projectId],
+  );
+}
+
+export function useProjectIssues(projectId: string): SyncedIssue[] {
+  const issues = useSelector(issuesStore, (s) => s.issues);
+  return useMemo(() => issues.filter((i) => i.projectId === projectId), [issues, projectId]);
+}
+
+export type ProgressCounts = {
+  /** Issues in scope: everything but canceled ones. */
+  scope: number;
+  started: number;
+  completed: number;
+};
+
+/** Scope, started and completed counts for a set of issues (canceled ones are out of scope). */
+export function useIssueProgress(issues: SyncedIssue[]): ProgressCounts & {
+  byMilestone: Map<string, ProgressCounts>;
+} {
+  const states = useSelector(issuesStore, (s) => s.states);
+  return useMemo(() => {
+    const typeOf = new Map<string, WorkflowStateType>(states.map((s) => [s.id, s.type]));
+    const total: ProgressCounts = { scope: 0, started: 0, completed: 0 };
+    const byMilestone = new Map<string, ProgressCounts>();
+    for (const i of issues) {
+      const type = typeOf.get(i.stateId);
+      if (type === "canceled") continue;
+      const buckets = [total];
+      if (i.milestoneId) {
+        const m = byMilestone.get(i.milestoneId) ?? { scope: 0, started: 0, completed: 0 };
+        byMilestone.set(i.milestoneId, m);
+        buckets.push(m);
+      }
+      for (const b of buckets) {
+        b.scope++;
+        if (type === "started") b.started++;
+        if (type === "completed") b.completed++;
+      }
+    }
+    return { ...total, byMilestone };
+  }, [issues, states]);
+}
+
+/**
+ * A project's activity (lazy model). Refetched when the project, its milestones or its updates
+ * change, so a teammate's edit shows up as it lands.
+ */
+export function useProjectHistory(project: SyncedProject, version: string) {
+  return useQuery({
+    queryKey: ["project-history", project.workspaceId, project.id, project.updatedAt, version],
+    queryFn: async () => {
+      const lines = await engineFor(project.workspaceId).batch(
+        `model=project_history&projectId=${project.id}`,
+      );
+      return lines.flatMap((l) =>
+        "m" in l && l.m === "project_history" ? [l.d as ProjectHistoryEntry] : [],
+      );
+    },
+    placeholderData: keepPreviousData,
+    staleTime: 0,
+  });
 }

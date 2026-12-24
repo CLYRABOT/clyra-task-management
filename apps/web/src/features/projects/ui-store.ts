@@ -9,10 +9,13 @@ type ProjectsUi = {
     /** Bumped on every open so the form remounts fresh. */
     session: number;
   };
+  /** The project page's details column (⌘/Ctrl I). */
+  detailsOpen: boolean;
 };
 
 const projectsUi = new Store<ProjectsUi>({
   create: { open: false, teamId: null, session: 0 },
+  detailsOpen: true,
 });
 
 export function useProjectsUi<T>(select: (s: ProjectsUi) => T): T {
@@ -20,9 +23,16 @@ export function useProjectsUi<T>(select: (s: ProjectsUi) => T): T {
 }
 
 export function openCreateProject(teamId: string | null = null) {
-  projectsUi.setState((s) => ({ create: { open: true, teamId, session: s.create.session + 1 } }));
+  projectsUi.setState((s) => ({
+    ...s,
+    create: { open: true, teamId, session: s.create.session + 1 },
+  }));
 }
 
 export function closeCreateProject() {
-  projectsUi.setState((s) => ({ create: { ...s.create, open: false } }));
+  projectsUi.setState((s) => ({ ...s, create: { ...s.create, open: false } }));
+}
+
+export function toggleProjectDetails() {
+  projectsUi.setState((s) => ({ ...s, detailsOpen: !s.detailsOpen }));
 }

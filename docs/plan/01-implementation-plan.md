@@ -103,10 +103,13 @@ runs alone after the suite); offline edit syncs after reconnect and a guest sees
 
 ### M2: Planning features (weeks 7–10)
 
-- [ ] Projects (multi-team, lead, status, dates), milestones, project page
+- [x] Projects (multi-team, lead, status, dates), milestones, project page
   - [x] Data model, commands, sync and permissions; create dialog, list, sidebar, issue pickers
-  - [ ] Project page (overview, live description, milestones, issues)
-- [ ] Project updates (health: on track / at risk / off track)
+  - [x] Project page (overview, live description, milestones, issues)
+  - [x] Project activity history
+  - [ ] Later: progress graph over time, favorites, subscriptions and update reminders (needs inbox),
+        resources (links and documents)
+- [x] Project updates (health: on track / at risk / off track)
 - [ ] Cycles: per-team schedule, auto-create, carry over unfinished issues, cycle progress
 - [ ] Triage: per-team toggle, accept / decline / mark duplicate / snooze
 - [x] Rich text: Tiptap + Yjs via the collab service (Hocuspocus at `/collab`, `rich_doc` table, local-first IndexedDB copy); markdown snapshot job; slash menu, bubble toolbar, checklists, tables with row/column controls, callouts, collapsibles, code highlighting, math, emoji picker · [x] @mentions with member hover cards (online, local time) · [ ] issue links

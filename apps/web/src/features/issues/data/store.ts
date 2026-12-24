@@ -15,6 +15,8 @@ import type {
   SyncedProject,
   SyncedProjectDependency,
   SyncedProjectLabel,
+  SyncedProjectUpdate,
+  SyncedProjectUpdateReaction,
   SyncedTeam,
   SyncedUser,
   SyncedWorkflowState,
@@ -36,6 +38,8 @@ export type WorkspaceData = {
   milestones: SyncedMilestone[];
   projectDependencies: SyncedProjectDependency[];
   projectLabels: SyncedProjectLabel[];
+  projectUpdates: SyncedProjectUpdate[];
+  projectUpdateReactions: SyncedProjectUpdateReaction[];
 };
 
 export type IssuesState = WorkspaceData & {
@@ -62,4 +66,6 @@ export const issuesStore = new Store<IssuesState>({
   milestones: [],
   projectDependencies: [],
   projectLabels: [],
+  projectUpdates: [],
+  projectUpdateReactions: [],
 });
