@@ -7,16 +7,22 @@ import {
   addInitiativeParent,
   addInitiativeProject,
   createInitiative,
+  createInitiativeUpdate,
+  createInitiativeUpdateReaction,
   createProject,
+  createProjectLabel,
   createTeam,
   createWorkspace,
   deleteInitiative,
+  deleteInitiativeUpdate,
+  deleteInitiativeUpdateReaction,
   deleteProject,
   loadActor,
   removeInitiativeParent,
   richDocAccess,
   syncGroupsFor,
   updateInitiative,
+  updateInitiativeUpdate,
 } from "./index.ts";
 
 const url = process.env.DATABASE_URL ?? "";
@@ -210,5 +216,129 @@ describe.skipIf(!url)("initiatives", () => {
     await expect(updateInitiative(as(owner), ws, goal.id, { priority: 2 })).rejects.toMatchObject({
       code: "not_found",
     });
+  });
+
+  it("labels initiatives with the workspace project labels, refusing other workspaces", async () => {
+    const label = (workspaceId: string, name: string) =>
+      createProjectLabel(as(owner), workspaceId, { id: newId(), name, color: "#22C55E" });
+    const a = await label(ws, `Growth ${tag}`);
+    const b = await label(ws, `Infra ${tag}`);
+    const other =
+      (await createWorkspace(as(owner), { name: "Other", urlKey: `oth-${tag}`, logoUrl: null }))
+        ?.id ?? "";
+    const foreign = await label(other, `Foreign ${tag}`);
+
+    const goal = await initiative({ labelIds: [b.id, a.id, a.id] }, member);
+    expect(goal.labelIds).toEqual([a.id, b.id].sort());
+    await expect(initiative({ labelIds: [foreign.id] })).rejects.toMatchObject({
+      code: "validation",
+      field: "labelIds",
+    });
+
+    const before = await head();
+    const changed = await updateInitiative(as(member), ws, goal.id, { labelIds: [b.id] });
+    expect(changed.labelIds).toEqual([b.id]);
+    const [u] = await db
+      .select()
+      .from(schema.syncAction)
+      .where(and(eq(schema.syncAction.workspaceId, ws), gt(schema.syncAction.syncId, before)));
+    expect(u?.data).toMatchObject({ labelIds: [b.id] });
+    expect(u?.syncGroups).toEqual([`wsm:${ws}`]);
+    const links = await db
+      .select()
+      .from(schema.initiativeLabelLink)
+      .where(eq(schema.initiativeLabelLink.initiativeId, goal.id));
+    expect(links.map((l) => l.labelId)).toEqual([b.id]);
+    // Same labels again: nothing to sync.
+    const same = await head();
+    await updateInitiative(as(member), ws, goal.id, { labelIds: [b.id] });
+    expect(await head()).toBe(same);
+    await expect(updateInitiative(as(guest), ws, goal.id, { labelIds: [] })).rejects.toMatchObject({
+      code: "forbidden",
+    });
+  });
+
+  it("posts updates with health for members; reactions; author-only edits; delete clears them", async () => {
+    const goal = await initiative();
+    const body = {
+      type: "doc" as const,
+      content: [{ type: "paragraph", content: [{ type: "text", text: "On track so far" }] }],
+    };
+    const before = await head();
+    const update = await createInitiativeUpdate(as(member), ws, {
+      id: newId(),
+      initiativeId: goal.id,
+      health: "at_risk",
+      body,
+    });
+    expect(update.health).toBe("at_risk");
+    expect(await summary(before)).toEqual([`initiative_update:I:wsm:${ws}`]);
+    await expect(
+      createInitiativeUpdate(as(guest), ws, {
+        id: newId(),
+        initiativeId: goal.id,
+        health: "on_track",
+        body,
+      }),
+    ).rejects.toMatchObject({ code: "forbidden" });
+    await expect(
+      createInitiativeUpdate(as(member), ws, {
+        id: newId(),
+        initiativeId: goal.id,
+        health: "on_track",
+        body: { type: "doc", content: [{ type: "paragraph" }] },
+      }),
+    ).rejects.toMatchObject({ code: "validation", field: "body" });
+
+    await expect(
+      updateInitiativeUpdate(as(owner), ws, update.id, { health: "on_track" }),
+    ).rejects.toMatchObject({ code: "forbidden" });
+    const edited = await updateInitiativeUpdate(as(member), ws, update.id, { health: "off_track" });
+    expect(edited.health).toBe("off_track");
+    expect(edited.editedAt).not.toBeNull();
+
+    const reaction = await createInitiativeUpdateReaction(as(owner), ws, {
+      id: newId(),
+      updateId: update.id,
+      emoji: "🎉",
+    });
+    await expect(
+      createInitiativeUpdateReaction(as(owner), ws, {
+        id: newId(),
+        updateId: update.id,
+        emoji: "🎉",
+      }),
+    ).rejects.toMatchObject({ code: "conflict" });
+    await expect(deleteInitiativeUpdateReaction(as(member), ws, reaction.id)).rejects.toMatchObject(
+      { code: "not_found" },
+    );
+    await deleteInitiativeUpdateReaction(as(owner), ws, reaction.id);
+
+    // An admin may delete someone else’s update; its reactions go with it.
+    await createInitiativeUpdateReaction(as(member), ws, {
+      id: newId(),
+      updateId: update.id,
+      emoji: "👍",
+    });
+    const beforeDelete = await head();
+    await deleteInitiativeUpdate(as(owner), ws, update.id);
+    expect(await summary(beforeDelete)).toEqual([
+      `initiative_update_reaction:D:wsm:${ws}`,
+      `initiative_update:D:wsm:${ws}`,
+    ]);
+
+    // Deleting the initiative removes its remaining updates from every replica.
+    const kept = await createInitiativeUpdate(as(member), ws, {
+      id: newId(),
+      initiativeId: goal.id,
+      health: "on_track",
+      body,
+    });
+    const beforeGone = await head();
+    await deleteInitiative(as(owner), ws, goal.id);
+    expect(await summary(beforeGone)).toContain(`initiative_update:D:wsm:${ws}`);
+    await expect(
+      updateInitiativeUpdate(as(member), ws, kept.id, { health: "at_risk" }),
+    ).rejects.toMatchObject({ code: "not_found" });
   });
 });

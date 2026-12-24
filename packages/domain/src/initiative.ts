@@ -1,10 +1,12 @@
 import { z } from "zod";
 import { docBodySchema } from "./doc.ts";
-import { prioritySchema } from "./issue.ts";
+import { emojiSchema, prioritySchema } from "./issue.ts";
 import {
   type DateResolution,
+  type ProjectHealth,
   plannedDateSchema,
   projectColorSchema,
+  projectHealthSchema,
   projectIconSchema,
 } from "./project.ts";
 
@@ -52,6 +54,8 @@ export const createInitiativeSchema = z.object({
   /** Created as a sub-initiative of these. */
   parentIds: ids.default([]),
   projectIds: ids.default([]),
+  /** Project labels (initiatives share the workspace's project labels). */
+  labelIds: ids.default([]),
 });
 export type CreateInitiativeInput = z.input<typeof createInitiativeSchema>;
 
@@ -66,6 +70,8 @@ export const updateInitiativeSchema = z
     ownerId: z.uuid().nullable(),
     targetDate: plannedDateSchema.nullable(),
     sortOrder: z.number().finite(),
+    /** Replaces the initiative's labels. */
+    labelIds: ids,
   })
   .partial();
 export type UpdateInitiativeInput = z.input<typeof updateInitiativeSchema>;
@@ -101,6 +107,8 @@ export type SyncedInitiative = {
   priority: number;
   ownerId: string | null;
   creatorId: string | null;
+  /** Project label ids, sorted. */
+  labelIds: string[];
   targetDate: string | null;
   targetDateResolution: DateResolution | null;
   sortOrder: number;
@@ -123,6 +131,50 @@ export type SyncedInitiativeProject = {
   workspaceId: string;
   initiativeId: string;
   projectId: string;
+};
+
+/* ---- Initiative updates: a health and a write-up; the latest one is the initiative's health. ---- */
+
+export const initiativeUpdateCreateSchema = z.object({
+  id: z.uuid(),
+  initiativeId: z.uuid(),
+  health: projectHealthSchema,
+  body: docBodySchema,
+});
+export type InitiativeUpdateCreateInput = z.input<typeof initiativeUpdateCreateSchema>;
+
+export const initiativeUpdateEditSchema = z
+  .object({ health: projectHealthSchema.optional(), body: docBodySchema.optional() })
+  .refine((v) => v.health !== undefined || v.body !== undefined, "Nothing to change");
+export type InitiativeUpdateEditInput = z.input<typeof initiativeUpdateEditSchema>;
+
+export const initiativeUpdateReactionSchema = z.object({
+  id: z.uuid(),
+  updateId: z.uuid(),
+  emoji: emojiSchema,
+});
+export type InitiativeUpdateReactionInput = z.infer<typeof initiativeUpdateReactionSchema>;
+
+export type SyncedInitiativeUpdate = {
+  id: string;
+  workspaceId: string;
+  initiativeId: string;
+  userId: string;
+  health: ProjectHealth;
+  body: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+  editedAt: string | null;
+};
+
+export type SyncedInitiativeUpdateReaction = {
+  id: string;
+  workspaceId: string;
+  initiativeId: string;
+  updateId: string;
+  userId: string;
+  emoji: string;
+  createdAt: string;
 };
 
 export const initiativeIdentifier = (number: number) => `I-${number}`;

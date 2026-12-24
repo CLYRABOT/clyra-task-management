@@ -32,6 +32,8 @@ const MODEL_TO_KEY = {
   initiative: "initiatives",
   initiative_parent: "initiativeParents",
   initiative_project: "initiativeProjects",
+  initiative_update: "initiativeUpdates",
+  initiative_update_reaction: "initiativeUpdateReactions",
 } as const satisfies Partial<Record<keyof SyncEngine["collections"], StoreKey>>;
 
 const engines = new Map<string, SyncEngine>();

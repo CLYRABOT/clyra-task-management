@@ -146,7 +146,11 @@ runs alone after the suite); offline edit syncs after reconnect and a guest sees
       description; sub-initiatives with several parents (5 levels, no loops); projects linked many-to-many with
       rollup through sub-initiatives; list with Active / Planned / Completed / All tabs as a tree; hidden from
       guests (`wsm:` sync group)
-  - [ ] Initiative updates with health and reminders; activity tab; progress graph; labels; resources
+  - [x] Labels (the workspace's project labels) and initiative updates with health and reactions (server and
+        sync; the latest update is the initiative's health)
+  - [ ] List views: display options (grouping, ordering, properties), filters (standard and advanced), inline
+        create
+  - [ ] Update reminders; activity tab; progress graph; resources
   - [ ] Drop initiatives from a member's replica when they become a guest (with the role-change command)
 - [ ] Inbox and notifications: assigned, mentioned, subscribed, state changes; email digest via SMTP
 - [x] Outbox + pg-boss: `outbox` written by commands, exactly-once relay to jobs, worker role, cron, daily prune · [x] snapshot job · [ ] notification jobs (land with inbox)

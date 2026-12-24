@@ -6,9 +6,11 @@ import {
   type SyncedInitiative,
   type SyncedInitiativeParent,
   type SyncedInitiativeProject,
+  type SyncedInitiativeUpdate,
 } from "@clyra/domain";
 import { useSelector } from "@tanstack/react-store";
 import { useMemo } from "react";
+import { groupReactions, type ReactionGroup } from "./hooks.ts";
 import { issuesStore } from "./store.ts";
 
 /** The workspace's initiatives in manual order (newest first by default). */
@@ -64,5 +66,47 @@ export function useInitiativeProjectIds(
   return useMemo(
     () => initiativeProjectIds(links.graph, links.projects, initiativeId, directOnly),
     [links, initiativeId, directOnly],
+  );
+}
+
+/** An initiative's updates, newest first. */
+export function useInitiativeUpdates(
+  initiativeId: string | null | undefined,
+): SyncedInitiativeUpdate[] {
+  const updates = useSelector(issuesStore, (s) => s.initiativeUpdates);
+  return useMemo(
+    () =>
+      updates
+        .filter((u) => u.initiativeId === initiativeId)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [updates, initiativeId],
+  );
+}
+
+/** initiativeId → its latest update, for health in lists. */
+export function useLatestInitiativeUpdates(
+  workspaceId: string,
+): Map<string, SyncedInitiativeUpdate> {
+  const updates = useSelector(issuesStore, (s) => s.initiativeUpdates);
+  return useMemo(() => {
+    const map = new Map<string, SyncedInitiativeUpdate>();
+    for (const u of updates) {
+      if (u.workspaceId !== workspaceId) continue;
+      const cur = map.get(u.initiativeId);
+      if (!cur || u.createdAt > cur.createdAt) map.set(u.initiativeId, u);
+    }
+    return map;
+  }, [updates, workspaceId]);
+}
+
+export function useInitiativeUpdateReactions(updateId: string, viewerId: string): ReactionGroup[] {
+  const reactions = useSelector(issuesStore, (s) => s.initiativeUpdateReactions);
+  return useMemo(
+    () =>
+      groupReactions(
+        reactions.filter((r) => r.updateId === updateId),
+        viewerId,
+      ),
+    [reactions, updateId, viewerId],
   );
 }

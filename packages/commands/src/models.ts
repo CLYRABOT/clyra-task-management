@@ -15,6 +15,8 @@ import type {
   SyncedInitiative,
   SyncedInitiativeParent,
   SyncedInitiativeProject,
+  SyncedInitiativeUpdate,
+  SyncedInitiativeUpdateReaction,
   SyncedIssue,
   SyncedIssueLabel,
   SyncedIssueReaction,
@@ -58,6 +60,8 @@ export const MODELS = {
   initiative: "initiative",
   initiativeParent: "initiative_parent",
   initiativeProject: "initiative_project",
+  initiativeUpdate: "initiative_update",
+  initiativeUpdateReaction: "initiative_update_reaction",
 } as const;
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
@@ -299,7 +303,10 @@ export function toSyncedUser(
   };
 }
 
-export const toSyncedInitiative = (i: Row<typeof schema.initiative>): SyncedInitiative => ({
+export const toSyncedInitiative = (
+  i: Row<typeof schema.initiative>,
+  labelIds: readonly string[],
+): SyncedInitiative => ({
   id: i.id,
   workspaceId: i.workspaceId,
   number: i.number,
@@ -312,6 +319,7 @@ export const toSyncedInitiative = (i: Row<typeof schema.initiative>): SyncedInit
   priority: i.priority,
   ownerId: i.ownerId,
   creatorId: i.creatorId,
+  labelIds: [...labelIds].sort(),
   targetDate: i.targetDate,
   targetDateResolution: i.targetDateResolution as DateResolution | null,
   sortOrder: i.sortOrder,
@@ -338,4 +346,30 @@ export const toSyncedInitiativeProject = (
   workspaceId: p.workspaceId,
   initiativeId: p.initiativeId,
   projectId: p.projectId,
+});
+
+export const toSyncedInitiativeUpdate = (
+  u: Row<typeof schema.initiativeUpdate>,
+): SyncedInitiativeUpdate => ({
+  id: u.id,
+  workspaceId: u.workspaceId,
+  initiativeId: u.initiativeId,
+  userId: u.userId,
+  health: u.health as ProjectHealth,
+  body: u.body as Record<string, unknown>,
+  createdAt: u.createdAt.toISOString(),
+  updatedAt: u.updatedAt.toISOString(),
+  editedAt: iso(u.editedAt),
+});
+
+export const toSyncedInitiativeUpdateReaction = (
+  r: Row<typeof schema.initiativeUpdateReaction>,
+): SyncedInitiativeUpdateReaction => ({
+  id: r.id,
+  workspaceId: r.workspaceId,
+  initiativeId: r.initiativeId,
+  updateId: r.updateId,
+  userId: r.userId,
+  emoji: r.emoji,
+  createdAt: r.createdAt.toISOString(),
 });

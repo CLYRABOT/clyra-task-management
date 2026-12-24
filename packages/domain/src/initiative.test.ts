@@ -1,11 +1,30 @@
 import { describe, expect, it } from "vitest";
 import {
+  createInitiativeSchema,
   initiativeDescendants,
   initiativeGraph,
   initiativeProjectIds,
+  initiativeUpdateEditSchema,
   MAX_INITIATIVE_DEPTH,
   nestingProblem,
+  updateInitiativeSchema,
 } from "./initiative.ts";
+
+describe("initiative schemas", () => {
+  const id = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
+
+  it("defaults labels to none and accepts label ids on update", () => {
+    expect(createInitiativeSchema.parse({ id, name: "Grow" }).labelIds).toEqual([]);
+    expect(updateInitiativeSchema.parse({ labelIds: [id] })).toEqual({ labelIds: [id] });
+    expect(updateInitiativeSchema.safeParse({ labelIds: ["nope"] }).success).toBe(false);
+  });
+
+  it("needs a health or a body to edit an update", () => {
+    expect(initiativeUpdateEditSchema.safeParse({}).success).toBe(false);
+    expect(initiativeUpdateEditSchema.safeParse({ health: "at_risk" }).success).toBe(true);
+    expect(initiativeUpdateEditSchema.safeParse({ health: "great" }).success).toBe(false);
+  });
+});
 
 const edge = (initiativeId: string, parentId: string) => ({ initiativeId, parentId });
 

@@ -21,7 +21,7 @@ import {
   parseDocJSON,
   richDocName,
 } from "@clyra/richtext";
-import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { isUniqueViolation } from "./access.ts";
 import type { CommandContext, Tx } from "./context.ts";
 import { CommandError } from "./errors.ts";
@@ -32,7 +32,7 @@ import {
   toSyncedInitiativeProject,
 } from "./models.ts";
 import { type Actor, authorize, loadActor } from "./policy.ts";
-import { lockProject } from "./projects.ts";
+import { lockProject, requireProjectLabels } from "./projects.ts";
 import { appendSyncActions, groups, type PendingAction } from "./sync.ts";
 import { parse } from "./validate.ts";
 
@@ -62,7 +62,7 @@ async function lockInitiativeGraph(tx: Tx, workspaceId: string) {
 }
 
 /** A live initiative of this workspace, row-locked; missing and deleted look the same. */
-async function lockInitiative(
+export async function lockInitiative(
   tx: Tx,
   workspaceId: string,
   id: string,
@@ -81,6 +81,38 @@ async function lockInitiative(
     .for(mode);
   if (!row) throw new CommandError("not_found", "Initiative not found");
   return row;
+}
+
+/** An initiative's label ids, sorted. */
+async function labelIdsOf(tx: Tx, initiativeId: string): Promise<string[]> {
+  const rows = await tx
+    .select({ id: schema.initiativeLabelLink.labelId })
+    .from(schema.initiativeLabelLink)
+    .where(eq(schema.initiativeLabelLink.initiativeId, initiativeId));
+  return rows.map((r) => r.id).sort();
+}
+
+/** Replaces an initiative's labels with `next` (both sorted). */
+async function setLabels(tx: Tx, initiative: InitiativeRow, prev: string[], next: string[]) {
+  const add = next.filter((id) => !prev.includes(id));
+  const remove = prev.filter((id) => !next.includes(id));
+  if (remove.length)
+    await tx
+      .delete(schema.initiativeLabelLink)
+      .where(
+        and(
+          eq(schema.initiativeLabelLink.initiativeId, initiative.id),
+          inArray(schema.initiativeLabelLink.labelId, remove),
+        ),
+      );
+  if (add.length)
+    await tx.insert(schema.initiativeLabelLink).values(
+      add.map((labelId) => ({
+        initiativeId: initiative.id,
+        labelId,
+        workspaceId: initiative.workspaceId,
+      })),
+    );
 }
 
 async function loadGraph(tx: Tx, workspaceId: string): Promise<InitiativeGraph> {
@@ -183,6 +215,8 @@ export async function createInitiative(
       authorize(actor, "initiative.write");
       await lockInitiativeGraph(tx, workspaceId);
       if (data.ownerId) await requireOwner(tx, workspaceId, data.ownerId);
+      const labelIds = [...new Set(data.labelIds)].sort();
+      await requireProjectLabels(tx, workspaceId, labelIds);
 
       const [seq] = await tx
         .update(schema.workspace)
@@ -220,6 +254,7 @@ export async function createInitiative(
         })
         .returning();
       if (!initiative) throw new Error("insert failed");
+      await setLabels(tx, initiative, [], labelIds);
       if (doc)
         await tx.insert(schema.richDoc).values({
           name: richDocName({ kind: "initiative", id: initiative.id, field: "description" }),
@@ -265,7 +300,7 @@ export async function createInitiative(
             modelId: initiative.id,
             action: "I",
             syncGroups: g,
-            data: toSyncedInitiative(initiative),
+            data: toSyncedInitiative(initiative, labelIds),
           },
           ...parents.map((p) => ({
             model: MODELS.initiativeParent,
@@ -284,7 +319,7 @@ export async function createInitiative(
         ],
         ctx.clientTxId ?? null,
       );
-      return toSyncedInitiative(initiative);
+      return toSyncedInitiative(initiative, labelIds);
     });
   } catch (e) {
     return nameTaken(e);
@@ -304,6 +339,9 @@ export async function updateInitiative(
       authorize(actor, "initiative.write");
       const prev = await lockInitiative(tx, workspaceId, id);
       if (data.ownerId) await requireOwner(tx, workspaceId, data.ownerId);
+      const prevLabels = await labelIdsOf(tx, id);
+      const labelIds = data.labelIds ? [...new Set(data.labelIds)].sort() : prevLabels;
+      if (data.labelIds) await requireProjectLabels(tx, workspaceId, labelIds);
       const now = new Date();
       const set: Partial<InitiativeRow> = {};
       if (data.name !== undefined) set.name = data.name;
@@ -320,14 +358,15 @@ export async function updateInitiative(
       if (data.status !== undefined && data.status !== prev.status)
         Object.assign(set, { status: data.status }, statusTimestamps(prev, data.status, now));
 
-      const synced = toSyncedInitiative({ ...prev, ...set });
-      const before = toSyncedInitiative(prev);
+      const synced = toSyncedInitiative({ ...prev, ...set }, labelIds);
+      const before = toSyncedInitiative(prev, prevLabels);
       const changed = Object.fromEntries(
         Object.entries(synced).filter(
           ([k, v]) => JSON.stringify(v) !== JSON.stringify(before[k as keyof typeof before]),
         ),
       );
       if (Object.keys(changed).length === 0) return before;
+      if (changed.labelIds) await setLabels(tx, prev, prevLabels, labelIds);
       const [next] = await tx
         .update(schema.initiative)
         .set({ ...set, updatedAt: now })
@@ -349,7 +388,7 @@ export async function updateInitiative(
         ],
         ctx.clientTxId ?? null,
       );
-      return toSyncedInitiative(next);
+      return toSyncedInitiative(next, labelIds);
     });
   } catch (e) {
     return nameTaken(e);
@@ -381,6 +420,15 @@ export async function deleteInitiative(ctx: CommandContext, workspaceId: string,
       .delete(schema.initiativeProject)
       .where(eq(schema.initiativeProject.initiativeId, id))
       .returning({ id: schema.initiativeProject.id });
+    // Updates stay in the database with the soft-deleted initiative, but leave every replica.
+    const updates = await tx
+      .select({ id: schema.initiativeUpdate.id })
+      .from(schema.initiativeUpdate)
+      .where(eq(schema.initiativeUpdate.initiativeId, id));
+    const reactions = await tx
+      .select({ id: schema.initiativeUpdateReaction.id })
+      .from(schema.initiativeUpdateReaction)
+      .where(eq(schema.initiativeUpdateReaction.initiativeId, id));
     const g = membersOf(workspaceId);
     const gone = (model: string, ids: { id: string }[]): PendingAction[] =>
       ids.map((r) => ({ model, modelId: r.id, action: "D", syncGroups: g }));
@@ -391,6 +439,8 @@ export async function deleteInitiative(ctx: CommandContext, workspaceId: string,
       [
         ...gone(MODELS.initiativeParent, parentLinks),
         ...gone(MODELS.initiativeProject, projectLinks),
+        ...gone(MODELS.initiativeUpdateReaction, reactions),
+        ...gone(MODELS.initiativeUpdate, updates),
         { model: MODELS.initiative, modelId: id, action: "D", syncGroups: g },
       ],
       ctx.clientTxId ?? null,

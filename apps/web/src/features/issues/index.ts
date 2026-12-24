@@ -45,14 +45,21 @@ export {
   useInitiativeLinks,
   useInitiativeProjectIds,
   useInitiatives,
+  useInitiativeUpdateReactions,
+  useInitiativeUpdates,
+  useLatestInitiativeUpdates,
 } from "./data/initiative-hooks.ts";
 export {
   addInitiativeParent,
   addInitiativeProject,
   createInitiative,
+  createInitiativeUpdate,
   deleteInitiative,
+  deleteInitiativeUpdate,
+  editInitiativeUpdate,
   removeInitiativeParent,
   removeInitiativeProject,
+  toggleInitiativeUpdateReaction,
   updateInitiative,
 } from "./data/initiative-mutations.ts";
 export { ensureWorkspaceData, firstTeamKey } from "./data/load.ts";

@@ -5,15 +5,17 @@ import {
   doublePrecision,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   smallint,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { dateResolution, project } from "./project.ts";
+import { dateResolution, project, projectHealth, projectLabel } from "./project.ts";
 import { principal, workspace } from "./workspace.ts";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
@@ -110,5 +112,65 @@ export const initiativeProject = pgTable(
   (t) => [
     uniqueIndex("initiative_project_uq").on(t.initiativeId, t.projectId),
     index("initiative_project_project_idx").on(t.projectId),
+  ],
+);
+
+/** Labels on an initiative. Initiatives share the workspace's project labels. */
+export const initiativeLabelLink = pgTable(
+  "initiative_label_link",
+  {
+    initiativeId: uuid("initiative_id")
+      .notNull()
+      .references(() => initiative.id, { onDelete: "cascade" }),
+    labelId: uuid("label_id")
+      .notNull()
+      .references(() => projectLabel.id, { onDelete: "cascade" }),
+    workspaceId: uuid("workspace_id").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.initiativeId, t.labelId] }),
+    index("initiative_label_link_label_idx").on(t.labelId),
+  ],
+);
+
+/** A status report on an initiative: its health and a write-up. The latest one sets the health. */
+export const initiativeUpdate = pgTable(
+  "initiative_update",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: uuid("workspace_id").notNull(),
+    initiativeId: uuid("initiative_id")
+      .notNull()
+      .references(() => initiative.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").notNull(),
+    health: projectHealth("health").notNull(),
+    /** Rich text as Tiptap JSON (the source of truth), checked against the shared schema. */
+    body: jsonb("body").notNull(),
+    bodyMarkdown: text("body_markdown").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+    editedAt: ts("edited_at"),
+  },
+  (t) => [index("initiative_update_initiative_idx").on(t.initiativeId, t.createdAt)],
+);
+
+/** An emoji reaction on an initiative update: one per person per emoji. */
+export const initiativeUpdateReaction = pgTable(
+  "initiative_update_reaction",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: uuid("workspace_id").notNull(),
+    /** Denormalized from the update, so an initiative's reactions are found without a join. */
+    initiativeId: uuid("initiative_id").notNull(),
+    updateId: uuid("update_id")
+      .notNull()
+      .references(() => initiativeUpdate.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").notNull(),
+    emoji: text("emoji").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("initiative_update_reaction_uq").on(t.updateId, t.userId, t.emoji),
+    index("initiative_update_reaction_initiative_idx").on(t.initiativeId),
   ],
 );

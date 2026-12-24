@@ -8,6 +8,8 @@ import {
   toSyncedInitiative,
   toSyncedInitiativeParent,
   toSyncedInitiativeProject,
+  toSyncedInitiativeUpdate,
+  toSyncedInitiativeUpdateReaction,
   toSyncedIssue,
   toSyncedIssueLabel,
   toSyncedLabel,
@@ -94,7 +96,31 @@ export async function bootstrap(
                 isNull(schema.initiative.deletedAt),
               ),
             );
-          for (const i of initiatives) out.push(line("initiative", toSyncedInitiative(i)));
+          const labelLinks = await tx
+            .select()
+            .from(schema.initiativeLabelLink)
+            .where(eq(schema.initiativeLabelLink.workspaceId, workspaceId));
+          const labelsOf = new Map<string, string[]>();
+          for (const l of labelLinks)
+            labelsOf.set(l.initiativeId, [...(labelsOf.get(l.initiativeId) ?? []), l.labelId]);
+          for (const i of initiatives)
+            out.push(line("initiative", toSyncedInitiative(i, labelsOf.get(i.id) ?? [])));
+          // Updates of soft-deleted initiatives stay in the database but not in replicas.
+          const liveIds = initiatives.map((i) => i.id);
+          if (liveIds.length) {
+            const updates = await tx
+              .select()
+              .from(schema.initiativeUpdate)
+              .where(inArray(schema.initiativeUpdate.initiativeId, liveIds));
+            for (const u of updates)
+              out.push(line("initiative_update", toSyncedInitiativeUpdate(u)));
+            const reactions = await tx
+              .select()
+              .from(schema.initiativeUpdateReaction)
+              .where(inArray(schema.initiativeUpdateReaction.initiativeId, liveIds));
+            for (const r of reactions)
+              out.push(line("initiative_update_reaction", toSyncedInitiativeUpdateReaction(r)));
+          }
           const parents = await tx
             .select()
             .from(schema.initiativeParent)

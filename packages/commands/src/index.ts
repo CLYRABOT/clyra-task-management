@@ -12,6 +12,13 @@ export type { CommandContext } from "./context.ts";
 export { advanceCycles, updateCycle, updateCycleSettings } from "./cycles.ts";
 export { CommandError, type CommandErrorCode } from "./errors.ts";
 export {
+  createInitiativeUpdate,
+  createInitiativeUpdateReaction,
+  deleteInitiativeUpdate,
+  deleteInitiativeUpdateReaction,
+  updateInitiativeUpdate,
+} from "./initiative-updates.ts";
+export {
   addInitiativeParent,
   addInitiativeProject,
   applyInitiativeDescriptionSnapshot,

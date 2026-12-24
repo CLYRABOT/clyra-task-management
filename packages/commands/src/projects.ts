@@ -172,7 +172,8 @@ async function requireMembers(tx: Tx, workspaceId: string, ids: string[], field:
     throw new CommandError("validation", "Someone picked isn't in this workspace", field);
 }
 
-async function requireProjectLabels(tx: Tx, workspaceId: string, ids: string[]) {
+/** Every id is a project label of this workspace (initiatives use the same labels). */
+export async function requireProjectLabels(tx: Tx, workspaceId: string, ids: string[]) {
   const unique = [...new Set(ids)];
   if (unique.length === 0) return;
   const found = await tx
