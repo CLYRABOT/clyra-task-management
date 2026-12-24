@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { onboardOwner, unique } from "./helpers.ts";
 
-test("comment threads: resolve folds a thread, reopen and reply bring it back", async ({
+test("comment threads: collapse, resolve from the menu, reopen, reply reopens, issue from a comment", async ({
   page,
 }) => {
   const id = unique();
@@ -23,13 +23,26 @@ test("comment threads: resolve folds a thread, reopen and reply bring it back", 
   await page.keyboard.press("ControlOrMeta+Enter");
   const thread = page.getByRole("region", { name: /Thread started by/ });
   await expect(thread.getByRole("article")).toHaveCount(1);
+  const menu = async (item: string) => {
+    const first = thread.getByRole("article").first();
+    await first.hover();
+    await first.getByRole("button", { name: "Comment actions" }).click();
+    await page.getByRole("menuitem", { name: item }).click();
+  };
+
+  // Any thread folds to one line and opens again.
+  await thread.getByRole("article").hover();
+  await thread.getByRole("button", { name: "Collapse thread" }).click();
+  await expect(thread.getByRole("article")).toHaveCount(0);
+  await thread.getByRole("button", { name: /Should we cache the lookups/ }).click();
+  await expect(thread.getByRole("article")).toHaveCount(1);
 
   // Resolve: the thread folds to one line, and stays folded after a reload.
   // Saved before the reload: pending changes live in memory until the server has them.
   const saved = page.waitForResponse(
     (r) => r.url().includes("/sync/mutate") && (r.request().postData() ?? "").includes('"resolve"'),
   );
-  await thread.getByRole("button", { name: "Resolve" }).click();
+  await menu("Resolve thread");
   await saved;
   const folded = thread.getByRole("button", { name: /resolved a thread/ });
   await expect(folded).toContainText("Should we cache the lookups?");
@@ -41,11 +54,11 @@ test("comment threads: resolve folds a thread, reopen and reply bring it back", 
   await folded.click();
   await expect(thread).toContainText("Resolved by Olly Owner");
   await thread.getByRole("button", { name: "Reopen" }).click();
-  await expect(thread.getByRole("button", { name: "Resolve" })).toBeVisible();
   await expect(thread).not.toContainText("Resolved by");
+  await expect(thread.getByRole("article")).toHaveCount(1);
 
   // Resolve again, then a reply reopens it.
-  await thread.getByRole("button", { name: "Resolve" }).click();
+  await menu("Resolve thread");
   await folded.click();
   await thread.getByRole("button", { name: "Leave a reply…" }).click();
   await page.keyboard.type("One more question");
@@ -57,7 +70,21 @@ test("comment threads: resolve folds a thread, reopen and reply bring it back", 
   await thread.getByRole("button", { name: "Reply", exact: true }).click();
   await replied;
   await expect(thread.getByRole("article")).toHaveCount(2);
-  await expect(thread.getByRole("button", { name: "Resolve" })).toBeVisible();
+  await expect(thread).not.toContainText("Resolved by");
   await page.reload();
   await expect(thread.getByRole("article")).toHaveCount(2);
+
+  // A sub-issue from a comment: its text becomes the title and description, under this issue.
+  await menu("New sub-issue from comment");
+  const dialog2 = page.getByRole("dialog", { name: "New issue" });
+  await expect(dialog2).toContainText("Sub-issue of");
+  await expect(dialog2.getByLabel("Issue title", { exact: true })).toHaveValue(
+    "Should we cache the lookups?",
+  );
+  await expect(dialog2.getByLabel("Description")).toHaveValue(/From \[a comment\]\(.+#comment-/);
+  await dialog2.getByRole("button", { name: "Create issue" }).click();
+  await expect(dialog2).toBeHidden();
+  await expect(
+    page.getByRole("region", { name: "Sub-issues" }).getByText("Should we cache the lookups?"),
+  ).toBeVisible();
 });

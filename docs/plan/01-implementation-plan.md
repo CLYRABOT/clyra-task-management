@@ -130,7 +130,7 @@ runs alone after the suite); offline edit syncs after reconnect and a guest sees
         auto-close the parent when all sub-issues close and close sub-issues when the parent is done
         (team settings page)
   - [x] Comments: resolve a thread (folds to one line; a reply reopens it)
-  - [ ] Comments: new issue / sub-issue from a comment
+  - [x] Comments: new issue / sub-issue from a comment; comment menu (resolve, copy link/markdown), collapse any thread
   - [ ] Duplicate issue (optionally with sub-issues); create-by-URL (`/new?title=…&assignee=me…`)
   - [ ] Description history (view and restore earlier versions)
   - [ ] Team rules: auto-close stale issues, auto-archive closed issues; team archive (G then X)
