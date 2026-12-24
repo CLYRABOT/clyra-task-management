@@ -79,19 +79,6 @@ export function InitiativeStatusPicker({
   );
 }
 
-/** The list's tabs: which statuses each shows. */
-export const INITIATIVE_TABS = [
-  { id: "active", label: "Active", statuses: ["active"] },
-  { id: "planned", label: "Planned", statuses: ["proposed", "planned"] },
-  { id: "completed", label: "Completed", statuses: ["completed", "canceled"] },
-  { id: "all", label: "All", statuses: INITIATIVE_STATUSES.map((s) => s.id) },
-] as const satisfies readonly {
-  id: string;
-  label: string;
-  statuses: readonly InitiativeStatus[];
-}[];
-export type InitiativeTab = (typeof INITIATIVE_TABS)[number]["id"];
-
 /** Issue counts summed over projects (each counted once), for an initiative's progress. */
 export function sumProgress(
   projectIds: Iterable<string>,

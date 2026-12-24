@@ -2,7 +2,13 @@
  * The initiatives list for the current view: joins the synced rows the list needs into facts,
  * then filters, sorts and groups them. The page renders what this returns.
  */
-import type { SyncedInitiative, SyncedProjectLabel, SyncedTeam, SyncedUser } from "@clyra/domain";
+import type {
+  SyncedInitiative,
+  SyncedProject,
+  SyncedProjectLabel,
+  SyncedTeam,
+  SyncedUser,
+} from "@clyra/domain";
 import { useMemo, useState } from "react";
 import {
   type InitiativeLinks,
@@ -18,7 +24,7 @@ import {
 import { useMe } from "#/shared/lib/use-me.ts";
 import { buildInitiativeFacts, type InitiativeFacts } from "../model/facts.ts";
 import { buildListView, type ListView } from "../model/rows.ts";
-import type { InitiativeTab } from "../model/view-config.ts";
+import { type InitiativeTab, tabStatuses } from "../model/view-config.ts";
 import { type InitiativesView, useInitiativesView } from "../store/view-store.ts";
 
 /** Names and rows the cells, menus and group headings look things up in. */
@@ -26,6 +32,7 @@ export type InitiativeLookups = {
   userById: Map<string, SyncedUser>;
   teamById: Map<string, SyncedTeam>;
   labelById: Map<string, SyncedProjectLabel>;
+  projectById: Map<string, SyncedProject>;
   users: SyncedUser[];
   teams: SyncedTeam[];
   labels: SyncedProjectLabel[];
@@ -35,6 +42,8 @@ export type InitiativeLookups = {
 export type InitiativeList = {
   initiatives: SyncedInitiative[];
   facts: InitiativeFacts[];
+  /** The facts of the initiatives in the current tab, before filters (for menu counts). */
+  tabFacts: InitiativeFacts[];
   links: InitiativeLinks;
   view: InitiativesView;
   list: ListView;
@@ -61,12 +70,13 @@ export function useInitiativeList(workspaceId: string, tab: InitiativeTab): Init
       userById: new Map(users.map((u) => [u.id, u])),
       teamById: new Map(teams.map((t) => [t.id, t])),
       labelById: new Map(labels.map((l) => [l.id, l])),
+      projectById: new Map(projects.map((p) => [p.id, p])),
       users,
       teams,
       labels,
       viewerId: me.user.id,
     }),
-    [users, teams, labels, me.user.id],
+    [users, teams, labels, projects, me.user.id],
   );
 
   const facts = useMemo(
@@ -81,6 +91,11 @@ export function useInitiativeList(workspaceId: string, tab: InitiativeTab): Init
       }),
     [initiatives, links, projects, latestUpdates, progress],
   );
+
+  const tabFacts = useMemo(() => {
+    const statuses = new Set<string>(tabStatuses(tab));
+    return facts.filter((f) => statuses.has(f.initiative.status));
+  }, [facts, tab]);
 
   const list = useMemo(() => {
     const nameOf = (value: string) =>
@@ -109,5 +124,5 @@ export function useInitiativeList(workspaceId: string, tab: InitiativeTab): Init
       return next;
     });
 
-  return { initiatives, facts, links, view, list, lookups, collapsed, toggleCollapsed };
+  return { initiatives, facts, tabFacts, links, view, list, lookups, collapsed, toggleCollapsed };
 }

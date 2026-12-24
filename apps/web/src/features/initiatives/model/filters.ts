@@ -236,3 +236,23 @@ export function selectedValues(root: FilterGroup, field: SetField): string[] {
     if (c.kind === "set" && c.field === field && c.op === "is") return c.values;
   return [];
 }
+
+/**
+ * Drops what isn't finished yet: set conditions with no values, empty text searches, and
+ * groups left empty by that. The advanced builder applies its draft through this.
+ */
+export function pruneFilter(root: FilterGroup): FilterGroup {
+  const prune = (node: FilterNode): FilterNode | null => {
+    if (node.kind === "set") return node.values.length ? node : null;
+    if (node.kind === "text") return node.value.trim() ? node : null;
+    if (node.kind === "date") return node;
+    const children = node.children.map(prune).filter((c): c is FilterNode => c !== null);
+    return children.length ? { ...node, children } : null;
+  };
+  const pruned = prune(root);
+  return pruned && pruned.kind === "group"
+    ? pruned
+    : pruned
+      ? { kind: "group", combinator: "and", children: [pruned] }
+      : EMPTY_FILTER;
+}

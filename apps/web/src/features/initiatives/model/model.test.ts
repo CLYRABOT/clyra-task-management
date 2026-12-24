@@ -10,6 +10,7 @@ import {
   ME,
   matchesFilter,
   NONE,
+  pruneFilter,
   selectedValues,
   toggleSetValue,
 } from "./filters.ts";
@@ -257,5 +258,27 @@ describe("buildListView", () => {
       ["u-me", 1],
       [null, 1],
     ]);
+  });
+});
+
+describe("pruneFilter", () => {
+  it("drops unfinished conditions and the groups they leave empty", () => {
+    const tree = or(
+      and(
+        { kind: "set", field: "status", op: "is", values: [] },
+        { kind: "text", op: "contains", value: "  " },
+      ),
+      { kind: "set", field: "owner", op: "is", values: [ME] },
+      { kind: "date", field: "targetDate", op: "empty" },
+    );
+    expect(pruneFilter(tree)).toEqual(
+      or(
+        { kind: "set", field: "owner", op: "is", values: [ME] },
+        { kind: "date", field: "targetDate", op: "empty" },
+      ),
+    );
+    expect(pruneFilter(and({ kind: "set", field: "label", op: "is", values: [] }))).toEqual(
+      EMPTY_FILTER,
+    );
   });
 });

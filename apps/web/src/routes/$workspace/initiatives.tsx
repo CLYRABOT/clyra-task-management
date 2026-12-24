@@ -3,7 +3,8 @@ import { z } from "zod";
 import { InitiativesPage } from "#/features/initiatives/index.ts";
 
 const search = z.object({
-  tab: z.enum(["active", "planned", "completed", "all"]).optional().catch(undefined),
+  // "completed" was a tab once; old links still open, as All filtered to completed.
+  tab: z.enum(["active", "planned", "all", "completed"]).optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/$workspace/initiatives")({
@@ -11,6 +12,11 @@ export const Route = createFileRoute("/$workspace/initiatives")({
   head: () => ({ meta: [{ title: "Initiatives · Clyra" }] }),
   component: function InitiativesRoute() {
     const { tab } = Route.useSearch();
-    return <InitiativesPage tab={tab ?? "active"} />;
+    return (
+      <InitiativesPage
+        tab={tab === "completed" ? "all" : (tab ?? "active")}
+        legacyCompleted={tab === "completed"}
+      />
+    );
   },
 });
