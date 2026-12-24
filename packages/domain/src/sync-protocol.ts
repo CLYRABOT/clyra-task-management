@@ -111,6 +111,11 @@ export type MutateOp =
     }
   | { op: "delete"; model: "workflow_state"; id: string; data: { replacementStateId: string } }
   | { op: "resolve"; model: "comment"; id: string; data: { resolved: boolean } }
+  | {
+      op: "duplicate";
+      model: "issue";
+      data: { id: string; sourceId: string; subIssues: { id: string; sourceId: string }[] };
+    }
   | { op: "cycleSettings"; model: "team"; id: string; data: Record<string, unknown> }
   | { op: "setLabels"; model: "issue"; id: string; data: { labelIds: string[] } };
 

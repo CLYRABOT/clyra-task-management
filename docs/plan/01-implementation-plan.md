@@ -136,7 +136,9 @@ runs alone after the suite); offline edit syncs after reconnect and a guest sees
         links; new issue from a comment quotes it ("@author said in KEY-1:") and links back as related
   - [ ] Create dialog leftovers: attachments before the issue exists, "Add link", hover preview on the
         comment link. AI-suggested title is Phase 2
-  - [ ] Duplicate issue (optionally with sub-issues); create-by-URL (`/new?title=…&assignee=me…`)
+  - [x] Duplicate issue (optionally with sub-issues): copies properties, labels and the rich description;
+        a finished issue's copy starts in the default status; comments and relations stay
+  - [ ] Create-by-URL (`/new?title=…&assignee=me…`)
   - [ ] Description history (view and restore earlier versions)
   - [ ] Team rules: auto-close stale issues, auto-archive closed issues; team archive (G then X)
   - [ ] Server drafts for the issue composer; recurring issues

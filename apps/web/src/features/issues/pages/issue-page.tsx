@@ -22,6 +22,7 @@ import {
   CalendarClock,
   ChevronRight,
   CircleDashed,
+  CopyPlus,
   Diamond,
   Ellipsis,
   FileQuestion,
@@ -69,7 +70,7 @@ import {
   useUsers,
   useWorkflowStates,
 } from "../data/hooks.ts";
-import { deleteIssue, setIssueLabels, updateIssue } from "../data/mutations.ts";
+import { deleteIssue, duplicateIssue, setIssueLabels, updateIssue } from "../data/mutations.ts";
 import { useMilestones, useProject, useProjects } from "../data/project-hooks.ts";
 import { LazyCommentComposer, LazyCommentThread } from "../editor/lazy-comments.tsx";
 import { LazyDescriptionEditor } from "../editor/lazy-description.tsx";
@@ -123,6 +124,18 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
     void updateIssue(workspace.id, issue.id, patch);
 
   const doneCount = subIssues.filter((i) => i.completedAt).length;
+
+  // Opens the copy once the server has numbered it; a rejection already shows a toast.
+  const duplicate = async (withSubIssues: boolean) => {
+    const copy = await duplicateIssue(workspace.id, issue.id, withSubIssues).catch(() => undefined);
+    if (!copy) return;
+    const copyIdentifier = issueIdentifier(key, copy.number);
+    toast.success(`Duplicated as ${copyIdentifier}`, { description: copy.title });
+    await navigate({
+      to: "/$workspace/issue/$identifier",
+      params: { workspace: workspace.urlKey, identifier: copyIdentifier },
+    });
+  };
 
   // One set of pickers, laid out as a sidebar list on wide screens and as chips under the title
   // on narrow ones.
@@ -315,7 +328,7 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
                 <Ellipsis className="size-4" aria-hidden="true" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuItem
                 className="text-[13px]"
                 onSelect={() => {
@@ -325,6 +338,14 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
               >
                 <Link2 aria-hidden="true" /> Copy link
               </DropdownMenuItem>
+              <DropdownMenuItem className="text-[13px]" onSelect={() => void duplicate(false)}>
+                <CopyPlus aria-hidden="true" /> Duplicate
+              </DropdownMenuItem>
+              {subIssues.length > 0 && (
+                <DropdownMenuItem className="text-[13px]" onSelect={() => void duplicate(true)}>
+                  <CopyPlus aria-hidden="true" /> Duplicate with sub-issues
+                </DropdownMenuItem>
+              )}
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 variant="destructive"

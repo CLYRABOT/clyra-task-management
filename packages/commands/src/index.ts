@@ -26,6 +26,7 @@ export {
   createIssueRelation,
   deleteIssue,
   deleteIssueRelation,
+  duplicateIssue,
   findIssueByIdentifier,
   setIssueLabels,
   updateIssue,

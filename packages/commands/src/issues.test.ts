@@ -19,6 +19,7 @@ import {
   deleteIssue,
   deleteIssueRelation,
   deleteWorkflowState,
+  duplicateIssue,
   findIssueByIdentifier,
   loadActor,
   setIssueLabels,
@@ -151,6 +152,97 @@ describe.skipIf(!url)("issues", () => {
         input({ descriptionDoc: { type: "doc", content: [{ type: "nope" }] } }),
       ),
     ).rejects.toMatchObject({ code: "validation", field: "description" });
+  });
+
+  it("duplicates an issue with its properties and rich description, plus chosen sub-issues", async () => {
+    const label = await createLabel(ctx(), ws, {
+      id: newId(),
+      teamId: eng,
+      name: `Dup ${tag}`,
+      color: "#4F46E5",
+    });
+    const done = (await states(eng)).find((s) => s.type === "completed");
+    const doc = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "mention", attrs: { id: owner, label: "Olly" } },
+            { type: "text", text: " please check" },
+          ],
+        },
+      ],
+    };
+    const source = await createIssue(
+      ctx(),
+      ws,
+      input({
+        title: "Audit billing",
+        descriptionDoc: doc,
+        stateId: done?.id ?? null,
+        assigneeId: owner,
+        priority: 1,
+        estimate: 3,
+        dueDate: "2027-02-01",
+        labelIds: [label.id],
+      }),
+    );
+    const kept = await createIssue(ctx(), ws, input({ title: "Kept child", parentId: source.id }));
+    const gone = await createIssue(ctx(), ws, input({ title: "Gone child", parentId: source.id }));
+    await createIssue(ctx(), ws, input({ title: "Not chosen", parentId: source.id }));
+    await deleteIssue(ctx(), ws, gone.id);
+
+    const copyId = newId();
+    const keptCopy = newId();
+    const { issue, subIssues } = await duplicateIssue(ctx(), ws, {
+      id: copyId,
+      sourceId: source.id,
+      subIssues: [
+        { id: keptCopy, sourceId: kept.id },
+        { id: newId(), sourceId: gone.id },
+      ],
+    });
+    expect(issue).toMatchObject({
+      id: copyId,
+      title: "Audit billing",
+      assigneeId: owner,
+      priority: 1,
+      estimate: 3,
+      dueDate: "2027-02-01",
+      parentId: null,
+      completedAt: null,
+    });
+    expect(issue.number).not.toBe(source.number);
+    // A finished issue's copy starts over in the team's default status.
+    expect(issue.stateId).not.toBe(done?.id);
+    const labels = await db
+      .select()
+      .from(schema.issueLabel)
+      .where(eq(schema.issueLabel.issueId, copyId));
+    expect(labels.map((l) => l.labelId)).toEqual([label.id]);
+    const [copyDoc] = await db
+      .select()
+      .from(schema.richDoc)
+      .where(eq(schema.richDoc.name, `issue:${copyId}:description`));
+    expect(JSON.stringify(yStateToJSON(copyDoc?.state ?? new Uint8Array()))).toContain(
+      '"type":"mention"',
+    );
+    // Only the chosen sub-issue that still exists, under the copy.
+    expect(subIssues.map((i) => [i.id, i.title, i.parentId])).toEqual([
+      [keptCopy, "Kept child", copyId],
+    ]);
+
+    // Someone who can't see the issue can't copy it.
+    const stranger = await makeUser("dup-guest");
+    await addMember(stranger, "guest");
+    await expect(
+      duplicateIssue({ db, principalId: stranger }, ws, {
+        id: newId(),
+        sourceId: source.id,
+        subIssues: [],
+      }),
+    ).rejects.toMatchObject({ code: "not_found" });
   });
 
   it("updates sync only changed fields and stamp completion", async () => {

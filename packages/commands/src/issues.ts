@@ -1,7 +1,9 @@
-import { schema } from "@clyra/db";
+import { type Database, schema } from "@clyra/db";
 import {
   type CreateIssueInput,
   createIssueSchema,
+  type DuplicateIssueInput,
+  duplicateIssueSchema,
   type IssueRelationInput,
   issueIdentifier,
   issueRelationSchema,
@@ -17,6 +19,7 @@ import {
   jsonToYUpdate,
   parseDocJSON,
   richDocName,
+  yStateToJSON,
 } from "@clyra/richtext";
 import { and, asc, eq, inArray, isNull, notInArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -35,8 +38,9 @@ import {
   toSyncedRelation,
 } from "./models.ts";
 import { emit } from "./outbox.ts";
-import { type Actor, authorize, loadActor } from "./policy.ts";
+import { type Actor, authorize, can, loadActor } from "./policy.ts";
 import { projectHasTeam, requireIssueProject } from "./projects.ts";
+import { loadRichDoc } from "./rich-docs.ts";
 import { appendSyncActions, groups, type PendingAction } from "./sync.ts";
 import { parse } from "./validate.ts";
 
@@ -452,6 +456,123 @@ export async function createIssue(
     if (isUniqueViolation(e)) throw new CommandError("conflict", "This issue already exists", "id");
     throw e;
   }
+}
+
+/**
+ * A copy of an issue as a new issue, and of the chosen direct sub-issues under it, in one
+ * transaction. The copy keeps the title, the description (its rich document, so mentions and
+ * formatting survive), priority, assignee, estimate, labels, project, milestone, open cycle, due
+ * date and parent. A finished issue's copy starts in the team's default status. Comments,
+ * relations and history stay with the original. Sub-issues that moved or were deleted meanwhile
+ * are skipped.
+ */
+export async function duplicateIssue(
+  ctx: CommandContext,
+  workspaceId: string,
+  input: DuplicateIssueInput,
+) {
+  const data = parse(duplicateIssueSchema, input);
+  return run(ctx, async (tx) => {
+    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    // Each copy goes through createIssue (its checks, history, sync) as a savepoint of this one.
+    const inner: CommandContext = { ...ctx, db: tx as unknown as Database };
+    const source = await readableIssue(tx, actor, data.sourceId);
+    const issue = await createIssue(
+      inner,
+      workspaceId,
+      await copyOf(tx, actor, source, data.id, source.parentId),
+    );
+    const wanted = new Map(data.subIssues.map((s) => [s.sourceId, s.id]));
+    const children = wanted.size
+      ? await tx
+          .select()
+          .from(schema.issue)
+          .where(
+            and(
+              eq(schema.issue.parentId, source.id),
+              inArray(schema.issue.id, [...wanted.keys()]),
+              isNull(schema.issue.deletedAt),
+            ),
+          )
+          .orderBy(asc(schema.issue.sortOrder))
+      : [];
+    const subIssues = [];
+    for (const child of children) {
+      if (!can(actor, "issue.read", { teamId: child.teamId })) continue;
+      const id = wanted.get(child.id) as string;
+      subIssues.push(
+        await createIssue(inner, workspaceId, await copyOf(tx, actor, child, id, issue.id)),
+      );
+    }
+    return { issue, subIssues };
+  });
+}
+
+async function readableIssue(tx: Tx, actor: Actor, issueId: string): Promise<IssueRow> {
+  const [row] = await tx
+    .select()
+    .from(schema.issue)
+    .where(
+      and(
+        eq(schema.issue.id, issueId),
+        eq(schema.issue.workspaceId, actor.workspaceId),
+        isNull(schema.issue.deletedAt),
+      ),
+    );
+  if (!row || !can(actor, "issue.read", { teamId: row.teamId }))
+    throw new CommandError("not_found", "Issue not found");
+  return row;
+}
+
+/** createIssue input that copies `source`; what no longer fits (a closed cycle…) is left out. */
+async function copyOf(
+  tx: Tx,
+  actor: Actor,
+  source: IssueRow,
+  id: string,
+  parentId: string | null,
+): Promise<CreateIssueInput> {
+  // One query at a time: a transaction is one connection.
+  const labels = await tx
+    .select({ labelId: schema.issueLabel.labelId })
+    .from(schema.issueLabel)
+    .where(eq(schema.issueLabel.issueId, source.id));
+  const states = await teamStates(tx, source.teamId);
+  const doc = await loadRichDoc(
+    tx as unknown as Database,
+    richDocName({ kind: "issue", id: source.id, field: "description" }),
+  );
+  const stateType = states.find((s) => s.id === source.stateId)?.type;
+  const closed = stateType === "completed" || stateType === "canceled";
+  let assigneeId = source.assigneeId;
+  if (assigneeId)
+    assigneeId = await requireAssignable(tx, actor, source.teamId, assigneeId).then(
+      () => assigneeId,
+      () => null,
+    );
+  const projectId =
+    source.projectId && (await projectHasTeam(tx, source.projectId, source.teamId))
+      ? source.projectId
+      : null;
+  const cycleId =
+    source.cycleId && !(await cycleIsClosed(tx, source.cycleId)) ? source.cycleId : null;
+  return {
+    id,
+    teamId: source.teamId,
+    title: source.title,
+    description: source.description,
+    descriptionDoc: doc ? (yStateToJSON(doc) as Record<string, unknown>) : null,
+    stateId: closed ? null : source.stateId,
+    assigneeId,
+    priority: source.priority,
+    estimate: source.estimate,
+    labelIds: labels.map((l) => l.labelId),
+    parentId,
+    dueDate: source.dueDate,
+    projectId,
+    milestoneId: projectId ? source.milestoneId : null,
+    cycleId,
+  };
 }
 
 const TRACKED_FIELDS = [

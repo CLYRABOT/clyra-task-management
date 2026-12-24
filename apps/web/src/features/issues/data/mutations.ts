@@ -5,6 +5,7 @@
 import {
   type CreateIssueInput,
   type IssueRelationInput,
+  MAX_DUPLICATED_SUB_ISSUES,
   type MutateOp,
   newId,
   type SyncedIssue,
@@ -80,11 +81,11 @@ function lifecycle(stateId: string, prev: SyncedIssue | null, now: string) {
  * Creates an issue. `relatedIssueIds` link it to other issues ("related") in the same server
  * transaction, so the issue and its links appear together or not at all.
  */
-export async function createIssue(
-  workspaceId: string,
-  input: CreateIssueInput,
-  relatedIssueIds: string[] = [],
-): Promise<SyncedIssue> {
+/**
+ * The row an issue shows as until the server's arrives. `offset` spaces out provisional numbers
+ * when several issues of one team are made at once.
+ */
+function optimisticIssue(workspaceId: string, input: CreateIssueInput, offset = 0): SyncedIssue {
   const s = issuesStore.state;
   const teamIssues = s.issues.filter((i) => i.teamId === input.teamId);
   const stateId =
@@ -98,11 +99,11 @@ export async function createIssue(
   if (!stateId) throw new Error("The team has no workflow states");
   const now = new Date().toISOString();
   // Provisional number until the server assigns the real one (it arrives with the delta).
-  const issue: SyncedIssue = {
+  return {
     id: input.id,
     workspaceId,
     teamId: input.teamId,
-    number: teamIssues.reduce((max, i) => Math.max(max, i.number), 0) + 1,
+    number: teamIssues.reduce((max, i) => Math.max(max, i.number), 0) + 1 + offset,
     title: input.title.trim(),
     description: input.descriptionDoc
       ? jsonToMarkdown(input.descriptionDoc as JSONContent) || null
@@ -122,6 +123,14 @@ export async function createIssue(
     createdAt: now,
     updatedAt: now,
   };
+}
+
+export async function createIssue(
+  workspaceId: string,
+  input: CreateIssueInput,
+  relatedIssueIds: string[] = [],
+): Promise<SyncedIssue> {
+  const issue = optimisticIssue(workspaceId, input);
   const engine = engineFor(workspaceId);
   const relations = [...new Set(relatedIssueIds)].map((relatedIssueId) => ({
     id: newId(),
@@ -148,6 +157,69 @@ export async function createIssue(
   // The UI moves on at once; errors surface as a toast and the row disappears again.
   done.catch(() => {});
   return issue;
+}
+
+/**
+ * Copies an issue and, when asked, its sub-issues (the server's duplicateIssue has the rules).
+ * The copies show at once; resolves with the copy as the server stored it (its real number).
+ */
+export async function duplicateIssue(
+  workspaceId: string,
+  sourceId: string,
+  withSubIssues: boolean,
+): Promise<SyncedIssue | undefined> {
+  const s = issuesStore.state;
+  const source = s.issues.find((i) => i.id === sourceId);
+  if (!source) throw new Error("Issue not found");
+  const children = withSubIssues
+    ? s.issues
+        .filter((i) => i.parentId === sourceId)
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .slice(0, MAX_DUPLICATED_SUB_ISSUES)
+    : [];
+  const copyOf = (src: SyncedIssue, id: string, parentId: string | null): CreateIssueInput => {
+    const type = s.states.find((st) => st.id === src.stateId)?.type;
+    const cycle = s.cycles.find((c) => c.id === src.cycleId);
+    return {
+      id,
+      teamId: src.teamId,
+      title: src.title,
+      description: src.description,
+      stateId: type === "completed" || type === "canceled" ? null : src.stateId,
+      assigneeId: src.assigneeId,
+      priority: src.priority,
+      estimate: src.estimate,
+      labelIds: s.issueLabels.filter((l) => l.issueId === src.id).map((l) => l.labelId),
+      parentId,
+      dueDate: src.dueDate,
+      projectId: src.projectId,
+      milestoneId: src.milestoneId,
+      cycleId: cycle && !cycle.completedAt ? cycle.id : null,
+    };
+  };
+  const id = newId();
+  const subIssues = children.map((c) => ({ id: newId(), sourceId: c.id }));
+  const inputs = [
+    copyOf(source, id, source.parentId),
+    ...children.map((c, i) => copyOf(c, subIssues[i]?.id ?? newId(), id)),
+  ];
+  const engine = engineFor(workspaceId);
+  await engine.mutate(
+    [{ op: "duplicate", model: "issue", data: { id, sourceId, subIssues } }],
+    () => {
+      inputs.forEach((input, i) => {
+        engine.collections.issue.insert(optimisticIssue(workspaceId, input, i));
+        for (const labelId of input.labelIds)
+          engine.collections.issue_label.insert({
+            id: newId(),
+            workspaceId,
+            issueId: input.id,
+            labelId,
+          });
+      });
+    },
+  );
+  return issuesStore.state.issues.find((i) => i.id === id);
 }
 
 export async function updateIssue(
