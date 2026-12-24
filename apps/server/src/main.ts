@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import { createApi, localFileStore } from "@clyra/api";
 import { createAuth } from "@clyra/auth";
 import { authSecondaryStorage, type Cache, memoryCache, redisCache } from "@clyra/cache";
+import { createCollabService } from "@clyra/collab";
 import { createLogger, loadEnv } from "@clyra/config";
 import { createDb, pingDb, runMigrations } from "@clyra/db";
 import { createMailer } from "@clyra/email";
@@ -63,6 +64,12 @@ const sync = createSyncService({
   authenticate: async (headers) => (await auth.api.getSession({ headers }))?.user.id ?? null,
   log,
 });
+const collab = createCollabService({
+  db,
+  allowedOrigins: [new URL(env.CLYRA_URL).origin],
+  authenticate: async (headers) => (await auth.api.getSession({ headers }))?.user.id ?? null,
+  log,
+});
 const files = localFileStore(join(resolve(env.CLYRA_DATA_DIR), "uploads"));
 
 // Roles (design §2): `all` runs everything; `web` serves HTTP and sync; `worker` runs background
@@ -91,6 +98,7 @@ const server = serve({ fetch: app.fetch, port: env.CLYRA_PORT }, (info) => {
 if (serveWeb) {
   sync.hub.attach(server as unknown as Server);
   sync.hub.start();
+  collab.attach(server as unknown as Server);
 }
 
 let jobs: JobRunner | null = null;
@@ -108,7 +116,8 @@ async function shutdown(signal: string) {
   if (shuttingDown) return;
   shuttingDown = true;
   log.info({ signal }, "shutting down");
-  if (serveWeb) await sync.hub.stop();
+  // Collab first: it writes pending document changes, which needs the pool still open.
+  if (serveWeb) await Promise.all([sync.hub.stop(), collab.stop()]);
   server.close();
   await jobs?.stop();
   await Promise.all([pool.end(), cache.close()]);

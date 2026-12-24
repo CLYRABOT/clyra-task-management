@@ -14,6 +14,7 @@
     "@clyra/api": "workspace:*",
     "@clyra/auth": "workspace:*",
     "@clyra/cache": "workspace:*",
+    "@clyra/collab": "workspace:*",
     "@clyra/config": "workspace:*",
     "@clyra/db": "workspace:*",
     "@clyra/domain": "workspace:*",

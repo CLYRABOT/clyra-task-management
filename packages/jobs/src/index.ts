@@ -7,4 +7,5 @@ export {
 } from "./definitions.ts";
 export { pruneJob, RETENTION } from "./maintenance.ts";
 export { relayOnce, startRelay } from "./relay.ts";
+export { richTextSnapshotJob } from "./richtext.ts";
 export { createJobRunner, JOBS, type JobRunner } from "./runner.ts";

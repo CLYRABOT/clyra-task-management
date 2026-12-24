@@ -1,11 +1,21 @@
-import { type DomainEvent, type EventTopic, emit } from "@clyra/commands";
-import { createDb, runMigrations } from "@clyra/db";
+import {
+  createIssue,
+  createTeam,
+  createWorkspace,
+  type DomainEvent,
+  type EventTopic,
+  emit,
+  saveRichDoc,
+} from "@clyra/commands";
+import { createDb, runMigrations, schema } from "@clyra/db";
 import { newId } from "@clyra/domain";
+import { markdownToYUpdate, richDocName } from "@clyra/richtext";
 import { type Job, PgBoss } from "pg-boss";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { JobContext, JobDefinition } from "./definitions.ts";
 import { pruneJob } from "./maintenance.ts";
 import { relayOnce } from "./relay.ts";
+import { richTextSnapshotJob } from "./richtext.ts";
 import { createJobRunner } from "./runner.ts";
 
 const url = process.env.DATABASE_URL ?? "";
@@ -160,5 +170,64 @@ describe.skipIf(!url)("background jobs", () => {
       ])
     ).rows.map((r) => r.identifier);
     expect(tokens).toEqual([valid]);
+  });
+});
+
+describe.skipIf(!url)("rich text snapshot", () => {
+  const { db, pool } = createDb(url || "postgres://unused");
+  const tag = `${Date.now()}${Math.floor(Math.random() * 1e4)}`;
+
+  afterAll(() => pool.end());
+
+  it("renders the stored Yjs document into issue.description, idempotently", async () => {
+    await runMigrations(url);
+    const owner = newId();
+    await db.insert(schema.user).values({ id: owner, name: "o", email: `snap.${tag}@example.com` });
+    await db.insert(schema.principal).values({ id: owner, kind: "user" });
+    const ctx = { db, principalId: owner };
+    const ws = (await createWorkspace(ctx, { name: "Snap", urlKey: `snap-${tag}`, logoUrl: null }))
+      ?.id as string;
+    const team = (await createTeam(ctx, ws, { name: "Snap", key: "SNP" })).id;
+    const issue = await createIssue(ctx, ws, {
+      id: newId(),
+      teamId: team,
+      title: "Snap",
+      description: "seed",
+      stateId: null,
+      assigneeId: null,
+      priority: 0,
+      estimate: null,
+      labelIds: [],
+      parentId: null,
+      dueDate: null,
+    });
+    const name = richDocName({ kind: "issue", id: issue.id, field: "description" });
+    const markdown = "# Plan\n\n- ship **it**\n- then [docs](https://example.com)";
+    await saveRichDoc(ctx, {
+      name,
+      workspaceId: ws,
+      issueId: issue.id,
+      state: markdownToYUpdate(markdown),
+    });
+
+    const job = {
+      id: "manual",
+      data: {
+        topic: "richdoc.saved",
+        workspaceId: ws,
+        actorId: owner,
+        payload: { name, issueId: issue.id },
+      },
+    } as unknown as Parameters<typeof richTextSnapshotJob.handle>[0];
+    const jobCtx: JobContext = { db, pool, log: silent };
+    await richTextSnapshotJob.handle(job, jobCtx);
+    await richTextSnapshotJob.handle(job, jobCtx);
+
+    const row = await pool.query("select description from issue where id = $1", [issue.id]);
+    expect(row.rows[0]?.description).toBe(markdown);
+    const updates = (
+      await pool.query("select 1 from sync_action where model_id = $1 and action = 'U'", [issue.id])
+    ).rows;
+    expect(updates).toHaveLength(1);
   });
 });

@@ -8,12 +8,13 @@ import {
 } from "./definitions.ts";
 import { pruneJob } from "./maintenance.ts";
 import { startRelay } from "./relay.ts";
+import { richTextSnapshotJob } from "./richtext.ts";
 
 type Db = ReturnType<typeof createDb>;
 
 /** Every job type the worker runs. Feature jobs (notifications, webhooks, …) are added here. */
 // biome-ignore lint/suspicious/noExplicitAny: a registry of jobs with different data types
-export const JOBS: readonly JobDefinition<any>[] = [pruneJob];
+export const JOBS: readonly JobDefinition<any>[] = [pruneJob, richTextSnapshotJob];
 
 /**
  * The worker side of background work: pg-boss (its tables live in the `pgboss` schema, which it

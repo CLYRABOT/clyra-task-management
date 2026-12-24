@@ -9,6 +9,28 @@ function hueOf(seed: string): number {
   return h;
 }
 
+function userColor(seed: string): string {
+  return `oklch(0.62 0.13 ${hueOf(seed)})`;
+}
+
+/**
+ * The person's hue as `#rrggbb`, for places that accept only hex (the editor caret sanitizes the
+ * color other people's browsers send it). Close to the avatar color.
+ */
+export function userHexColor(seed: string): string {
+  const h = hueOf(seed);
+  const s = 0.55;
+  const l = 0.5;
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12;
+    const c = l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(c * 255)
+      .toString(16)
+      .padStart(2, "0");
+  };
+  return `#${f(0)}${f(8)}${f(4)}`;
+}
+
 /** Person avatar: image when set, otherwise initials on a color derived from the name. */
 export function UserAvatar({
   name,
@@ -19,13 +41,12 @@ export function UserAvatar({
   image?: string | null;
   className?: string;
 }) {
-  const hue = hueOf(name);
   return (
     <Avatar className={cn("size-5", className)} title={name}>
       {image && <AvatarImage src={image} alt="" />}
       <AvatarFallback
         className="text-[9px] font-semibold text-white"
-        style={{ backgroundColor: `oklch(0.62 0.13 ${hue})` }}
+        style={{ backgroundColor: userColor(name) }}
       >
         {initials(name)}
       </AvatarFallback>

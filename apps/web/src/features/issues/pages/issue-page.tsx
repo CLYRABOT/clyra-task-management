@@ -52,6 +52,7 @@ import {
   useWorkflowStates,
 } from "../data/hooks.ts";
 import { deleteIssue, setIssueLabels, updateIssue } from "../data/mutations.ts";
+import { DescriptionEditor } from "../editor/description-editor.tsx";
 import { relativeTime } from "../lib/format.ts";
 import { useIssueLookups } from "../lib/lookups.ts";
 import { openCreateIssue } from "../ui-store.ts";
@@ -193,12 +194,7 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
               </Link>
             )}
             <TitleEditor value={issue.title} onSave={(title) => update({ title })} />
-            <DescriptionEditor
-              value={issue.description ?? ""}
-              onSave={(description) =>
-                update({ description: description.trim() ? description : null })
-              }
-            />
+            <DescriptionEditor issueId={issue.id} fallback={issue.description} />
 
             <section aria-labelledby="sub-issues" className="mt-10">
               <div className="mb-2 flex items-center gap-2">
@@ -445,21 +441,6 @@ function TitleEditor({ value, onSave }: { value: string; onSave: (v: string) => 
         }
       }}
       className="field-sizing-content w-full resize-none bg-transparent text-2xl font-semibold tracking-tight outline-none"
-    />
-  );
-}
-
-function DescriptionEditor({ value, onSave }: { value: string; onSave: (v: string) => void }) {
-  const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
-  return (
-    <textarea
-      aria-label="Description"
-      placeholder="Add description…"
-      value={draft}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={() => draft !== value && onSave(draft)}
-      className="field-sizing-content mt-3 min-h-24 w-full resize-none bg-transparent text-[14px] leading-relaxed text-foreground/90 outline-none placeholder:text-muted-foreground/60"
     />
   );
 }

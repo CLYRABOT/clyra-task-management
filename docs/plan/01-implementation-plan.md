@@ -107,13 +107,13 @@ runs alone after the suite); offline edit syncs after reconnect and a guest sees
 - [ ] Project updates (health: on track / at risk / off track)
 - [ ] Cycles: per-team schedule, auto-create, carry over unfinished issues, cycle progress
 - [ ] Triage: per-team toggle, accept / decline / mark duplicate / snooze
-- [ ] Rich text: Tiptap + Yjs via the collab service; markdown snapshot job; @mentions; issue links
+- [x] Rich text: Tiptap + Yjs via the collab service (Hocuspocus at `/collab`, `rich_doc` table); markdown snapshot job · [ ] @mentions; issue links (with comments)
 - [ ] Comments with threads and reactions
 - [ ] Attachments: upload to local disk / S3, image paste, previews
 - [ ] **Custom fields**: definitions per workspace or team (text, number, select, multi-select, date, user, url); shown in the issue panel and usable in filters
 - [ ] **Issue templates** per team (title, description, labels, fields pre-filled)
 - [ ] Inbox and notifications: assigned, mentioned, subscribed, state changes; email digest via SMTP
-- [x] Outbox + pg-boss: `outbox` written by commands, exactly-once relay to jobs, worker role, cron, daily prune · [ ] notification and snapshot jobs (land with inbox and rich text)
+- [x] Outbox + pg-boss: `outbox` written by commands, exactly-once relay to jobs, worker role, cron, daily prune · [x] snapshot job · [ ] notification jobs (land with inbox)
 - [ ] Trash and restore (30 days)
 
 **Exit:** a team can run a full two-week cycle in Clyra: triage → plan → work → review progress.

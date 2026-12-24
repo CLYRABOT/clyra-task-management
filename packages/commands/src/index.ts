@@ -34,6 +34,14 @@ export {
 } from "./policy.ts";
 export { updatePreferences, updateProfile } from "./profile.ts";
 export {
+  applyDescriptionSnapshot,
+  loadRichDoc,
+  type RichDocAccess,
+  richDocAccess,
+  saveRichDoc,
+  seedRichDoc,
+} from "./rich-docs.ts";
+export {
   addTeamMember,
   createWorkflowState,
   deleteWorkflowState,

@@ -27,7 +27,12 @@ export type DomainEvent =
         changes: Record<string, { from: unknown; to: unknown }>;
       };
     }
-  | { topic: "issue.deleted"; payload: { issueId: string; teamId: string } };
+  | { topic: "issue.deleted"; payload: { issueId: string; teamId: string } }
+  | {
+      /** A collaborative document was persisted; its markdown copy needs refreshing. */
+      topic: "richdoc.saved";
+      payload: { name: string; issueId: string };
+    };
 
 export type EventTopic = DomainEvent["topic"];
 

@@ -1,0 +1,136 @@
+import { type Database, schema } from "@clyra/db";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import type { CommandContext } from "./context.ts";
+import { MODELS } from "./models.ts";
+import { emit } from "./outbox.ts";
+import { can, loadActor } from "./policy.ts";
+import { appendSyncActions, groups } from "./sync.ts";
+
+/**
+ * Writes for collaborative documents (design §5.6). The collab service calls these: it holds the
+ * live Yjs documents and persists them here, so rich text follows the single write path too.
+ */
+
+export type RichDocAccess = { workspaceId: string; canWrite: boolean };
+
+/**
+ * Whether `principalId` may open the description of `issueId`, and edit it. Null when the issue
+ * doesn't exist, is deleted, or isn't visible to them (one answer for all three, so the editor
+ * can't be used to probe for issues).
+ */
+export async function richDocAccess(
+  db: Database,
+  principalId: string,
+  issueId: string,
+): Promise<RichDocAccess | null> {
+  const [issue] = await db
+    .select({ workspaceId: schema.issue.workspaceId, teamId: schema.issue.teamId })
+    .from(schema.issue)
+    .where(and(eq(schema.issue.id, issueId), isNull(schema.issue.deletedAt)));
+  if (!issue) return null;
+  try {
+    const actor = await loadActor(db, issue.workspaceId, principalId);
+    if (!can(actor, "issue.read", { teamId: issue.teamId })) return null;
+    return {
+      workspaceId: issue.workspaceId,
+      canWrite: can(actor, "issue.write", { teamId: issue.teamId }),
+    };
+  } catch {
+    return null; // not a member of the workspace
+  }
+}
+
+export async function loadRichDoc(db: Database, name: string): Promise<Uint8Array | null> {
+  const [row] = await db
+    .select({ state: schema.richDoc.state })
+    .from(schema.richDoc)
+    .where(eq(schema.richDoc.name, name));
+  return row?.state ?? null;
+}
+
+/**
+ * Create a document from its first state (the issue's markdown, converted) unless one exists, and
+ * return whichever state is stored. Two servers opening the same new document at once both end up
+ * with the winner's state: seeding twice independently would merge into duplicated content.
+ */
+export async function seedRichDoc(
+  db: Database,
+  input: { name: string; workspaceId: string; state: Uint8Array },
+): Promise<Uint8Array> {
+  await db.insert(schema.richDoc).values(input).onConflictDoNothing();
+  const stored = await loadRichDoc(db, input.name);
+  if (!stored) throw new Error(`rich doc ${input.name} vanished after seeding`);
+  return stored;
+}
+
+/**
+ * Persist the latest state of an issue description and queue the markdown snapshot. The collab
+ * service only saves for connections it authorized to write; `principalId` is the last editor.
+ */
+export async function saveRichDoc(
+  ctx: CommandContext,
+  input: { name: string; workspaceId: string; issueId: string; state: Uint8Array },
+): Promise<void> {
+  await ctx.db.transaction(async (tx) => {
+    await tx
+      .insert(schema.richDoc)
+      .values({ name: input.name, workspaceId: input.workspaceId, state: input.state })
+      .onConflictDoUpdate({
+        target: schema.richDoc.name,
+        set: { state: input.state, updatedAt: sql`now()` },
+      });
+    await emit(tx, input.workspaceId, ctx.principalId, [
+      { topic: "richdoc.saved", payload: { name: input.name, issueId: input.issueId } },
+    ]);
+  });
+}
+
+/**
+ * Write the markdown derived from an issue's rich description into `issue.description`, which is
+ * what lists, search, email and the API read. Derived data, so no permission check (the edit was
+ * checked when it was made), no history entry and no event: the edit itself is the change.
+ * Returns whether anything changed.
+ */
+export async function applyDescriptionSnapshot(
+  ctx: CommandContext,
+  workspaceId: string,
+  issueId: string,
+  markdown: string,
+): Promise<boolean> {
+  return ctx.db.transaction(async (tx) => {
+    const [issue] = await tx
+      .select({ teamId: schema.issue.teamId, description: schema.issue.description })
+      .from(schema.issue)
+      .where(
+        and(
+          eq(schema.issue.id, issueId),
+          eq(schema.issue.workspaceId, workspaceId),
+          isNull(schema.issue.deletedAt),
+        ),
+      )
+      .for("update");
+    const next = markdown === "" ? null : markdown;
+    if (!issue || (issue.description ?? null) === next) return false;
+    const now = new Date();
+    await tx
+      .update(schema.issue)
+      .set({ description: next, updatedAt: now })
+      .where(eq(schema.issue.id, issueId));
+    await appendSyncActions(
+      tx,
+      workspaceId,
+      ctx.principalId,
+      [
+        {
+          model: MODELS.issue,
+          modelId: issueId,
+          action: "U",
+          syncGroups: [groups.team(issue.teamId)],
+          data: { description: next, updatedAt: now.toISOString() },
+        },
+      ],
+      ctx.clientTxId ?? null,
+    );
+    return true;
+  });
+}

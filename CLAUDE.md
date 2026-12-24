@@ -38,6 +38,8 @@ packages/auth   Better Auth configuration
 packages/config Env (Zod) + pino logger. Server only
 packages/sync   Sync service: NDJSON bootstrap, /sync/batch, /sync/mutate (exactly-once), WebSocket hub + presence
 packages/sync-client  Browser sync engine: TanStack DB collections, outbox, replica, multi-tab leader
+packages/richtext  Tiptap schema + markdown/Yjs converters, shared by the web editor and the server
+packages/collab Collab service: Hocuspocus at /collab (web role), loads/saves rich_doc via commands
 packages/jobs   Background jobs: pg-boss runner, outbox relay, cron (maintenance.prune). Server only
 packages/cache  Cache interface: Redis/Valkey (REDIS_URL) or in-memory fallback (ADR-0009). Server only
 packages/email  Mailer (SMTP via nodemailer, log fallback) + email templates. Server only
