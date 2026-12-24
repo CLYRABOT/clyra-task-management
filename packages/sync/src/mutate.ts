@@ -26,6 +26,7 @@ import {
   deleteProjectUpdateReaction,
   deleteReaction,
   deleteWorkflowState,
+  duplicateIssue,
   resolveCommentThread,
   setIssueLabels,
   updateComment,
@@ -75,6 +76,8 @@ async function apply(ctx: CommandContext, workspaceId: string, op: MutateOp) {
       return deleteReaction(ctx, workspaceId, (op as { id: string }).id);
     case "create:comment":
       return createComment(ctx, workspaceId, d);
+    case "duplicate:issue":
+      return duplicateIssue(ctx, workspaceId, d);
     case "resolve:comment":
       return resolveCommentThread(ctx, workspaceId, (op as { id: string }).id, d);
     case "update:comment":
@@ -131,7 +134,7 @@ async function apply(ctx: CommandContext, workspaceId: string, op: MutateOp) {
 }
 
 const opSchema = z.object({
-  op: z.enum(["create", "update", "delete", "setLabels", "cycleSettings", "resolve"]),
+  op: z.enum(["create", "update", "delete", "setLabels", "cycleSettings", "resolve", "duplicate"]),
   model: z.string().max(32),
   id: z.uuid().optional(),
   data: z.record(z.string(), z.unknown()).optional(),

@@ -72,6 +72,20 @@ export const createIssueSchema = z.object({
 });
 export type CreateIssueInput = z.infer<typeof createIssueSchema>;
 
+/** Most sub-issues one duplicate copies along. */
+export const MAX_DUPLICATED_SUB_ISSUES = 50;
+
+/**
+ * Copy an issue (and optionally its sub-issues). Ids come from the client so the copies can show
+ * before the server answers; `subIssues` pairs each copy's id with the sub-issue it copies.
+ */
+export const duplicateIssueSchema = z.object({
+  id: z.uuid(),
+  sourceId: z.uuid(),
+  subIssues: z.array(z.object({ id: z.uuid(), sourceId: z.uuid() })).max(MAX_DUPLICATED_SUB_ISSUES),
+});
+export type DuplicateIssueInput = z.infer<typeof duplicateIssueSchema>;
+
 /** Field-level patch: only the fields present change (last writer wins per field). */
 export const updateIssueSchema = z
   .object({
