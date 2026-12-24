@@ -342,7 +342,7 @@ export function IssueActivity({
           <li key={key} className="flex min-w-0 items-start gap-2">
             <span className="flex size-5 shrink-0 items-center justify-center [&_svg]:size-3.5">
               {entry.kind === "created" ? (
-                <UserAvatar name={actor?.name ?? "Someone"} image={actor?.image} />
+                <UserAvatar id={actor?.id} name={actor?.name ?? "Someone"} image={actor?.image} />
               ) : (
                 icon
               )}

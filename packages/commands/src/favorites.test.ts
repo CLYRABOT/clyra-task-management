@@ -30,7 +30,9 @@ describe.skipIf(!url)("favorites", () => {
 
   async function makeUser(name: string) {
     const id = newId();
-    await db.insert(schema.user).values({ id, name, email: `${name}.${tag}@example.com` });
+    await db
+      .insert(schema.user)
+      .values({ id, name, username: id, email: `${name}.${tag}@example.com` });
     await db.insert(schema.principal).values({ id, kind: "user" });
     return id;
   }

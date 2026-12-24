@@ -43,8 +43,13 @@ export async function loadActor(db: Db, workspaceId: string, principalId: string
     .select({ role: schema.member.role })
     .from(schema.member)
     .where(
-      and(eq(schema.member.workspaceId, workspaceId), eq(schema.member.principalId, principalId)),
+      and(
+        eq(schema.member.workspaceId, workspaceId),
+        eq(schema.member.principalId, principalId),
+        eq(schema.member.status, "active"),
+      ),
     );
+  // Suspended members are treated exactly like outsiders everywhere access is checked.
   if (!m) throw new CommandError("not_found", "Workspace not found");
   const teams = await db
     .select({ id: schema.team.id, private: schema.team.private })

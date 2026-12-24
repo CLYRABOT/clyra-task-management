@@ -1,0 +1,9 @@
+/** Public surface of the settings feature: the /settings layout and its pages. */
+export { AdminOnly } from "./components/admin-only.tsx";
+export { AccountSecurityPage } from "./pages/account-security-page.tsx";
+export { MembersPage } from "./pages/members-page.tsx";
+export { PreferencesPage } from "./pages/preferences-page.tsx";
+export { ProfilePage } from "./pages/profile-page.tsx";
+export { SettingsLayout } from "./pages/settings-layout.tsx";
+export { TeamsPage } from "./pages/teams-page.tsx";
+export { WorkspaceSettingsPage } from "./pages/workspace-page.tsx";

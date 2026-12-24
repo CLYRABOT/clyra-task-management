@@ -18,6 +18,7 @@ export type Me = {
     id: string;
     name: string;
     email: string;
+    username: string | null;
     emailVerified: boolean;
     image: string | null;
     productUpdates: boolean;

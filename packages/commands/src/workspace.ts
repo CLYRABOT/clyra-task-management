@@ -57,7 +57,11 @@ export async function createWorkspace(ctx: CommandContext, input: WorkspaceInput
         .insert(schema.member)
         .values({ id: memberId, workspaceId: id, principalId: ctx.principalId, role: "owner" });
       const [me] = await tx
-        .select({ name: schema.user.name, image: schema.user.image })
+        .select({
+          name: schema.user.name,
+          image: schema.user.image,
+          username: schema.user.username,
+        })
         .from(schema.user)
         .where(eq(schema.user.id, ctx.principalId));
       await appendSyncActions(tx, id, ctx.principalId, [

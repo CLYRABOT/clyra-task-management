@@ -169,6 +169,13 @@
       "when": 1798135771621,
       "tag": "0023_numerous_synch",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798136356013,
+      "tag": "0024_cold_madrox",
+      "breakpoints": true
     }
   ]
 }

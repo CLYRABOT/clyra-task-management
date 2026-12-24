@@ -346,7 +346,7 @@ function CreateProjectForm({ workspaceId, teamId }: { workspaceId: string; teamI
           >
             <Pill aria-label={`Lead: ${lead?.name ?? "None"}`}>
               {lead ? (
-                <UserAvatar name={lead.name} image={lead.image} className="size-4" />
+                <UserAvatar id={lead.id} name={lead.name} image={lead.image} className="size-4" />
               ) : (
                 <UserRound className="size-3.5 text-muted-foreground" aria-hidden="true" />
               )}
@@ -364,6 +364,7 @@ function CreateProjectForm({ workspaceId, teamId }: { workspaceId: string; teamI
                   {members.slice(0, 3).map((u) => (
                     <UserAvatar
                       key={u.id}
+                      id={u.id}
                       name={u.name}
                       image={u.image}
                       className="size-4 ring-1 ring-background"

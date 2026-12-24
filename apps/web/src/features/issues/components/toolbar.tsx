@@ -183,7 +183,7 @@ export function FilterMenu({
                 onSelect={keepOpen}
                 className="gap-2 text-[13px]"
               >
-                <UserAvatar name={u.name} image={u.image} className="size-4" />
+                <UserAvatar id={u.id} name={u.name} image={u.image} className="size-4" />
                 {u.name}
               </DropdownMenuCheckboxItem>
             ))}

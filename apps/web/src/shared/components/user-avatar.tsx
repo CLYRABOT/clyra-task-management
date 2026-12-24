@@ -31,12 +31,17 @@ export function userHexColor(seed: string): string {
   return `#${f(0)}${f(8)}${f(4)}`;
 }
 
-/** Person avatar: image when set, otherwise initials on a color derived from the name. */
+/**
+ * Person avatar: image when set, otherwise initials on a colour derived from the user id (so it
+ * survives renames), or from the name where no id is at hand.
+ */
 export function UserAvatar({
+  id,
   name,
   image,
   className,
 }: {
+  id?: string | null;
   name: string;
   image?: string | null;
   className?: string;
@@ -46,7 +51,7 @@ export function UserAvatar({
       {image && <AvatarImage src={image} alt="" />}
       <AvatarFallback
         className="text-[9px] font-semibold text-white"
-        style={{ backgroundColor: userColor(name) }}
+        style={{ backgroundColor: userColor(id ?? name) }}
       >
         {initials(name)}
       </AvatarFallback>

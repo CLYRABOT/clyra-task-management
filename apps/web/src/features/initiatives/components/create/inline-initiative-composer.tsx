@@ -258,7 +258,7 @@ export function InlineInitiativeComposer({
         >
           <Pill aria-label={`Owner: ${owner?.name ?? "None"}`}>
             {owner ? (
-              <UserAvatar name={owner.name} image={owner.image} className="size-4" />
+              <UserAvatar id={owner.id} name={owner.name} image={owner.image} className="size-4" />
             ) : (
               <UserRound className="size-3.5 text-muted-foreground" aria-hidden="true" />
             )}

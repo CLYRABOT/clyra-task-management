@@ -401,7 +401,7 @@ function Comment({
         {author ? (
           <UserHoverCard user={author}>
             <button type="button" className="flex items-center gap-2 font-medium hover:underline">
-              <UserAvatar name={name} image={author.image} className="size-5" />
+              <UserAvatar id={author.id} name={name} image={author.image} className="size-5" />
               {name}
             </button>
           </UserHoverCard>

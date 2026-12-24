@@ -30,7 +30,7 @@ export function OwnerCell({ facts, lookups }: CellProps) {
   if (!owner) return null;
   return (
     <span title={owner.name}>
-      <UserAvatar name={owner.name} image={owner.image} className="size-5" />
+      <UserAvatar id={owner.id} name={owner.name} image={owner.image} className="size-5" />
       <span className="sr-only">Owner: {owner.name}</span>
     </span>
   );

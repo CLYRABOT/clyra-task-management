@@ -79,7 +79,12 @@ export function IssueCard({ issue, lookups, workspaceKey }: Props) {
             {shown("estimate") && issue.estimate !== null && <Estimate value={issue.estimate} />}
           </div>
           {shown("assignee") && assignee && (
-            <UserAvatar name={assignee.name} image={assignee.image} className="self-end" />
+            <UserAvatar
+              id={assignee.id}
+              name={assignee.name}
+              image={assignee.image}
+              className="self-end"
+            />
           )}
         </div>
       )}
@@ -138,7 +143,7 @@ export function IssueRow({ issue, lookups, workspaceKey }: Props) {
       {shown("assignee") && (
         <span className="flex w-5 shrink-0 justify-end">
           {assignee ? (
-            <UserAvatar name={assignee.name} image={assignee.image} />
+            <UserAvatar id={assignee.id} name={assignee.name} image={assignee.image} />
           ) : (
             <span
               aria-hidden="true"

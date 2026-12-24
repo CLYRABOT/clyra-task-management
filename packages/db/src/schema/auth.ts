@@ -10,6 +10,8 @@ export const user = pgTable("user", {
   id: uuid("id").primaryKey(),
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
+  /** Lowercase handle, unique across the instance. See @clyra/domain generateUsername. */
+  username: text("username").notNull().unique(),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
   /** IANA time zone reported by the user's browser (e.g. "Asia/Tashkent"), for "local time". */

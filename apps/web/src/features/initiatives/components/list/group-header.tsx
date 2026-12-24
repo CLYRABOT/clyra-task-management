@@ -58,7 +58,9 @@ function groupLabel(
       const user = lookups.userById.get(value);
       return user
         ? {
-            icon: <UserAvatar name={user.name} image={user.image} className="size-4" />,
+            icon: (
+              <UserAvatar id={user.id} name={user.name} image={user.image} className="size-4" />
+            ),
             label: user.name,
           }
         : { ...none, label: "Unknown" };

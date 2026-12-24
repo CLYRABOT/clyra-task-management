@@ -1,0 +1,146 @@
+import { type Browser, expect, type Page, test } from "@playwright/test";
+import {
+  chooseEmail,
+  completeProfile,
+  latestEmail,
+  linkIn,
+  onboardOwner,
+  PASSWORD,
+  unique,
+} from "./helpers.ts";
+
+/** Owner with a workspace, plus a teammate who joined through an invite. */
+async function ownerAndMate(browser: Browser, id: string) {
+  const invitee = `mate.${id}@example.com`;
+  const owner = await (await browser.newContext()).newPage();
+  const urlKey = await onboardOwner(owner, id);
+  await owner.getByLabel("Email 1").fill(invitee);
+  await owner.getByRole("button", { name: "Send invites" }).click();
+  await expect(owner.getByText("Invitation sent")).toBeVisible();
+
+  const link = linkIn(await latestEmail(invitee, "invited you"), /http\S+\/invite\/[A-Za-z0-9_-]+/);
+  const mate = await (await browser.newContext()).newPage();
+  await mate.goto(link);
+  await mate.getByRole("link", { name: "Create account and join" }).click();
+  await mate.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await mate.getByRole("button", { name: "Create account" }).click();
+  await mate.getByRole("button", { name: `Join Team ${id}` }).click();
+  await completeProfile(mate, "Mia", "Mate");
+  await expect(mate).toHaveURL(new RegExp(`/${urlKey}/team/ENG/all$`));
+  return { owner, mate, urlKey };
+}
+
+test.describe.configure({ timeout: 60_000 });
+
+const settingsNav = (page: Page) => page.getByRole("navigation", { name: "Settings" });
+
+test("members: an admin suspends a teammate, who is sent away live, then lets them back", async ({
+  browser,
+}) => {
+  const id = unique();
+  const { owner, mate, urlKey } = await ownerAndMate(browser, id);
+
+  await owner.goto(`/${urlKey}/settings`);
+  await expect(owner).toHaveURL(new RegExp(`/${urlKey}/settings/profile$`));
+  await settingsNav(owner).getByRole("link", { name: "Members" }).click();
+  const list = owner.getByRole("list", { name: "Workspace members" });
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+
+  await owner.getByRole("button", { name: "Manage Mia Mate" }).click();
+  await owner.getByRole("menuitem", { name: "Suspend" }).click();
+  await expect(list.getByText("Suspended")).toBeVisible();
+
+  // The teammate's open tab loses the workspace: they have no other, so onboarding takes over.
+  await expect(mate).toHaveURL(/\/onboarding\//, { timeout: 15_000 });
+
+  await owner.getByRole("radio", { name: /Suspended/ }).click();
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await owner.getByRole("button", { name: "Manage Mia Mate" }).click();
+  await owner.getByRole("menuitem", { name: "Unsuspend" }).click();
+  await expect(list.getByRole("listitem")).toHaveCount(0);
+
+  await mate.goto(`/${urlKey}/team/ENG/all`);
+  await expect(mate.getByRole("heading", { level: 1, name: "Issues" })).toBeVisible();
+
+  // Members can't open admin pages, and don't see them in the settings nav.
+  await mate.goto(`/${urlKey}/settings/members`);
+  await expect(
+    mate.getByText("Only workspace owners and admins can open this page."),
+  ).toBeVisible();
+  await expect(settingsNav(mate).getByRole("link", { name: "Members" })).toHaveCount(0);
+});
+
+test("profile and preferences: username, full names, and leaving a workspace", async ({
+  browser,
+}) => {
+  const id = unique();
+  const { owner, mate, urlKey } = await ownerAndMate(browser, id);
+
+  // The owner's username is taken; a fresh one is available and saves.
+  await owner.goto(`/${urlKey}/settings/profile`);
+  const ownerName = await owner.getByRole("textbox", { name: "Username" }).inputValue();
+  expect(ownerName.length).toBeGreaterThan(1);
+
+  await mate.goto(`/${urlKey}/settings/profile`);
+  const username = mate.getByRole("textbox", { name: "Username" });
+  await username.fill(ownerName);
+  await expect(mate.getByText("That username is taken")).toBeVisible();
+  const handle = `mia${id}`.slice(0, 32);
+  await username.fill(handle);
+  await expect(mate.getByText(`${handle} is available`)).toBeVisible();
+  await mate.getByRole("button", { name: "Save username" }).click();
+  await expect(mate.getByText("Username saved")).toBeVisible();
+
+  // With full names off, the owner sees usernames: the teammate shows as their handle.
+  await owner.goto(`/${urlKey}/settings/preferences`);
+  const fullNames = owner.getByRole("switch", { name: "Display full names" });
+  await expect(fullNames).toHaveAttribute("aria-checked", "true");
+  await fullNames.click();
+  await expect(fullNames).toHaveAttribute("aria-checked", "false");
+  await owner.goto(`/${urlKey}/team/ENG/all`);
+  await owner.getByRole("heading", { level: 1, name: "Issues" }).click();
+  await owner.keyboard.press("c");
+  const dialog = owner.getByRole("dialog", { name: "New issue" });
+  await dialog.getByRole("button", { name: /Assignee/ }).click();
+  await expect(owner.getByRole("option", { name: handle })).toBeVisible();
+  await owner.keyboard.press("Escape");
+
+  // Leaving: the teammate confirms, and lands outside the workspace.
+  await mate.goto(`/${urlKey}/settings/profile`);
+  await mate.getByRole("button", { name: `Leave Team ${id}` }).click();
+  await mate.getByRole("button", { name: "Leave workspace" }).click();
+  await expect(mate).toHaveURL(/\/onboarding\//);
+  await mate.goto(`/${urlKey}/team/ENG/all`);
+  await expect(mate).not.toHaveURL(new RegExp(`/${urlKey}/team`));
+});
+
+test("sessions: list devices and revoke another one, which signs that tab out", async ({
+  browser,
+}) => {
+  const id = unique();
+  const laptop = await (await browser.newContext()).newPage();
+  const urlKey = await onboardOwner(laptop, id);
+  await laptop.getByRole("button", { name: "Skip for now" }).click();
+
+  // A second sign-in of the same account, kept open on the issues page.
+  const phone = await (await browser.newContext()).newPage();
+  await phone.goto("/login");
+  await chooseEmail(phone);
+  await phone.getByLabel("Email").fill(`owner.${id}@example.com`);
+  await phone.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await phone.getByRole("button", { name: "Sign in" }).click();
+  await expect(phone).not.toHaveURL(/\/login/);
+  await phone.goto(`/${urlKey}/team/ENG/all`);
+  await expect(phone.getByRole("heading", { level: 1, name: "Issues" })).toBeVisible();
+
+  await laptop.goto(`/${urlKey}/settings/account-security`);
+  const sessions = laptop.getByRole("list", { name: "Sessions" });
+  await expect(sessions.getByRole("listitem")).toHaveCount(2);
+  await expect(sessions.getByText("This device")).toHaveCount(1);
+  await laptop.getByRole("button", { name: "Revoke all other sessions" }).click();
+  await expect(laptop.getByText("1 session revoked")).toBeVisible();
+  await expect(sessions.getByRole("listitem")).toHaveCount(1);
+
+  // The revoked tab is closed out live and lands on sign-in.
+  await expect(phone).toHaveURL(/\/login/, { timeout: 15_000 });
+});

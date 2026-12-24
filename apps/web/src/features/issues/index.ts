@@ -41,6 +41,7 @@ export {
 } from "./data/favorites.ts";
 export {
   type IssuesQuery,
+  pickableUsers,
   type ReactionGroup,
   useIssue,
   useIssueByIdentifier,

@@ -132,7 +132,13 @@ async function requireOwner(tx: Tx, workspaceId: string, ownerId: string) {
   const [m] = await tx
     .select({ role: schema.member.role })
     .from(schema.member)
-    .where(and(eq(schema.member.workspaceId, workspaceId), eq(schema.member.principalId, ownerId)));
+    .where(
+      and(
+        eq(schema.member.workspaceId, workspaceId),
+        eq(schema.member.principalId, ownerId),
+        eq(schema.member.status, "active"),
+      ),
+    );
   if (!m || m.role === "guest")
     throw new CommandError("validation", "Pick an owner from this workspace", "ownerId");
 }

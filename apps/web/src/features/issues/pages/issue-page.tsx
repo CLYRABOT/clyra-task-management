@@ -174,7 +174,12 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
         >
           <FieldButton variant={variant} aria-label={`Assignee: ${assignee?.name ?? "None"}`}>
             {assignee ? (
-              <UserAvatar name={assignee.name} image={assignee.image} className="size-4" />
+              <UserAvatar
+                id={assignee.id}
+                name={assignee.name}
+                image={assignee.image}
+                className="size-4"
+              />
             ) : (
               <UserRound className="size-3.5 text-muted-foreground" aria-hidden="true" />
             )}

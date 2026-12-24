@@ -1,3 +1,4 @@
+export * from "./account.ts";
 export * from "./attachment.ts";
 export * from "./comment.ts";
 export * from "./cycle.ts";
@@ -10,3 +11,4 @@ export * from "./onboarding.ts";
 export * from "./preferences.ts";
 export * from "./project.ts";
 export * from "./sync-protocol.ts";
+export * from "./user-agent.ts";

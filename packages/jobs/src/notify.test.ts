@@ -33,7 +33,9 @@ describe.skipIf(!url)("notification fan-out", () => {
 
   async function makeUser(name: string) {
     const id = newId();
-    await db.insert(schema.user).values({ id, name, email: `${name}.${tag}@example.com` });
+    await db
+      .insert(schema.user)
+      .values({ id, name, username: id, email: `${name}.${tag}@example.com` });
     await db.insert(schema.principal).values({ id, kind: "user" });
     await db
       .insert(schema.member)
@@ -101,7 +103,7 @@ describe.skipIf(!url)("notification fan-out", () => {
     owner = newId();
     await db
       .insert(schema.user)
-      .values({ id: owner, name: "owner", email: `owner.${tag}@example.com` });
+      .values({ id: owner, name: "owner", username: owner, email: `owner.${tag}@example.com` });
     await db.insert(schema.principal).values({ id: owner, kind: "user" });
     ws =
       (await createWorkspace(as(owner), { name: "Notify", urlKey: `ntf-${tag}`, logoUrl: null }))

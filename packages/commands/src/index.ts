@@ -57,6 +57,13 @@ export {
   updateIssue,
 } from "./issues.ts";
 export { createLabel, deleteLabel, updateLabel } from "./labels.ts";
+export {
+  changeMemberRole,
+  leaveWorkspace,
+  listMembers,
+  suspendMember,
+  unsuspendMember,
+} from "./members.ts";
 export * from "./models.ts";
 export {
   bulkNotifications,
@@ -79,7 +86,13 @@ export {
   syncGroupsFor,
   teamRowGroups,
 } from "./policy.ts";
-export { updatePreferences, updateProfile, updateTimeZone } from "./profile.ts";
+export {
+  checkUsername,
+  updatePreferences,
+  updateProfile,
+  updateTimeZone,
+  updateUsername,
+} from "./profile.ts";
 export {
   createProjectUpdate,
   createProjectUpdateReaction,

@@ -276,7 +276,12 @@ function InitiativeDetail({ initiative }: { initiative: SyncedInitiative }) {
             >
               <Pill disabled={!canEdit} aria-label={`Owner: ${owner?.name ?? "None"}`}>
                 {owner ? (
-                  <UserAvatar name={owner.name} image={owner.image} className="size-4" />
+                  <UserAvatar
+                    id={owner.id}
+                    name={owner.name}
+                    image={owner.image}
+                    className="size-4"
+                  />
                 ) : (
                   <UserRound className="size-3.5 text-muted-foreground" aria-hidden="true" />
                 )}
@@ -606,7 +611,9 @@ function ProjectRow({
         )}
       </span>
       <span className="hidden w-6 sm:block">
-        {lead && <UserAvatar name={lead.name} image={lead.image} className="size-5" />}
+        {lead && (
+          <UserAvatar id={project.leadId} name={lead.name} image={lead.image} className="size-5" />
+        )}
       </span>
       <span className="hidden w-20 truncate text-muted-foreground md:block">
         {project.targetDate && project.targetDateResolution

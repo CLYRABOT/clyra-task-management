@@ -38,6 +38,8 @@ export const preferencesSchema = z.object({
   density: z.enum(DENSITIES),
   layout: z.enum(LAYOUTS),
   font: z.enum(FONTS),
+  /** Show people by full name (true) or by username. */
+  fullNames: z.boolean(),
 });
 export type Preferences = z.infer<typeof preferencesSchema>;
 
@@ -47,6 +49,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   density: "comfortable",
   layout: "modern",
   font: "inter",
+  fullNames: true,
 };
 
 export const preferencesPatchSchema = preferencesSchema.partial();

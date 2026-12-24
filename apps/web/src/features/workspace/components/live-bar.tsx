@@ -101,7 +101,7 @@ function OnlineUsers({ users, meId }: { users: SyncedUser[]; meId: string }) {
         <span className="flex -space-x-1.5">
           {shown.map((u) => (
             <span key={u.id} className="relative rounded-full ring-2 ring-background">
-              <UserAvatar name={u.name} image={u.image} className="size-6" />
+              <UserAvatar id={u.id} name={u.name} image={u.image} className="size-6" />
             </span>
           ))}
           {rest > 0 && (
@@ -121,7 +121,7 @@ function OnlineUsers({ users, meId }: { users: SyncedUser[]; meId: string }) {
           {users.map((u) => (
             <li key={u.id} className="flex items-center gap-2.5 px-3 py-1.5">
               <span className="relative">
-                <UserAvatar name={u.name} image={u.image} className="size-7" />
+                <UserAvatar id={u.id} name={u.name} image={u.image} className="size-7" />
                 <span
                   className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full bg-success ring-2 ring-popover"
                   aria-hidden="true"

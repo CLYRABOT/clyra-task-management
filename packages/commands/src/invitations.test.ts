@@ -26,7 +26,9 @@ describe.skipIf(!url)("invitations", () => {
   async function makeUser(name: string, opts: { verified?: boolean } = {}) {
     const id = newId();
     const email = `${name}.${tag}@example.com`;
-    await db.insert(schema.user).values({ id, name, email, emailVerified: opts.verified ?? false });
+    await db
+      .insert(schema.user)
+      .values({ id, name, username: id, email, emailVerified: opts.verified ?? false });
     await db.insert(schema.principal).values({ id, kind: "user" });
     return { id, email };
   }

@@ -299,6 +299,7 @@ export function InboxPage({ selected }: { selected?: string | undefined }) {
                   title={title}
                   detail={detail}
                   time={relativeTime(row.latest.createdAt, now)}
+                  actorId={row.latest.actorId}
                   actorName={actor?.name ?? (row.latest.actorId ? "Someone" : "Clyra")}
                   actorImage={actor?.image ?? null}
                   selected={row.key === current?.key}

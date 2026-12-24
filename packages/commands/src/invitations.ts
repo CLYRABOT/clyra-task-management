@@ -167,6 +167,7 @@ export async function acceptInvitation(
         emailVerified: schema.user.emailVerified,
         name: schema.user.name,
         image: schema.user.image,
+        username: schema.user.username,
       })
       .from(schema.user)
       .where(eq(schema.user.id, ctx.principalId));

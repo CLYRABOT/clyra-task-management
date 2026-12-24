@@ -3,7 +3,7 @@
  * Bump SYNC_SCHEMA_VERSION when synced model shapes change incompatibly: clients on an
  * older version reload the app, then bootstrap again.
  */
-export const SYNC_SCHEMA_VERSION = 7;
+export const SYNC_SCHEMA_VERSION = 8;
 
 /** How long closed (completed/canceled) issues stay in the eager bootstrap; older ones load lazily. */
 export const EAGER_CLOSED_ISSUE_DAYS = 30;
@@ -183,3 +183,9 @@ export type ClientMessage = { t: "pong" };
 export function teamIdOfGroup(group: string): string | null {
   return group.startsWith("team:") ? group.slice(5) : null;
 }
+
+/** Postgres NOTIFY channel carrying the id of a revoked session: open sockets of it get closed. */
+export const SESSION_REVOKED_CHANNEL = "session_revoked";
+
+/** WebSocket close code for a socket whose session was revoked: the client reloads and signs in. */
+export const SESSION_REVOKED_CLOSE = 4401;

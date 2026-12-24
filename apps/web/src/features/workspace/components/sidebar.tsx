@@ -129,7 +129,7 @@ function WorkspaceSwitcher() {
         ))}
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild className="gap-2 text-[13px]">
-          <Link to="/$workspace/settings" params={{ workspace: workspace.urlKey }}>
+          <Link to="/$workspace/settings/workspace" params={{ workspace: workspace.urlKey }}>
             <Settings aria-hidden="true" /> Workspace settings
           </Link>
         </DropdownMenuItem>
@@ -231,7 +231,7 @@ function UserMenu() {
   const [themesOpen, setThemesOpen] = useState(false);
   return (
     <div className="flex items-center gap-2 rounded-md px-1.5 py-1">
-      <UserAvatar name={me.user.name} image={me.user.image} className="size-6" />
+      <UserAvatar id={me.user.id} name={me.user.name} image={me.user.image} className="size-6" />
       <div className="min-w-0 flex-1 leading-tight">
         <div className="truncate text-[13px] font-medium">{me.user.name}</div>
         <div className="truncate text-[11px] text-muted-foreground">{me.user.email}</div>
@@ -362,13 +362,13 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
             />
           )}
           <NavLink
-            to="/$workspace/members"
+            to="/$workspace/settings/members"
             params={ws}
             icon={<Users className="size-4 shrink-0" aria-hidden="true" />}
             label="Members"
           />
           <NavLink
-            to="/$workspace/settings"
+            to="/$workspace/settings/profile"
             params={ws}
             icon={<Settings className="size-4 shrink-0" aria-hidden="true" />}
             label="Settings"

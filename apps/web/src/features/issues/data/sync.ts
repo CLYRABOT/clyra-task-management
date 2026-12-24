@@ -82,6 +82,8 @@ export function engineFor(workspaceId: string): SyncEngine {
     onReject: (err) => toast.error(err.message),
     onUnauthorized: () => window.location.assign("/login"),
     onReloadRequired: () => window.location.reload(),
+    // The app root sends the user on to another workspace they belong to, or to onboarding.
+    onAccessLost: () => window.location.assign("/"),
   });
   engines.set(workspaceId, engine);
   mirror(workspaceId, engine);

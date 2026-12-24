@@ -60,6 +60,8 @@ export type SyncEngineOptions = {
   onUnauthorized?: () => void;
   /** The server runs a newer sync schema: reload the app. */
   onReloadRequired?: () => void;
+  /** The server dropped us from the workspace (suspended, or left): there is nothing to sync. */
+  onAccessLost?: () => void;
 };
 
 type Relay =
@@ -251,8 +253,9 @@ export function createSyncEngine(opts: SyncEngineOptions) {
       if (disposed) return;
       setStatus({ connection: "offline", online: [] });
       relay({ kind: "leader", online: false });
-      if (ev.code === 4001) return opts.onReloadRequired?.();
-      if (ev.code === 4003) return; // no longer a member
+      // 4001: new schema version; 4401: this session was revoked (the reload lands on sign-in).
+      if (ev.code === 4001 || ev.code === 4401) return opts.onReloadRequired?.();
+      if (ev.code === 4003) return opts.onAccessLost?.();
       // Exponential backoff with jitter, capped at 15 s.
       const delay = Math.min(15_000, 500 * 2 ** attempt) * (0.5 + Math.random() / 2);
       // Skip if something (the "online" event) already opened a newer socket meanwhile.

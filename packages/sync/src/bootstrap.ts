@@ -74,6 +74,7 @@ export async function bootstrap(
               name: schema.user.name,
               image: schema.user.image,
               timeZone: schema.user.timeZone,
+              username: schema.user.username,
             },
           })
           .from(schema.member)

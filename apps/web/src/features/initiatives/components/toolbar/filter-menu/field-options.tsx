@@ -117,7 +117,7 @@ export function valueOptions(field: SetField, lookups: InitiativeLookups): Value
         ...lookups.users.map((u) => ({
           value: u.id,
           label: u.name,
-          icon: <UserAvatar name={u.name} image={u.image} className="size-4" />,
+          icon: <UserAvatar id={u.id} name={u.name} image={u.image} className="size-4" />,
         })),
       ];
     case "team":

@@ -3,23 +3,30 @@ import {
   acceptInvitation,
   addTeamMember,
   CommandError,
+  changeMemberRole,
   checkUrlKey,
+  checkUsername,
   createAttachment,
   createTeam,
   createWorkspace,
   getInvitationByToken,
   getNotificationPreferences,
   inviteMembers,
+  leaveWorkspace,
   listInvitations,
+  listMembers,
   loadActor,
   pendingInvitationsFor,
   readableAttachment,
   removeTeamMember,
   revokeInvitation,
+  suspendMember,
+  unsuspendMember,
   updateNotificationPreferences,
   updatePreferences,
   updateProfile,
   updateTimeZone,
+  updateUsername,
 } from "@clyra/commands";
 import { type Database, schema } from "@clyra/db";
 import {
@@ -38,6 +45,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { type FileStore, MAX_IMAGE_BYTES, sniffImageType } from "./files.ts";
+import { sessionRoutes } from "./sessions.ts";
 
 export { type FileStore, localFileStore } from "./files.ts";
 
@@ -96,6 +104,8 @@ export function createApi(deps: {
     await next();
   });
 
+  sessionRoutes(api, { db, auth });
+
   api.get("/api/v1/me", async (c) => {
     const userId = c.get("userId");
     const [user] = await db.select().from(schema.user).where(eq(schema.user.id, userId));
@@ -110,7 +120,8 @@ export function createApi(deps: {
       })
       .from(schema.member)
       .innerJoin(schema.workspace, eq(schema.workspace.id, schema.member.workspaceId))
-      .where(eq(schema.member.principalId, userId));
+      // A suspended membership (left, or suspended by an admin) no longer opens the workspace.
+      .where(and(eq(schema.member.principalId, userId), eq(schema.member.status, "active")));
     const teamCounts = workspaces.length
       ? await db
           .select({ workspaceId: schema.team.workspaceId, n: count() })
@@ -141,6 +152,7 @@ export function createApi(deps: {
         id: user.id,
         name: user.name,
         email: user.email,
+        username: user.username,
         emailVerified: user.emailVerified,
         image: user.image,
         productUpdates: user.productUpdates,
@@ -184,6 +196,17 @@ export function createApi(deps: {
   api.patch("/api/v1/me/profile", async (c) => {
     const user = await updateProfile({ db, principalId: c.get("userId") }, await c.req.json());
     return c.json({ user });
+  });
+
+  api.get("/api/v1/me/username-available", async (c) =>
+    c.json(
+      await checkUsername({ db, principalId: c.get("userId") }, c.req.query("username") ?? ""),
+    ),
+  );
+
+  api.patch("/api/v1/me/username", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { username: unknown };
+    return c.json(await updateUsername({ db, principalId: c.get("userId") }, body));
   });
 
   api.get("/api/v1/workspaces/check-url", async (c) => {
@@ -243,6 +266,29 @@ export function createApi(deps: {
       c.req.param("teamId"),
       { principalId: c.req.param("principalId") },
     );
+    return c.body(null, 204);
+  });
+
+  api.get("/api/v1/workspaces/:id/members", async (c) => {
+    const members = await listMembers({ db, principalId: c.get("userId") }, c.req.param("id"));
+    return c.json({ members });
+  });
+
+  api.patch("/api/v1/workspaces/:id/members/:principalId", async (c) => {
+    const ctx = { db, principalId: c.get("userId") };
+    const id = c.req.param("id");
+    const target = c.req.param("principalId");
+    const body = (await c.req.json().catch(() => ({}))) as { role?: unknown; status?: unknown };
+    if (body.role !== undefined) await changeMemberRole(ctx, id, target, { role: body.role });
+    if (body.status === "suspended") await suspendMember(ctx, id, target);
+    else if (body.status === "active") await unsuspendMember(ctx, id, target);
+    else if (body.status !== undefined)
+      throw new CommandError("validation", "Status must be active or suspended", "status");
+    return c.body(null, 204);
+  });
+
+  api.post("/api/v1/workspaces/:id/leave", async (c) => {
+    await leaveWorkspace({ db, principalId: c.get("userId") }, c.req.param("id"));
     return c.body(null, 204);
   });
 

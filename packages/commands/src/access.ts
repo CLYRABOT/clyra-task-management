@@ -19,7 +19,11 @@ export async function requireRole(
     .select({ role: schema.member.role })
     .from(schema.member)
     .where(
-      and(eq(schema.member.workspaceId, workspaceId), eq(schema.member.principalId, principalId)),
+      and(
+        eq(schema.member.workspaceId, workspaceId),
+        eq(schema.member.principalId, principalId),
+        eq(schema.member.status, "active"),
+      ),
     );
   if (!m) throw new CommandError("not_found", "Workspace not found");
   if (!allowed.includes(m.role))

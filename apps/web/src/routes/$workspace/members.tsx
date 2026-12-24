@@ -1,7 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { MembersPage } from "#/features/workspace/index.ts";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+/** Old address of the members list: it lives in Settings now. */
 export const Route = createFileRoute("/$workspace/members")({
-  head: () => ({ meta: [{ title: "Members · Clyra" }] }),
-  component: MembersPage,
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: "/$workspace/settings/members", params });
+  },
 });

@@ -3,7 +3,13 @@ import type { IncomingMessage, Server } from "node:http";
 import type { Duplex } from "node:stream";
 import { loadActor, syncGroupsFor } from "@clyra/commands";
 import { type Database, schema } from "@clyra/db";
-import { type ServerMessage, SYNC_SCHEMA_VERSION, type SyncAction } from "@clyra/domain";
+import {
+  SESSION_REVOKED_CHANNEL,
+  SESSION_REVOKED_CLOSE,
+  type ServerMessage,
+  SYNC_SCHEMA_VERSION,
+  type SyncAction,
+} from "@clyra/domain";
 import { and, asc, eq, gt, sql } from "drizzle-orm";
 import pg from "pg";
 import { type WebSocket, WebSocketServer } from "ws";
@@ -25,9 +31,23 @@ const PRESENCE_TTL_MS = 60_000;
 /** Close a connection whose unsent buffer grows past this; it resumes from its cursor. */
 const MAX_BUFFERED_BYTES = 8 * 1024 * 1024;
 
+/** Who an upgrade belongs to: a principal id, or that plus the session it came with. */
+export type Identity = string | { principalId: string; sessionId: string | null } | null;
+
+export const identityOf = (id: Identity) =>
+  !id
+    ? null
+    : typeof id === "string"
+      ? { principalId: id, sessionId: null }
+      : id.principalId
+        ? id
+        : null;
+
 type Conn = {
   ws: WebSocket;
   principalId: string;
+  /** The sign-in session behind the socket, so revoking it can close the socket. */
+  sessionId: string | null;
   workspaceId: string;
   groups: Set<string>;
   cursor: number;
@@ -59,7 +79,7 @@ export function createSyncHub(deps: {
   databaseUrl: string;
   log: Log;
   /** Resolve the signed-in principal from the upgrade request's cookies. */
-  authenticate: (headers: Headers) => Promise<string | null>;
+  authenticate: (headers: Headers) => Promise<Identity>;
   /** The app's origin. Browsers send cookies on cross-site WebSocket upgrades, so check it. */
   allowedOrigins: string[];
 }) {
@@ -211,9 +231,11 @@ export function createSyncHub(deps: {
         await client.connect();
         await client.query("LISTEN sync");
         await client.query("LISTEN presence");
+        await client.query(`LISTEN ${SESSION_REVOKED_CHANNEL}`);
         listener = client;
         client.on("notification", (msg) => {
           if (msg.channel === "presence") return onRemotePresence(msg.payload ?? "");
+          if (msg.channel === SESSION_REVOKED_CHANNEL) return closeSession(msg.payload ?? "");
           const workspaceId = (msg.payload ?? "").split(":")[0];
           if (workspaceId) scheduleFanout(workspaceId);
         });
@@ -232,11 +254,18 @@ export function createSyncHub(deps: {
     }
   }
 
-  async function open(ws: WebSocket, principalId: string, workspaceId: string, cursor: number) {
+  async function open(
+    ws: WebSocket,
+    who: { principalId: string; sessionId: string | null },
+    workspaceId: string,
+    cursor: number,
+  ) {
+    const { principalId } = who;
     const actor = await loadActor(db, workspaceId, principalId);
     const c: Conn = {
       ws,
       principalId,
+      sessionId: who.sessionId,
       workspaceId,
       groups: new Set(syncGroupsFor(actor)),
       cursor,
@@ -287,6 +316,15 @@ export function createSyncHub(deps: {
     presenceChanged(workspaceId);
   }
 
+  const revokedListeners = new Set<(sessionId: string) => void>();
+  /** A session was revoked (on any node): close its sockets here and tell other services. */
+  function closeSession(sessionId: string) {
+    if (!sessionId) return;
+    for (const c of conns)
+      if (c.sessionId === sessionId) c.ws.close(SESSION_REVOKED_CLOSE, "session revoked");
+    for (const fn of revokedListeners) fn(sessionId);
+  }
+
   const pinger = setInterval(() => {
     for (const c of conns) {
       if (!c.alive) {
@@ -324,8 +362,8 @@ export function createSyncHub(deps: {
           const headers = new Headers();
           for (const [k, v] of Object.entries(req.headers))
             if (typeof v === "string") headers.set(k, v);
-          const principalId = await deps.authenticate(headers);
-          if (!principalId) return reject(401, "Unauthorized");
+          const who = identityOf(await deps.authenticate(headers));
+          if (!who) return reject(401, "Unauthorized");
           const workspaceId = url.searchParams.get("workspaceId") ?? "";
           const cursor = Number(url.searchParams.get("cursor") ?? "0");
           const version = Number(url.searchParams.get("schemaVersion") ?? "0");
@@ -342,7 +380,7 @@ export function createSyncHub(deps: {
               ws.close(4001, "schema version");
               return;
             }
-            open(ws, principalId, workspaceId, cursor).catch((err) => {
+            open(ws, who, workspaceId, cursor).catch((err) => {
               const notMember = (err as { code?: string }).code === "not_found";
               if (!notMember) log.error({ err }, "sync connection failed");
               ws.close(notMember ? 4003 : 1011, notMember ? "not a member" : "error");
@@ -356,6 +394,12 @@ export function createSyncHub(deps: {
     },
 
     connections: () => conns.size,
+
+    /** Called with each revoked session id this node hears about (collab closes its sockets). */
+    onSessionRevoked(fn: (sessionId: string) => void) {
+      revokedListeners.add(fn);
+      return () => revokedListeners.delete(fn);
+    },
 
     async stop() {
       stopped = true;

@@ -242,6 +242,10 @@ export type SyncedUser = {
   role: "owner" | "admin" | "member" | "guest";
   /** IANA time zone, when known. */
   timeZone: string | null;
+  /** Unique handle, shown instead of the name when a viewer prefers usernames. */
+  username: string | null;
+  /** Suspended members stay listed (history, old assignments) but can't be picked. */
+  status: "active" | "suspended";
 };
 
 export type SyncedTeamMember = {

@@ -1,6 +1,13 @@
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { addTeamMember, createTeam, createWorkspace, removeTeamMember } from "@clyra/commands";
+import {
+  addTeamMember,
+  createTeam,
+  createWorkspace,
+  removeTeamMember,
+  suspendMember,
+  unsuspendMember,
+} from "@clyra/commands";
 import { createDb, runMigrations, schema } from "@clyra/db";
 import {
   type BootstrapLine,
@@ -31,7 +38,9 @@ describe.skipIf(!url)("sync service", () => {
 
   async function makeUser(name: string) {
     const id = newId();
-    await db.insert(schema.user).values({ id, name, email: `${name}.${tag}@example.com` });
+    await db
+      .insert(schema.user)
+      .values({ id, name, username: id, email: `${name}.${tag}@example.com` });
     await db.insert(schema.principal).values({ id, kind: "user" });
     return id;
   }
@@ -222,6 +231,26 @@ describe.skipIf(!url)("sync service", () => {
     const removed = await g.next((m) => m.t === "groups" && m.removed.length > 0);
     expect(removed).toMatchObject({ removed: [`team:${eng}`] });
     g.sock.close();
+  });
+
+  it("suspending a member closes their live socket and refuses their bootstrap", async () => {
+    const member = await makeUser("suspended");
+    await db
+      .insert(schema.member)
+      .values({ id: newId(), workspaceId: ws, principalId: member, role: "member" });
+    const meta = (await boot(member)).at(-1) as Extract<BootstrapLine, { meta: unknown }>;
+    const c = connect(member, meta.meta.lastSyncId);
+    await c.opened;
+    const closed = new Promise<number>((r) => c.sock.on("close", (code) => r(code)));
+    await suspendMember({ db, principalId: owner }, ws, member);
+    expect(await closed).toBe(4003);
+    expect((await http(member, `/sync/bootstrap?workspaceId=${ws}`)).status).toBe(404);
+    const again = connect(member, 0);
+    const refused = new Promise<number>((r) => again.sock.on("close", (code) => r(code)));
+    await again.opened.catch(() => {});
+    expect(await refused).toBe(4003);
+    await unsuspendMember({ db, principalId: owner }, ws, member);
+    expect((await http(member, `/sync/bootstrap?workspaceId=${ws}`)).status).toBe(200);
   });
 
   it("refuses foreign origins, unknown users and old client versions", async () => {

@@ -127,6 +127,119 @@ function LayoutPreview({ layout }: { layout: Preferences["layout"] }) {
 }
 
 /** Personal appearance settings. Changes apply immediately and are saved to your account. */
+/** Appearance, colour, density, layout and font. Used by the Themes sheet and Settings → Preferences. */
+export function ThemeOptions() {
+  const prefs = usePreferences();
+  return (
+    <>
+      <Section title="Appearance">
+        <Choice
+          label="Appearance"
+          value={prefs.appearance}
+          options={APPEARANCES}
+          onChange={(appearance) => setPreferences({ appearance })}
+          className="grid grid-cols-3 gap-2"
+        >
+          {(v) => {
+            const { label, icon: Icon } = APPEARANCE[v];
+            return (
+              <span className="flex flex-col items-center gap-1.5 py-2.5 text-[12px]">
+                <Icon className="size-4" aria-hidden="true" />
+                {label}
+              </span>
+            );
+          }}
+        </Choice>
+      </Section>
+
+      <Section title="Theme colour">
+        <ToggleGroup
+          type="single"
+          aria-label="Theme colour"
+          value={prefs.accent}
+          onValueChange={(v) => {
+            if (v) setPreferences({ accent: v as Preferences["accent"] });
+          }}
+          className="flex w-full flex-wrap justify-between gap-2"
+        >
+          {ACCENTS.map((a) => (
+            <ToggleGroupItem
+              key={a}
+              value={a}
+              aria-label={ACCENT[a].label}
+              title={ACCENT[a].label}
+              className="size-8 min-w-0 rounded-full p-0 hover:bg-transparent data-[state=on]:bg-transparent data-[state=on]:ring-2 data-[state=on]:ring-foreground/60"
+            >
+              <span
+                className="flex size-6 items-center justify-center rounded-full text-white ring-1 ring-foreground/15 ring-inset"
+                style={{ backgroundColor: ACCENT[a].swatch }}
+              >
+                {prefs.accent === a && <Check className="size-3.5" aria-hidden="true" />}
+              </span>
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </Section>
+
+      <Section title="Density">
+        <Choice
+          label="Density"
+          value={prefs.density}
+          options={DENSITIES}
+          onChange={(density) => setPreferences({ density })}
+          className="grid grid-cols-2 gap-2"
+        >
+          {(v) => (
+            <span className="flex w-full flex-col items-start gap-0.5 px-3 py-2.5 text-left">
+              <span className="text-[13px]">{DENSITY[v].label}</span>
+              <span className="text-[11px] font-normal text-muted-foreground">
+                {DENSITY[v].hint}
+              </span>
+            </span>
+          )}
+        </Choice>
+      </Section>
+
+      <Section title="Layout style" note="Phones always use Classic">
+        <Choice
+          label="Layout style"
+          value={prefs.layout}
+          options={LAYOUTS}
+          onChange={(layout) => setPreferences({ layout })}
+          className="grid grid-cols-2 gap-2"
+        >
+          {(v) => (
+            <span className="flex w-full flex-col gap-2 p-2 text-[12px]">
+              <LayoutPreview layout={v} />
+              {LAYOUT[v]}
+            </span>
+          )}
+        </Choice>
+      </Section>
+
+      <Section title="Font">
+        <Choice
+          label="Font"
+          value={prefs.font}
+          options={FONTS}
+          onChange={(font) => setPreferences({ font })}
+          className="grid grid-cols-2 gap-2"
+        >
+          {(v) => (
+            <span
+              className="flex w-full min-w-0 flex-col items-start gap-1 px-3 py-2.5 text-left"
+              style={{ fontFamily: FONT[v].family }}
+            >
+              <span className="text-[18px] leading-none">Aa</span>
+              <span className="w-full truncate text-[12px] font-normal">{FONT[v].label}</span>
+            </span>
+          )}
+        </Choice>
+      </Section>
+    </>
+  );
+}
+
 export function ThemeSheet({
   open,
   onOpenChange,
@@ -134,7 +247,6 @@ export function ThemeSheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const prefs = usePreferences();
   return (
     <Sheet
       open={open}
@@ -152,110 +264,7 @@ export function ThemeSheet({
         </SheetHeader>
 
         <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-5 py-5">
-          <Section title="Appearance">
-            <Choice
-              label="Appearance"
-              value={prefs.appearance}
-              options={APPEARANCES}
-              onChange={(appearance) => setPreferences({ appearance })}
-              className="grid grid-cols-3 gap-2"
-            >
-              {(v) => {
-                const { label, icon: Icon } = APPEARANCE[v];
-                return (
-                  <span className="flex flex-col items-center gap-1.5 py-2.5 text-[12px]">
-                    <Icon className="size-4" aria-hidden="true" />
-                    {label}
-                  </span>
-                );
-              }}
-            </Choice>
-          </Section>
-
-          <Section title="Theme colour">
-            <ToggleGroup
-              type="single"
-              aria-label="Theme colour"
-              value={prefs.accent}
-              onValueChange={(v) => {
-                if (v) setPreferences({ accent: v as Preferences["accent"] });
-              }}
-              className="flex w-full flex-wrap justify-between gap-2"
-            >
-              {ACCENTS.map((a) => (
-                <ToggleGroupItem
-                  key={a}
-                  value={a}
-                  aria-label={ACCENT[a].label}
-                  title={ACCENT[a].label}
-                  className="size-8 min-w-0 rounded-full p-0 hover:bg-transparent data-[state=on]:bg-transparent data-[state=on]:ring-2 data-[state=on]:ring-foreground/60"
-                >
-                  <span
-                    className="flex size-6 items-center justify-center rounded-full text-white ring-1 ring-foreground/15 ring-inset"
-                    style={{ backgroundColor: ACCENT[a].swatch }}
-                  >
-                    {prefs.accent === a && <Check className="size-3.5" aria-hidden="true" />}
-                  </span>
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          </Section>
-
-          <Section title="Density">
-            <Choice
-              label="Density"
-              value={prefs.density}
-              options={DENSITIES}
-              onChange={(density) => setPreferences({ density })}
-              className="grid grid-cols-2 gap-2"
-            >
-              {(v) => (
-                <span className="flex w-full flex-col items-start gap-0.5 px-3 py-2.5 text-left">
-                  <span className="text-[13px]">{DENSITY[v].label}</span>
-                  <span className="text-[11px] font-normal text-muted-foreground">
-                    {DENSITY[v].hint}
-                  </span>
-                </span>
-              )}
-            </Choice>
-          </Section>
-
-          <Section title="Layout style" note="Phones always use Classic">
-            <Choice
-              label="Layout style"
-              value={prefs.layout}
-              options={LAYOUTS}
-              onChange={(layout) => setPreferences({ layout })}
-              className="grid grid-cols-2 gap-2"
-            >
-              {(v) => (
-                <span className="flex w-full flex-col gap-2 p-2 text-[12px]">
-                  <LayoutPreview layout={v} />
-                  {LAYOUT[v]}
-                </span>
-              )}
-            </Choice>
-          </Section>
-
-          <Section title="Font">
-            <Choice
-              label="Font"
-              value={prefs.font}
-              options={FONTS}
-              onChange={(font) => setPreferences({ font })}
-              className="grid grid-cols-2 gap-2"
-            >
-              {(v) => (
-                <span
-                  className="flex w-full min-w-0 flex-col items-start gap-1 px-3 py-2.5 text-left"
-                  style={{ fontFamily: FONT[v].family }}
-                >
-                  <span className="text-[18px] leading-none">Aa</span>
-                  <span className="w-full truncate text-[12px] font-normal">{FONT[v].label}</span>
-                </span>
-              )}
-            </Choice>
-          </Section>
+          <ThemeOptions />
         </div>
 
         <SheetFooter className="flex-row justify-between border-t px-5 py-3">

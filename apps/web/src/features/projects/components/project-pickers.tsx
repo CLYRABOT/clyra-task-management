@@ -23,6 +23,7 @@ import {
   PROJECT_COLORS,
   ProjectIcon,
   ProjectStatusIcon,
+  pickableUsers,
   TeamIcon,
 } from "#/features/issues/index.ts";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
@@ -114,10 +115,10 @@ export function LeadPicker({
           label: noneLabel,
           icon: <UserRound className="size-4 text-muted-foreground" aria-hidden="true" />,
         },
-        ...users.map((u) => ({
+        ...pickableUsers(users, [value]).map((u) => ({
           value: u.id,
           label: u.name,
-          icon: <UserAvatar name={u.name} image={u.image} className="size-4" />,
+          icon: <UserAvatar id={u.id} name={u.name} image={u.image} className="size-4" />,
         })),
       ]}
     >
@@ -143,10 +144,10 @@ export function MembersPicker({
       multiple
       selected={value}
       onSelect={(id) => onChange(toggle(value, id))}
-      options={users.map((u) => ({
+      options={pickableUsers(users, value).map((u) => ({
         value: u.id,
         label: u.name,
-        icon: <UserAvatar name={u.name} image={u.image} className="size-4" />,
+        icon: <UserAvatar id={u.id} name={u.name} image={u.image} className="size-4" />,
       }))}
     >
       {children}

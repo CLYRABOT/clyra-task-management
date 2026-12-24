@@ -31,6 +31,7 @@ import { Box, Check, CircleDashed, Diamond, Triangle, UserRound } from "lucide-r
 import { type ReactElement, type ReactNode, useState } from "react";
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
+import { pickableUsers } from "../data/hooks.ts";
 import { toIsoDate } from "../lib/format.ts";
 import { orderedStates } from "../lib/view.ts";
 import { StateIcon, TeamIcon } from "./bits.tsx";
@@ -186,10 +187,10 @@ export function AssigneePicker({
           label: "No assignee",
           icon: <UserRound className="size-4 text-muted-foreground" aria-hidden="true" />,
         },
-        ...users.map((u) => ({
+        ...pickableUsers(users, [value]).map((u) => ({
           value: u.id,
           label: u.name,
-          icon: <UserAvatar name={u.name} image={u.image} className="size-4" />,
+          icon: <UserAvatar id={u.id} name={u.name} image={u.image} className="size-4" />,
         })),
       ]}
     >

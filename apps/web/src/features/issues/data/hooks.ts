@@ -13,6 +13,7 @@ import type {
 } from "@clyra/domain";
 import { useSelector } from "@tanstack/react-store";
 import { useMemo } from "react";
+import { usePreferences } from "#/shared/lib/theme.ts";
 import { issuesStore } from "./store.ts";
 
 export type IssuesQuery = {
@@ -183,12 +184,28 @@ export function useIssueReactions(issueId: string, viewerId: string): ReactionGr
   );
 }
 
+/**
+ * The workspace's people, named the way the viewer prefers (full names, or usernames). Every
+ * screen reads people through here, so the preference applies everywhere at once.
+ */
 export function useUsers(workspaceId: string): SyncedUser[] {
   const users = useSelector(issuesStore, (s) => s.users);
+  const fullNames = usePreferences().fullNames;
   return useMemo(
-    () => users.filter((u) => u.workspaceId === workspaceId).sort(byName),
-    [users, workspaceId],
+    () =>
+      users
+        .filter((u) => u.workspaceId === workspaceId)
+        .map((u) =>
+          !fullNames && u.username ? { ...u, name: u.username, displayName: u.username } : u,
+        )
+        .sort(byName),
+    [users, workspaceId, fullNames],
   );
+}
+
+/** People who can be picked for something new: suspended members are left out, unless already picked. */
+export function pickableUsers(users: SyncedUser[], keep: readonly (string | null)[] = []) {
+  return users.filter((u) => u.status !== "suspended" || keep.includes(u.id));
 }
 
 export function useSubIssues(issueId: string): SyncedIssue[] {

@@ -156,7 +156,9 @@ export function StatusUpdateCard({
       <header className="flex items-center gap-2 px-4 pt-3 text-[12px]">
         <HealthBadge health={update.health} />
         <span className="text-muted-foreground/60">·</span>
-        {author && <UserAvatar name={author.name} image={author.image} className="size-4" />}
+        {author && (
+          <UserAvatar id={author.id} name={author.name} image={author.image} className="size-4" />
+        )}
         <span className="font-medium">{author?.name ?? "Someone"}</span>
         <time
           dateTime={update.createdAt}

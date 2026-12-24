@@ -1,10 +1,10 @@
 import { type Database, schema } from "@clyra/db";
-import { newId } from "@clyra/domain";
+import { generateUsername, newId } from "@clyra/domain";
 import { type Mailer, resetPasswordEmail, verifyEmail } from "@clyra/email";
 import { type BetterAuthOptions, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
-import { and, count, eq, gt, sql } from "drizzle-orm";
+import { and, count, eq, gt, like, sql } from "drizzle-orm";
 
 export type AuthOptions = {
   db: Database;
@@ -107,6 +107,7 @@ export function createAuth(opts: AuthOptions) {
     user: {
       additionalFields: {
         profileCompletedAt: { type: "date", required: false, input: false },
+        username: { type: "string", required: false, input: false },
         productUpdates: { type: "boolean", required: false, defaultValue: false, input: false },
       },
     },
@@ -127,7 +128,9 @@ export function createAuth(opts: AuthOptions) {
                 message: "Sign-up is by invitation only. Ask a workspace admin to invite you.",
               });
             }
-            return { data: { ...user, email: user.email.toLowerCase() } };
+            const email = user.email.toLowerCase();
+            const username = await freeUsername(db, user.name, email);
+            return { data: { ...user, email, username } };
           },
           // Every user is also a principal, so agents can join the same tables later.
           after: async (created) => {
@@ -141,6 +144,23 @@ export function createAuth(opts: AuthOptions) {
     },
   });
 }
+
+/**
+ * A free username for a new account. Reads the taken names that share the base in one query; a
+ * race with a concurrent sign-up ends in a unique violation, and the user can simply retry.
+ */
+async function freeUsername(db: Database, name: string | null | undefined, email: string) {
+  const base = generateUsername(name, email, () => false);
+  const rows = await db
+    .select({ username: schema.user.username })
+    .from(schema.user)
+    // Numbered candidates may shorten a long base, so match on a prefix that leaves room.
+    .where(like(schema.user.username, `${escapeLike(base.slice(0, 28))}%`));
+  const taken = new Set(rows.map((r) => r.username));
+  return generateUsername(name, email, (c) => taken.has(c));
+}
+
+const escapeLike = (s: string) => s.replace(/[\\%_]/g, (m) => `\\${m}`);
 
 /** Invite-only installs: the very first user (the admin), or anyone with a live invitation. */
 async function maySignUp(db: Database, email: string): Promise<boolean> {

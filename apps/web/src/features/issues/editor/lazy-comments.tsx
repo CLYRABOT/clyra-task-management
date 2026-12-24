@@ -67,7 +67,7 @@ function FallbackComment({
   return (
     <article aria-label={`Comment by ${name}`} className="px-3 py-2.5">
       <header className="flex items-center gap-2 text-[13px]">
-        <UserAvatar name={name} image={author?.image} className="size-5" />
+        <UserAvatar id={author?.id} name={name} image={author?.image} className="size-5" />
         <span className="font-medium">{name}</span>
         <time dateTime={createdAt} className="text-muted-foreground">
           {relativeTime(createdAt)}

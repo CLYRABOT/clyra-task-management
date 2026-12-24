@@ -8,8 +8,10 @@ import {
   readPreferences,
   type TimeZoneInput,
   timeZoneSchema,
+  usernameSchema,
 } from "@clyra/domain";
 import { eq } from "drizzle-orm";
+import { isUniqueViolation } from "./access.ts";
 import type { CommandContext } from "./context.ts";
 import { CommandError } from "./errors.ts";
 import { MODELS, toSyncedUser } from "./models.ts";
@@ -33,7 +35,11 @@ export async function updateProfile(ctx: CommandContext, input: ProfileInput) {
     if (!row) throw new CommandError("not_found", "User not found");
     // Teammates see this person's name and avatar through each workspace's sync stream.
     const memberships = await tx
-      .select({ workspaceId: schema.member.workspaceId, role: schema.member.role })
+      .select({
+        workspaceId: schema.member.workspaceId,
+        role: schema.member.role,
+        status: schema.member.status,
+      })
       .from(schema.member)
       .where(eq(schema.member.principalId, ctx.principalId))
       .orderBy(schema.member.workspaceId);
@@ -121,4 +127,60 @@ export async function updatePreferences(
       .where(eq(schema.user.id, ctx.principalId));
     return next;
   });
+}
+
+/** Whether a username is free (the caller's own counts as free). Validates the format first. */
+export async function checkUsername(ctx: CommandContext, raw: unknown) {
+  const username = parse(usernameSchema, raw);
+  const [row] = await ctx.db
+    .select({ id: schema.user.id })
+    .from(schema.user)
+    .where(eq(schema.user.username, username));
+  return { username, available: !row || row.id === ctx.principalId };
+}
+
+/** Change your username. It's unique across the instance, so teammates in every workspace see it. */
+export async function updateUsername(ctx: CommandContext, input: { username: unknown }) {
+  const username = parse(usernameSchema, input.username);
+  try {
+    return await ctx.db.transaction(async (tx) => {
+      const [current] = await tx
+        .select({ username: schema.user.username })
+        .from(schema.user)
+        .where(eq(schema.user.id, ctx.principalId))
+        .for("update");
+      if (!current) throw new CommandError("not_found", "User not found");
+      if (current.username === username) return { username };
+      await tx
+        .update(schema.user)
+        .set({ username, updatedAt: new Date() })
+        .where(eq(schema.user.id, ctx.principalId));
+      const memberships = await tx
+        .select({ workspaceId: schema.member.workspaceId })
+        .from(schema.member)
+        .where(eq(schema.member.principalId, ctx.principalId))
+        .orderBy(schema.member.workspaceId);
+      for (const m of memberships)
+        await appendSyncActions(
+          tx,
+          m.workspaceId,
+          ctx.principalId,
+          [
+            {
+              model: MODELS.user,
+              modelId: ctx.principalId,
+              action: "U",
+              syncGroups: [groups.workspace(m.workspaceId)],
+              data: { username },
+            },
+          ],
+          ctx.clientTxId ?? null,
+        );
+      return { username };
+    });
+  } catch (e) {
+    if (isUniqueViolation(e, "user_username_unique"))
+      throw new CommandError("conflict", "That username is taken", "username");
+    throw e;
+  }
 }

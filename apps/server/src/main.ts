@@ -57,19 +57,25 @@ const auth = createAuth({
   rateLimit: env.CLYRA_AUTH_RATE_LIMIT ?? env.NODE_ENV === "production",
   secondaryStorage: cache.kind === "redis" ? authSecondaryStorage(cache, log) : undefined,
 });
+// Sockets remember their session, so revoking a session (Settings → Security) can close them.
+const identify = async (headers: Headers) => {
+  const session = await auth.api.getSession({ headers });
+  return session ? { principalId: session.user.id, sessionId: session.session.id } : null;
+};
 const sync = createSyncService({
   db,
   databaseUrl: env.DATABASE_URL,
   allowedOrigins: [new URL(env.CLYRA_URL).origin],
-  authenticate: async (headers) => (await auth.api.getSession({ headers }))?.user.id ?? null,
+  authenticate: identify,
   log,
 });
 const collab = createCollabService({
   db,
   allowedOrigins: [new URL(env.CLYRA_URL).origin],
-  authenticate: async (headers) => (await auth.api.getSession({ headers }))?.user.id ?? null,
+  authenticate: identify,
   log,
 });
+sync.hub.onSessionRevoked((sessionId) => collab.closeSession(sessionId));
 const files = localFileStore(join(resolve(env.CLYRA_DATA_DIR), "uploads"));
 
 // Roles (design §2): `all` runs everything; `web` serves HTTP and sync; `worker` runs background

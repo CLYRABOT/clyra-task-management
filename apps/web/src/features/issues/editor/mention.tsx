@@ -17,6 +17,7 @@ export function searchMembers(users: SyncedUser[], query: string, limit = LIMIT)
   const starts: SyncedUser[] = [];
   const contains: SyncedUser[] = [];
   for (const u of users) {
+    if (u.status === "suspended") continue;
     const names = [u.name, u.displayName].map((n) => n.toLowerCase());
     if (!q || names.some((n) => n.startsWith(q) || n.split(/\s+/).some((w) => w.startsWith(q))))
       starts.push(u);
@@ -38,7 +39,7 @@ export function mentionSuggestion(workspaceId: string): MentionOptions["suggesti
           id: u.id,
           label: u.name,
           title: u.name,
-          icon: <UserAvatar name={u.name} image={u.image} className="size-5" />,
+          icon: <UserAvatar id={u.id} name={u.name} image={u.image} className="size-5" />,
         }),
       );
     },

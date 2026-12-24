@@ -145,7 +145,7 @@ export function ProjectProperties({
           ),
           <Trigger aria-label={`Lead: ${lead?.name ?? "None"}`} disabled={!canEdit}>
             {lead ? (
-              <UserAvatar name={lead.name} image={lead.image} className="size-4" />
+              <UserAvatar id={lead.id} name={lead.name} image={lead.image} className="size-4" />
             ) : (
               <UserRound className="size-3.5 text-muted-foreground" aria-hidden="true" />
             )}
@@ -171,6 +171,7 @@ export function ProjectProperties({
                 {members.slice(0, 4).map((m) => (
                   <UserAvatar
                     key={m.id}
+                    id={m.id}
                     name={m.name}
                     image={m.image}
                     className="size-4 ring-2 ring-background"

@@ -11,6 +11,7 @@ export function InboxRow({
   title,
   detail,
   time,
+  actorId,
   actorName,
   actorImage,
   selected,
@@ -21,6 +22,7 @@ export function InboxRow({
   title: string;
   detail: string;
   time: string;
+  actorId: string | null;
   actorName: string;
   actorImage: string | null;
   selected: boolean;
@@ -44,7 +46,7 @@ export function InboxRow({
       )}
     >
       <span className="relative mt-0.5 shrink-0">
-        <UserAvatar name={actorName} image={actorImage} className="size-6" />
+        <UserAvatar id={actorId} name={actorName} image={actorImage} className="size-6" />
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">

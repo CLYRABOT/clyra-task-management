@@ -182,7 +182,11 @@ async function requireMembers(tx: Tx, workspaceId: string, ids: string[], field:
     .select({ id: schema.member.principalId })
     .from(schema.member)
     .where(
-      and(eq(schema.member.workspaceId, workspaceId), inArray(schema.member.principalId, unique)),
+      and(
+        eq(schema.member.workspaceId, workspaceId),
+        inArray(schema.member.principalId, unique),
+        eq(schema.member.status, "active"),
+      ),
     );
   if (found.length !== unique.length)
     throw new CommandError("validation", "Someone picked isn't in this workspace", field);

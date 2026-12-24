@@ -183,7 +183,9 @@ describe.skipIf(!url)("rich text snapshot", () => {
   it("renders the stored Yjs document into issue.description, idempotently", async () => {
     await runMigrations(url);
     const owner = newId();
-    await db.insert(schema.user).values({ id: owner, name: "o", email: `snap.${tag}@example.com` });
+    await db
+      .insert(schema.user)
+      .values({ id: owner, name: "o", username: owner, email: `snap.${tag}@example.com` });
     await db.insert(schema.principal).values({ id: owner, kind: "user" });
     const ctx = { db, principalId: owner };
     const ws = (await createWorkspace(ctx, { name: "Snap", urlKey: `snap-${tag}`, logoUrl: null }))

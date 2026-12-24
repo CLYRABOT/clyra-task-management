@@ -41,6 +41,7 @@ export const workspace = pgTable("workspace", {
 });
 
 export const memberRole = pgEnum("member_role", ["owner", "admin", "member", "guest"]);
+export const memberStatus = pgEnum("member_status", ["active", "suspended"]);
 export const member = pgTable(
   "member",
   {
@@ -52,6 +53,10 @@ export const member = pgTable(
       .notNull()
       .references(() => principal.id, { onDelete: "cascade" }),
     role: memberRole("role").notNull(),
+    /** Suspended members keep their history but lose access, as if they weren't members. */
+    status: memberStatus("status").notNull().default("active"),
+    suspendedAt: ts("suspended_at"),
+    suspendedBy: uuid("suspended_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("member_workspace_principal_uq").on(t.workspaceId, t.principalId)],

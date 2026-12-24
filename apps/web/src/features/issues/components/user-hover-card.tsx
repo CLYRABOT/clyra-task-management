@@ -72,7 +72,12 @@ function UserCard({ user }: { user: SyncedUser }) {
   return (
     <section aria-label={`About ${user.name}`}>
       <div className="flex items-center gap-3 p-3">
-        <UserAvatar name={user.name} image={user.image} className="size-10 text-[14px]" />
+        <UserAvatar
+          id={user.id}
+          name={user.name}
+          image={user.image}
+          className="size-10 text-[14px]"
+        />
         <div className="min-w-0">
           <p className="truncate font-semibold text-[14px]">{user.name}</p>
           <p className="truncate text-muted-foreground">

@@ -17,6 +17,8 @@ type Logger = {
 /** Set at the WebSocket upgrade (session cookie), then per document in onAuthenticate. */
 type Context = {
   principalId: string;
+  /** The sign-in session behind the socket, so revoking it can close the socket. */
+  sessionId: string | null;
   workspaceId?: string;
   docKind?: "issue" | "project" | "initiative";
   docId?: string;
@@ -37,10 +39,14 @@ export const COLLAB_PATH = "/collab";
 export function createCollabService(deps: {
   db: Database;
   allowedOrigins: string[];
-  authenticate: (headers: Headers) => Promise<string | null>;
+  authenticate: (
+    headers: Headers,
+  ) => Promise<string | { principalId: string; sessionId: string | null } | null>;
   log: Logger;
   /** Debounce before persisting a changed document (ms). */
   debounceMs?: number;
+  /** How often open connections are re-authorized (ms). 0 turns the sweep off. */
+  recheckMs?: number;
 }) {
   const { db, log } = deps;
 
@@ -103,6 +109,46 @@ export function createCollabService(deps: {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 10 * 1024 * 1024 });
   let accepting = true;
 
+  /**
+   * Access is checked when a document opens, but it can be lost while it stays open: a member is
+   * suspended or leaves, or is removed from a private team. Re-check every open connection now and
+   * then: close the ones that lost access and make read-only the ones that lost edit rights.
+   */
+  async function recheckAccess() {
+    for (const [name, document] of hocuspocus.documents) {
+      const ref = parseRichDocName(name);
+      const byPrincipal = new Map<string, Promise<{ canWrite: boolean } | null>>();
+      for (const conn of document.getConnections()) {
+        const principalId = (conn.context as Context).principalId;
+        let access = byPrincipal.get(principalId);
+        if (!access) {
+          access = ref
+            ? richDocAccess(db, principalId, ref).catch(() => ({ canWrite: false }))
+            : Promise.resolve(null);
+          byPrincipal.set(principalId, access);
+        }
+        const now = await access;
+        if (!now) conn.close({ code: 4403, reason: "Forbidden" } as CloseEvent);
+        else if (!now.canWrite) conn.readOnly = true;
+      }
+    }
+  }
+  const recheckMs = deps.recheckMs ?? 30_000;
+  let recheckRunning = false;
+  const recheckTimer =
+    recheckMs > 0
+      ? setInterval(() => {
+          if (recheckRunning) return;
+          recheckRunning = true;
+          recheckAccess()
+            .catch((err) => log.warn({ err }, "collab access recheck failed"))
+            .finally(() => {
+              recheckRunning = false;
+            });
+        }, recheckMs)
+      : null;
+  recheckTimer?.unref();
+
   return {
     hocuspocus,
 
@@ -119,11 +165,15 @@ export function createCollabService(deps: {
           const headers = new Headers();
           for (const [k, v] of Object.entries(req.headers))
             if (typeof v === "string") headers.set(k, v);
-          const principalId = await deps.authenticate(headers);
-          if (!principalId) return reject(401, "Unauthorized");
+          const raw = await deps.authenticate(headers);
+          if (!raw) return reject(401, "Unauthorized");
+          const who = typeof raw === "string" ? { principalId: raw, sessionId: null } : raw;
           wss.handleUpgrade(req, socket, head, (ws: WebSocket) => {
             const request = new Request(new URL(req.url ?? "/", "http://local"), { headers });
-            const conn = hocuspocus.handleConnection(ws, request, { principalId });
+            const conn = hocuspocus.handleConnection(ws, request, {
+              principalId: who.principalId,
+              sessionId: who.sessionId,
+            });
             ws.on("message", (data: Buffer | ArrayBuffer | Buffer[]) => {
               const bytes = Array.isArray(data) ? Buffer.concat(data) : Buffer.from(data as Buffer);
               conn.handleMessage(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength));
@@ -143,9 +193,21 @@ export function createCollabService(deps: {
 
     connections: () => hocuspocus.getConnectionsCount(),
 
+    /** Re-authorize open connections now (tests; the timer does it in production). */
+    recheckAccess,
+
+    /** Close every document connection opened with a session that was just revoked. */
+    closeSession(sessionId: string) {
+      for (const document of hocuspocus.documents.values())
+        for (const conn of document.getConnections())
+          if ((conn.context as Context).sessionId === sessionId)
+            conn.close({ code: 4401, reason: "Session revoked" } as CloseEvent);
+    },
+
     /** Stop accepting, close connections and persist every pending change. */
     async stop() {
       accepting = false;
+      if (recheckTimer) clearInterval(recheckTimer);
       await hocuspocus.destroy();
       wss.close();
     },

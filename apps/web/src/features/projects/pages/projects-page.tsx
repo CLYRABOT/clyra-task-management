@@ -164,7 +164,12 @@ function ProjectRow({
         </span>
         <span className="hidden w-12 md:block">
           {lead ? (
-            <UserAvatar name={lead.name} image={lead.image} className="size-5" />
+            <UserAvatar
+              id={project.leadId}
+              name={lead.name}
+              image={lead.image}
+              className="size-5"
+            />
           ) : (
             <span className="text-muted-foreground">—</span>
           )}

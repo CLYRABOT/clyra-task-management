@@ -300,8 +300,15 @@ export const toSyncedRelation = (r: Row<typeof schema.issueRelation>): SyncedIss
 });
 
 export function toSyncedUser(
-  m: { workspaceId: string; principalId: string; role: SyncedUser["role"] },
-  u: { name: string; image: string | null; timeZone?: string | null } | undefined,
+  m: {
+    workspaceId: string;
+    principalId: string;
+    role: SyncedUser["role"];
+    status?: SyncedUser["status"] | undefined;
+  },
+  u:
+    | { name: string; image: string | null; timeZone?: string | null; username?: string | null }
+    | undefined,
 ): SyncedUser {
   const name = u?.name ?? "Unknown";
   return {
@@ -312,6 +319,8 @@ export function toSyncedUser(
     image: u?.image ?? null,
     role: m.role,
     timeZone: u?.timeZone ?? null,
+    username: u?.username ?? null,
+    status: m.status ?? "active",
   };
 }
 

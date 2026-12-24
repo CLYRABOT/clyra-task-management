@@ -3,7 +3,7 @@ import type { Database } from "@clyra/db";
 import { Hono } from "hono";
 import { z } from "zod";
 import { batch, bootstrap } from "./bootstrap.ts";
-import { createSyncHub } from "./hub.ts";
+import { createSyncHub, type Identity, identityOf } from "./hub.ts";
 import { mutate, mutateRequestSchema } from "./mutate.ts";
 
 export { bootstrap } from "./bootstrap.ts";
@@ -22,7 +22,7 @@ export function createSyncService(deps: {
   db: Database;
   databaseUrl: string;
   allowedOrigins: string[];
-  authenticate: (headers: Headers) => Promise<string | null>;
+  authenticate: (headers: Headers) => Promise<Identity>;
   log: Parameters<typeof createSyncHub>[0]["log"];
 }) {
   const { db } = deps;
@@ -40,10 +40,9 @@ export function createSyncService(deps: {
   });
 
   routes.use("/sync/*", async (c, next) => {
-    const principalId = await deps.authenticate(c.req.raw.headers);
-    if (!principalId)
-      return c.json({ error: { code: "unauthorized", message: "Sign in required" } }, 401);
-    c.set("principalId", principalId);
+    const who = identityOf(await deps.authenticate(c.req.raw.headers));
+    if (!who) return c.json({ error: { code: "unauthorized", message: "Sign in required" } }, 401);
+    c.set("principalId", who.principalId);
     await next();
   });
 
