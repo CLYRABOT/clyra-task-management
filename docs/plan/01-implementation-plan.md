@@ -3,6 +3,7 @@
 **Status:** Draft for approval
 **Date:** 2026-12-23
 **Based on:** [system design v0.3](../design/01-system-design.md) · [ADRs](../adr/README.md)
+**Detailed backlog:** [Linear-parity tasks](02-linear-parity.md) (search, profile, auth, security, audit, …)
 
 Phase 1 delivers a solid, fast core tracker that teams can self-host. It contains **no AI**. AI, agents and MCP are Phase 2.
 
@@ -158,7 +159,10 @@ runs alone after the suite); offline edit syncs after reconnect and a guest sees
 - [x] Subscriptions: bell on issues, projects and initiatives (Shift+S); auto-subscribe on create, assign,
       comment and description @mention (an unsubscribe sticks); team bell options; My issues "Subscribed" tab
 - [ ] Inbox and notifications: assigned, mentioned, subscribed, state changes; email digest via SMTP
-- [x] Outbox + pg-boss: `outbox` written by commands, exactly-once relay to jobs, worker role, cron, daily prune · [x] snapshot job · [ ] notification jobs (land with inbox)
+  - [x] Inbox: per-issue rows, read/unread, snooze, delete, J/K U H Backspace, G I; unread badge and tab count;
+        fan-out job (`notify.fanout`) with retention in the daily prune; notification settings page
+  - [ ] Email (digest or immediate) and reminders
+- [x] Outbox + pg-boss: `outbox` written by commands, exactly-once relay to jobs, worker role, cron, daily prune · [x] snapshot job · [x] notification fan-out job
 - [ ] Trash and restore (30 days): recently deleted issues and projects, undo with ⌘Z
 
 **Exit:** a team can run a full two-week cycle in Clyra: triage → plan → work → review progress.

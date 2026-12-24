@@ -20,6 +20,7 @@ import type {
   SyncedIssueRelation,
   SyncedLabel,
   SyncedMilestone,
+  SyncedNotification,
   SyncedProject,
   SyncedProjectDependency,
   SyncedProjectLabel,
@@ -61,6 +62,7 @@ export type WorkspaceData = {
   favoriteFolders: SyncedFavoriteFolder[];
   subscriptions: SyncedSubscription[];
   teamNotificationSettings: SyncedTeamNotificationSetting[];
+  notifications: SyncedNotification[];
   initiativeUpdateReactions: SyncedInitiativeUpdateReaction[];
 };
 
@@ -100,5 +102,6 @@ export const issuesStore = new Store<IssuesState>({
   favoriteFolders: [],
   subscriptions: [],
   teamNotificationSettings: [],
+  notifications: [],
   initiativeUpdateReactions: [],
 });

@@ -8,6 +8,7 @@ import {
   createTeam,
   createWorkspace,
   getInvitationByToken,
+  getNotificationPreferences,
   inviteMembers,
   listInvitations,
   loadActor,
@@ -15,6 +16,7 @@ import {
   readableAttachment,
   removeTeamMember,
   revokeInvitation,
+  updateNotificationPreferences,
   updatePreferences,
   updateProfile,
   updateTimeZone,
@@ -24,6 +26,7 @@ import {
   cleanFileName,
   INLINE_IMAGE_TYPES,
   MAX_ATTACHMENT_BYTES,
+  type NotificationPreferencesPatch,
   newId,
   type PreferencesPatch,
   readPreferences,
@@ -154,6 +157,18 @@ export function createApi(deps: {
     const preferences = await updatePreferences(
       { db, principalId: c.get("userId") },
       (await c.req.json().catch(() => ({}))) as PreferencesPatch,
+    );
+    return c.json({ preferences });
+  });
+
+  api.get("/api/v1/me/notification-preferences", async (c) =>
+    c.json({ preferences: await getNotificationPreferences(db, c.get("userId")) }),
+  );
+
+  api.patch("/api/v1/me/notification-preferences", async (c) => {
+    const preferences = await updateNotificationPreferences(
+      { db, principalId: c.get("userId") },
+      (await c.req.json().catch(() => ({}))) as NotificationPreferencesPatch,
     );
     return c.json({ preferences });
   });

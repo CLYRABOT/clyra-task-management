@@ -8,17 +8,19 @@ import {
   type JobLogger,
 } from "./definitions.ts";
 import { pruneJob } from "./maintenance.ts";
+import { notifyFanoutJob } from "./notify.ts";
 import { startRelay } from "./relay.ts";
 import { richTextSnapshotJob } from "./richtext.ts";
 
 type Db = ReturnType<typeof createDb>;
 
-/** Every job type the worker runs. Feature jobs (notifications, webhooks, …) are added here. */
+/** Every job type the worker runs. Feature jobs (webhooks, …) are added here. */
 // biome-ignore lint/suspicious/noExplicitAny: a registry of jobs with different data types
 export const JOBS: readonly JobDefinition<any>[] = [
   pruneJob,
   richTextSnapshotJob,
   cycleScheduleJob,
+  notifyFanoutJob,
 ];
 
 /**
@@ -69,7 +71,9 @@ export function createJobRunner(opts: {
         await boss.updateQueue(j.name, options);
         await boss.work(
           j.name,
-          { batchSize: 1, localConcurrency: j.concurrency ?? 2 },
+          // Without burst, a worker sleeps a full poll interval after every job, which caps a
+          // queue at about one job a second and backs up fan-out after a busy minute.
+          { batchSize: 1, localConcurrency: j.concurrency ?? 2, burstWhenBatchFull: true },
           async ([job]) => {
             if (!job) return;
             try {

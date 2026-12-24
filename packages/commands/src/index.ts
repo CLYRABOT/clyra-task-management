@@ -58,6 +58,17 @@ export {
 } from "./issues.ts";
 export { createLabel, deleteLabel, updateLabel } from "./labels.ts";
 export * from "./models.ts";
+export {
+  bulkNotifications,
+  createNotifications,
+  deleteNotification,
+  getNotificationPreferences,
+  NOTIFICATION_RETENTION,
+  type NotificationCandidate,
+  pruneNotifications,
+  updateNotification,
+  updateNotificationPreferences,
+} from "./notifications.ts";
 export { type DomainEvent, type EventTopic, emit, type OutboxEvent } from "./outbox.ts";
 export {
   type Action,

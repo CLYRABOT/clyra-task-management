@@ -1,6 +1,7 @@
 import {
   addInitiativeParent,
   addInitiativeProject,
+  bulkNotifications,
   type CommandContext,
   CommandError,
   createComment,
@@ -34,6 +35,7 @@ import {
   deleteIssueRelation,
   deleteLabel,
   deleteMilestone,
+  deleteNotification,
   deleteProject,
   deleteProjectDependency,
   deleteProjectUpdate,
@@ -55,6 +57,7 @@ import {
   updateIssue,
   updateLabel,
   updateMilestone,
+  updateNotification,
   updateProject,
   updateProjectUpdate,
   updateSubscription,
@@ -154,6 +157,12 @@ async function apply(ctx: CommandContext, workspaceId: string, op: MutateOp) {
       return createTeamNotificationSetting(ctx, workspaceId, d);
     case "update:team_notification_setting":
       return updateTeamNotificationSetting(ctx, workspaceId, (op as { id: string }).id, d);
+    case "update:notification":
+      return updateNotification(ctx, workspaceId, (op as { id: string }).id, d);
+    case "delete:notification":
+      return deleteNotification(ctx, workspaceId, (op as { id: string }).id);
+    case "bulk:notification":
+      return bulkNotifications(ctx, workspaceId, d);
     case "create:project":
       return createProject(ctx, workspaceId, d);
     case "update:project":
@@ -200,7 +209,16 @@ async function apply(ctx: CommandContext, workspaceId: string, op: MutateOp) {
 }
 
 const opSchema = z.object({
-  op: z.enum(["create", "update", "delete", "setLabels", "cycleSettings", "resolve", "duplicate"]),
+  op: z.enum([
+    "create",
+    "update",
+    "delete",
+    "setLabels",
+    "cycleSettings",
+    "resolve",
+    "duplicate",
+    "bulk",
+  ]),
   model: z.string().max(32),
   id: z.uuid().optional(),
   data: z.record(z.string(), z.unknown()).optional(),

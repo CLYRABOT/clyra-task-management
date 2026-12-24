@@ -3,7 +3,7 @@
  * Bump SYNC_SCHEMA_VERSION when synced model shapes change incompatibly: clients on an
  * older version reload the app, then bootstrap again.
  */
-export const SYNC_SCHEMA_VERSION = 6;
+export const SYNC_SCHEMA_VERSION = 7;
 
 /** How long closed (completed/canceled) issues stay in the eager bootstrap; older ones load lazily. */
 export const EAGER_CLOSED_ISSUE_DAYS = 30;
@@ -38,6 +38,7 @@ export type SyncModel =
   | "favorite_folder"
   | "subscription"
   | "team_notification_setting"
+  | "notification"
   | "workspace"
   | "group";
 
@@ -113,6 +114,7 @@ export type MutateOp =
         | "favorite_folder"
         | "subscription"
         | "team_notification_setting"
+        | "notification"
         | "cycle";
       id: string;
       data: Record<string, unknown>;
@@ -137,7 +139,8 @@ export type MutateOp =
         | "initiative_update"
         | "initiative_update_reaction"
         | "favorite"
-        | "favorite_folder";
+        | "favorite_folder"
+        | "notification";
       id: string;
     }
   | { op: "delete"; model: "workflow_state"; id: string; data: { replacementStateId: string } }
@@ -148,7 +151,8 @@ export type MutateOp =
       data: { id: string; sourceId: string; subIssues: { id: string; sourceId: string }[] };
     }
   | { op: "cycleSettings"; model: "team"; id: string; data: Record<string, unknown> }
-  | { op: "setLabels"; model: "issue"; id: string; data: { labelIds: string[] } };
+  | { op: "setLabels"; model: "issue"; id: string; data: { labelIds: string[] } }
+  | { op: "bulk"; model: "notification"; data: { action: "readAll" | "deleteRead" } };
 
 export type MutateTx = { clientTxId: string; ops: MutateOp[] };
 export type MutateRequest = { workspaceId: string; transactions: MutateTx[] };

@@ -19,6 +19,8 @@ export const user = pgTable("user", {
   productUpdates: boolean("product_updates").notNull().default(false),
   /** Appearance settings (theme, accent, density, layout, font). See @clyra/domain preferences. */
   preferences: jsonb("preferences").notNull().default({}),
+  /** Which notifications reach the inbox and email. See @clyra/domain notification preferences. */
+  notificationPreferences: jsonb("notification_preferences").notNull().default({}),
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });

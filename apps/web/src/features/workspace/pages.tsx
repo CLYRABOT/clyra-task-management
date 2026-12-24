@@ -1,6 +1,6 @@
 import { Button } from "@clyra/ui/components/button";
 import { Link } from "@tanstack/react-router";
-import { BellOff, Settings, Users } from "lucide-react";
+import { Settings, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { useUsers } from "#/features/issues/index.ts";
 import { PageHeader } from "#/shared/components/page-header.tsx";
@@ -30,21 +30,6 @@ function Placeholder({
       </div>
       {children}
     </div>
-  );
-}
-
-export function InboxPage() {
-  return (
-    <>
-      <PageHeader>
-        <h1 className="font-medium">Inbox</h1>
-      </PageHeader>
-      <Placeholder
-        icon={<BellOff className="size-5" aria-hidden="true" />}
-        title="You're all caught up"
-        description="Mentions, assignments and status changes on issues you follow will show up here."
-      />
-    </>
   );
 }
 

@@ -6,6 +6,7 @@ import type { schema } from "@clyra/db";
 import type {
   DateResolution,
   InitiativeStatus,
+  NotificationType,
   Priority,
   ProjectHealth,
   ProjectStatus,
@@ -26,6 +27,7 @@ import type {
   SyncedIssueRelation,
   SyncedLabel,
   SyncedMilestone,
+  SyncedNotification,
   SyncedProject,
   SyncedProjectDependency,
   SyncedProjectLabel,
@@ -71,6 +73,7 @@ export const MODELS = {
   favoriteFolder: "favorite_folder",
   subscription: "subscription",
   teamNotificationSetting: "team_notification_setting",
+  notification: "notification",
 } as const;
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
@@ -433,4 +436,22 @@ export const toSyncedTeamNotificationSetting = (
   issueAdded: t.issueAdded,
   issueDone: t.issueDone,
   updatedAt: t.updatedAt.toISOString(),
+});
+
+export const toSyncedNotification = (n: Row<typeof schema.notification>): SyncedNotification => ({
+  id: n.id,
+  workspaceId: n.workspaceId,
+  userId: n.userId,
+  actorId: n.actorId,
+  type: n.type as NotificationType,
+  issueId: n.issueId,
+  commentId: n.commentId,
+  projectId: n.projectId,
+  initiativeId: n.initiativeId,
+  projectUpdateId: n.projectUpdateId,
+  initiativeUpdateId: n.initiativeUpdateId,
+  data: (n.data ?? {}) as Record<string, unknown>,
+  readAt: n.readAt?.toISOString() ?? null,
+  snoozedUntil: n.snoozedUntil?.toISOString() ?? null,
+  createdAt: n.createdAt.toISOString(),
 });

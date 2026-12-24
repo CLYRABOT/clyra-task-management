@@ -38,6 +38,7 @@ const MODEL_TO_KEY = {
   favorite_folder: "favoriteFolders",
   subscription: "subscriptions",
   team_notification_setting: "teamNotificationSettings",
+  notification: "notifications",
 } as const satisfies Partial<Record<keyof SyncEngine["collections"], StoreKey>>;
 
 const engines = new Map<string, SyncEngine>();

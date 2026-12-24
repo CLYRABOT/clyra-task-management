@@ -3,6 +3,7 @@ import { Skeleton } from "@clyra/ui/components/skeleton";
 import { cn } from "@clyra/ui/lib/utils";
 import type { ReactNode } from "react";
 import { FavoriteStar, FavoritesPicker } from "#/features/favorites/index.ts";
+import { InboxShortcuts } from "#/features/inbox/index.ts";
 import { CreateIssueDialog } from "#/features/issues/index.ts";
 import { CreateProjectDialog } from "#/features/projects/index.ts";
 import { FavoriteSlotProvider } from "#/shared/lib/favorite-slot.tsx";
@@ -50,6 +51,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <CreateIssueDialog />
       <CreateProjectDialog />
       <FavoritesPicker />
+      <InboxShortcuts />
     </div>
   );
 }

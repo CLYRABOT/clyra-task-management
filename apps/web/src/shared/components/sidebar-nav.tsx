@@ -49,6 +49,7 @@ export function NavLink({
       {badge ? (
         <span className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground tabular-nums">
           {badge}
+          <span className="sr-only"> unread</span>
         </span>
       ) : count !== undefined ? (
         <span className="ml-auto text-[12px] text-muted-foreground tabular-nums">{count}</span>

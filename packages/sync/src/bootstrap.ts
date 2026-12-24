@@ -1,6 +1,7 @@
 import {
   type Actor,
   loadActor,
+  NOTIFICATION_RETENTION,
   syncGroupsFor,
   toSyncedComment,
   toSyncedCommentReaction,
@@ -16,6 +17,7 @@ import {
   toSyncedIssueLabel,
   toSyncedLabel,
   toSyncedMilestone,
+  toSyncedNotification,
   toSyncedProject,
   toSyncedProjectDependency,
   toSyncedProjectLabel,
@@ -131,6 +133,18 @@ export async function bootstrap(
           );
         for (const s of teamSettings)
           out.push(line("team_notification_setting", toSyncedTeamNotificationSetting(s)));
+        const notifications = await tx
+          .select()
+          .from(schema.notification)
+          .where(
+            and(
+              eq(schema.notification.workspaceId, workspaceId),
+              eq(schema.notification.userId, principalId),
+            ),
+          )
+          .orderBy(desc(schema.notification.createdAt))
+          .limit(NOTIFICATION_RETENTION.maxPerUser);
+        for (const n of notifications) out.push(line("notification", toSyncedNotification(n)));
         // Initiatives are for members; guests don't see them.
         if (actor.role !== "guest") {
           const initiatives = await tx
@@ -279,7 +293,8 @@ export async function bootstrap(
             out.push(line("project_update_reaction", toSyncedProjectUpdateReaction(r)));
         }
 
-        // Eager issues: open ones plus those closed recently. Older closed issues load lazily.
+        // Eager issues: open ones plus those closed recently, and any your notifications are about
+        // (so the inbox can show them). Older closed issues load lazily.
         const cutoff = new Date(Date.now() - EAGER_CLOSED_ISSUE_DAYS * 86_400_000);
         const issues = await tx
           .select()
@@ -293,6 +308,18 @@ export async function bootstrap(
                 and(isNull(schema.issue.completedAt), isNull(schema.issue.canceledAt)),
                 gt(schema.issue.completedAt, cutoff),
                 gt(schema.issue.canceledAt, cutoff),
+                inArray(
+                  schema.issue.id,
+                  tx
+                    .select({ id: schema.notification.issueId })
+                    .from(schema.notification)
+                    .where(
+                      and(
+                        eq(schema.notification.workspaceId, workspaceId),
+                        eq(schema.notification.userId, principalId),
+                      ),
+                    ),
+                ),
               ),
             ),
           );

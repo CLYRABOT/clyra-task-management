@@ -18,6 +18,7 @@ import { cn } from "@clyra/ui/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import {
+  BellRing,
   Box,
   Check,
   ChevronDown,
@@ -46,11 +47,13 @@ import {
   TeamIcon,
   useIssues,
   useTeams,
+  useUnreadNotificationCount,
 } from "#/features/issues/index.ts";
 import { activeClass, NavLink, navItemClass, Section } from "#/shared/components/sidebar-nav.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { authClient } from "#/shared/lib/auth-client.ts";
 import { initials } from "#/shared/lib/queries.ts";
+import { setShell } from "#/shared/lib/shell-store.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { type CurrentWorkspace, useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { ThemeSheet } from "./theme-sheet.tsx";
@@ -223,6 +226,7 @@ function TeamNav({ team, workspace }: { team: SyncedTeam; workspace: CurrentWork
 
 function UserMenu() {
   const me = useMe();
+  const workspace = useCurrentWorkspace();
   const signOut = useSignOut();
   const [themesOpen, setThemesOpen] = useState(false);
   return (
@@ -247,6 +251,15 @@ function UserMenu() {
           <DropdownMenuItem className="gap-2 text-[13px]" onSelect={() => setThemesOpen(true)}>
             <Palette aria-hidden="true" /> Themes
           </DropdownMenuItem>
+          <DropdownMenuItem asChild className="gap-2 text-[13px]">
+            <Link
+              to="/$workspace/settings/notifications"
+              params={{ workspace: workspace.urlKey }}
+              onClick={() => setShell({ mobileNavOpen: false })}
+            >
+              <BellRing aria-hidden="true" /> Notifications
+            </Link>
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem className="gap-2 text-[13px]" onSelect={() => void signOut()}>
             <LogOut aria-hidden="true" /> Log out
@@ -268,6 +281,7 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
     assigneeId: me.user.id,
     stateTypes: ["unstarted", "started"],
   });
+  const unread = useUnreadNotificationCount(workspace.id);
   const ws = { workspace: workspace.urlKey };
 
   return (
@@ -313,7 +327,7 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
             params={ws}
             icon={<Inbox className="size-4 shrink-0" aria-hidden="true" />}
             label="Inbox"
-            badge={0}
+            badge={unread}
           />
           <NavLink
             to="/$workspace/my-issues"
