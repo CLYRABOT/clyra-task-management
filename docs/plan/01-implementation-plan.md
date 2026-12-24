@@ -133,9 +133,9 @@ runs alone after the suite); offline edit syncs after reconnect and a guest sees
   - [x] Comments: new issue / sub-issue from a comment; comment menu (resolve, copy link/markdown), collapse any thread
   - [x] Relations panel on the issue page: blocks / blocked by / related / duplicate of / duplicated by, add + remove
   - [x] Create dialog: rich description (mentions, formatting; seeds the collab doc), expand, close, related
-    links; new issue from a comment quotes it ("@author said in KEY-1:") and links back as related
+        links; new issue from a comment quotes it ("@author said in KEY-1:") and links back as related
   - [ ] Create dialog leftovers: attachments before the issue exists, "Add link", hover preview on the
-    comment link. AI-suggested title is Phase 2
+        comment link. AI-suggested title is Phase 2
   - [ ] Duplicate issue (optionally with sub-issues); create-by-URL (`/new?title=…&assignee=me…`)
   - [ ] Description history (view and restore earlier versions)
   - [ ] Team rules: auto-close stale issues, auto-archive closed issues; team archive (G then X)
