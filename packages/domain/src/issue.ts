@@ -160,16 +160,18 @@ export type SyncedIssueReaction = {
   createdAt: string;
 };
 
+// Exactly one emoji, which may be several code points (skin tones, ZWJ sequences, flags,
+// keycaps). A bare pictograph without its variation selector is accepted too.
+export const emojiSchema = z
+  .string()
+  .min(1)
+  .max(32)
+  .refine((v) => /^(?:\p{RGI_Emoji}|\p{Extended_Pictographic}\uFE0F?)$/v.test(v), "Use an emoji");
+
 export const reactionSchema = z.object({
   id: z.uuid(),
   issueId: z.uuid(),
-  // Exactly one emoji, which may be several code points (skin tones, ZWJ sequences, flags,
-  // keycaps). A bare pictograph without its variation selector is accepted too.
-  emoji: z
-    .string()
-    .min(1)
-    .max(32)
-    .refine((v) => /^(?:\p{RGI_Emoji}|\p{Extended_Pictographic}\uFE0F?)$/v.test(v), "Use an emoji"),
+  emoji: emojiSchema,
 });
 export type ReactionInput = z.infer<typeof reactionSchema>;
 
@@ -197,6 +199,8 @@ export type SyncedUser = {
   displayName: string;
   image: string | null;
   role: "owner" | "admin" | "member" | "guest";
+  /** IANA time zone, when known. */
+  timeZone: string | null;
 };
 
 export type SyncedTeamMember = {

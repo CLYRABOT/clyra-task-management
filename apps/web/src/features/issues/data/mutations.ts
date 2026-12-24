@@ -164,6 +164,10 @@ export async function deleteIssue(workspaceId: string, issueId: string): Promise
       engine.collections.issue_label.delete(j.id);
     for (const r of s.reactions.filter((r) => r.issueId === issueId))
       engine.collections.issue_reaction.delete(r.id);
+    for (const r of s.commentReactions.filter((r) => r.issueId === issueId))
+      engine.collections.comment_reaction.delete(r.id);
+    for (const c of s.comments.filter((c) => c.issueId === issueId))
+      engine.collections.comment.delete(c.id);
     for (const r of s.relations.filter(
       (r) => r.issueId === issueId || r.relatedIssueId === issueId,
     ))
@@ -187,4 +191,103 @@ export async function deleteIssueRelation(workspaceId: string, relationId: strin
   await engine.mutate([{ op: "delete", model: "issue_relation", id: relationId }], () => {
     engine.collections.issue_relation.delete(relationId);
   });
+}
+
+/** A Tiptap document; the server checks it against the editor schema. */
+type CommentBody = Record<string, unknown>;
+
+export async function createComment(
+  workspaceId: string,
+  issueId: string,
+  body: CommentBody,
+  parentId: string | null = null,
+): Promise<void> {
+  const engine = engineFor(workspaceId);
+  const viewerId = issuesStore.state.viewerId[workspaceId];
+  if (!viewerId) return;
+  const id = newId();
+  const now = new Date().toISOString();
+  await engine.mutate(
+    [{ op: "create", model: "comment", data: { id, issueId, parentId, body } }],
+    () => {
+      engine.collections.comment.insert({
+        id,
+        workspaceId,
+        issueId,
+        parentId,
+        userId: viewerId,
+        body,
+        createdAt: now,
+        updatedAt: now,
+        editedAt: null,
+      });
+    },
+  );
+}
+
+export async function updateComment(
+  workspaceId: string,
+  commentId: string,
+  body: CommentBody,
+): Promise<void> {
+  const engine = engineFor(workspaceId);
+  const now = new Date().toISOString();
+  await engine.mutate([{ op: "update", model: "comment", id: commentId, data: { body } }], () => {
+    engine.collections.comment.update(commentId, (d: Draft) => {
+      d.body = body;
+      d.editedAt = now;
+      d.updatedAt = now;
+    });
+  });
+}
+
+/** Mirrors the server: deleting a thread's first comment takes its replies and reactions too. */
+export async function deleteComment(workspaceId: string, commentId: string): Promise<void> {
+  const engine = engineFor(workspaceId);
+  const s = issuesStore.state;
+  const ids = new Set([
+    commentId,
+    ...s.comments.filter((c) => c.parentId === commentId).map((c) => c.id),
+  ]);
+  await engine.mutate([{ op: "delete", model: "comment", id: commentId }], () => {
+    for (const r of s.commentReactions.filter((r) => ids.has(r.commentId)))
+      engine.collections.comment_reaction.delete(r.id);
+    for (const id of ids) engine.collections.comment.delete(id);
+  });
+}
+
+export async function toggleCommentReaction(
+  workspaceId: string,
+  commentId: string,
+  emoji: string,
+): Promise<void> {
+  const engine = engineFor(workspaceId);
+  const s = issuesStore.state;
+  const viewerId = s.viewerId[workspaceId];
+  const comment = s.comments.find((c) => c.id === commentId);
+  if (!viewerId || !comment) return;
+  const mine = s.commentReactions.find(
+    (r) => r.commentId === commentId && r.userId === viewerId && r.emoji === emoji,
+  );
+  if (mine) {
+    await engine.mutate([{ op: "delete", model: "comment_reaction", id: mine.id }], () => {
+      engine.collections.comment_reaction.delete(mine.id);
+    });
+    return;
+  }
+  const id = newId();
+  await engine.mutate(
+    [{ op: "create", model: "comment_reaction", data: { id, commentId, emoji } }],
+    () => {
+      engine.collections.comment_reaction.insert({
+        id,
+        workspaceId,
+        issueId: comment.issueId,
+        commentId,
+        userId: viewerId,
+        emoji,
+        createdAt: new Date().toISOString(),
+      });
+    },
+  );
 }

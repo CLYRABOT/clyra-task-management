@@ -1,0 +1,348 @@
+import { schema } from "@clyra/db";
+import {
+  type CommentCreateInput,
+  type CommentReactionInput,
+  type CommentUpdateInput,
+  commentCreateSchema,
+  commentReactionSchema,
+  commentUpdateSchema,
+} from "@clyra/domain";
+import {
+  isEmptyDoc,
+  type JSONContent,
+  jsonToMarkdown,
+  mentionedUserIds,
+  parseDocJSON,
+} from "@clyra/richtext";
+import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { isUniqueViolation } from "./access.ts";
+import type { CommandContext, Tx } from "./context.ts";
+import { CommandError } from "./errors.ts";
+import { MODELS, toSyncedComment, toSyncedCommentReaction } from "./models.ts";
+import { emit } from "./outbox.ts";
+import { type Actor, can, loadActor } from "./policy.ts";
+import { appendSyncActions, groups, type PendingAction } from "./sync.ts";
+import { parse } from "./validate.ts";
+
+/** More mentions than this in one comment are kept in the text but notify nobody. */
+const MAX_NOTIFIED_MENTIONS = 50;
+
+/** The body as stored: checked against the editor schema, with its markdown copy. */
+function checkedBody(raw: Record<string, unknown>): { body: JSONContent; markdown: string } {
+  let body: JSONContent;
+  try {
+    body = parseDocJSON(raw);
+  } catch {
+    throw new CommandError("validation", "This comment can't be saved", "body");
+  }
+  if (isEmptyDoc(body)) throw new CommandError("validation", "Write something first", "body");
+  return { body, markdown: jsonToMarkdown(body) };
+}
+
+/**
+ * The visible issue, locked against a concurrent team move so sync actions go to the team that
+ * has it. Invisible and missing issues look the same.
+ */
+async function visibleIssue(tx: Tx, actor: Actor, workspaceId: string, issueId: string) {
+  const [issue] = await tx
+    .select({ id: schema.issue.id, teamId: schema.issue.teamId })
+    .from(schema.issue)
+    .where(
+      and(
+        eq(schema.issue.id, issueId),
+        eq(schema.issue.workspaceId, workspaceId),
+        isNull(schema.issue.deletedAt),
+      ),
+    )
+    .for("share");
+  if (!issue || !can(actor, "issue.read", { teamId: issue.teamId }))
+    throw new CommandError("not_found", "Issue not found");
+  return issue;
+}
+
+/** The comment and its issue's team, if the actor can see the issue. */
+async function visibleComment(tx: Tx, actor: Actor, workspaceId: string, commentId: string) {
+  const [row] = await tx
+    .select({ comment: schema.comment, teamId: schema.issue.teamId })
+    .from(schema.comment)
+    .innerJoin(schema.issue, eq(schema.issue.id, schema.comment.issueId))
+    .where(
+      and(
+        eq(schema.comment.id, commentId),
+        eq(schema.comment.workspaceId, workspaceId),
+        isNull(schema.issue.deletedAt),
+      ),
+    )
+    .for("share", { of: schema.issue });
+  if (!row || !can(actor, "issue.read", { teamId: row.teamId }))
+    throw new CommandError("not_found", "Comment not found");
+  return row;
+}
+
+/** Mentioned members who can see the issue, minus the author: the people to notify. */
+async function notifiable(
+  tx: Tx,
+  workspaceId: string,
+  authorId: string,
+  teamId: string,
+  userIds: string[],
+): Promise<string[]> {
+  const out: string[] = [];
+  for (const id of userIds.slice(0, MAX_NOTIFIED_MENTIONS)) {
+    if (id === authorId) continue;
+    try {
+      const actor = await loadActor(tx, workspaceId, id);
+      if (can(actor, "issue.read", { teamId })) out.push(id);
+    } catch {
+      // Not a member (any more): the mention stays in the text, nobody is notified.
+    }
+  }
+  return out;
+}
+
+/** Comment on an issue, or reply in a thread. Anyone who can see the issue may comment. */
+export async function createComment(
+  ctx: CommandContext,
+  workspaceId: string,
+  input: CommentCreateInput,
+) {
+  const data = parse(commentCreateSchema, input);
+  const { body, markdown } = checkedBody(data.body);
+  return ctx.db.transaction(async (tx) => {
+    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const issue = await visibleIssue(tx, actor, workspaceId, data.issueId);
+    let parentId: string | null = null;
+    if (data.parentId) {
+      const [parent] = await tx
+        .select({ id: schema.comment.id, parentId: schema.comment.parentId })
+        .from(schema.comment)
+        .where(and(eq(schema.comment.id, data.parentId), eq(schema.comment.issueId, issue.id)));
+      if (!parent) throw new CommandError("not_found", "Comment not found", "parentId");
+      // Threads are one level deep: replying to a reply joins the same thread.
+      parentId = parent.parentId ?? parent.id;
+    }
+    const [row] = await tx
+      .insert(schema.comment)
+      .values({
+        id: data.id,
+        workspaceId,
+        issueId: issue.id,
+        parentId,
+        userId: ctx.principalId,
+        body,
+        bodyMarkdown: markdown,
+      })
+      .returning();
+    if (!row) throw new Error("insert failed");
+    await appendSyncActions(
+      tx,
+      workspaceId,
+      ctx.principalId,
+      [
+        {
+          model: MODELS.comment,
+          modelId: row.id,
+          action: "I",
+          syncGroups: [groups.team(issue.teamId)],
+          data: toSyncedComment(row),
+        },
+      ],
+      ctx.clientTxId ?? null,
+    );
+    await emit(tx, workspaceId, ctx.principalId, [
+      {
+        topic: "comment.created",
+        payload: {
+          commentId: row.id,
+          issueId: issue.id,
+          teamId: issue.teamId,
+          parentId,
+          mentionedUserIds: await notifiable(
+            tx,
+            workspaceId,
+            ctx.principalId,
+            issue.teamId,
+            mentionedUserIds(body),
+          ),
+        },
+      },
+    ]);
+    return toSyncedComment(row);
+  });
+}
+
+/** Change the text of your own comment. */
+export async function updateComment(
+  ctx: CommandContext,
+  workspaceId: string,
+  commentId: string,
+  input: CommentUpdateInput,
+) {
+  const data = parse(commentUpdateSchema, input);
+  const { body, markdown } = checkedBody(data.body);
+  return ctx.db.transaction(async (tx) => {
+    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const { comment, teamId } = await visibleComment(tx, actor, workspaceId, commentId);
+    if (comment.userId !== ctx.principalId)
+      throw new CommandError("forbidden", "Only the author can edit a comment");
+    const now = new Date();
+    const [row] = await tx
+      .update(schema.comment)
+      .set({ body, bodyMarkdown: markdown, editedAt: now, updatedAt: now })
+      .where(eq(schema.comment.id, commentId))
+      .returning();
+    if (!row) throw new Error("update failed");
+    const synced = toSyncedComment(row);
+    await appendSyncActions(
+      tx,
+      workspaceId,
+      ctx.principalId,
+      [
+        {
+          model: MODELS.comment,
+          modelId: commentId,
+          action: "U",
+          syncGroups: [groups.team(teamId)],
+          data: { body: synced.body, editedAt: synced.editedAt, updatedAt: synced.updatedAt },
+        },
+      ],
+      ctx.clientTxId ?? null,
+    );
+    // Only people mentioned by this edit hear about it, not everyone mentioned before.
+    const before = new Set(mentionedUserIds(comment.body as JSONContent));
+    const added = mentionedUserIds(body).filter((id) => !before.has(id));
+    if (added.length)
+      await emit(tx, workspaceId, ctx.principalId, [
+        {
+          topic: "comment.updated",
+          payload: {
+            commentId,
+            issueId: comment.issueId,
+            teamId,
+            mentionedUserIds: await notifiable(tx, workspaceId, ctx.principalId, teamId, added),
+          },
+        },
+      ]);
+    return synced;
+  });
+}
+
+/**
+ * Delete a comment: its author or a workspace admin. Deleting a thread's first comment deletes
+ * the whole thread.
+ */
+export async function deleteComment(ctx: CommandContext, workspaceId: string, commentId: string) {
+  return ctx.db.transaction(async (tx) => {
+    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const { comment, teamId } = await visibleComment(tx, actor, workspaceId, commentId);
+    const admin = actor.role === "owner" || actor.role === "admin";
+    if (comment.userId !== ctx.principalId && !admin)
+      throw new CommandError("forbidden", "Only the author or an admin can delete a comment");
+    const removed = await tx
+      .select({ id: schema.comment.id })
+      .from(schema.comment)
+      .where(or(eq(schema.comment.id, commentId), eq(schema.comment.parentId, commentId)));
+    const ids = removed.map((r) => r.id);
+    const reactions = await tx
+      .select({ id: schema.commentReaction.id })
+      .from(schema.commentReaction)
+      .where(inArray(schema.commentReaction.commentId, ids));
+    // The foreign keys cascade to replies and reactions.
+    await tx.delete(schema.comment).where(eq(schema.comment.id, commentId));
+    const group = [groups.team(teamId)];
+    const actions: PendingAction[] = [
+      ...reactions.map((r) => ({
+        model: MODELS.commentReaction,
+        modelId: r.id,
+        action: "D" as const,
+        syncGroups: group,
+      })),
+      ...ids.map((id) => ({
+        model: MODELS.comment,
+        modelId: id,
+        action: "D" as const,
+        syncGroups: group,
+      })),
+    ];
+    await appendSyncActions(tx, workspaceId, ctx.principalId, actions, ctx.clientTxId ?? null);
+  });
+}
+
+/** React to a comment. Anyone who can see the issue may react. */
+export async function createCommentReaction(
+  ctx: CommandContext,
+  workspaceId: string,
+  input: CommentReactionInput,
+) {
+  const data = parse(commentReactionSchema, input);
+  try {
+    return await ctx.db.transaction(async (tx) => {
+      const actor = await loadActor(tx, workspaceId, ctx.principalId);
+      const { comment, teamId } = await visibleComment(tx, actor, workspaceId, data.commentId);
+      const [row] = await tx
+        .insert(schema.commentReaction)
+        .values({ ...data, workspaceId, issueId: comment.issueId, userId: ctx.principalId })
+        .returning();
+      if (!row) throw new Error("insert failed");
+      await appendSyncActions(
+        tx,
+        workspaceId,
+        ctx.principalId,
+        [
+          {
+            model: MODELS.commentReaction,
+            modelId: row.id,
+            action: "I",
+            syncGroups: [groups.team(teamId)],
+            data: toSyncedCommentReaction(row),
+          },
+        ],
+        ctx.clientTxId ?? null,
+      );
+      return toSyncedCommentReaction(row);
+    });
+  } catch (e) {
+    if (isUniqueViolation(e)) throw new CommandError("conflict", "You already reacted with this");
+    throw e;
+  }
+}
+
+/** Remove one of your own comment reactions. */
+export async function deleteCommentReaction(
+  ctx: CommandContext,
+  workspaceId: string,
+  reactionId: string,
+) {
+  return ctx.db.transaction(async (tx) => {
+    await loadActor(tx, workspaceId, ctx.principalId);
+    const [row] = await tx
+      .select({ reaction: schema.commentReaction, teamId: schema.issue.teamId })
+      .from(schema.commentReaction)
+      .innerJoin(schema.issue, eq(schema.issue.id, schema.commentReaction.issueId))
+      .where(
+        and(
+          eq(schema.commentReaction.id, reactionId),
+          eq(schema.commentReaction.workspaceId, workspaceId),
+        ),
+      )
+      .for("share", { of: schema.issue });
+    // Someone else's reaction looks the same as a missing one.
+    if (!row || row.reaction.userId !== ctx.principalId)
+      throw new CommandError("not_found", "Reaction not found");
+    await tx.delete(schema.commentReaction).where(eq(schema.commentReaction.id, reactionId));
+    await appendSyncActions(
+      tx,
+      workspaceId,
+      ctx.principalId,
+      [
+        {
+          model: MODELS.commentReaction,
+          modelId: reactionId,
+          action: "D",
+          syncGroups: [groups.team(row.teamId)],
+        },
+      ],
+      ctx.clientTxId ?? null,
+    );
+  });
+}

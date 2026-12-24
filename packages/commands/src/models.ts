@@ -5,6 +5,8 @@
 import type { schema } from "@clyra/db";
 import type {
   Priority,
+  SyncedComment,
+  SyncedCommentReaction,
   SyncedIssue,
   SyncedIssueLabel,
   SyncedIssueReaction,
@@ -29,6 +31,8 @@ export const MODELS = {
   issueLabel: "issue_label",
   issueRelation: "issue_relation",
   issueReaction: "issue_reaction",
+  comment: "comment",
+  commentReaction: "comment_reaction",
   issueHistory: "issue_history",
 } as const;
 
@@ -100,6 +104,30 @@ export const toSyncedReaction = (r: Row<typeof schema.issueReaction>): SyncedIss
   createdAt: r.createdAt.toISOString(),
 });
 
+export const toSyncedComment = (c: Row<typeof schema.comment>): SyncedComment => ({
+  id: c.id,
+  workspaceId: c.workspaceId,
+  issueId: c.issueId,
+  parentId: c.parentId,
+  userId: c.userId,
+  body: c.body as Record<string, unknown>,
+  createdAt: c.createdAt.toISOString(),
+  updatedAt: c.updatedAt.toISOString(),
+  editedAt: iso(c.editedAt),
+});
+
+export const toSyncedCommentReaction = (
+  r: Row<typeof schema.commentReaction>,
+): SyncedCommentReaction => ({
+  id: r.id,
+  workspaceId: r.workspaceId,
+  issueId: r.issueId,
+  commentId: r.commentId,
+  userId: r.userId,
+  emoji: r.emoji,
+  createdAt: r.createdAt.toISOString(),
+});
+
 export const toSyncedIssueLabel = (l: Row<typeof schema.issueLabel>): SyncedIssueLabel => ({
   id: l.id,
   workspaceId: l.workspaceId,
@@ -117,7 +145,7 @@ export const toSyncedRelation = (r: Row<typeof schema.issueRelation>): SyncedIss
 
 export function toSyncedUser(
   m: { workspaceId: string; principalId: string; role: SyncedUser["role"] },
-  u: { name: string; image: string | null } | undefined,
+  u: { name: string; image: string | null; timeZone?: string | null } | undefined,
 ): SyncedUser {
   const name = u?.name ?? "Unknown";
   return {
@@ -127,5 +155,6 @@ export function toSyncedUser(
     displayName: name.split(" ")[0] ?? name,
     image: u?.image ?? null,
     role: m.role,
+    timeZone: u?.timeZone ?? null,
   };
 }

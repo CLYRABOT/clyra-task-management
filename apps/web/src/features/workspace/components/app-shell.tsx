@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { CreateIssueDialog } from "#/features/issues/index.ts";
 import { HeaderSlotProvider } from "#/shared/lib/header-slot.tsx";
 import { setShell, useShell } from "#/shared/lib/shell-store.ts";
+import { useReportTimeZone } from "../time-zone.ts";
 import { LiveBar } from "./live-bar.tsx";
 import { Sidebar } from "./sidebar.tsx";
 
@@ -13,6 +14,7 @@ import { Sidebar } from "./sidebar.tsx";
  * panel inset from it.
  */
 export function AppShell({ children }: { children: ReactNode }) {
+  useReportTimeZone();
   const collapsed = useShell((s) => s.sidebarCollapsed);
   const mobileOpen = useShell((s) => s.mobileNavOpen);
   return (

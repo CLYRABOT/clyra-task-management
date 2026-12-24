@@ -3,6 +3,7 @@
  * sync engine can replace the store without touching components.
  */
 import type {
+  SyncedComment,
   SyncedIssue,
   SyncedLabel,
   SyncedTeam,
@@ -119,28 +120,67 @@ export type ReactionGroup = {
   mine: string | null;
 };
 
+type ReactionRow = { id: string; userId: string; emoji: string; createdAt: string };
+
+/** Reactions grouped by emoji, in the order each emoji was first used. */
+function groupReactions(rows: ReactionRow[], viewerId: string): ReactionGroup[] {
+  const groups = new Map<string, ReactionGroup & { first: string }>();
+  for (const r of rows) {
+    const g = groups.get(r.emoji) ?? {
+      emoji: r.emoji,
+      count: 0,
+      userIds: [],
+      mine: null,
+      first: r.createdAt,
+    };
+    g.count++;
+    g.userIds.push(r.userId);
+    if (r.userId === viewerId) g.mine = r.id;
+    if (r.createdAt < g.first) g.first = r.createdAt;
+    groups.set(r.emoji, g);
+  }
+  return [...groups.values()].sort((a, b) => a.first.localeCompare(b.first));
+}
+
+export function useCommentReactions(commentId: string, viewerId: string): ReactionGroup[] {
+  const reactions = useSelector(issuesStore, (s) => s.commentReactions);
+  return useMemo(
+    () =>
+      groupReactions(
+        reactions.filter((r) => r.commentId === commentId),
+        viewerId,
+      ),
+    [reactions, commentId, viewerId],
+  );
+}
+
+export type CommentThread = { root: SyncedComment; replies: SyncedComment[] };
+
+/** An issue's comment threads, oldest first; replies oldest first within each thread. */
+export function useCommentThreads(issueId: string): CommentThread[] {
+  const comments = useSelector(issuesStore, (s) => s.comments);
+  return useMemo(() => {
+    const mine = comments
+      .filter((c) => c.issueId === issueId)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+    const threads = new Map<string, CommentThread>();
+    for (const c of mine) if (!c.parentId) threads.set(c.id, { root: c, replies: [] });
+    for (const c of mine) if (c.parentId) threads.get(c.parentId)?.replies.push(c);
+    return [...threads.values()];
+  }, [comments, issueId]);
+}
+
 /** Reactions on an issue grouped by emoji, in the order each emoji was first used. */
 export function useIssueReactions(issueId: string, viewerId: string): ReactionGroup[] {
   const reactions = useSelector(issuesStore, (s) => s.reactions);
-  return useMemo(() => {
-    const groups = new Map<string, ReactionGroup & { first: string }>();
-    for (const r of reactions) {
-      if (r.issueId !== issueId) continue;
-      const g = groups.get(r.emoji) ?? {
-        emoji: r.emoji,
-        count: 0,
-        userIds: [],
-        mine: null,
-        first: r.createdAt,
-      };
-      g.count++;
-      g.userIds.push(r.userId);
-      if (r.userId === viewerId) g.mine = r.id;
-      if (r.createdAt < g.first) g.first = r.createdAt;
-      groups.set(r.emoji, g);
-    }
-    return [...groups.values()].sort((a, b) => a.first.localeCompare(b.first));
-  }, [reactions, issueId, viewerId]);
+  return useMemo(
+    () =>
+      groupReactions(
+        reactions.filter((r) => r.issueId === issueId),
+        viewerId,
+      ),
+    [reactions, issueId, viewerId],
+  );
 }
 
 export function useUsers(workspaceId: string): SyncedUser[] {

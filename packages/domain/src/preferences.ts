@@ -17,6 +17,21 @@ export const FONTS = [
   "literata",
 ] as const;
 
+/** True for an IANA time zone this runtime knows ("Europe/Berlin", "UTC"). */
+export function isTimeZone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const timeZoneSchema = z.object({
+  timeZone: z.string().min(1).max(64).refine(isTimeZone, "Unknown time zone"),
+});
+export type TimeZoneInput = z.infer<typeof timeZoneSchema>;
+
 export const preferencesSchema = z.object({
   appearance: z.enum(APPEARANCES),
   accent: z.enum(ACCENTS),

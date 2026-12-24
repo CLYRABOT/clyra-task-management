@@ -17,6 +17,7 @@ import {
   revokeInvitation,
   updatePreferences,
   updateProfile,
+  updateTimeZone,
 } from "@clyra/commands";
 import { type Database, schema } from "@clyra/db";
 import {
@@ -26,6 +27,7 @@ import {
   newId,
   type PreferencesPatch,
   readPreferences,
+  type TimeZoneInput,
 } from "@clyra/domain";
 import { invitationEmail, type Mailer } from "@clyra/email";
 import { and, count, eq, inArray } from "drizzle-orm";
@@ -140,6 +142,7 @@ export function createApi(deps: {
         image: user.image,
         productUpdates: user.productUpdates,
         preferences: readPreferences(user.preferences),
+        timeZone: user.timeZone,
       },
       workspaces: withTeams,
       pendingInvitations,
@@ -153,6 +156,14 @@ export function createApi(deps: {
       (await c.req.json().catch(() => ({}))) as PreferencesPatch,
     );
     return c.json({ preferences });
+  });
+
+  api.put("/api/v1/me/time-zone", async (c) => {
+    const result = await updateTimeZone(
+      { db, principalId: c.get("userId") },
+      (await c.req.json().catch(() => ({}))) as TimeZoneInput,
+    );
+    return c.json(result);
   });
 
   api.patch("/api/v1/me/profile", async (c) => {

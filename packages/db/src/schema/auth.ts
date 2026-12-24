@@ -12,6 +12,8 @@ export const user = pgTable("user", {
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
+  /** IANA time zone reported by the user's browser (e.g. "Asia/Tashkent"), for "local time". */
+  timeZone: text("time_zone"),
   /** Set when the user finishes the profile step of onboarding. */
   profileCompletedAt: ts("profile_completed_at"),
   productUpdates: boolean("product_updates").notNull().default(false),

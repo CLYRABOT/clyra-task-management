@@ -1,18 +1,19 @@
-import { editorExtensions, FRAGMENT } from "@clyra/richtext";
+import { editorExtensions, FRAGMENT, isEmptyDoc, type JSONContent } from "@clyra/richtext";
 import { toast } from "@clyra/ui/components/sonner";
 import type { HocuspocusProvider } from "@hocuspocus/provider";
-import { type Editor, Extension } from "@tiptap/core";
+import { type AnyExtension, type Editor, Extension } from "@tiptap/core";
 import Collaboration from "@tiptap/extension-collaboration";
 import CollaborationCaret from "@tiptap/extension-collaboration-caret";
 import FileHandler from "@tiptap/extension-file-handler";
 import Placeholder from "@tiptap/extension-placeholder";
+import { UndoRedo } from "@tiptap/extensions";
 import {
   EditorContent,
   type Editor as ReactEditor,
   ReactNodeViewRenderer,
   useEditor,
 } from "@tiptap/react";
-import { forwardRef, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type * as Y from "yjs";
 import { userHexColor } from "#/shared/components/user-avatar.tsx";
 import { useMe } from "#/shared/lib/use-me.ts";
@@ -21,6 +22,7 @@ import { emojiSuggestion } from "./emoji-suggestion.ts";
 import { FileCard } from "./file-card.tsx";
 import { ImageView } from "./image-view.tsx";
 import { MathDialog, type MathEdit } from "./math-dialog.tsx";
+import { MentionView, mentionSuggestion } from "./mention.tsx";
 import { SlashCommands } from "./slash-commands.tsx";
 import { moveColumn, moveRow, type TableTarget, tableTarget } from "./table-actions.ts";
 import { TableControls } from "./table-controls.tsx";
@@ -37,25 +39,58 @@ function withTable(editor: Editor, fn: (t: TableTarget) => boolean): boolean {
 export type RichEditorHandle = {
   /** Open the file picker and insert the chosen files at the cursor. */
   pickFiles: (kind: "image" | "file") => void;
+  getJSON: () => JSONContent | null;
+  isEmpty: () => boolean;
+  clear: () => void;
+  focus: () => void;
+};
+
+type Props = {
+  /** Co-edited through Yjs (descriptions). Without it the editor holds `content` locally. */
+  collab?: { doc: Y.Doc; provider: HocuspocusProvider };
+  /** Initial (and, when read-only, live) content of a local editor. */
+  content?: JSONContent;
+  canEdit: boolean;
+  workspaceId: string;
+  issueId: string;
+  label: string;
+  placeholder?: string;
+  className?: string;
+  autofocus?: boolean;
+  /** Mod-Enter. */
+  onSubmit?: () => void;
+  /** Escape, when no menu is open. */
+  onCancel?: () => void;
+  /** Called on every change with whether the document is empty. */
+  onEmptyChange?: (empty: boolean) => void;
 };
 
 /**
- * The co-edited rich text editor: markdown shortcuts, `/` block menu, `:` emoji, a formatting
+ * The rich text editor: markdown shortcuts, `/` block menu, `:` emoji, `@` mentions, a formatting
  * bubble on selection, uploads by paste, drop or picker, math, tables, checklists, callouts.
+ * Co-edited live when given a Yjs document, otherwise a local editor (comments).
  */
-export const RichEditor = forwardRef<
-  RichEditorHandle,
+export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEditor(
   {
-    doc: Y.Doc;
-    provider: HocuspocusProvider;
-    canEdit: boolean;
-    issueId: string;
-    label: string;
-    placeholder: string;
-    className?: string;
-  }
->(function RichEditor({ doc, provider, canEdit, issueId, label, placeholder, className }, ref) {
+    collab,
+    content,
+    canEdit,
+    workspaceId,
+    issueId,
+    label,
+    placeholder = "",
+    className,
+    autofocus,
+    onSubmit,
+    onCancel,
+    onEmptyChange,
+  },
+  ref,
+) {
   const me = useMe();
+  // Handlers change every render; the editor is built once, so it reads them through a ref.
+  const handlers = useRef({ onSubmit, onCancel, onEmptyChange });
+  handlers.current = { onSubmit, onCancel, onEmptyChange };
   const fileInput = useRef<HTMLInputElement>(null);
   const pickKind = useRef<"image" | "file">("file");
   const [math, setMath] = useState<MathEdit | null>(null);
@@ -81,24 +116,44 @@ export const RichEditor = forwardRef<
     input.accept = kind === "image" ? "image/png,image/jpeg,image/gif,image/webp" : "";
     input.click();
   };
-  useImperativeHandle(ref, () => ({ pickFiles }));
+  useImperativeHandle(ref, () => ({
+    pickFiles,
+    getJSON: () => editorRef.current?.getJSON() ?? null,
+    isEmpty: () => {
+      const json = editorRef.current?.getJSON();
+      return !json || isEmptyDoc(json);
+    },
+    clear: () => editorRef.current?.commands.clearContent(true),
+    focus: () => editorRef.current?.commands.focus("end"),
+  }));
+
+  const sync: AnyExtension[] = collab
+    ? [
+        Collaboration.configure({ document: collab.doc, field: FRAGMENT }),
+        CollaborationCaret.configure({
+          provider: collab.provider,
+          user: { name: me.user.name, color: userHexColor(me.user.name) },
+        }),
+      ]
+    : [UndoRedo];
 
   const editor = useEditor(
     {
       editable: canEdit,
       shouldRerenderOnTransaction: false,
+      autofocus: autofocus ? "end" : false,
+      ...(!collab && content && { content }),
+      onUpdate: ({ editor: e }) => handlers.current.onEmptyChange?.(isEmptyDoc(e.getJSON())),
       extensions: [
         ...editorExtensions({
           emojiSuggestion,
           onMathClick: (kind, latex, pos) => setMath({ kind, latex, pos }),
           fileAttachmentView: ReactNodeViewRenderer(FileCard),
           imageView: ReactNodeViewRenderer(ImageView),
+          mentionSuggestion: mentionSuggestion(workspaceId),
+          mentionView: ReactNodeViewRenderer(MentionView),
         }),
-        Collaboration.configure({ document: doc, field: FRAGMENT }),
-        CollaborationCaret.configure({
-          provider,
-          user: { name: me.user.name, color: userHexColor(me.user.name) },
-        }),
+        ...sync,
         Placeholder.configure({
           placeholder: ({ node }) =>
             node.type.name === "detailsSummary" ? "Summary" : placeholder,
@@ -121,6 +176,16 @@ export const RichEditor = forwardRef<
               withTable(e, (t) => moveColumn(e, t, -1)),
             "Ctrl-Alt-Shift-ArrowRight": ({ editor: e }) =>
               withTable(e, (t) => moveColumn(e, t, 1)),
+            "Mod-Enter": () => {
+              if (!handlers.current.onSubmit) return false;
+              handlers.current.onSubmit();
+              return true;
+            },
+            Escape: () => {
+              if (!handlers.current.onCancel) return false;
+              handlers.current.onCancel();
+              return true;
+            },
             "Mod-k": ({ editor: e }) => {
               if (e.state.selection.empty) return false;
               setLinkRequest((n) => n + 1);
@@ -146,9 +211,16 @@ export const RichEditor = forwardRef<
         },
       },
     },
-    [doc, provider],
+    [collab?.doc, collab?.provider],
   );
   editorRef.current = editor;
+
+  // A read-only local editor shows the latest content (someone edited the comment).
+  useEffect(() => {
+    if (!editor || collab || canEdit || !content) return;
+    if (JSON.stringify(editor.getJSON()) !== JSON.stringify(content))
+      editor.commands.setContent(content, { emitUpdate: false });
+  }, [editor, collab, canEdit, content]);
 
   // The server may downgrade to read-only after the editor opened (local-first).
   if (editor && editor.isEditable !== canEdit) editor.setEditable(canEdit);

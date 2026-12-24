@@ -6,6 +6,7 @@ import Highlight from "@tiptap/extension-highlight";
 import Image from "@tiptap/extension-image";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { BlockMath, InlineMath } from "@tiptap/extension-mathematics";
+import Mention, { type MentionOptions } from "@tiptap/extension-mention";
 import { TableKit } from "@tiptap/extension-table";
 import StarterKit from "@tiptap/starter-kit";
 import { common, createLowlight } from "lowlight";
@@ -117,6 +118,14 @@ const UnicodeEmoji = Emoji.extend({
   },
 });
 
+/**
+ * A mention of a workspace member. `id` is the user id; `label` is their name when mentioned, a
+ * fallback for places that can't look the current name up. Markdown: `@Name`.
+ */
+const UserMention = Mention.extend({
+  renderMarkdown: (node) => `@${String(node.attrs?.label ?? node.attrs?.id ?? "someone")}`,
+});
+
 export const lowlight = createLowlight(common);
 
 export type EditorUiOptions = {
@@ -128,6 +137,10 @@ export type EditorUiOptions = {
   fileAttachmentView?: NodeViewRenderer;
   /** Interactive view for images (resize, toolbar). */
   imageView?: NodeViewRenderer;
+  /** Member picker shown after `@` (browser only). */
+  mentionSuggestion?: MentionOptions["suggestion"];
+  /** Live view for mentions (shows the member's current name). */
+  mentionView?: NodeViewRenderer;
 };
 
 /**
@@ -163,6 +176,13 @@ export function editorExtensions(ui: EditorUiOptions = {}): AnyExtension[] {
     }),
     BlockMath.configure({
       onClick: (node, pos) => ui.onMathClick?.("block", String(node.attrs.latex ?? ""), pos),
+    }),
+    (ui.mentionView
+      ? UserMention.extend({ addNodeView: () => ui.mentionView ?? null })
+      : UserMention
+    ).configure({
+      HTMLAttributes: { class: "mention" },
+      ...(ui.mentionSuggestion && { suggestion: ui.mentionSuggestion }),
     }),
     UnicodeEmoji.configure({
       emojis: gitHubEmojis,

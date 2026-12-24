@@ -1,17 +1,22 @@
 import {
   type CommandContext,
   CommandError,
+  createComment,
+  createCommentReaction,
   createIssue,
   createIssueRelation,
   createLabel,
   createReaction,
   createWorkflowState,
+  deleteComment,
+  deleteCommentReaction,
   deleteIssue,
   deleteIssueRelation,
   deleteLabel,
   deleteReaction,
   deleteWorkflowState,
   setIssueLabels,
+  updateComment,
   updateIssue,
   updateLabel,
   updateTeam,
@@ -51,6 +56,16 @@ async function apply(ctx: CommandContext, workspaceId: string, op: MutateOp) {
       return createReaction(ctx, workspaceId, d);
     case "delete:issue_reaction":
       return deleteReaction(ctx, workspaceId, (op as { id: string }).id);
+    case "create:comment":
+      return createComment(ctx, workspaceId, d);
+    case "update:comment":
+      return updateComment(ctx, workspaceId, (op as { id: string }).id, d);
+    case "delete:comment":
+      return deleteComment(ctx, workspaceId, (op as { id: string }).id);
+    case "create:comment_reaction":
+      return createCommentReaction(ctx, workspaceId, d);
+    case "delete:comment_reaction":
+      return deleteCommentReaction(ctx, workspaceId, (op as { id: string }).id);
     case "create:workflow_state":
       return createWorkflowState(ctx, workspaceId, d);
     case "update:workflow_state":

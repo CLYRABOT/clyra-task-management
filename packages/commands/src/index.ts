@@ -1,5 +1,12 @@
 export type { Role } from "./access.ts";
 export { createAttachment, readableAttachment } from "./attachments.ts";
+export {
+  createComment,
+  createCommentReaction,
+  deleteComment,
+  deleteCommentReaction,
+  updateComment,
+} from "./comments.ts";
 export type { CommandContext } from "./context.ts";
 export { CommandError, type CommandErrorCode } from "./errors.ts";
 export {
@@ -33,7 +40,7 @@ export {
   syncGroupsFor,
   teamRowGroups,
 } from "./policy.ts";
-export { updatePreferences, updateProfile } from "./profile.ts";
+export { updatePreferences, updateProfile, updateTimeZone } from "./profile.ts";
 export { createReaction, deleteReaction } from "./reactions.ts";
 export {
   applyDescriptionSnapshot,

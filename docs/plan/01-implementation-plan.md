@@ -107,8 +107,8 @@ runs alone after the suite); offline edit syncs after reconnect and a guest sees
 - [ ] Project updates (health: on track / at risk / off track)
 - [ ] Cycles: per-team schedule, auto-create, carry over unfinished issues, cycle progress
 - [ ] Triage: per-team toggle, accept / decline / mark duplicate / snooze
-- [x] Rich text: Tiptap + Yjs via the collab service (Hocuspocus at `/collab`, `rich_doc` table, local-first IndexedDB copy); markdown snapshot job; slash menu, bubble toolbar, checklists, tables with row/column controls, callouts, collapsibles, code highlighting, math, emoji picker · [ ] @mentions; issue links (with comments)
-- [ ] Comments with threads and reactions · [x] issue reactions (`issue_reaction`, synced, emoji picker)
+- [x] Rich text: Tiptap + Yjs via the collab service (Hocuspocus at `/collab`, `rich_doc` table, local-first IndexedDB copy); markdown snapshot job; slash menu, bubble toolbar, checklists, tables with row/column controls, callouts, collapsibles, code highlighting, math, emoji picker · [x] @mentions with member hover cards (online, local time) · [ ] issue links
+- [x] Comments with threads and reactions: `comment` (Tiptap JSON, schema-checked, markdown copy) and `comment_reaction`, synced; one-level threads, edit/delete, `comment.created`/`comment.updated` events carry notifiable mentions for the inbox · [x] issue reactions (`issue_reaction`, synced, emoji picker)
 - [x] Attachments: private upload to local disk (`attachment` table, member-only download), image paste/drop, file cards · [ ] S3 store, attachments list, trash
 - [ ] **Custom fields**: definitions per workspace or team (text, number, select, multi-select, date, user, url); shown in the issue panel and usable in filters
 - [ ] **Issue templates** per team (title, description, labels, fields pre-filled)

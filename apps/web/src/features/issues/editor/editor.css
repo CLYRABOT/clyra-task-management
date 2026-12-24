@@ -385,3 +385,14 @@
 .ProseMirror .ProseMirror-gapcursor::after {
   border-top-color: var(--foreground);
 }
+
+/* @mentions: a tinted pill that reads as a name, not a link. */
+.rich-text .mention {
+  border-radius: 4px;
+  padding: 0 0.2em;
+  background: color-mix(in oklab, var(--primary) 12%, transparent);
+  color: var(--primary);
+  font-weight: 500;
+  cursor: default;
+  box-decoration-break: clone;
+}

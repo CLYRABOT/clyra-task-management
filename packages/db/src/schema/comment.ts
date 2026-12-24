@@ -1,0 +1,63 @@
+import {
+  type AnyPgColumn,
+  index,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { issue } from "./issue.ts";
+
+/**
+ * A comment on an issue. Threads are one level deep: a reply points at the thread's first
+ * comment (`parent_id`), never at another reply. Deleting the first comment deletes its replies.
+ */
+export const comment = pgTable(
+  "comment",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: uuid("workspace_id").notNull(),
+    issueId: uuid("issue_id")
+      .notNull()
+      .references(() => issue.id, { onDelete: "cascade" }),
+    parentId: uuid("parent_id").references((): AnyPgColumn => comment.id, {
+      onDelete: "cascade",
+    }),
+    userId: uuid("user_id").notNull(),
+    /** Rich text as Tiptap JSON (the source of truth), checked against the shared schema. */
+    body: jsonb("body").notNull(),
+    /** Markdown derived from `body`, for search, email and the API. */
+    bodyMarkdown: text("body_markdown").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Set when the author changed the text after posting. */
+    editedAt: timestamp("edited_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("comment_issue_idx").on(t.issueId, t.createdAt),
+    index("comment_parent_idx").on(t.parentId),
+  ],
+);
+
+/** An emoji reaction on a comment: one per person per emoji. */
+export const commentReaction = pgTable(
+  "comment_reaction",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: uuid("workspace_id").notNull(),
+    /** Denormalized from the comment, so reactions go with their issue in sync and bootstrap. */
+    issueId: uuid("issue_id").notNull(),
+    commentId: uuid("comment_id")
+      .notNull()
+      .references(() => comment.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").notNull(),
+    emoji: text("emoji").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("comment_reaction_uq").on(t.commentId, t.userId, t.emoji),
+    index("comment_reaction_issue_idx").on(t.issueId),
+  ],
+);

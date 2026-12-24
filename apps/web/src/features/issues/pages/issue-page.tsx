@@ -54,6 +54,7 @@ import {
   useWorkflowStates,
 } from "../data/hooks.ts";
 import { deleteIssue, setIssueLabels, updateIssue } from "../data/mutations.ts";
+import { LazyCommentComposer, LazyCommentThread } from "../editor/lazy-comments.tsx";
 import { LazyDescriptionEditor } from "../editor/lazy-description.tsx";
 import { useIssueLookups } from "../lib/lookups.ts";
 import { openCreateIssue } from "../ui-store.ts";
@@ -368,7 +369,21 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
               <h2 id="activity" className="mb-4 text-[13px] font-semibold">
                 Activity
               </h2>
-              <IssueActivity issue={issue} lookups={lookups} />
+              <IssueActivity
+                issue={issue}
+                lookups={lookups}
+                renderThread={(thread) => (
+                  <LazyCommentThread
+                    thread={thread}
+                    workspaceId={workspace.id}
+                    issueId={issue.id}
+                    viewerId={me.user.id}
+                  />
+                )}
+              />
+              <div className="mt-5">
+                <LazyCommentComposer workspaceId={workspace.id} issueId={issue.id} />
+              </div>
             </section>
           </div>
         </div>
