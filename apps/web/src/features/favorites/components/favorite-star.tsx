@@ -46,7 +46,11 @@ export function FavoriteStar({
       aria-label={starred ? "Remove from favorites" : "Add to favorites"}
       title={`${starred ? "Remove from" : "Add to"} favorites (Alt+F)`}
       onClick={toggle}
-      className={cn("size-6 shrink-0 text-muted-foreground", className)}
+      // The filled star shows the state; no pressed background, so it never reads as hover.
+      className={cn(
+        "size-6 shrink-0 text-muted-foreground aria-pressed:bg-transparent aria-pressed:hover:bg-accent",
+        className,
+      )}
     >
       <Star
         aria-hidden="true"

@@ -164,6 +164,11 @@ export function FavoritesNav() {
               />
               {!collapsed.has(item.id) && (
                 <ul aria-label={item.folder.name} className="mt-px flex flex-col gap-px pl-4">
+                  {inFolder(item.id).length === 0 && (
+                    <li className="px-2 py-1 text-[12px] text-muted-foreground">
+                      Drag favorites here
+                    </li>
+                  )}
                   {inFolder(item.id).map((f) => (
                     <FavoriteRow
                       key={f.id}
