@@ -7,6 +7,7 @@ import { z } from "zod";
 import { FormAlert, useAppForm } from "#/shared/form/index.ts";
 import { authClient } from "#/shared/lib/auth-client.ts";
 import { configQuery, meQuery, stepPath } from "#/shared/lib/queries.ts";
+import { EmailCodeForm, sendSignInCode } from "./email-code-form.tsx";
 import { VerifyNotice } from "./verify-notice.tsx";
 
 const schema = z.object({
@@ -28,6 +29,8 @@ export function CredentialsForm({ mode, redirect, initialEmail }: Props) {
   const config = useQuery(configQuery);
   const [formError, setFormError] = useState<string | null>(null);
   const [unverified, setUnverified] = useState<string | null>(null);
+  const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
+  const [sendingCode, setSendingCode] = useState(false);
   const callbackURL = redirect ?? "/";
 
   const form = useAppForm({
@@ -62,6 +65,21 @@ export function CredentialsForm({ mode, redirect, initialEmail }: Props) {
   });
 
   if (unverified) return <VerifyNotice email={unverified} callbackURL={callbackURL} />;
+  if (codeSentTo) return <EmailCodeForm email={codeSentTo} redirect={redirect} />;
+
+  async function emailCode() {
+    const email = form.state.values.email.trim().toLowerCase();
+    if (!z.email().safeParse(email).success) {
+      setFormError("Enter your email first, and we'll send you a sign-in code.");
+      return;
+    }
+    setFormError(null);
+    setSendingCode(true);
+    const failed = await sendSignInCode(email);
+    setSendingCode(false);
+    if (failed) setFormError(failed);
+    else setCodeSentTo(email);
+  }
 
   return (
     <form
@@ -115,6 +133,16 @@ export function CredentialsForm({ mode, redirect, initialEmail }: Props) {
           <form.SubmitButton className="mt-1">
             {mode === "signin" ? "Sign in" : "Create account"}
           </form.SubmitButton>
+          {mode === "signin" && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={sendingCode}
+              onClick={() => void emailCode()}
+            >
+              Email me a sign-in code
+            </Button>
+          )}
         </FieldGroup>
       </form.AppForm>
     </form>

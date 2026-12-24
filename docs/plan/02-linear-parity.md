@@ -146,7 +146,7 @@ Sources: [search](https://linear.app/docs/search) · [profile](https://linear.ap
 - [ ] **A2 Passkeys.** Better Auth passkey plugin (check the license is AGPL-compatible and write it down in the PR). Register
       several passkeys, name, rename and delete them, and sign in with "Continue with passkey" on `/login`. e2e uses Playwright's
       virtual authenticator. Audit `passkey.added` / `passkey.removed`.
-- [ ] **A3 Email link + code sign-in** (the design promises magic link). "Continue with email" sends one email containing
+- [x] **A3 Email link + code sign-in** (the design promises magic link). "Continue with email" sends one email containing
       both a sign-in link and a 6-digit code that can be typed into an "Enter code" field. Both expire after 10 min and are single use. Rate-limit
       the same way as `/sign-in/email`. The email goes through `@clyra/email` templates. e2e reads the email from Mailpit.
 - [ ] **A4 Personal API keys** (merge with the M4 item). Create a key with a label, a scope (`read`, `write`, `admin`), optional

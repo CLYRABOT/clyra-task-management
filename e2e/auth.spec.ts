@@ -64,3 +64,39 @@ test("OAuth errors land on the login page with an explanation", async ({ page })
   await expect(page.getByRole("alert")).toContainText("already has a Clyra account");
   await expect(page.getByLabel("Email to verify")).toBeVisible();
 });
+
+test("email sign-in code: type the code, or open the link from the same email", async ({
+  browser,
+}) => {
+  const email = `code.${unique()}@example.com`;
+  const page = await (await browser.newContext()).newPage();
+  await page.goto("/login");
+  await chooseEmail(page);
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Email me a sign-in code" }).click();
+  await expect(page.getByText(`We sent a sign-in link and code to ${email}`)).toBeVisible();
+
+  const first = await latestEmail(email, "sign-in code");
+  const code = linkIn(first, /Your code: (\d{6})/).slice(-6);
+  await page.getByRole("textbox", { name: "Code" }).fill(code);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  // A new account: onboarding asks for a name first.
+  await expect(page).toHaveURL(/\/onboarding\/profile$/);
+
+  // The link works on another device, once.
+  const other = await (await browser.newContext()).newPage();
+  await other.goto("/login");
+  await chooseEmail(other);
+  await other.getByLabel("Email").fill(email);
+  await other.getByRole("button", { name: "Email me a sign-in code" }).click();
+  await expect(other.getByRole("textbox", { name: "Code" })).toBeVisible();
+  await expect
+    .poll(async () => linkIn(await latestEmail(email, "sign-in code"), /Your code: (\d{6})/))
+    .not.toBe(linkIn(first, /Your code: (\d{6})/));
+  const link = linkIn(await latestEmail(email, "sign-in code"), /http\S+\/login\/code\?\S+/);
+  const fresh = await (await browser.newContext()).newPage();
+  await fresh.goto(link);
+  await expect(fresh).toHaveURL(/\/onboarding\/profile$/);
+  await fresh.goto(link);
+  await expect(fresh.getByText(/invalid|expired|didn't work/i).first()).toBeVisible();
+});

@@ -48,6 +48,31 @@ export function resetPasswordEmail(to: string, url: string): Email {
   };
 }
 
+/** Passwordless sign-in: one email with both a link and the code it carries (A3). */
+export function signInCodeEmail(to: string, code: string, url: string): Email {
+  return {
+    to,
+    subject: `Your Clyra sign-in code: ${code}`,
+    html: layout({
+      preheader: `Your sign-in code is ${code}. It expires in 10 minutes.`,
+      heading: "Sign in to Clyra",
+      body: `Click the button to sign in, or enter this code on the sign-in page:<br><span style="display:inline-block;margin-top:12px;font-size:24px;font-weight:600;letter-spacing:6px;color:#18181b">${esc(code)}</span><br>The link and code work once and expire in 10 minutes.`,
+      cta: "Sign in to Clyra",
+      url,
+      footer:
+        "If you didn't try to sign in, ignore this email. Nobody can sign in without the code.",
+    }),
+    text: `Sign in to Clyra
+
+Your code: ${code}
+
+Or open this link to sign in (expires in 10 minutes):
+${url}
+
+If you didn't try to sign in, ignore this email.`,
+  };
+}
+
 export function verifyEmail(to: string, url: string): Email {
   return {
     to,

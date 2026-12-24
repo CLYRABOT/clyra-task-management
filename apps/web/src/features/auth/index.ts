@@ -3,6 +3,7 @@ export { redirectIfSignedIn, requireSession } from "./guards.ts";
 export {
   type AuthSearch,
   ForgotPasswordPage,
+  LoginCodePage,
   LoginPage,
   ResetPasswordPage,
   SignupPage,

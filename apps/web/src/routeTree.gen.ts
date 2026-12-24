@@ -24,6 +24,7 @@ import { Route as WorkspaceMyIssuesRouteImport } from './routes/$workspace/my-is
 import { Route as WorkspaceProjectsRouteImport } from './routes/$workspace/projects'
 import { Route as WorkspaceSettingsRouteRouteImport } from './routes/$workspace/settings/route'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
+import { Route as LoginCodeRouteImport } from './routes/login_.code'
 import { Route as OnboardingIndexRouteImport } from './routes/onboarding/index'
 import { Route as OnboardingInviteRouteImport } from './routes/onboarding/invite'
 import { Route as OnboardingProfileRouteImport } from './routes/onboarding/profile'
@@ -123,6 +124,11 @@ const WorkspaceSettingsRouteRoute = WorkspaceSettingsRouteRouteImport.update({
 const InviteTokenRoute = InviteTokenRouteImport.update({
   id: '/invite/$token',
   path: '/invite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginCodeRoute = LoginCodeRouteImport.update({
+  id: '/login_/code',
+  path: '/login/code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OnboardingIndexRoute = OnboardingIndexRouteImport.update({
@@ -284,6 +290,7 @@ export interface FileRoutesByFullPath {
   '/$workspace/my-issues': typeof WorkspaceMyIssuesRoute
   '/$workspace/projects': typeof WorkspaceProjectsRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/login/code': typeof LoginCodeRoute
   '/onboarding/invite': typeof OnboardingInviteRoute
   '/onboarding/profile': typeof OnboardingProfileRoute
   '/onboarding/team': typeof OnboardingTeamRoute
@@ -323,6 +330,7 @@ export interface FileRoutesByTo {
   '/$workspace/my-issues': typeof WorkspaceMyIssuesRoute
   '/$workspace/projects': typeof WorkspaceProjectsRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/login/code': typeof LoginCodeRoute
   '/onboarding/invite': typeof OnboardingInviteRoute
   '/onboarding/profile': typeof OnboardingProfileRoute
   '/onboarding/team': typeof OnboardingTeamRoute
@@ -366,6 +374,7 @@ export interface FileRoutesById {
   '/$workspace/my-issues': typeof WorkspaceMyIssuesRoute
   '/$workspace/projects': typeof WorkspaceProjectsRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/login_/code': typeof LoginCodeRoute
   '/onboarding/invite': typeof OnboardingInviteRoute
   '/onboarding/profile': typeof OnboardingProfileRoute
   '/onboarding/team': typeof OnboardingTeamRoute
@@ -410,6 +419,7 @@ export interface FileRouteTypes {
     | '/$workspace/my-issues'
     | '/$workspace/projects'
     | '/invite/$token'
+    | '/login/code'
     | '/onboarding/invite'
     | '/onboarding/profile'
     | '/onboarding/team'
@@ -449,6 +459,7 @@ export interface FileRouteTypes {
     | '/$workspace/my-issues'
     | '/$workspace/projects'
     | '/invite/$token'
+    | '/login/code'
     | '/onboarding/invite'
     | '/onboarding/profile'
     | '/onboarding/team'
@@ -491,6 +502,7 @@ export interface FileRouteTypes {
     | '/$workspace/my-issues'
     | '/$workspace/projects'
     | '/invite/$token'
+    | '/login_/code'
     | '/onboarding/invite'
     | '/onboarding/profile'
     | '/onboarding/team'
@@ -528,6 +540,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   SignupRoute: typeof SignupRoute
   InviteTokenRoute: typeof InviteTokenRoute
+  LoginCodeRoute: typeof LoginCodeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -635,6 +648,13 @@ declare module '@tanstack/react-router' {
       path: '/invite/$token'
       fullPath: '/invite/$token'
       preLoaderRoute: typeof InviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login_/code': {
+      id: '/login_/code'
+      path: '/login/code'
+      fullPath: '/login/code'
+      preLoaderRoute: typeof LoginCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/onboarding/': {
@@ -922,6 +942,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   SignupRoute: SignupRoute,
   InviteTokenRoute: InviteTokenRoute,
+  LoginCodeRoute: LoginCodeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

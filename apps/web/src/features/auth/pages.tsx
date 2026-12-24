@@ -3,6 +3,7 @@ import { AuthError } from "./components/auth-error.tsx";
 import { AuthLayout, TermsNote } from "./components/auth-layout.tsx";
 import { AuthMethods } from "./components/auth-methods.tsx";
 import { ForgotPasswordForm } from "./components/forgot-password-form.tsx";
+import { LoginCode } from "./components/login-code.tsx";
 import { ResetPasswordForm } from "./components/reset-password-form.tsx";
 
 export type AuthSearch = {
@@ -64,6 +65,28 @@ export function SignupPage({ search }: { search: AuthSearch }) {
         <SwitchLink to="/login" search={{ redirect: search.redirect, email: search.email }}>
           Sign in
         </SwitchLink>
+      </p>
+    </AuthLayout>
+  );
+}
+
+/** Landing page of the link in a sign-in code email: signs in with the code it carries. */
+export function LoginCodePage({
+  email,
+  code,
+  redirect,
+}: {
+  email?: string | undefined;
+  code?: string | undefined;
+  redirect?: string | undefined;
+}) {
+  return (
+    <AuthLayout title="Signing you in" description="One moment while we check your sign-in link.">
+      <LoginCode email={email} code={code} redirect={redirect} />
+      <p className="mt-6 text-center text-sm text-muted-foreground">
+        <Link to="/login" className="font-medium text-foreground hover:underline">
+          Back to sign in
+        </Link>
       </p>
     </AuthLayout>
   );

@@ -1,10 +1,11 @@
 import { recordAuthEvent } from "@clyra/commands";
 import { type Database, schema } from "@clyra/db";
 import { generateUsername, loginMethodOf, newId } from "@clyra/domain";
-import { type Mailer, resetPasswordEmail, verifyEmail } from "@clyra/email";
+import { type Mailer, resetPasswordEmail, signInCodeEmail, verifyEmail } from "@clyra/email";
 import { type BetterAuthOptions, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
+import { emailOTP } from "better-auth/plugins";
 import { and, count, eq, gt, like, sql } from "drizzle-orm";
 
 export type AuthOptions = {
@@ -87,6 +88,23 @@ export function createAuth(opts: AuthOptions) {
         trustedProviders: ["google"],
       },
     },
+    plugins: [
+      // "Continue with email" without a password: one email holds a code and a link that
+      // carries it to /login/code. Hashed at rest, single use, 10 minutes (A3).
+      emailOTP({
+        otpLength: 6,
+        expiresIn: 10 * 60,
+        allowedAttempts: 5,
+        storeOTP: "hashed",
+        sendVerificationOTP: async ({ email, otp, type }) => {
+          if (type !== "sign-in") return;
+          const url = new URL("/login/code", opts.baseUrl);
+          url.searchParams.set("email", email);
+          url.searchParams.set("code", otp);
+          sendLater(mailer.send(signInCodeEmail(email, otp, url.toString())));
+        },
+      }),
+    ],
     // Send OAuth/verification errors to our sign-in page instead of Better Auth's default page.
     onAPIError: { errorURL: new URL("/login", opts.baseUrl).toString() },
     socialProviders: opts.google
@@ -103,6 +121,8 @@ export function createAuth(opts: AuthOptions) {
         "/sign-up/email": { window: 60, max: 5 },
         "/request-password-reset": { window: 60, max: 3 },
         "/send-verification-email": { window: 60, max: 3 },
+        "/email-otp/send-verification-otp": { window: 60, max: 3 },
+        "/sign-in/email-otp": { window: 60, max: 10 },
       },
     },
     user: {
@@ -198,9 +218,10 @@ async function freeUsername(db: Database, name: string | null | undefined, email
 /** How a session was started, from the auth endpoint that created it. */
 export function authMethodOf(path: string | undefined): string | null {
   if (!path) return null;
-  if (path.startsWith("/sign-in/email") || path.startsWith("/sign-up/email")) return "password";
-  if (path.startsWith("/callback/")) return path.slice("/callback/".length) || "oauth";
+  // Before the password check: "/sign-in/email-otp" also starts with "/sign-in/email".
   if (path.includes("email-otp")) return "email_code";
+  if (path === "/sign-in/email" || path === "/sign-up/email") return "password";
+  if (path.startsWith("/callback/")) return path.slice("/callback/".length) || "oauth";
   if (path.includes("passkey")) return "passkey";
   if (path.startsWith("/verify-email")) return "email_link";
   if (path.startsWith("/reset-password")) return "password_reset";
