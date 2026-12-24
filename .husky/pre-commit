@@ -1,0 +1,3 @@
+# Format and lint what's staged (Biome), then re-stage the fixes.
+pnpm exec biome check --staged --write --no-errors-on-unmatched --files-ignore-unknown=true
+git update-index --again

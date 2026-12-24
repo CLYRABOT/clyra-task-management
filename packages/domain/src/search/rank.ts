@@ -29,7 +29,11 @@ export function stateGroupRank(type: WorkflowStateType | null, archived = false)
   }
 }
 
-const words = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const words = (s: string) =>
+  s
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
 
 /**
  * Score an issue against a parsed query, or null when it doesn't match. Terms match the start of
@@ -59,7 +63,11 @@ export function scoreIssue(issue: SearchableIssue, q: ParsedSearch): number | nu
 }
 
 /** Matching issues, best first: identifier hits, state group, text score, most recently updated. */
-export function rankIssues<T extends SearchableIssue>(issues: T[], q: ParsedSearch, limit = 50): T[] {
+export function rankIssues<T extends SearchableIssue>(
+  issues: T[],
+  q: ParsedSearch,
+  limit = 50,
+): T[] {
   const hits: { issue: T; score: number; group: number }[] = [];
   for (const issue of issues) {
     const score = scoreIssue(issue, q);

@@ -2,17 +2,17 @@
 
 Format: context → decision → consequences. An accepted ADR is changed only by a new ADR that supersedes it.
 
-| #                                           | Decision                                                                              | Status                         |
-| ------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------ |
-| [0001](0001-typescript-modular-monolith.md) | TypeScript modular monolith, one image with roles                                     | Accepted                       |
-| [0002](0002-custom-sync-engine.md)          | Build a Linear-style sync engine (Zero as fallback)                                   | Proposed, pending week-1 spike |
-| [0003](0003-postgres-only-dependency.md)    | Postgres is the only required dependency                                              | Accepted                       |
-| [0004](0004-open-core-licensing.md)         | AGPL core + `ee/` under a commercial license, offline signed keys                     | Accepted                       |
-| [0005](0005-auth-better-auth.md)            | Better Auth for authentication; OIDC free, SAML/SCIM enterprise                       | Accepted                       |
-| [0006](0006-ai-providers-and-credits.md)    | Claude via the Anthropic API, provider abstraction, credits ledger, BYOK              | Accepted (Phase 2)             |
-| [0007](0007-cloudflare-edge.md)             | Cloudflare at the edge for cloud, optional for self-hosters                           | Accepted                       |
-| [0008](0008-frontend-tanstack.md)           | TanStack Start (SPA mode) + TanStack libraries; TanStack DB as client store           | Accepted                       |
-| [0009](0009-redis-cache.md)                 | Redis/Valkey as an optional cache (sessions, rate limits); Postgres is truth          | Accepted                       |
-| [0010](0010-initiatives-in-core.md)         | Initiatives in the AGPL core; multi-parent nesting up to 5 levels; hidden from guests | Accepted                       |
-| [0011](0011-personal-data-and-notifications.md) | Personal data syncs to the user group; notifications fanned out by the worker | Accepted                       |
-| [0012](0012-audit-log-and-member-lifecycle.md) | Audit log via commands and one auth-hook command; member suspension; usernames | Accepted                       |
+| #                                               | Decision                                                                              | Status                         |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------ |
+| [0001](0001-typescript-modular-monolith.md)     | TypeScript modular monolith, one image with roles                                     | Accepted                       |
+| [0002](0002-custom-sync-engine.md)              | Build a Linear-style sync engine (Zero as fallback)                                   | Proposed, pending week-1 spike |
+| [0003](0003-postgres-only-dependency.md)        | Postgres is the only required dependency                                              | Accepted                       |
+| [0004](0004-open-core-licensing.md)             | AGPL core + `ee/` under a commercial license, offline signed keys                     | Accepted                       |
+| [0005](0005-auth-better-auth.md)                | Better Auth for authentication; OIDC free, SAML/SCIM enterprise                       | Accepted                       |
+| [0006](0006-ai-providers-and-credits.md)        | Claude via the Anthropic API, provider abstraction, credits ledger, BYOK              | Accepted (Phase 2)             |
+| [0007](0007-cloudflare-edge.md)                 | Cloudflare at the edge for cloud, optional for self-hosters                           | Accepted                       |
+| [0008](0008-frontend-tanstack.md)               | TanStack Start (SPA mode) + TanStack libraries; TanStack DB as client store           | Accepted                       |
+| [0009](0009-redis-cache.md)                     | Redis/Valkey as an optional cache (sessions, rate limits); Postgres is truth          | Accepted                       |
+| [0010](0010-initiatives-in-core.md)             | Initiatives in the AGPL core; multi-parent nesting up to 5 levels; hidden from guests | Accepted                       |
+| [0011](0011-personal-data-and-notifications.md) | Personal data syncs to the user group; notifications fanned out by the worker         | Accepted                       |
+| [0012](0012-audit-log-and-member-lifecycle.md)  | Audit log via commands and one auth-hook command; member suspension; usernames        | Accepted                       |

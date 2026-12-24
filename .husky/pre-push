@@ -1,0 +1,3 @@
+# Types and unit tests before anything leaves the machine (no database needed).
+pnpm typecheck
+pnpm test:unit

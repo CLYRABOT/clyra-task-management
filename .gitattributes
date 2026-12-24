@@ -1,0 +1,12 @@
+# The repository stores LF; check files out with LF on every OS too, so Biome (which formats
+# with LF) passes on Windows checkouts regardless of core.autocrlf.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.pdf binary

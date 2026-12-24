@@ -14,6 +14,7 @@ pnpm db:up          # Postgres + Valkey (Redis) + Mailpit in Docker (use `sg doc
 pnpm lint           # Biome (format + lint). `pnpm format` to fix formatting
 pnpm typecheck      # tsc in every package (turbo)
 pnpm test           # Vitest in every package; DB tests run when DATABASE_URL is set
+pnpm test:unit      # Same, with DATABASE_URL/REDIS_URL removed: unit tests only (what pre-push runs)
 pnpm deps:check     # dependency-cruiser module boundaries
 pnpm build          # web SPA build (prerenders the shell)
 pnpm e2e            # Playwright against the running stack (reuses `pnpm dev`)
@@ -21,6 +22,10 @@ pnpm db:generate    # drizzle-kit migration from schema changes, then review the
 pnpm db:studio      # Drizzle Studio: browse and edit the dev database in the browser
 pnpm db:reset       # wipe the local dev DB + uploads and re-migrate (asks first; refuses non-local hosts)
 ```
+
+Git hooks (husky, installed by `pnpm install`): pre-commit formats and lints staged files with Biome;
+pre-push runs `pnpm typecheck` and `pnpm test:unit`. Web component tests use Vitest + jsdom +
+Testing Library (`apps/web/vitest.config.ts`), next to the component as `*.test.tsx`.
 
 Done means all of the following pass: `pnpm lint && pnpm typecheck && pnpm test && pnpm deps:check && pnpm build`.
 UI changes also need `pnpm e2e` and a look at the result (the `ui-verifier` agent or the `verify-ui` skill).

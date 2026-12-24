@@ -20,13 +20,16 @@
     "db:migrate": "pnpm --filter @clyra/db migrate",
     "db:studio": "pnpm --filter @clyra/db studio",
     "db:reset": "pnpm --filter @clyra/server reset",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "test:unit": "node scripts/test-unit.mjs",
+    "prepare": "husky"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "dependency-cruiser": "^18.9.1",
+    "husky": "^9.1.7",
     "turbo": "^2.11.17",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
