@@ -185,7 +185,8 @@ describe.skipIf(!url)("rich docs", () => {
     const actions = await db
       .select()
       .from(schema.syncAction)
-      .where(and(eq(schema.syncAction.modelId, a.id), eq(schema.syncAction.action, "U")));
+      .where(and(eq(schema.syncAction.modelId, a.id), eq(schema.syncAction.action, "U")))
+      .orderBy(asc(schema.syncAction.syncId));
     expect(actions.map((x) => (x.data as { description: string | null }).description)).toEqual([
       "**new**",
       null,

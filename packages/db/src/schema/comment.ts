@@ -34,6 +34,9 @@ export const comment = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     /** Set when the author changed the text after posting. */
     editedAt: timestamp("edited_at", { withTimezone: true }),
+    /** Thread state, kept on the thread's first comment only. A new reply reopens it. */
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    resolvedById: uuid("resolved_by_id"),
   },
   (t) => [
     index("comment_issue_idx").on(t.issueId, t.createdAt),

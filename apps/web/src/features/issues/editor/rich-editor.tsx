@@ -224,15 +224,16 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
   );
   editorRef.current = editor;
 
-  // A read-only local editor shows the latest content (someone edited the comment).
+  // A read-only local editor shows the latest content (someone edited the comment). StrictMode
+  // replays effects after useEditor may have destroyed this instance, so check that first.
   useEffect(() => {
-    if (!editor || collab || canEdit || !content) return;
+    if (!editor || editor.isDestroyed || collab || canEdit || !content) return;
     if (JSON.stringify(editor.getJSON()) !== JSON.stringify(content))
       editor.commands.setContent(content, { emitUpdate: false });
   }, [editor, collab, canEdit, content]);
 
   // The server may downgrade to read-only after the editor opened (local-first).
-  if (editor && editor.isEditable !== canEdit) editor.setEditable(canEdit);
+  if (editor && !editor.isDestroyed && editor.isEditable !== canEdit) editor.setEditable(canEdit);
 
   const saveMath = (edit: MathEdit) => {
     setMath(null);

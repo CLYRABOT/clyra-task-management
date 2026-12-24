@@ -281,7 +281,10 @@ export function ProjectActivity({
   if (shown.length === 0)
     return <p className="text-[12px] text-muted-foreground">No activity yet.</p>;
   return (
-    <ol aria-label="Project activity" className="flex flex-col gap-2.5">
+    <ol
+      aria-label={limit ? "Recent project activity" : "Project activity"}
+      className="flex flex-col gap-2.5"
+    >
       {shown.map((r) => {
         if (r.type === "update" && renderUpdate)
           return (

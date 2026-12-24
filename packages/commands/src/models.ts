@@ -159,6 +159,8 @@ export const toSyncedComment = (c: Row<typeof schema.comment>): SyncedComment =>
   createdAt: c.createdAt.toISOString(),
   updatedAt: c.updatedAt.toISOString(),
   editedAt: iso(c.editedAt),
+  resolvedAt: iso(c.resolvedAt),
+  resolvedById: c.resolvedById,
 });
 
 export const toSyncedCommentReaction = (

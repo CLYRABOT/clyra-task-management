@@ -129,7 +129,8 @@ runs alone after the suite); offline edit syncs after reconnect and a guest sees
   - [x] Sub-issues: inherit team, priority, project (cycle when active) on create; team rules to
         auto-close the parent when all sub-issues close and close sub-issues when the parent is done
         (team settings page)
-  - [ ] Comments: resolve a thread, new issue / sub-issue from a comment
+  - [x] Comments: resolve a thread (folds to one line; a reply reopens it)
+  - [ ] Comments: new issue / sub-issue from a comment
   - [ ] Duplicate issue (optionally with sub-issues); create-by-URL (`/new?title=…&assignee=me…`)
   - [ ] Description history (view and restore earlier versions)
   - [ ] Team rules: auto-close stale issues, auto-archive closed issues; team archive (G then X)

@@ -19,7 +19,16 @@ import {
 import { toast } from "@clyra/ui/components/sonner";
 import { cn } from "@clyra/ui/lib/utils";
 import { useSelector } from "@tanstack/react-store";
-import { Link2, MoreHorizontal, Paperclip, Pencil, SmilePlus, Trash2 } from "lucide-react";
+import {
+  ChevronRight,
+  CircleCheck,
+  Link2,
+  MoreHorizontal,
+  Paperclip,
+  Pencil,
+  SmilePlus,
+  Trash2,
+} from "lucide-react";
 import { type ComponentProps, useRef, useState } from "react";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { ReactionList } from "../components/reactions.tsx";
@@ -28,6 +37,7 @@ import { type CommentThread as Thread, useCommentReactions } from "../data/hooks
 import {
   createComment,
   deleteComment,
+  resolveCommentThread,
   toggleCommentReaction,
   updateComment,
 } from "../data/mutations.ts";
@@ -133,47 +143,130 @@ export function CommentComposer({ workspaceId, issueId }: Omit<Scope, "viewerId"
   );
 }
 
-/** A thread: its first comment, the replies, and a reply box that opens on demand. */
+/**
+ * A thread: its first comment, the replies, and a reply box that opens on demand. A resolved
+ * thread folds into one line (who resolved it, and how it started) until someone opens it.
+ */
 export function CommentThread({ thread, ...scope }: Scope & { thread: Thread }) {
   const [replying, setReplying] = useState(false);
+  const { root } = thread;
+  // A link to one of its comments (#comment-<id>) opens a folded thread.
+  const [expanded, setExpanded] = useState(() =>
+    [root, ...thread.replies].some((c) => window.location.hash === `#${commentAnchor(c.id)}`),
+  );
+  const resolver = useSelector(issuesStore, (s) =>
+    root.resolvedById ? s.users.find((u) => u.id === root.resolvedById) : undefined,
+  );
+  const resolved = Boolean(root.resolvedAt);
+  const label = `Thread started by ${userName(root.userId)}`;
+  const toggleResolved = () => {
+    void resolveCommentThread(scope.workspaceId, root.id, !resolved);
+    if (!resolved) setExpanded(false);
+  };
+
+  if (resolved && !expanded)
+    return (
+      <section aria-label={label} className="rounded-lg border bg-subtle/40">
+        <button
+          type="button"
+          aria-expanded={false}
+          onClick={() => setExpanded(true)}
+          className="flex w-full min-w-0 items-center gap-2 px-3 py-2 text-left text-[13px] text-muted-foreground hover:text-foreground"
+        >
+          <CircleCheck className="size-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+          <span className="shrink-0">
+            <span className="font-medium text-foreground">{resolver?.name ?? "Someone"}</span>{" "}
+            resolved a thread
+          </span>
+          <span className="min-w-0 truncate">· {plainText(root.body as JSONContent)}</span>
+          {thread.replies.length > 0 && (
+            <span className="shrink-0">
+              · {thread.replies.length} {thread.replies.length === 1 ? "reply" : "replies"}
+            </span>
+          )}
+          <ChevronRight className="ml-auto size-3.5 shrink-0" aria-hidden="true" />
+        </button>
+      </section>
+    );
+
   return (
-    <section
-      aria-label={`Thread started by ${userName(thread.root.userId)}`}
-      className="rounded-lg border bg-card text-card-foreground"
-    >
-      <Comment comment={thread.root} {...scope} replies={thread.replies.length} />
+    <section aria-label={label} className="rounded-lg border bg-card text-card-foreground">
+      {resolved && (
+        <div className="flex items-center gap-2 border-b bg-subtle/40 px-3 py-1.5 text-[12px] text-muted-foreground">
+          <CircleCheck className="size-3.5 text-emerald-600" aria-hidden="true" />
+          Resolved by {resolver?.name ?? "someone"}
+          {root.resolvedAt && <> · {relativeTime(root.resolvedAt)}</>}
+          <button
+            type="button"
+            aria-expanded
+            onClick={() => setExpanded(false)}
+            className="ml-auto hover:text-foreground"
+          >
+            Collapse
+          </button>
+        </div>
+      )}
+      <Comment comment={root} {...scope} replies={thread.replies.length} />
       {thread.replies.map((reply) => (
         <div key={reply.id} className="border-t">
           <Comment comment={reply} {...scope} replies={0} />
         </div>
       ))}
-      <div className="border-t px-3 py-2">
+      <div className="flex items-start gap-2 border-t px-3 py-2">
         {replying ? (
-          <CommentBox
-            workspaceId={scope.workspaceId}
-            issueId={scope.issueId}
-            label="Reply"
-            placeholder="Leave a reply…"
-            submitLabel="Reply"
-            autofocus
-            onSubmit={async (body) => {
-              setReplying(false);
-              await createComment(scope.workspaceId, scope.issueId, body, thread.root.id);
-            }}
-            onCancel={() => setReplying(false)}
-          />
+          <div className="min-w-0 flex-1">
+            <CommentBox
+              workspaceId={scope.workspaceId}
+              issueId={scope.issueId}
+              label="Reply"
+              placeholder={resolved ? "Reply to reopen the thread…" : "Leave a reply…"}
+              submitLabel="Reply"
+              autofocus
+              onSubmit={async (body) => {
+                setReplying(false);
+                await createComment(scope.workspaceId, scope.issueId, body, root.id);
+              }}
+              onCancel={() => setReplying(false)}
+            />
+          </div>
         ) : (
-          <button
-            type="button"
-            onClick={() => setReplying(true)}
-            className="w-full rounded-md px-1 py-1 text-left text-[13px] text-muted-foreground hover:text-foreground"
-          >
-            Leave a reply…
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={() => setReplying(true)}
+              className="min-w-0 flex-1 rounded-md px-1 py-1 text-left text-[13px] text-muted-foreground hover:text-foreground"
+            >
+              Leave a reply…
+            </button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              className="shrink-0 gap-1.5 text-muted-foreground"
+              onClick={toggleResolved}
+            >
+              <CircleCheck aria-hidden="true" />
+              {resolved ? "Reopen" : "Resolve"}
+            </Button>
+          </>
         )}
       </div>
     </section>
   );
+}
+
+/** The first line or so of a comment, as plain text, for the folded thread. */
+function plainText(doc: JSONContent, max = 120): string {
+  const parts: string[] = [];
+  const walk = (n: JSONContent) => {
+    if (parts.join(" ").length > max) return;
+    if (n.type === "text" && n.text) parts.push(n.text);
+    else if (n.type === "mention") parts.push(`@${(n.attrs?.label as string) ?? ""}`);
+    for (const c of n.content ?? []) walk(c);
+  };
+  walk(doc);
+  const text = parts.join(" ").replace(/\s+/g, " ").trim();
+  return text.length > max ? `${text.slice(0, max)}…` : text || "Attachment";
 }
 
 function userName(id: string): string {

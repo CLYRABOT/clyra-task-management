@@ -285,9 +285,34 @@ export async function createComment(
         createdAt: now,
         updatedAt: now,
         editedAt: null,
+        resolvedAt: null,
+        resolvedById: null,
       });
+      // Mirrors the server: a reply reopens a resolved thread.
+      const root = parentId ? issuesStore.state.comments.find((c) => c.id === parentId) : null;
+      if (root?.resolvedAt)
+        engine.collections.comment.update(root.id, (d: Draft) => {
+          d.resolvedAt = null;
+          d.resolvedById = null;
+        });
     },
   );
+}
+
+/** Resolve or reopen the thread `rootId` starts. */
+export async function resolveCommentThread(
+  workspaceId: string,
+  rootId: string,
+  resolved: boolean,
+): Promise<void> {
+  const engine = engineFor(workspaceId);
+  const viewerId = issuesStore.state.viewerId[workspaceId] ?? null;
+  await engine.mutate([{ op: "resolve", model: "comment", id: rootId, data: { resolved } }], () => {
+    engine.collections.comment.update(rootId, (d: Draft) => {
+      d.resolvedAt = resolved ? new Date().toISOString() : null;
+      d.resolvedById = resolved ? viewerId : null;
+    });
+  });
 }
 
 export async function updateComment(

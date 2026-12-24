@@ -83,6 +83,16 @@ function FallbackComment({
 export function LazyCommentThread(props: Scope & { thread: Thread }) {
   const mod = useCommentsModule();
   if (mod) return <mod.CommentThread {...props} />;
+  // A resolved thread stays folded while the editor loads, as it will be once it has.
+  if (props.thread.root.resolvedAt)
+    return (
+      <section
+        className="rounded-lg border bg-subtle/40 px-3 py-2 text-[13px] text-muted-foreground"
+        aria-busy="true"
+      >
+        Resolved thread · {plainText(props.thread.root.body).slice(0, 120)}
+      </section>
+    );
   return (
     <section className="rounded-lg border bg-card" aria-busy="true">
       {[props.thread.root, ...props.thread.replies].map((c, i) => (

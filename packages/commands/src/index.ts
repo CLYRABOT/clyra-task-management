@@ -5,6 +5,7 @@ export {
   createCommentReaction,
   deleteComment,
   deleteCommentReaction,
+  resolveCommentThread,
   updateComment,
 } from "./comments.ts";
 export type { CommandContext } from "./context.ts";
