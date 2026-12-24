@@ -26,7 +26,7 @@ export function SettingsFrame({
       <PageHeader className="md:hidden">
         <span className="text-muted-foreground">Settings</span>
       </PageHeader>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         <div
           className={`mx-auto w-full px-5 pt-8 pb-12 md:px-10 md:pt-12 ${wide ? "max-w-5xl" : "max-w-2xl"}`}
         >

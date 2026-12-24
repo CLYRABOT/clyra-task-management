@@ -42,7 +42,7 @@ import {
   Search,
   SlidersHorizontal,
 } from "lucide-react";
-import { Fragment, type KeyboardEvent, useMemo, useState } from "react";
+import { Fragment, type KeyboardEvent, useMemo, useRef, useState } from "react";
 
 export type LabelRow = {
   id: string;
@@ -181,13 +181,13 @@ function InlineText({
 function NewLabelRow({
   isGroup,
   initialColor,
-  colSpanAfter,
+  withUsedIn,
   onDone,
   onCreate,
 }: {
   isGroup: boolean;
   initialColor: string;
-  colSpanAfter: number;
+  withUsedIn: boolean;
   onDone: () => void;
   onCreate: Props["onCreate"];
 }) {
@@ -211,9 +211,9 @@ function NewLabelRow({
     }
   };
   return (
-    <tr className="bg-subtle/70">
-      <td className="w-8 rounded-l-lg" />
-      <td className="py-2 pr-3">
+    <tr className="h-11 bg-subtle/70">
+      <td className="rounded-l-lg" />
+      <td className="pr-3">
         <div className="flex items-center gap-1.5">
           <ColorPicker value={color} onChange={setColor} label="Label colour" />
           <input
@@ -222,13 +222,13 @@ function NewLabelRow({
             value={name}
             // biome-ignore lint/a11y/noAutofocus: the row opens to be typed into
             autoFocus
-            className="h-8 w-full max-w-64 rounded-md border bg-background px-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="ml-2 h-8 w-full max-w-64 rounded-md border bg-background px-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
             onChange={(e) => setName(e.target.value)}
             onKeyDown={keys}
           />
         </div>
       </td>
-      <td className="py-2 pr-3" colSpan={colSpanAfter}>
+      <td className="hidden pr-3 pl-2 sm:table-cell">
         <input
           aria-label="New label description"
           placeholder="Add label description…"
@@ -238,9 +238,13 @@ function NewLabelRow({
           onKeyDown={keys}
         />
       </td>
+      {withUsedIn && <td className={"hidden md:table-cell"} />}
+      <td />
+      <td className={"hidden md:table-cell"} />
+      <td className={"hidden md:table-cell"} />
       <td className="rounded-r-lg pr-2 text-right">
-        <Button size="xs" variant="ghost" onClick={submit}>
-          Save
+        <Button size="icon-xs" variant="ghost" aria-label="Save label" onClick={submit}>
+          <Check aria-hidden="true" />
         </Button>
       </td>
     </tr>
@@ -264,6 +268,7 @@ function RowMenu({
   onSave: (patch: Patch) => void;
   onDelete: () => void;
 }) {
+  const trigger = useRef<HTMLButtonElement>(null);
   const sameScope = groupRows.filter((g) => (g.teamId ?? null) === (label.teamId ?? null));
   const canMove = editable && showGroups && !label.isGroup;
   if (!canMove && !deletable) return null;
@@ -271,6 +276,7 @@ function RowMenu({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
+          ref={trigger}
           variant="ghost"
           size="icon-xs"
           aria-label={`Actions for ${label.name}`}
@@ -279,7 +285,15 @@ function RowMenu({
           <Ellipsis aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-48">
+      <DropdownMenuContent
+        align="end"
+        className="w-48"
+        // Radix refocuses the trigger with scrolling, which shifts the scrollable table sideways.
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          trigger.current?.focus({ preventScroll: true });
+        }}
+      >
         {canMove && (
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>Move to group</DropdownMenuSubTrigger>
@@ -459,7 +473,7 @@ export function LabelsTable({
 
   return (
     <div className="-mx-3 flex flex-col">
-      <div className="flex items-center gap-2 px-3 pb-2">
+      <div className={cn("flex h-10 items-center gap-2 px-3 mb-1", chosen.length > 0 && "hidden")}>
         <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <input
           type="search"
@@ -592,7 +606,7 @@ export function LabelsTable({
       </div>
 
       {chosen.length > 0 && (
-        <div className="mx-3 mb-1 flex items-center gap-2 rounded-lg bg-subtle px-3 py-1.5 text-[13px]">
+        <div className="mx-3 mb-1 flex h-10 items-center gap-2 rounded-lg bg-subtle px-3 text-[13px]">
           <span className="font-medium">{chosen.length} selected</span>
           {groups && (
             <DropdownMenu>
@@ -638,16 +652,16 @@ export function LabelsTable({
       )}
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] border-separate border-spacing-0 text-[13px]">
+        <table className="w-full border-separate border-spacing-0 text-[13px]">
           <thead className="text-[12px] text-muted-foreground">
             <tr>
-              <th scope="col" className="w-8 py-2 pl-3">
+              <th scope="col" className="w-10 py-2 pr-2 pl-3 align-middle">
                 {selectable.length > 0 && (
                   <input
                     type="checkbox"
                     aria-label="Select all labels"
                     className={cn(
-                      "size-3.5 accent-primary",
+                      "block size-3.5 accent-primary",
                       selected.size === 0 &&
                         "opacity-0 hover:opacity-100 focus-visible:opacity-100",
                     )}
@@ -661,11 +675,11 @@ export function LabelsTable({
                 )}
               </th>
               {header("name", "Name", "w-[30%]")}
-              {header("description", "Description")}
-              {teams && header("usedIn", "Used in")}
+              {header("description", "Description", "hidden sm:table-cell pl-2")}
+              {teams && header("usedIn", "Used in", "hidden md:table-cell")}
               {header("count", countLabel)}
-              {header("lastApplied", "Last applied")}
-              {header("created", "Created")}
+              {header("lastApplied", "Last applied", "hidden md:table-cell")}
+              {header("created", "Created", "hidden md:table-cell")}
               <th scope="col" className="w-10">
                 <span className="sr-only">Actions</span>
               </th>
@@ -677,7 +691,7 @@ export function LabelsTable({
                 key={creating.isGroup ? "group" : "label"}
                 isGroup={creating.isGroup}
                 initialColor={newColor}
-                colSpanAfter={colsAfterName}
+                withUsedIn={!!teams}
                 onDone={() => onCreatingChange(null)}
                 onCreate={onCreate}
               />
@@ -706,9 +720,10 @@ export function LabelsTable({
                       className={cn(
                         "group/row h-11 [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg [&>td]:transition-colors hover:[&>td]:bg-subtle/60",
                         isSelected && "[&>td]:bg-subtle/70",
+                        "has-[[data-state=open]]:[&>td]:bg-subtle/70",
                       )}
                     >
-                      <td className="w-8 pl-3">
+                      <td className="w-10 pr-2 pl-3 align-middle">
                         {(editable || deletable) && (
                           <input
                             type="checkbox"
@@ -716,7 +731,7 @@ export function LabelsTable({
                             checked={isSelected}
                             onChange={() => setSelected((s) => toggle(s, l.id))}
                             className={cn(
-                              "size-3.5 accent-primary",
+                              "block size-3.5 accent-primary",
                               !isSelected &&
                                 selected.size === 0 &&
                                 "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100",
@@ -731,7 +746,7 @@ export function LabelsTable({
                               type="button"
                               aria-label={`${collapsed.has(l.id) ? "Expand" : "Collapse"} ${l.name}`}
                               aria-expanded={!collapsed.has(l.id)}
-                              className="-ml-1 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                              className="rounded p-0.5 text-muted-foreground hover:text-foreground"
                               onClick={() => setCollapsed((s) => toggle(s, l.id))}
                             >
                               <ChevronRight
@@ -769,7 +784,7 @@ export function LabelsTable({
                           </div>
                         </div>
                       </td>
-                      <td className="max-w-72 pr-3 pl-2 text-muted-foreground">
+                      <td className="hidden max-w-72 pr-3 pl-2 text-muted-foreground sm:table-cell">
                         <InlineText
                           label="Label description"
                           value={l.description ?? ""}
@@ -778,12 +793,18 @@ export function LabelsTable({
                           onSave={(d) => save(l.id, { description: d || null })}
                         />
                       </td>
-                      {teams && <td className="pr-3 text-muted-foreground">{usedIn(l)}</td>}
-                      <td className="pr-3 text-muted-foreground tabular-nums">
-                        {countOf(l) || ""}
+                      {teams && (
+                        <td className="hidden pr-3 text-muted-foreground md:table-cell">
+                          {usedIn(l)}
+                        </td>
+                      )}
+                      <td className="pr-3 text-muted-foreground tabular-nums">{countOf(l)}</td>
+                      <td className="hidden pr-3 text-muted-foreground md:table-cell">
+                        {fmt(u?.lastAppliedAt)}
                       </td>
-                      <td className="pr-3 text-muted-foreground">{fmt(u?.lastAppliedAt)}</td>
-                      <td className="pr-3 text-muted-foreground">{fmt(l.createdAt)}</td>
+                      <td className="hidden pr-3 text-muted-foreground md:table-cell">
+                        {fmt(l.createdAt)}
+                      </td>
                       <td className="pr-2 text-right">
                         <RowMenu
                           label={l}

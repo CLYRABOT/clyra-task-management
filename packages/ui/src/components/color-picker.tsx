@@ -72,7 +72,17 @@ function useDrag(onMove: (x: number, y: number) => void) {
   };
 }
 
-function CustomPicker({ value, onChange }: { value: string; onChange: (hex: string) => void }) {
+const RAINBOW = "conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)";
+
+function CustomPicker({
+  value,
+  onChange,
+  onBack,
+}: {
+  value: string;
+  onChange: (hex: string) => void;
+  onBack: () => void;
+}) {
   const [hsv, setHsv] = React.useState(() => hexToHsv(value));
   const [text, setText] = React.useState(value.replace("#", ""));
   const set = (next: Hsv) => {
@@ -96,7 +106,7 @@ function CustomPicker({ value, onChange }: { value: string; onChange: (hex: stri
     set({ ...hsv, [key]: key === "h" ? (hsv.h + delta + 360) % 360 : clamp(hsv[key] + delta) });
   };
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex w-[21rem] flex-col gap-3">
       <div className="flex items-center gap-2">
         <span
           aria-hidden="true"
@@ -121,6 +131,13 @@ function CustomPicker({ value, onChange }: { value: string; onChange: (hex: stri
             }}
           />
         </label>
+        <button
+          type="button"
+          aria-label="Back to swatches"
+          onClick={onBack}
+          className="ml-auto size-7 rounded-full outline-none ring-2 ring-foreground/20 ring-offset-2 ring-offset-popover focus-visible:ring-ring"
+          style={{ background: RAINBOW }}
+        />
       </div>
       <div className="flex gap-3">
         <div
@@ -224,7 +241,7 @@ export function ColorPicker({
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         {custom ? (
-          <CustomPicker value={shown} onChange={setDraft} />
+          <CustomPicker value={shown} onChange={setDraft} onBack={() => setCustom(false)} />
         ) : (
           <div className="flex items-center gap-1.5" role="radiogroup" aria-label={label}>
             {swatches.map((c) => {
@@ -259,7 +276,7 @@ export function ColorPicker({
               onClick={() => setCustom(true)}
               className="size-7 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
               style={{
-                background: "conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)",
+                background: RAINBOW,
               }}
             />
           </div>
