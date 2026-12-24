@@ -389,6 +389,7 @@ describe.skipIf(!url)("projects", () => {
     await expect(
       updateProjectUpdate(as(owner), ws, u.id, { health: "off_track" }),
     ).rejects.toMatchObject({ code: "forbidden" });
+    await expect(post(member, { id: u.id })).rejects.toMatchObject({ code: "conflict" });
 
     // Guests can react; one reaction per person per emoji.
     const r = await createProjectUpdateReaction(as(guest), ws, {
@@ -469,12 +470,24 @@ describe.skipIf(!url)("projects", () => {
       targetDate: { from: null, to: { date: "2027-06-01", resolution: "month" } },
     });
     expect(rows[3]?.changes).toMatchObject({ name: { from: "A", to: "B" } });
+    // Creating with blockers records both sides too.
+    const blocked = await project({ blockedByIds: [other.id] });
+    const blockedRows = await db
+      .select()
+      .from(schema.projectHistory)
+      .where(eq(schema.projectHistory.projectId, blocked.id));
+    expect(blockedRows.map((r) => r.changes)).toContainEqual({
+      blockedById: { from: null, to: other.id },
+    });
     const otherRows = await db
       .select()
       .from(schema.projectHistory)
       .where(eq(schema.projectHistory.projectId, other.id));
     expect(otherRows.map((r) => r.changes)).toContainEqual({
       blockingId: { from: null, to: p.id },
+    });
+    expect(otherRows.map((r) => r.changes)).toContainEqual({
+      blockingId: { from: null, to: blocked.id },
     });
   });
 });

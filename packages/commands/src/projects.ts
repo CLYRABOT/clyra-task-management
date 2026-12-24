@@ -429,10 +429,8 @@ export async function createProject(
         ctx.clientTxId ?? null,
       );
       await recordHistory(tx, workspaceId, project.id, ctx.principalId, "created");
-      for (const blockedById of blockedByIds)
-        await recordHistory(tx, workspaceId, blockedById, ctx.principalId, "dependency_added", {
-          blockingId: { from: null, to: project.id },
-        });
+      for (const d of dependencies)
+        await recordDependency(tx, d, ctx.principalId, "dependency_added");
       await emit(tx, workspaceId, ctx.principalId, [
         {
           topic: "project.created",

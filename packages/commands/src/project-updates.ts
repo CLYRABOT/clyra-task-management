@@ -80,51 +80,58 @@ export async function createProjectUpdate(
 ) {
   const data = parse(projectUpdateCreateSchema, input);
   const { body, markdown } = checkedBody(data.body);
-  return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
-    const { links } = await lockProject(tx, actor, data.projectId, "share");
-    authorize(actor, "project.write", { teamIds: links.teamIds });
-    const [existing] = await tx
-      .select({ id: schema.projectUpdate.id })
-      .from(schema.projectUpdate)
-      .where(eq(schema.projectUpdate.id, data.id));
-    if (existing) throw new CommandError("conflict", "This update already exists", "id");
-    const [row] = await tx
-      .insert(schema.projectUpdate)
-      .values({
-        id: data.id,
+  return ctx.db
+    .transaction(async (tx) => {
+      const actor = await loadActor(tx, workspaceId, ctx.principalId);
+      const { links } = await lockProject(tx, actor, data.projectId, "share");
+      authorize(actor, "project.write", { teamIds: links.teamIds });
+      const [existing] = await tx
+        .select({ id: schema.projectUpdate.id })
+        .from(schema.projectUpdate)
+        .where(eq(schema.projectUpdate.id, data.id));
+      if (existing) throw new CommandError("conflict", "This update already exists", "id");
+      const [row] = await tx
+        .insert(schema.projectUpdate)
+        .values({
+          id: data.id,
+          workspaceId,
+          projectId: data.projectId,
+          userId: ctx.principalId,
+          health: data.health,
+          body,
+          bodyMarkdown: markdown,
+        })
+        .returning();
+      if (!row) throw new Error("insert failed");
+      await appendSyncActions(
+        tx,
         workspaceId,
-        projectId: data.projectId,
-        userId: ctx.principalId,
-        health: data.health,
-        body,
-        bodyMarkdown: markdown,
-      })
-      .returning();
-    if (!row) throw new Error("insert failed");
-    await appendSyncActions(
-      tx,
-      workspaceId,
-      ctx.principalId,
-      [
+        ctx.principalId,
+        [
+          {
+            model: MODELS.projectUpdate,
+            modelId: row.id,
+            action: "I",
+            syncGroups: teamGroups(links.teamIds),
+            data: toSyncedProjectUpdate(row),
+          },
+        ],
+        ctx.clientTxId ?? null,
+      );
+      await emit(tx, workspaceId, ctx.principalId, [
         {
-          model: MODELS.projectUpdate,
-          modelId: row.id,
-          action: "I",
-          syncGroups: teamGroups(links.teamIds),
-          data: toSyncedProjectUpdate(row),
+          topic: "project_update.created",
+          payload: { updateId: row.id, projectId: row.projectId, health: row.health },
         },
-      ],
-      ctx.clientTxId ?? null,
-    );
-    await emit(tx, workspaceId, ctx.principalId, [
-      {
-        topic: "project_update.created",
-        payload: { updateId: row.id, projectId: row.projectId, health: row.health },
-      },
-    ]);
-    return toSyncedProjectUpdate(row);
-  });
+      ]);
+      return toSyncedProjectUpdate(row);
+    })
+    .catch((e: unknown) => {
+      // Two posts racing with the same id: the loser hits the primary key.
+      if (isUniqueViolation(e))
+        throw new CommandError("conflict", "This update already exists", "id");
+      throw e;
+    });
 }
 
 /** Change your own update's health or text. */
@@ -139,6 +146,8 @@ export async function updateProjectUpdate(
   return ctx.db.transaction(async (tx) => {
     const actor = await loadActor(tx, workspaceId, ctx.principalId);
     const { update, teamIds } = await visibleUpdate(tx, actor, updateId);
+    // Editing and deleting are writes to the project: a guest can't, even on their own update.
+    authorize(actor, "project.write", { teamIds });
     if (update.userId !== ctx.principalId)
       throw new CommandError("forbidden", "Only the author can edit an update");
     const now = new Date();
@@ -187,6 +196,8 @@ export async function deleteProjectUpdate(
   return ctx.db.transaction(async (tx) => {
     const actor = await loadActor(tx, workspaceId, ctx.principalId);
     const { update, teamIds } = await visibleUpdate(tx, actor, updateId);
+    // Editing and deleting are writes to the project: a guest can't, even on their own update.
+    authorize(actor, "project.write", { teamIds });
     const admin = actor.role === "owner" || actor.role === "admin";
     if (update.userId !== ctx.principalId && !admin)
       throw new CommandError("forbidden", "Only the author or an admin can delete an update");

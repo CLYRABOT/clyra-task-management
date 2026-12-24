@@ -27,7 +27,7 @@ import {
   SYNC_SCHEMA_VERSION,
   type SyncModel,
 } from "@clyra/domain";
-import { and, eq, gt, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 
 type Line = BootstrapLine;
 const line = (m: SyncModel, d: object): Line => ({ m, d: d as Record<string, unknown> });
@@ -274,9 +274,10 @@ export async function batch(
       .select()
       .from(schema.projectHistory)
       .where(eq(schema.projectHistory.projectId, q.projectId))
-      .orderBy(schema.projectHistory.createdAt)
+      // The newest 1000, oldest first.
+      .orderBy(desc(schema.projectHistory.createdAt), desc(schema.projectHistory.id))
       .limit(1000);
-    return rows.map((h) =>
+    return rows.reverse().map((h) =>
       line("project_history", {
         id: h.id,
         workspaceId: h.workspaceId,
