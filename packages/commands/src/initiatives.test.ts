@@ -102,7 +102,9 @@ describe.skipIf(!url)("initiatives", () => {
       creatorId: owner,
     });
     expect(first.startedAt).not.toBeNull();
-    expect(await summary(before)).toEqual([`initiative:I:wsm:${ws}`, `initiative:I:wsm:${ws}`]);
+    // The creator and owner are subscribed too (subscriptions.test.ts); this is about the rows.
+    const initiativeActs = (await summary(before)).filter((a) => !a.startsWith("subscription:"));
+    expect(initiativeActs).toEqual([`initiative:I:wsm:${ws}`, `initiative:I:wsm:${ws}`]);
     const [doc] = await db
       .select()
       .from(schema.richDoc)

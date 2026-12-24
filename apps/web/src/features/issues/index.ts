@@ -17,6 +17,7 @@ export {
   ProjectStatusIcon,
 } from "./components/project-bits.tsx";
 export { ReactionList } from "./components/reactions.tsx";
+export { SubscribeButton } from "./components/subscribe-button.tsx";
 export {
   type TeamCycles,
   updateCycle,
@@ -116,6 +117,13 @@ export {
   updateMilestone,
   updateProject,
 } from "./data/project-mutations.ts";
+export {
+  setTeamNotificationSetting,
+  toggleSubscription,
+  useIsSubscribed,
+  useSubscribedIssueIds,
+  useTeamNotificationSetting,
+} from "./data/subscriptions.ts";
 export { disposeEngines, useSyncStatus } from "./data/sync.ts";
 export { EmojiPanel, EmojiPicker } from "./editor/emoji-picker.tsx";
 export {

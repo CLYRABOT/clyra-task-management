@@ -26,6 +26,7 @@ import {
 } from "@clyra/richtext";
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { isUniqueViolation } from "./access.ts";
+import { autoSubscribe } from "./auto-subscribe.ts";
 import type { CommandContext, Tx } from "./context.ts";
 import { CommandError } from "./errors.ts";
 import {
@@ -48,6 +49,21 @@ type Changes = Record<string, { from: unknown; to: unknown }>;
 type Links = { teamIds: string[]; memberIds: string[]; labelIds: string[] };
 
 const teamGroups = (teamIds: readonly string[]) => teamIds.map(groups.team);
+
+/**
+ * The lead, if they can see the project: any workspace member may be named lead, but only
+ * someone on one of its teams is subscribed (and so later notified) about it.
+ */
+async function leadWhoCanSee(
+  tx: Tx,
+  workspaceId: string,
+  leadId: string | null,
+  teamIds: readonly string[],
+): Promise<string | null> {
+  if (!leadId) return null;
+  const lead = await loadActor(tx, workspaceId, leadId);
+  return can(lead, "project.read", { teamIds: [...teamIds] }) ? leadId : null;
+}
 
 // Names are unique per workspace (as in Linear), so a taken name may belong to a project in a
 // private team the user can't see; the conflict reveals only that the name is in use.
@@ -425,6 +441,13 @@ export async function createProject(
             syncGroups: groupsForDependency(byProject, d),
             data: toSyncedProjectDependency(d),
           })),
+          ...(await autoSubscribe(tx, workspaceId, { kind: "project", projectId: project.id }, [
+            { userId: ctx.principalId, reason: "creator" },
+            {
+              userId: await leadWhoCanSee(tx, workspaceId, project.leadId, teamIds),
+              reason: "lead",
+            },
+          ])),
         ],
         ctx.clientTxId ?? null,
       );
@@ -696,6 +719,12 @@ export async function updateProject(
       const changes = projectChanges(prev, prevLinks, next, links);
       if (Object.keys(changes).length)
         await recordHistory(tx, workspaceId, projectId, ctx.principalId, "updated", changes);
+      if (next.leadId && next.leadId !== prev.leadId)
+        actions.push(
+          ...(await autoSubscribe(tx, workspaceId, { kind: "project", projectId }, [
+            { userId: await leadWhoCanSee(tx, workspaceId, next.leadId, teamIds), reason: "lead" },
+          ])),
+        );
       if (actions.length) {
         await appendSyncActions(tx, workspaceId, ctx.principalId, actions, ctx.clientTxId ?? null);
         await emit(tx, workspaceId, ctx.principalId, [

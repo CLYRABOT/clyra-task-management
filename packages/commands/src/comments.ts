@@ -18,6 +18,7 @@ import {
 } from "@clyra/richtext";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { isUniqueViolation } from "./access.ts";
+import { autoSubscribe } from "./auto-subscribe.ts";
 import type { CommandContext, Tx } from "./context.ts";
 import { CommandError } from "./errors.ts";
 import { MODELS, toSyncedComment, toSyncedCommentReaction } from "./models.ts";
@@ -82,7 +83,7 @@ async function visibleComment(tx: Tx, actor: Actor, workspaceId: string, comment
 }
 
 /** Mentioned members who can see the issue, minus the author: the people to notify. */
-async function notifiable(
+export async function notifiable(
   tx: Tx,
   workspaceId: string,
   authorId: string,
@@ -138,6 +139,11 @@ export async function createComment(
       })
       .returning();
     if (!row) throw new Error("insert failed");
+    // Taking part follows the issue. Mentions only bring people into the thread (the inbox
+    // handles that), like Linear: a mention in a comment doesn't subscribe to the whole issue.
+    const subscribed = await autoSubscribe(tx, workspaceId, { kind: "issue", issueId: issue.id }, [
+      { userId: ctx.principalId, reason: "commenter" },
+    ]);
     await appendSyncActions(
       tx,
       workspaceId,
@@ -151,6 +157,7 @@ export async function createComment(
           data: toSyncedComment(row),
         },
         ...(reopened ? [resolveAction(reopened, issue.teamId)] : []),
+        ...subscribed,
       ],
       ctx.clientTxId ?? null,
     );

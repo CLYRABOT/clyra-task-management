@@ -24,6 +24,7 @@ import {
 import { and, asc, eq, inArray, isNull, notInArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isUniqueViolation } from "./access.ts";
+import { autoSubscribe } from "./auto-subscribe.ts";
 import type { CommandContext, Tx } from "./context.ts";
 import { autoCycle, cycleIsClosed, openCycle, requireCycle } from "./cycles.ts";
 import { CommandError } from "./errors.ts";
@@ -427,6 +428,15 @@ export async function createIssue(
       ]);
 
       const g = [groups.team(issue.teamId)];
+      const subscribed = await autoSubscribe(
+        tx,
+        workspaceId,
+        { kind: "issue", issueId: issue.id },
+        [
+          { userId: ctx.principalId, reason: "creator" },
+          { userId: issue.assigneeId, reason: "assignee" },
+        ],
+      );
       await appendSyncActions(
         tx,
         workspaceId,
@@ -447,6 +457,7 @@ export async function createIssue(
             data: toSyncedIssueLabel(l),
           })),
           historyAction(workspaceId, issue.teamId, history),
+          ...subscribed,
         ],
         ctx.clientTxId ?? null,
       );
@@ -866,6 +877,14 @@ export async function updateIssue(
 
     if (graphLocked && state.id !== prev.stateId && isClosed(state.type))
       await applyCloseRules(tx, workspaceId, next, state.type, actions);
+
+    // A new assignee follows the issue (requireAssignable above checked they can see it).
+    if (next.assigneeId && next.assigneeId !== prev.assigneeId)
+      actions.push(
+        ...(await autoSubscribe(tx, workspaceId, { kind: "issue", issueId }, [
+          { userId: next.assigneeId, reason: "assignee" },
+        ])),
+      );
 
     await appendSyncActions(tx, workspaceId, ctx.principalId, actions, ctx.clientTxId ?? null);
     return toSyncedIssue(next);

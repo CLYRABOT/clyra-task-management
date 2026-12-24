@@ -24,8 +24,10 @@ import {
   toSyncedReaction,
   toSyncedRelation,
   toSyncedState,
+  toSyncedSubscription,
   toSyncedTeam,
   toSyncedTeamMember,
+  toSyncedTeamNotificationSetting,
   toSyncedUser,
 } from "@clyra/commands";
 import { type Database, schema } from "@clyra/db";
@@ -108,6 +110,27 @@ export async function bootstrap(
             ),
           );
         for (const f of favorites) out.push(line("favorite", toSyncedFavorite(f)));
+        const subscriptions = await tx
+          .select()
+          .from(schema.subscription)
+          .where(
+            and(
+              eq(schema.subscription.workspaceId, workspaceId),
+              eq(schema.subscription.userId, principalId),
+            ),
+          );
+        for (const s of subscriptions) out.push(line("subscription", toSyncedSubscription(s)));
+        const teamSettings = await tx
+          .select()
+          .from(schema.teamNotificationSetting)
+          .where(
+            and(
+              eq(schema.teamNotificationSetting.workspaceId, workspaceId),
+              eq(schema.teamNotificationSetting.userId, principalId),
+            ),
+          );
+        for (const s of teamSettings)
+          out.push(line("team_notification_setting", toSyncedTeamNotificationSetting(s)));
         // Initiatives are for members; guests don't see them.
         if (actor.role !== "guest") {
           const initiatives = await tx

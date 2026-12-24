@@ -25,8 +25,10 @@ import type {
   SyncedProjectLabel,
   SyncedProjectUpdate,
   SyncedProjectUpdateReaction,
+  SyncedSubscription,
   SyncedTeam,
   SyncedTeamMember,
+  SyncedTeamNotificationSetting,
   SyncedUser,
   SyncedWorkflowState,
 } from "@clyra/domain";
@@ -57,6 +59,8 @@ export type WorkspaceData = {
   initiativeUpdates: SyncedInitiativeUpdate[];
   favorites: SyncedFavorite[];
   favoriteFolders: SyncedFavoriteFolder[];
+  subscriptions: SyncedSubscription[];
+  teamNotificationSettings: SyncedTeamNotificationSetting[];
   initiativeUpdateReactions: SyncedInitiativeUpdateReaction[];
 };
 
@@ -94,5 +98,7 @@ export const issuesStore = new Store<IssuesState>({
   initiativeUpdates: [],
   favorites: [],
   favoriteFolders: [],
+  subscriptions: [],
+  teamNotificationSettings: [],
   initiativeUpdateReactions: [],
 });

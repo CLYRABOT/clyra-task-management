@@ -150,7 +150,8 @@ describe.skipIf(!url)("projects", () => {
       .from(schema.richDoc)
       .where(eq(schema.richDoc.name, `project:${p.id}:description`));
     expect(docRow?.state.byteLength).toBeGreaterThan(0);
-    const acts = await summary(before);
+    // The creator and lead are subscribed too (subscriptions.test.ts); this is about the rows.
+    const acts = (await summary(before)).filter((a) => !a.startsWith("subscription:"));
     const both = [`team:${eng}`, `team:${ops}`].sort().join(",");
     expect(acts).toEqual([
       `project:I:${both}`,

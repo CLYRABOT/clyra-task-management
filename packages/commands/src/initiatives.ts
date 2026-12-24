@@ -23,6 +23,7 @@ import {
 } from "@clyra/richtext";
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { isUniqueViolation } from "./access.ts";
+import { autoSubscribe } from "./auto-subscribe.ts";
 import type { CommandContext, Tx } from "./context.ts";
 import { CommandError } from "./errors.ts";
 import {
@@ -302,6 +303,15 @@ export async function createInitiative(
             syncGroups: g,
             data: toSyncedInitiative(initiative, labelIds),
           },
+          ...(await autoSubscribe(
+            tx,
+            workspaceId,
+            { kind: "initiative", initiativeId: initiative.id },
+            [
+              { userId: ctx.principalId, reason: "creator" },
+              { userId: initiative.ownerId, reason: "lead" },
+            ],
+          )),
           ...parents.map((p) => ({
             model: MODELS.initiativeParent,
             modelId: p.id,
@@ -385,6 +395,11 @@ export async function updateInitiative(
             syncGroups: membersOf(workspaceId),
             data: { ...changed, updatedAt: now.toISOString() },
           },
+          ...(next.ownerId && next.ownerId !== prev.ownerId
+            ? await autoSubscribe(tx, workspaceId, { kind: "initiative", initiativeId: id }, [
+                { userId: next.ownerId, reason: "lead" },
+              ])
+            : []),
         ],
         ctx.clientTxId ?? null,
       );

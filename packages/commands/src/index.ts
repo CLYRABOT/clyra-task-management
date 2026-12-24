@@ -106,5 +106,11 @@ export {
   updateTeam,
   updateWorkflowState,
 } from "./states.ts";
+export {
+  createSubscription,
+  createTeamNotificationSetting,
+  updateSubscription,
+  updateTeamNotificationSetting,
+} from "./subscriptions.ts";
 export { appendSyncActions, groups, type PendingAction } from "./sync.ts";
 export { checkUrlKey, createTeam, createWorkspace } from "./workspace.ts";

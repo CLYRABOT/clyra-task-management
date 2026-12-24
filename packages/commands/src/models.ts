@@ -9,6 +9,7 @@ import type {
   Priority,
   ProjectHealth,
   ProjectStatus,
+  SubscriptionReason,
   SyncedComment,
   SyncedCommentReaction,
   SyncedCycle,
@@ -30,8 +31,10 @@ import type {
   SyncedProjectLabel,
   SyncedProjectUpdate,
   SyncedProjectUpdateReaction,
+  SyncedSubscription,
   SyncedTeam,
   SyncedTeamMember,
+  SyncedTeamNotificationSetting,
   SyncedUser,
   SyncedWorkflowState,
 } from "@clyra/domain";
@@ -66,6 +69,8 @@ export const MODELS = {
   initiativeUpdateReaction: "initiative_update_reaction",
   favorite: "favorite",
   favoriteFolder: "favorite_folder",
+  subscription: "subscription",
+  teamNotificationSetting: "team_notification_setting",
 } as const;
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
@@ -403,4 +408,29 @@ export const toSyncedFavoriteFolder = (
   name: f.name,
   sortOrder: f.sortOrder,
   createdAt: f.createdAt.toISOString(),
+});
+
+export const toSyncedSubscription = (s: Row<typeof schema.subscription>): SyncedSubscription => ({
+  id: s.id,
+  workspaceId: s.workspaceId,
+  userId: s.userId,
+  issueId: s.issueId,
+  projectId: s.projectId,
+  initiativeId: s.initiativeId,
+  reason: s.reason as SubscriptionReason,
+  active: s.active,
+  createdAt: s.createdAt.toISOString(),
+  updatedAt: s.updatedAt.toISOString(),
+});
+
+export const toSyncedTeamNotificationSetting = (
+  t: Row<typeof schema.teamNotificationSetting>,
+): SyncedTeamNotificationSetting => ({
+  id: t.id,
+  workspaceId: t.workspaceId,
+  userId: t.userId,
+  teamId: t.teamId,
+  issueAdded: t.issueAdded,
+  issueDone: t.issueDone,
+  updatedAt: t.updatedAt.toISOString(),
 });

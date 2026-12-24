@@ -4,6 +4,7 @@ export * from "./comment.ts";
 export * from "./cycle.ts";
 export * from "./initiative.ts";
 export * from "./issue.ts";
+export * from "./notification.ts";
 export * from "./outbox.ts";
 export * from "./personal.ts";
 export * from "./project.ts";

@@ -1,7 +1,9 @@
 import { type Database, schema } from "@clyra/db";
-import { parseRichDocName, type RichDocRef } from "@clyra/richtext";
+import { mentionedUserIds, parseRichDocName, type RichDocRef, yStateToJSON } from "@clyra/richtext";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import type { CommandContext } from "./context.ts";
+import { autoSubscribe } from "./auto-subscribe.ts";
+import { notifiable } from "./comments.ts";
+import type { CommandContext, Tx } from "./context.ts";
 import { MODELS } from "./models.ts";
 import { emit } from "./outbox.ts";
 import { can, loadActor } from "./policy.ts";
@@ -122,6 +124,15 @@ export async function saveRichDoc(
   const ref = parseRichDocName(input.name);
   if (!ref) throw new Error(`not a document name: ${input.name}`);
   await ctx.db.transaction(async (tx) => {
+    // Read before the upsert: only the mentions this save adds subscribe people.
+    const [previous] =
+      ref.kind === "issue"
+        ? await tx
+            .select({ state: schema.richDoc.state })
+            .from(schema.richDoc)
+            .where(eq(schema.richDoc.name, input.name))
+            .for("update")
+        : [];
     await tx
       .insert(schema.richDoc)
       .values({ name: input.name, workspaceId: input.workspaceId, state: input.state })
@@ -129,13 +140,74 @@ export async function saveRichDoc(
         target: schema.richDoc.name,
         set: { state: input.state, updatedAt: sql`now()` },
       });
+    const mentioned =
+      ref.kind === "issue"
+        ? await subscribeDescriptionMentions(
+            tx,
+            ctx.principalId,
+            input.workspaceId,
+            ref.id,
+            previous?.state ?? null,
+            input.state,
+          )
+        : [];
     await emit(tx, input.workspaceId, ctx.principalId, [
       {
         topic: "richdoc.saved",
-        payload: { name: input.name, ...(ref.kind === "issue" && { issueId: ref.id }) },
+        payload: {
+          name: input.name,
+          ...(ref.kind === "issue" && { issueId: ref.id, mentionedUserIds: mentioned }),
+        },
       },
     ]);
   });
+}
+
+function mentionsIn(state: Uint8Array | null): Set<string> {
+  if (!state) return new Set();
+  try {
+    return new Set(mentionedUserIds(yStateToJSON(state)));
+  } catch {
+    // An undecodable state has no readable mentions; the snapshot job reports it.
+    return new Set();
+  }
+}
+
+/**
+ * Subscribe the people newly @mentioned in an issue's description, as Linear does, and return
+ * them so the notification fan-out can tell them. Only people who can see the issue count.
+ */
+async function subscribeDescriptionMentions(
+  tx: Tx,
+  principalId: string,
+  workspaceId: string,
+  issueId: string,
+  before: Uint8Array | null,
+  after: Uint8Array,
+): Promise<string[]> {
+  const old = mentionsIn(before);
+  const added = [...mentionsIn(after)].filter((id) => !old.has(id));
+  if (added.length === 0) return [];
+  const [issue] = await tx
+    .select({ teamId: schema.issue.teamId })
+    .from(schema.issue)
+    .where(
+      and(
+        eq(schema.issue.id, issueId),
+        eq(schema.issue.workspaceId, workspaceId),
+        isNull(schema.issue.deletedAt),
+      ),
+    );
+  if (!issue) return [];
+  const people = await notifiable(tx, workspaceId, principalId, issue.teamId, added);
+  const actions = await autoSubscribe(
+    tx,
+    workspaceId,
+    { kind: "issue", issueId },
+    people.map((userId) => ({ userId, reason: "mentioned" as const })),
+  );
+  await appendSyncActions(tx, workspaceId, principalId, actions);
+  return people;
 }
 
 /**

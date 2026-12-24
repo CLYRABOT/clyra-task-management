@@ -12,9 +12,9 @@ which raises where the fan-out runs and how it stays exactly-once.
 
 ## Decision
 
-- **Personal rows sync to `user:{id}` only.** Favorites, favorite folders, notifications, reminders and per-team
-  notification settings carry the owner's id, are written by commands that check the owner, and are bootstrapped
-  filtered by principal. Nobody else's client ever receives them.
+- **Personal rows sync to `user:{id}` only.** Favorites, favorite folders, subscriptions, notifications,
+  reminders and per-team notification settings carry the owner's id, are written by commands that check the
+  owner, and are bootstrapped filtered by principal. Nobody else's client ever receives them.
 - **A favorite may only point at something its owner can see** when it is created. Losing access later doesn't
   delete it: the client hides favorites whose target isn't in its replica, so access coming back restores them.
   Issues, projects and initiatives are soft-deleted, so favorites of deleted items are hidden the same way.
@@ -23,7 +23,8 @@ which raises where the fan-out runs and how it stays exactly-once.
   writes a single row.
 - **Subscriptions are written inside the commands that cause them** (create, assign, mention), in the same
   transaction, keeping the single write path. An explicit unsubscribe is a row with `active = false`, so
-  auto-subscribe doesn't undo it.
+  auto-subscribe doesn't undo it. Subscriptions sync only to their owner (not to the team), so moving an issue
+  between teams never re-sends them; the issue page doesn't list other subscribers.
 - **Notifications are fanned out in the worker**, not in the writing command: a `notify.fanout` job consumes the
   outbox events and calls an internal command that writes notification rows and their sync actions. A unique key
   `(source_event_id, user_id)` makes job retries harmless. Recipients are filtered by visibility, by the actor
@@ -34,7 +35,7 @@ which raises where the fan-out runs and how it stays exactly-once.
 
 ## Consequences
 
-- `SYNC_SCHEMA_VERSION` went to 5 with the favorite models; open clients reload once.
+- `SYNC_SCHEMA_VERSION` went to 5 with the favorite models and 6 with subscriptions; open clients reload once.
 - The worker needs the mailer in its job context (it was API-only).
 - The fan-out adds latency of one outbox relay hop (sub-second normally); the inbox is not transactional with
   the write that caused it, which is acceptable for notifications.

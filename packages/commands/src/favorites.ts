@@ -19,59 +19,14 @@ import { and, eq, isNull, max } from "drizzle-orm";
 import { isUniqueViolation } from "./access.ts";
 import type { CommandContext, Tx } from "./context.ts";
 import { CommandError } from "./errors.ts";
-import { lockInitiative } from "./initiatives.ts";
 import { MODELS, toSyncedFavorite, toSyncedFavoriteFolder } from "./models.ts";
-import { type Actor, authorize, can, loadActor } from "./policy.ts";
-import { lockProject } from "./projects.ts";
+import { loadActor } from "./policy.ts";
 import { appendSyncActions, groups } from "./sync.ts";
 import { parse } from "./validate.ts";
+import { assertVisible } from "./visibility.ts";
 
 type FavoriteRow = typeof schema.favorite.$inferSelect;
 type FolderRow = typeof schema.favoriteFolder.$inferSelect;
-
-const notFound = () => new CommandError("not_found", "Not found");
-
-/** Throws not_found unless the actor can see what the favorite would point at. */
-async function assertVisible(tx: Tx, actor: Actor, target: FavoriteTarget) {
-  const ws = actor.workspaceId;
-  switch (target.kind) {
-    case "issue": {
-      const [row] = await tx
-        .select({ teamId: schema.issue.teamId })
-        .from(schema.issue)
-        .where(
-          and(
-            eq(schema.issue.id, target.issueId),
-            eq(schema.issue.workspaceId, ws),
-            isNull(schema.issue.deletedAt),
-          ),
-        );
-      if (!row || !can(actor, "issue.read", { teamId: row.teamId })) throw notFound();
-      return;
-    }
-    case "project":
-      await lockProject(tx, actor, target.projectId, "share");
-      return;
-    case "initiative":
-      if (!can(actor, "initiative.read")) throw notFound();
-      await lockInitiative(tx, ws, target.initiativeId, "share");
-      return;
-    case "cycle": {
-      const [row] = await tx
-        .select({ teamId: schema.cycle.teamId })
-        .from(schema.cycle)
-        .where(and(eq(schema.cycle.id, target.cycleId), eq(schema.cycle.workspaceId, ws)));
-      if (!row || !can(actor, "issue.read", { teamId: row.teamId })) throw notFound();
-      return;
-    }
-    case "team_issues":
-      if (!actor.teamIds.has(target.teamId)) throw notFound();
-      return;
-    case "page":
-      if (target.view === "initiatives") authorize(actor, "initiative.read");
-      return;
-  }
-}
 
 function targetColumns(target: FavoriteTarget) {
   return {

@@ -68,7 +68,7 @@ export type DomainEvent =
        * issue documents so events queued by older servers still work.
        */
       topic: "richdoc.saved";
-      payload: { name: string; issueId?: string };
+      payload: { name: string; issueId?: string; mentionedUserIds?: string[] };
     };
 
 export type EventTopic = DomainEvent["topic"];

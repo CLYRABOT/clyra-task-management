@@ -23,6 +23,7 @@ import { useEffect, useState } from "react";
 import {
   deleteProject,
   ProjectIcon,
+  SubscribeButton,
   useIssueProgress,
   useProject,
   useProjectIssues,
@@ -142,6 +143,7 @@ function ProjectDetail({
       <PageHeader
         actions={
           <>
+            <SubscribeButton target={{ kind: "project", projectId: project.id }} />
             <Button
               variant="ghost"
               size="icon-sm"

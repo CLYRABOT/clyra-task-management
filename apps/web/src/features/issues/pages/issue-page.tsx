@@ -59,6 +59,7 @@ import {
 import { ProjectIcon } from "../components/project-bits.tsx";
 import { IssueRelations } from "../components/relations.tsx";
 import { SubIssueComposer } from "../components/sub-issue-composer.tsx";
+import { SubscribeButton } from "../components/subscribe-button.tsx";
 import { useCycle, useTeamCycles } from "../data/cycles.ts";
 import {
   useIssue,
@@ -318,52 +319,55 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
     <>
       <PageHeader
         actions={
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="size-7 text-muted-foreground"
-                aria-label="Issue actions"
-              >
-                <Ellipsis className="size-4" aria-hidden="true" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuItem
-                className="text-[13px]"
-                onSelect={() => {
-                  void navigator.clipboard?.writeText(window.location.href);
-                  toast("Link copied");
-                }}
-              >
-                <Link2 aria-hidden="true" /> Copy link
-              </DropdownMenuItem>
-              <DropdownMenuItem className="text-[13px]" onSelect={() => void duplicate(false)}>
-                <CopyPlus aria-hidden="true" /> Duplicate
-              </DropdownMenuItem>
-              {subIssues.length > 0 && (
-                <DropdownMenuItem className="text-[13px]" onSelect={() => void duplicate(true)}>
-                  <CopyPlus aria-hidden="true" /> Duplicate with sub-issues
+          <>
+            <SubscribeButton target={{ kind: "issue", issueId: issue.id }} />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="size-7 text-muted-foreground"
+                  aria-label="Issue actions"
+                >
+                  <Ellipsis className="size-4" aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuItem
+                  className="text-[13px]"
+                  onSelect={() => {
+                    void navigator.clipboard?.writeText(window.location.href);
+                    toast("Link copied");
+                  }}
+                >
+                  <Link2 aria-hidden="true" /> Copy link
                 </DropdownMenuItem>
-              )}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                className="text-[13px]"
-                onSelect={async () => {
-                  await deleteIssue(workspace.id, issue.id);
-                  toast(`Deleted ${identifier}`);
-                  await navigate({
-                    to: "/$workspace/team/$teamKey/$view",
-                    params: { workspace: workspace.urlKey, teamKey: key, view: "all" },
-                  });
-                }}
-              >
-                <Trash2 aria-hidden="true" /> Delete issue
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                <DropdownMenuItem className="text-[13px]" onSelect={() => void duplicate(false)}>
+                  <CopyPlus aria-hidden="true" /> Duplicate
+                </DropdownMenuItem>
+                {subIssues.length > 0 && (
+                  <DropdownMenuItem className="text-[13px]" onSelect={() => void duplicate(true)}>
+                    <CopyPlus aria-hidden="true" /> Duplicate with sub-issues
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  className="text-[13px]"
+                  onSelect={async () => {
+                    await deleteIssue(workspace.id, issue.id);
+                    toast(`Deleted ${identifier}`);
+                    await navigate({
+                      to: "/$workspace/team/$teamKey/$view",
+                      params: { workspace: workspace.urlKey, teamKey: key, view: "all" },
+                    });
+                  }}
+                >
+                  <Trash2 aria-hidden="true" /> Delete issue
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
         }
       >
         {team && (

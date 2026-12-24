@@ -35,6 +35,8 @@ export const STORED_MODELS = [
   "initiative_update_reaction",
   "favorite",
   "favorite_folder",
+  "subscription",
+  "team_notification_setting",
 ] as const satisfies readonly SyncModel[];
 export type StoredModel = (typeof STORED_MODELS)[number];
 

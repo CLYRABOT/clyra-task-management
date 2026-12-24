@@ -20,6 +20,8 @@ import {
   createProjectUpdate,
   createProjectUpdateReaction,
   createReaction,
+  createSubscription,
+  createTeamNotificationSetting,
   createWorkflowState,
   deleteComment,
   deleteCommentReaction,
@@ -55,7 +57,9 @@ import {
   updateMilestone,
   updateProject,
   updateProjectUpdate,
+  updateSubscription,
   updateTeam,
+  updateTeamNotificationSetting,
   updateWorkflowState,
 } from "@clyra/commands";
 import { type Database, schema } from "@clyra/db";
@@ -142,6 +146,14 @@ async function apply(ctx: CommandContext, workspaceId: string, op: MutateOp) {
       return updateFavoriteFolder(ctx, workspaceId, (op as { id: string }).id, d);
     case "delete:favorite_folder":
       return deleteFavoriteFolder(ctx, workspaceId, (op as { id: string }).id);
+    case "create:subscription":
+      return createSubscription(ctx, workspaceId, d);
+    case "update:subscription":
+      return updateSubscription(ctx, workspaceId, (op as { id: string }).id, d);
+    case "create:team_notification_setting":
+      return createTeamNotificationSetting(ctx, workspaceId, d);
+    case "update:team_notification_setting":
+      return updateTeamNotificationSetting(ctx, workspaceId, (op as { id: string }).id, d);
     case "create:project":
       return createProject(ctx, workspaceId, d);
     case "update:project":

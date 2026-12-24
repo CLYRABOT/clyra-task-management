@@ -5,6 +5,7 @@ export * from "./favorite.ts";
 export { newId } from "./id.ts";
 export * from "./initiative.ts";
 export * from "./issue.ts";
+export * from "./notification.ts";
 export * from "./onboarding.ts";
 export * from "./preferences.ts";
 export * from "./project.ts";

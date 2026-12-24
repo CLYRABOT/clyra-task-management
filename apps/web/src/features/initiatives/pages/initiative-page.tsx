@@ -55,6 +55,7 @@ import {
   ProjectStatusIcon,
   removeInitiativeParent,
   removeInitiativeProject,
+  SubscribeButton,
   updateInitiative,
   useInitiative,
   useInitiativeLinks,
@@ -151,6 +152,7 @@ function InitiativeDetail({ initiative }: { initiative: SyncedInitiative }) {
       <PageHeader
         actions={
           <>
+            <SubscribeButton target={{ kind: "initiative", initiativeId: initiative.id }} />
             <Button
               variant="ghost"
               size="icon-sm"

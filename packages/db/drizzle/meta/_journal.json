@@ -148,6 +148,13 @@
       "when": 1798132361456,
       "tag": "0020_pink_proteus",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798133386457,
+      "tag": "0021_chubby_ken_ellis",
+      "breakpoints": true
     }
   ]
 }
