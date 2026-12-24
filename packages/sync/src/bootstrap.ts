@@ -111,43 +111,44 @@ export async function bootstrap(
           );
         const projectIds = visible.map((p) => p.id);
         if (projectIds.length) {
-          const [projects, pTeams, pMembers, pLabels, milestones, deps, updates, updateReactions] =
-            await Promise.all([
-              tx.select().from(schema.project).where(inArray(schema.project.id, projectIds)),
-              tx
-                .select()
-                .from(schema.projectTeam)
-                .where(inArray(schema.projectTeam.projectId, projectIds)),
-              tx
-                .select()
-                .from(schema.projectMember)
-                .where(inArray(schema.projectMember.projectId, projectIds)),
-              tx
-                .select()
-                .from(schema.projectLabelLink)
-                .where(inArray(schema.projectLabelLink.projectId, projectIds)),
-              tx
-                .select()
-                .from(schema.projectMilestone)
-                .where(inArray(schema.projectMilestone.projectId, projectIds)),
-              tx
-                .select()
-                .from(schema.projectDependency)
-                .where(
-                  or(
-                    inArray(schema.projectDependency.projectId, projectIds),
-                    inArray(schema.projectDependency.blockedById, projectIds),
-                  ),
-                ),
-              tx
-                .select()
-                .from(schema.projectUpdate)
-                .where(inArray(schema.projectUpdate.projectId, projectIds)),
-              tx
-                .select()
-                .from(schema.projectUpdateReaction)
-                .where(inArray(schema.projectUpdateReaction.projectId, projectIds)),
-            ]);
+          // Sequential: the snapshot transaction is one connection.
+          const projects = await tx
+            .select()
+            .from(schema.project)
+            .where(inArray(schema.project.id, projectIds));
+          const pTeams = await tx
+            .select()
+            .from(schema.projectTeam)
+            .where(inArray(schema.projectTeam.projectId, projectIds));
+          const pMembers = await tx
+            .select()
+            .from(schema.projectMember)
+            .where(inArray(schema.projectMember.projectId, projectIds));
+          const pLabels = await tx
+            .select()
+            .from(schema.projectLabelLink)
+            .where(inArray(schema.projectLabelLink.projectId, projectIds));
+          const milestones = await tx
+            .select()
+            .from(schema.projectMilestone)
+            .where(inArray(schema.projectMilestone.projectId, projectIds));
+          const deps = await tx
+            .select()
+            .from(schema.projectDependency)
+            .where(
+              or(
+                inArray(schema.projectDependency.projectId, projectIds),
+                inArray(schema.projectDependency.blockedById, projectIds),
+              ),
+            );
+          const updates = await tx
+            .select()
+            .from(schema.projectUpdate)
+            .where(inArray(schema.projectUpdate.projectId, projectIds));
+          const updateReactions = await tx
+            .select()
+            .from(schema.projectUpdateReaction)
+            .where(inArray(schema.projectUpdateReaction.projectId, projectIds));
           const group = <T extends { projectId: string }>(rows: T[], pick: (r: T) => string) => {
             const m = new Map<string, string[]>();
             for (const r of rows) m.set(r.projectId, [...(m.get(r.projectId) ?? []), pick(r)]);
