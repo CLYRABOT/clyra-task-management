@@ -82,7 +82,7 @@ export async function createProjectUpdate(
   const { body, markdown } = checkedBody(data.body);
   return ctx.db
     .transaction(async (tx) => {
-      const actor = await loadActor(tx, workspaceId, ctx.principalId);
+      const actor = await loadActor(tx, workspaceId, ctx);
       const { links } = await lockProject(tx, actor, data.projectId, "share");
       authorize(actor, "project.write", { teamIds: links.teamIds });
       const [existing] = await tx
@@ -144,7 +144,7 @@ export async function updateProjectUpdate(
   const data = parse(projectUpdateEditSchema, input);
   const checked = data.body ? checkedBody(data.body) : null;
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     const { update, teamIds } = await visibleUpdate(tx, actor, updateId);
     // Editing and deleting are writes to the project: a guest can't, even on their own update.
     authorize(actor, "project.write", { teamIds });
@@ -194,7 +194,7 @@ export async function deleteProjectUpdate(
   updateId: string,
 ) {
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     const { update, teamIds } = await visibleUpdate(tx, actor, updateId);
     // Editing and deleting are writes to the project: a guest can't, even on their own update.
     authorize(actor, "project.write", { teamIds });
@@ -235,7 +235,7 @@ export async function createProjectUpdateReaction(
   const data = parse(projectUpdateReactionSchema, input);
   try {
     return await ctx.db.transaction(async (tx) => {
-      const actor = await loadActor(tx, workspaceId, ctx.principalId);
+      const actor = await loadActor(tx, workspaceId, ctx);
       const { update, teamIds } = await visibleUpdate(tx, actor, data.updateId, "key share");
       const [row] = await tx
         .insert(schema.projectUpdateReaction)
@@ -279,7 +279,7 @@ export async function deleteProjectUpdateReaction(
   reactionId: string,
 ) {
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     const [reaction] = await tx
       .select()
       .from(schema.projectUpdateReaction)

@@ -167,3 +167,34 @@ test("audit log: the owner sees member events, a member is kept out", async ({ b
   await expect(mate.getByText("Only workspace owners can open this page.")).toBeVisible();
   await expect(settingsNav(mate).getByRole("link", { name: "Audit log" })).toHaveCount(0);
 });
+
+test("security: restricting sign-in methods sends a password member to the sign-in screen", async ({
+  browser,
+}) => {
+  const id = unique();
+  const { owner, mate, urlKey } = await ownerAndMate(browser, id);
+
+  await owner.goto(`/${urlKey}/settings/profile`);
+  await settingsNav(owner).getByRole("link", { name: "Security", exact: true }).click();
+  await owner.getByRole("switch", { name: "Restrict sign-in methods" }).click();
+  await expect(owner.getByRole("switch", { name: "Email and password" })).toBeChecked();
+  await owner.getByRole("switch", { name: "Email and password" }).click();
+  await expect(owner.getByRole("switch", { name: "Email and password" })).not.toBeChecked();
+
+  // The teammate signed in with a password: their open tab loses the workspace live.
+  await expect(mate.getByRole("heading", { name: "Sign in with an allowed method" })).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(
+    mate.getByRole("list", { name: "Allowed sign-in methods" }).getByText("Google"),
+  ).toBeVisible();
+
+  // The owner is never locked out.
+  await owner.reload();
+  await expect(owner.getByRole("switch", { name: "Restrict sign-in methods" })).toBeChecked();
+
+  await owner.getByRole("switch", { name: "Restrict sign-in methods" }).click();
+  await expect(owner.getByText("Security settings saved").first()).toBeVisible();
+  await mate.goto(`/${urlKey}`);
+  await expect(mate).toHaveURL(new RegExp(`/${urlKey}/team/ENG/all$`));
+});

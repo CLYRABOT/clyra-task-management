@@ -22,7 +22,7 @@ export async function createLabel(ctx: CommandContext, workspaceId: string, inpu
   const data = parse(labelSchema, input);
   return ctx.db
     .transaction(async (tx) => {
-      const actor = await loadActor(tx, workspaceId, ctx.principalId);
+      const actor = await loadActor(tx, workspaceId, ctx);
       authorize(actor, "label.manage", { teamId: data.teamId });
       const [label] = await tx
         .insert(schema.label)
@@ -70,7 +70,7 @@ export async function updateLabel(
   const patch = parse(labelPatchSchema, input);
   return ctx.db
     .transaction(async (tx) => {
-      const actor = await loadActor(tx, workspaceId, ctx.principalId);
+      const actor = await loadActor(tx, workspaceId, ctx);
       const prev = await lockLabel(tx, workspaceId, labelId);
       authorize(actor, "label.manage", { teamId: prev.teamId });
       const set = { ...patch, ...(patch.color && { color: patch.color.toLowerCase() }) };
@@ -104,7 +104,7 @@ export async function updateLabel(
 /** Deleting a label removes it from every issue (issue_label rows cascade). */
 export async function deleteLabel(ctx: CommandContext, workspaceId: string, labelId: string) {
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     const prev = await lockLabel(tx, workspaceId, labelId);
     authorize(actor, "label.manage", { teamId: prev.teamId });
     const links = await tx

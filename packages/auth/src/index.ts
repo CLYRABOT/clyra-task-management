@@ -1,6 +1,6 @@
 import { recordAuthEvent } from "@clyra/commands";
 import { type Database, schema } from "@clyra/db";
-import { generateUsername, newId } from "@clyra/domain";
+import { generateUsername, loginMethodOf, newId } from "@clyra/domain";
 import { type Mailer, resetPasswordEmail, verifyEmail } from "@clyra/email";
 import { type BetterAuthOptions, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -118,11 +118,18 @@ export function createAuth(opts: AuthOptions) {
       // With Redis, sessions are cached there but still written to Postgres, so losing Redis
       // signs nobody out (lookups fall back to the database).
       storeSessionInDatabase: true,
+      additionalFields: {
+        loginMethod: { type: "string", required: false, input: false },
+      },
     },
     databaseHooks: {
       // Sign-in and sign-out reach the audit log through one command (ADR-0012).
       session: {
         create: {
+          // Workspaces may restrict how members sign in (W2), so remember how this session did.
+          before: async (session, context) => ({
+            data: { ...session, loginMethod: loginMethodOf(authMethodOf(context?.path)) },
+          }),
           after: async (session, context) => {
             await recordAuthEvent(db, {
               userId: session.userId,

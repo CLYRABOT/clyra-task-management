@@ -11,6 +11,7 @@ import {
   createWorkspace,
   getInvitationByToken,
   getNotificationPreferences,
+  getSecuritySettings,
   inviteMembers,
   leaveWorkspace,
   listAuditEntries,
@@ -26,6 +27,7 @@ import {
   updateNotificationPreferences,
   updatePreferences,
   updateProfile,
+  updateSecuritySettings,
   updateTimeZone,
   updateUsername,
 } from "@clyra/commands";
@@ -35,11 +37,14 @@ import {
   type AuditQuery,
   cleanFileName,
   INLINE_IMAGE_TYPES,
+  loginMethodAllowed,
+  loginMethodSchema,
   MAX_ATTACHMENT_BYTES,
   type NotificationPreferencesPatch,
   newId,
   type PreferencesPatch,
   readPreferences,
+  readWorkspaceSecurity,
   type TimeZoneInput,
 } from "@clyra/domain";
 import { invitationEmail, type Mailer } from "@clyra/email";
@@ -53,7 +58,7 @@ import { sessionRoutes } from "./sessions.ts";
 
 export { type FileStore, localFileStore } from "./files.ts";
 
-type Vars = { userId: string };
+type Vars = { userId: string; loginMethod: string | null };
 
 const attachmentUrl = (id: string, name: string) =>
   `/api/v1/attachments/${id}/${encodeURIComponent(name)}`;
@@ -63,6 +68,7 @@ const STATUS: Record<CommandError["code"], ContentfulStatusCode> = {
   forbidden: 403,
   not_found: 404,
   conflict: 409,
+  login_method_not_allowed: 403,
 };
 
 /** Public REST API under /api/v1. Every write calls the command layer. */
@@ -105,6 +111,7 @@ export function createApi(deps: {
     if (!session)
       return c.json({ error: { code: "unauthorized", message: "Sign in required" } }, 401);
     c.set("userId", session.user.id);
+    c.set("loginMethod", session.session.loginMethod ?? null);
     await next();
   });
 
@@ -112,6 +119,7 @@ export function createApi(deps: {
   const cmd = (c: Context<{ Variables: Vars }>) => ({
     db,
     principalId: c.get("userId"),
+    loginMethod: c.get("loginMethod"),
     request: requestInfo(c),
   });
 
@@ -125,6 +133,15 @@ export function createApi(deps: {
       })),
     }),
   );
+
+  api.get("/api/v1/workspaces/:id/security", async (c) =>
+    c.json({ security: await getSecuritySettings(cmd(c), c.req.param("id")) }),
+  );
+
+  api.patch("/api/v1/workspaces/:id/security", async (c) => {
+    const body = await c.req.json().catch(() => ({}));
+    return c.json({ security: await updateSecuritySettings(cmd(c), c.req.param("id"), body) });
+  });
 
   api.get("/api/v1/workspaces/:id/audit", async (c) => {
     const types = c.req.query("types");
@@ -148,6 +165,7 @@ export function createApi(deps: {
         urlKey: schema.workspace.urlKey,
         logoUrl: schema.workspace.logoUrl,
         role: schema.member.role,
+        security: schema.workspace.security,
       })
       .from(schema.member)
       .innerJoin(schema.workspace, eq(schema.workspace.id, schema.member.workspaceId))
@@ -165,10 +183,17 @@ export function createApi(deps: {
           )
           .groupBy(schema.team.workspaceId)
       : [];
-    const withTeams = workspaces.map((w) => ({
-      ...w,
-      teamCount: teamCounts.find((t) => t.workspaceId === w.id)?.n ?? 0,
-    }));
+    const loginMethod = loginMethodSchema.safeParse(c.get("loginMethod")).data ?? null;
+    const withTeams = workspaces.map(({ security, ...w }) => {
+      const rules = readWorkspaceSecurity(security);
+      // The app shows "sign in with an allowed method" instead of the workspace (W2).
+      const blocked = !loginMethodAllowed(rules, w.role, loginMethod);
+      return {
+        ...w,
+        teamCount: teamCounts.find((t) => t.workspaceId === w.id)?.n ?? 0,
+        loginBlocked: blocked ? { allowedMethods: rules.allowedLoginMethods ?? [] } : null,
+      };
+    });
     const first = withTeams[0];
     const step = !user.profileCompletedAt
       ? "profile"
@@ -255,7 +280,7 @@ export function createApi(deps: {
   api.get("/api/v1/workspaces/:id/teams", async (c) => {
     const workspaceId = c.req.param("id");
     // Only teams this person may see: guests and private teams need a team membership.
-    const actor = await loadActor(db, workspaceId, c.get("userId"));
+    const actor = await loadActor(db, workspaceId, cmd(c));
     const teams =
       actor.teamIds.size === 0
         ? []
@@ -424,7 +449,7 @@ export function createApi(deps: {
   );
 
   api.get("/api/v1/attachments/:id/:name?", async (c) => {
-    const row = await readableAttachment(db, c.get("userId"), c.req.param("id"));
+    const row = await readableAttachment(db, cmd(c), c.req.param("id"));
     const bytes = row && (await files.getPrivate(row.id));
     if (!row || !bytes)
       return c.json({ error: { code: "not_found", message: "File not found" } }, 404);

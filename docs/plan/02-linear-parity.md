@@ -157,9 +157,9 @@ Sources: [search](https://linear.app/docs/search) · [profile](https://linear.ap
 
 ### 1.7 Workspace security (Settings → Administration → Security)
 
-- [ ] **W1 Security settings store.** A `workspace_security` table (or `workspace.security` jsonb validated by a domain
+- [x] **W1 Security settings store.** A `workspace_security` table (or `workspace.security` jsonb validated by a domain
       schema) and the command `updateSecuritySettings` (owner/admin, audited as `security.settings_changed` with a diff).
-- [ ] **W2 Restrict login methods** (D1). Admins pick the allowed methods: password, email link/code, Google, passkey, OIDC,
+- [x] **W2 Restrict login methods** (D1). Admins pick the allowed methods: password, email link/code, Google, passkey, OIDC,
       and SAML later.
   - Record the sign-in method on the session (a Better Auth additional field set at session creation).
   - Workspace access checks (API, sync, collab) refuse a session whose method isn't allowed, with code

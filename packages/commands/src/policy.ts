@@ -4,7 +4,7 @@
  */
 import { schema } from "@clyra/db";
 import { and, eq } from "drizzle-orm";
-import type { Role } from "./access.ts";
+import { activeRole, type Role, type Who } from "./access.ts";
 import type { CommandContext, Tx } from "./context.ts";
 import { CommandError } from "./errors.ts";
 import { groups } from "./sync.ts";
@@ -38,19 +38,10 @@ export type Action =
   | "initiative.write";
 
 /** Loads role and team access. Non-members get `not_found` so a workspace's existence stays private. */
-export async function loadActor(db: Db, workspaceId: string, principalId: string): Promise<Actor> {
-  const [m] = await db
-    .select({ role: schema.member.role })
-    .from(schema.member)
-    .where(
-      and(
-        eq(schema.member.workspaceId, workspaceId),
-        eq(schema.member.principalId, principalId),
-        eq(schema.member.status, "active"),
-      ),
-    );
+export async function loadActor(db: Db, workspaceId: string, who: Who): Promise<Actor> {
+  const principalId = typeof who === "string" ? who : who.principalId;
   // Suspended members are treated exactly like outsiders everywhere access is checked.
-  if (!m) throw new CommandError("not_found", "Workspace not found");
+  const m = { role: await activeRole(db, workspaceId, who) };
   const teams = await db
     .select({ id: schema.team.id, private: schema.team.private })
     .from(schema.team)

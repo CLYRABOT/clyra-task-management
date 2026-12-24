@@ -291,7 +291,7 @@ export async function bulkNotifications(
 ) {
   const { action } = parse(bulkNotificationSchema, input);
   return ctx.db.transaction(async (tx) => {
-    await loadActor(tx, workspaceId, ctx.principalId);
+    await loadActor(tx, workspaceId, ctx);
     const mine = and(
       eq(schema.notification.workspaceId, workspaceId),
       eq(schema.notification.userId, ctx.principalId),

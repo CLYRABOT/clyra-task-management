@@ -7,6 +7,12 @@ export type CommandContext = {
   principalId: string;
   /** Set when the change comes from a sync client, so it can match the delta to its pending tx. */
   clientTxId?: string | null;
+  /**
+   * How the acting session signed in, when the change comes from a signed-in session. Set, it
+   * makes membership checks apply the workspace sign-in restrictions; left out (jobs, internal
+   * calls) they don't. Null means a session from before methods were recorded.
+   */
+  loginMethod?: string | null | undefined;
   /** Where the request came from, recorded on audit entries. */
   request?: RequestInfo | undefined;
 };

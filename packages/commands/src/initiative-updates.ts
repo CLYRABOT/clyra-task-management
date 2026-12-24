@@ -81,7 +81,7 @@ export async function createInitiativeUpdate(
   const { body, markdown } = checkedBody(data.body);
   return ctx.db
     .transaction(async (tx) => {
-      const actor = await loadActor(tx, workspaceId, ctx.principalId);
+      const actor = await loadActor(tx, workspaceId, ctx);
       authorize(actor, "initiative.write");
       await lockInitiative(tx, workspaceId, data.initiativeId, "share");
       const [existing] = await tx
@@ -143,7 +143,7 @@ export async function updateInitiativeUpdate(
   const data = parse(initiativeUpdateEditSchema, input);
   const checked = data.body ? checkedBody(data.body) : null;
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     authorize(actor, "initiative.write");
     const update = await liveUpdate(tx, workspaceId, updateId);
     if (update.userId !== ctx.principalId)
@@ -192,7 +192,7 @@ export async function deleteInitiativeUpdate(
   updateId: string,
 ) {
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     authorize(actor, "initiative.write");
     const update = await liveUpdate(tx, workspaceId, updateId);
     const admin = actor.role === "owner" || actor.role === "admin";
@@ -232,7 +232,7 @@ export async function createInitiativeUpdateReaction(
   const data = parse(initiativeUpdateReactionSchema, input);
   try {
     return await ctx.db.transaction(async (tx) => {
-      const actor = await loadActor(tx, workspaceId, ctx.principalId);
+      const actor = await loadActor(tx, workspaceId, ctx);
       authorize(actor, "initiative.read");
       const update = await liveUpdate(tx, workspaceId, data.updateId, "key share");
       const [row] = await tx
@@ -277,7 +277,7 @@ export async function deleteInitiativeUpdateReaction(
   reactionId: string,
 ) {
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     authorize(actor, "initiative.read");
     const [reaction] = await tx
       .select()

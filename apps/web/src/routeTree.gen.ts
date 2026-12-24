@@ -38,6 +38,7 @@ import { Route as WorkspaceSettingsMembersRouteImport } from './routes/$workspac
 import { Route as WorkspaceSettingsNotificationsRouteImport } from './routes/$workspace/settings/notifications'
 import { Route as WorkspaceSettingsPreferencesRouteImport } from './routes/$workspace/settings/preferences'
 import { Route as WorkspaceSettingsProfileRouteImport } from './routes/$workspace/settings/profile'
+import { Route as WorkspaceSettingsSecurityRouteImport } from './routes/$workspace/settings/security'
 import { Route as WorkspaceSettingsTeamsRouteImport } from './routes/$workspace/settings/teams'
 import { Route as WorkspaceSettingsWorkspaceRouteImport } from './routes/$workspace/settings/workspace'
 import { Route as WorkspaceProjectProjectIdIndexRouteImport } from './routes/$workspace/project/$projectId/index'
@@ -202,6 +203,12 @@ const WorkspaceSettingsProfileRoute =
     path: '/profile',
     getParentRoute: () => WorkspaceSettingsRouteRoute,
   } as any)
+const WorkspaceSettingsSecurityRoute =
+  WorkspaceSettingsSecurityRouteImport.update({
+    id: '/security',
+    path: '/security',
+    getParentRoute: () => WorkspaceSettingsRouteRoute,
+  } as any)
 const WorkspaceSettingsTeamsRoute = WorkspaceSettingsTeamsRouteImport.update({
   id: '/teams',
   path: '/teams',
@@ -291,6 +298,7 @@ export interface FileRoutesByFullPath {
   '/$workspace/settings/notifications': typeof WorkspaceSettingsNotificationsRoute
   '/$workspace/settings/preferences': typeof WorkspaceSettingsPreferencesRoute
   '/$workspace/settings/profile': typeof WorkspaceSettingsProfileRoute
+  '/$workspace/settings/security': typeof WorkspaceSettingsSecurityRoute
   '/$workspace/settings/teams': typeof WorkspaceSettingsTeamsRoute
   '/$workspace/settings/workspace': typeof WorkspaceSettingsWorkspaceRoute
   '/$workspace/settings/': typeof WorkspaceSettingsIndexRoute
@@ -329,6 +337,7 @@ export interface FileRoutesByTo {
   '/$workspace/settings/notifications': typeof WorkspaceSettingsNotificationsRoute
   '/$workspace/settings/preferences': typeof WorkspaceSettingsPreferencesRoute
   '/$workspace/settings/profile': typeof WorkspaceSettingsProfileRoute
+  '/$workspace/settings/security': typeof WorkspaceSettingsSecurityRoute
   '/$workspace/settings/teams': typeof WorkspaceSettingsTeamsRoute
   '/$workspace/settings/workspace': typeof WorkspaceSettingsWorkspaceRoute
   '/$workspace/settings': typeof WorkspaceSettingsIndexRoute
@@ -371,6 +380,7 @@ export interface FileRoutesById {
   '/$workspace/settings/notifications': typeof WorkspaceSettingsNotificationsRoute
   '/$workspace/settings/preferences': typeof WorkspaceSettingsPreferencesRoute
   '/$workspace/settings/profile': typeof WorkspaceSettingsProfileRoute
+  '/$workspace/settings/security': typeof WorkspaceSettingsSecurityRoute
   '/$workspace/settings/teams': typeof WorkspaceSettingsTeamsRoute
   '/$workspace/settings/workspace': typeof WorkspaceSettingsWorkspaceRoute
   '/$workspace/settings/': typeof WorkspaceSettingsIndexRoute
@@ -414,6 +424,7 @@ export interface FileRouteTypes {
     | '/$workspace/settings/notifications'
     | '/$workspace/settings/preferences'
     | '/$workspace/settings/profile'
+    | '/$workspace/settings/security'
     | '/$workspace/settings/teams'
     | '/$workspace/settings/workspace'
     | '/$workspace/settings/'
@@ -452,6 +463,7 @@ export interface FileRouteTypes {
     | '/$workspace/settings/notifications'
     | '/$workspace/settings/preferences'
     | '/$workspace/settings/profile'
+    | '/$workspace/settings/security'
     | '/$workspace/settings/teams'
     | '/$workspace/settings/workspace'
     | '/$workspace/settings'
@@ -493,6 +505,7 @@ export interface FileRouteTypes {
     | '/$workspace/settings/notifications'
     | '/$workspace/settings/preferences'
     | '/$workspace/settings/profile'
+    | '/$workspace/settings/security'
     | '/$workspace/settings/teams'
     | '/$workspace/settings/workspace'
     | '/$workspace/settings/'
@@ -722,6 +735,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspaceSettingsProfileRouteImport
       parentRoute: typeof WorkspaceSettingsRouteRoute
     }
+    '/$workspace/settings/security': {
+      id: '/$workspace/settings/security'
+      path: '/security'
+      fullPath: '/$workspace/settings/security'
+      preLoaderRoute: typeof WorkspaceSettingsSecurityRouteImport
+      parentRoute: typeof WorkspaceSettingsRouteRoute
+    }
     '/$workspace/settings/teams': {
       id: '/$workspace/settings/teams'
       path: '/teams'
@@ -802,6 +822,7 @@ interface WorkspaceSettingsRouteRouteChildren {
   WorkspaceSettingsNotificationsRoute: typeof WorkspaceSettingsNotificationsRoute
   WorkspaceSettingsPreferencesRoute: typeof WorkspaceSettingsPreferencesRoute
   WorkspaceSettingsProfileRoute: typeof WorkspaceSettingsProfileRoute
+  WorkspaceSettingsSecurityRoute: typeof WorkspaceSettingsSecurityRoute
   WorkspaceSettingsTeamsRoute: typeof WorkspaceSettingsTeamsRoute
   WorkspaceSettingsWorkspaceRoute: typeof WorkspaceSettingsWorkspaceRoute
   WorkspaceSettingsIndexRoute: typeof WorkspaceSettingsIndexRoute
@@ -816,6 +837,7 @@ const WorkspaceSettingsRouteRouteChildren: WorkspaceSettingsRouteRouteChildren =
     WorkspaceSettingsNotificationsRoute: WorkspaceSettingsNotificationsRoute,
     WorkspaceSettingsPreferencesRoute: WorkspaceSettingsPreferencesRoute,
     WorkspaceSettingsProfileRoute: WorkspaceSettingsProfileRoute,
+    WorkspaceSettingsSecurityRoute: WorkspaceSettingsSecurityRoute,
     WorkspaceSettingsTeamsRoute: WorkspaceSettingsTeamsRoute,
     WorkspaceSettingsWorkspaceRoute: WorkspaceSettingsWorkspaceRoute,
     WorkspaceSettingsIndexRoute: WorkspaceSettingsIndexRoute,

@@ -15,8 +15,7 @@ import {
 } from "@clyra/ui/components/dropdown-menu";
 import { Kbd } from "@clyra/ui/components/kbd";
 import { cn } from "@clyra/ui/lib/utils";
-import { useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import {
   BellRing,
   Box,
@@ -41,8 +40,6 @@ import {
 import { useState } from "react";
 import { FavoritesNav } from "#/features/favorites/index.ts";
 import {
-  clearLocalDocs,
-  disposeEngines,
   openCreateIssue,
   TeamIcon,
   useIssues,
@@ -51,25 +48,12 @@ import {
 } from "#/features/issues/index.ts";
 import { activeClass, NavLink, navItemClass, Section } from "#/shared/components/sidebar-nav.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
-import { authClient } from "#/shared/lib/auth-client.ts";
 import { initials } from "#/shared/lib/queries.ts";
 import { setShell } from "#/shared/lib/shell-store.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { type CurrentWorkspace, useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
+import { useSignOut } from "../use-sign-out.ts";
 import { ThemeSheet } from "./theme-sheet.tsx";
-
-function useSignOut() {
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  return async () => {
-    await authClient.signOut();
-    // Nothing of this account stays in the browser: sync replicas and local document copies.
-    disposeEngines();
-    await clearLocalDocs();
-    queryClient.clear();
-    await navigate({ to: "/login" });
-  };
-}
 
 function WorkspaceLogo({
   workspace,

@@ -18,7 +18,7 @@ export async function createReaction(
   const data = parse(reactionSchema, input);
   try {
     return await ctx.db.transaction(async (tx) => {
-      const actor = await loadActor(tx, workspaceId, ctx.principalId);
+      const actor = await loadActor(tx, workspaceId, ctx);
       const [issue] = await tx
         .select({ teamId: schema.issue.teamId })
         .from(schema.issue)
@@ -64,7 +64,7 @@ export async function createReaction(
 /** Remove one of your own reactions. */
 export async function deleteReaction(ctx: CommandContext, workspaceId: string, reactionId: string) {
   return ctx.db.transaction(async (tx) => {
-    await loadActor(tx, workspaceId, ctx.principalId);
+    await loadActor(tx, workspaceId, ctx);
     const [row] = await tx
       .select({ reaction: schema.issueReaction, teamId: schema.issue.teamId })
       .from(schema.issueReaction)

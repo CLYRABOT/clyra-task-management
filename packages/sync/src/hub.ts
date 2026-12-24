@@ -31,10 +31,18 @@ const PRESENCE_TTL_MS = 60_000;
 /** Close a connection whose unsent buffer grows past this; it resumes from its cursor. */
 const MAX_BUFFERED_BYTES = 8 * 1024 * 1024;
 
-/** Who an upgrade belongs to: a principal id, or that plus the session it came with. */
-export type Identity = string | { principalId: string; sessionId: string | null } | null;
+/**
+ * Who a request belongs to: a principal id, or that plus the session it came with and how that
+ * session signed in (checked against workspace sign-in restrictions).
+ */
+export type Identity =
+  | string
+  | { principalId: string; sessionId: string | null; loginMethod?: string | null | undefined }
+  | null;
 
-export const identityOf = (id: Identity) =>
+export type Who = { principalId: string; sessionId: string | null; loginMethod?: string | null };
+
+export const identityOf = (id: Identity): Who | null =>
   !id
     ? null
     : typeof id === "string"
@@ -43,11 +51,18 @@ export const identityOf = (id: Identity) =>
         ? id
         : null;
 
+/** The membership-check form of an identity: the sign-in method only when there is a session. */
+export const actorOf = (who: Who) =>
+  who.loginMethod === undefined
+    ? who.principalId
+    : { principalId: who.principalId, loginMethod: who.loginMethod };
+
 type Conn = {
   ws: WebSocket;
   principalId: string;
   /** The sign-in session behind the socket, so revoking it can close the socket. */
   sessionId: string | null;
+  who: Who;
   workspaceId: string;
   groups: Set<string>;
   cursor: number;
@@ -168,7 +183,7 @@ export function createSyncHub(deps: {
         if (out.length) send(c, { t: "delta", actions: out.splice(0), lastSyncId: cursor });
         const before = c.groups;
         try {
-          c.groups = new Set(syncGroupsFor(await loadActor(db, c.workspaceId, c.principalId)));
+          c.groups = new Set(syncGroupsFor(await loadActor(db, c.workspaceId, actorOf(c.who))));
         } catch {
           c.ws.close(4003, "no longer a member");
           return;
@@ -254,18 +269,14 @@ export function createSyncHub(deps: {
     }
   }
 
-  async function open(
-    ws: WebSocket,
-    who: { principalId: string; sessionId: string | null },
-    workspaceId: string,
-    cursor: number,
-  ) {
+  async function open(ws: WebSocket, who: Who, workspaceId: string, cursor: number) {
     const { principalId } = who;
-    const actor = await loadActor(db, workspaceId, principalId);
+    const actor = await loadActor(db, workspaceId, actorOf(who));
     const c: Conn = {
       ws,
       principalId,
       sessionId: who.sessionId,
+      who,
       workspaceId,
       groups: new Set(syncGroupsFor(actor)),
       cursor,
@@ -381,7 +392,9 @@ export function createSyncHub(deps: {
               return;
             }
             open(ws, who, workspaceId, cursor).catch((err) => {
-              const notMember = (err as { code?: string }).code === "not_found";
+              const code = (err as { code?: string }).code;
+              // A sign-in method the workspace refuses ends the socket like a lost membership.
+              const notMember = code === "not_found" || code === "login_method_not_allowed";
               if (!notMember) log.error({ err }, "sync connection failed");
               ws.close(notMember ? 4003 : 1011, notMember ? "not a member" : "error");
             });

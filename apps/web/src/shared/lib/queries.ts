@@ -34,6 +34,8 @@ export type Me = {
     logoUrl: string | null;
     role: string;
     teamCount: number;
+    /** Set when this workspace refuses the way the current session signed in. */
+    loginBlocked: { allowedMethods: string[] } | null;
   }[];
   onboarding: { step: OnboardingStep; workspaceId: string | null };
 };

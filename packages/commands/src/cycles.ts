@@ -316,7 +316,7 @@ export async function updateCycleSettings(
 ) {
   const patch = parse(cycleSettingsSchema, input);
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     authorize(actor, "team.manage", { teamId });
     const prev = await lockTeam(tx, workspaceId, teamId);
     const set: Partial<TeamRow> = {};
@@ -358,7 +358,7 @@ export async function updateCycle(
 ) {
   const patch = parse(cycleUpdateSchema, input);
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     const [prev] = await tx
       .select()
       .from(schema.cycle)

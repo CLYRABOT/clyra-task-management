@@ -2,6 +2,7 @@ import { type Database, schema } from "@clyra/db";
 import { type AttachmentInput, attachmentInputSchema } from "@clyra/domain";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
+import type { Who } from "./access.ts";
 import type { CommandContext } from "./context.ts";
 import { CommandError } from "./errors.ts";
 import { authorize, can, loadActor } from "./policy.ts";
@@ -25,7 +26,7 @@ export async function createAttachment(
       .from(schema.issue)
       .where(and(eq(schema.issue.id, data.issueId), isNull(schema.issue.deletedAt)));
     if (!issue) throw new CommandError("not_found", "Issue not found");
-    const actor = await loadActor(tx, issue.workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, issue.workspaceId, ctx);
     authorize(actor, "issue.write", { teamId: issue.teamId });
     await store(data.id);
     const [row] = await tx
@@ -38,7 +39,7 @@ export async function createAttachment(
 }
 
 /** The attachment, if `principalId` can see the issue it belongs to. */
-export async function readableAttachment(db: Database, principalId: string, id: string) {
+export async function readableAttachment(db: Database, principalId: Who, id: string) {
   if (!z.uuid().safeParse(id).success) return null;
   const [row] = await db
     .select({ attachment: schema.attachment, teamId: schema.issue.teamId })

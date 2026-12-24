@@ -183,6 +183,13 @@
       "when": 1798138499452,
       "tag": "0025_mixed_multiple_man",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798139154399,
+      "tag": "0026_loud_captain_america",
+      "breakpoints": true
     }
   ]
 }

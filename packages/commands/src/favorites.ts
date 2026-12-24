@@ -155,7 +155,7 @@ export async function createFavorite(
   const data = parse(createFavoriteSchema, input);
   return ctx.db
     .transaction(async (tx) => {
-      const actor = await loadActor(tx, workspaceId, ctx.principalId);
+      const actor = await loadActor(tx, workspaceId, ctx);
       await assertVisible(tx, actor, data.target);
       const folderId = data.folderId ?? null;
       if (folderId) await ownFolder(tx, ctx, workspaceId, folderId);
@@ -190,7 +190,7 @@ export async function moveFavorite(
 ) {
   const data = parse(moveFavoriteSchema, input);
   return ctx.db.transaction(async (tx) => {
-    await loadActor(tx, workspaceId, ctx.principalId);
+    await loadActor(tx, workspaceId, ctx);
     const prev = await ownFavorite(tx, ctx, workspaceId, id);
     const folderId = data.folderId === undefined ? prev.folderId : data.folderId;
     if (folderId && folderId !== prev.folderId) await ownFolder(tx, ctx, workspaceId, folderId);
@@ -212,7 +212,7 @@ export async function moveFavorite(
 
 export async function deleteFavorite(ctx: CommandContext, workspaceId: string, id: string) {
   return ctx.db.transaction(async (tx) => {
-    await loadActor(tx, workspaceId, ctx.principalId);
+    await loadActor(tx, workspaceId, ctx);
     await ownFavorite(tx, ctx, workspaceId, id);
     await tx.delete(schema.favorite).where(eq(schema.favorite.id, id));
     await sync(tx, ctx, workspaceId, [
@@ -229,7 +229,7 @@ export async function createFavoriteFolder(
   const data = parse(createFavoriteFolderSchema, input);
   return ctx.db
     .transaction(async (tx) => {
-      await loadActor(tx, workspaceId, ctx.principalId);
+      await loadActor(tx, workspaceId, ctx);
       const [row] = await tx
         .insert(schema.favoriteFolder)
         .values({
@@ -259,7 +259,7 @@ export async function updateFavoriteFolder(
 ) {
   const data = parse(updateFavoriteFolderSchema, input);
   return ctx.db.transaction(async (tx) => {
-    await loadActor(tx, workspaceId, ctx.principalId);
+    await loadActor(tx, workspaceId, ctx);
     const prev = await ownFolder(tx, ctx, workspaceId, id);
     const [row] = await tx
       .update(schema.favoriteFolder)
@@ -275,7 +275,7 @@ export async function updateFavoriteFolder(
 /** Remove a folder. Its favorites stay, moved to the top level where the folder was. */
 export async function deleteFavoriteFolder(ctx: CommandContext, workspaceId: string, id: string) {
   return ctx.db.transaction(async (tx) => {
-    await loadActor(tx, workspaceId, ctx.principalId);
+    await loadActor(tx, workspaceId, ctx);
     const folder = await ownFolder(tx, ctx, workspaceId, id);
     const inside = await tx
       .select()

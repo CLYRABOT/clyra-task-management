@@ -1,6 +1,7 @@
 import { type Database, schema } from "@clyra/db";
 import { mentionedUserIds, parseRichDocName, type RichDocRef, yStateToJSON } from "@clyra/richtext";
 import { and, eq, isNull, sql } from "drizzle-orm";
+import type { Who } from "./access.ts";
 import { autoSubscribe } from "./auto-subscribe.ts";
 import { notifiable } from "./comments.ts";
 import type { CommandContext, Tx } from "./context.ts";
@@ -23,7 +24,7 @@ export type RichDocAccess = { workspaceId: string; canWrite: boolean };
  */
 export async function richDocAccess(
   db: Database,
-  principalId: string,
+  principalId: Who,
   ref: Pick<RichDocRef, "kind" | "id">,
 ): Promise<RichDocAccess | null> {
   if (ref.kind === "project") return projectDocAccess(db, principalId, ref.id);
@@ -48,7 +49,7 @@ export async function richDocAccess(
 
 async function projectDocAccess(
   db: Database,
-  principalId: string,
+  principalId: Who,
   projectId: string,
 ): Promise<RichDocAccess | null> {
   const [project] = await db
@@ -73,7 +74,7 @@ async function projectDocAccess(
 /** Initiatives: every member but guests may read and edit. */
 async function initiativeDocAccess(
   db: Database,
-  principalId: string,
+  principalId: Who,
   initiativeId: string,
 ): Promise<RichDocAccess | null> {
   const [row] = await db

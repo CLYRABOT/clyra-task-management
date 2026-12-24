@@ -300,7 +300,7 @@ export async function createProject(
   const teamIds = [...new Set(data.teamIds)].sort();
   return ctx.db
     .transaction(async (tx) => {
-      const actor = await loadActor(tx, workspaceId, ctx.principalId);
+      const actor = await loadActor(tx, workspaceId, ctx);
       // Private teams you are not on count as missing, so their existence stays hidden.
       if (!teamIds.every((t) => actor.teamIds.has(t)))
         throw new CommandError("validation", "A team wasn't found", "teamIds");
@@ -505,7 +505,7 @@ export async function updateProject(
   const patch = parse(updateProjectSchema, input);
   return ctx.db
     .transaction(async (tx) => {
-      const actor = await loadActor(tx, workspaceId, ctx.principalId);
+      const actor = await loadActor(tx, workspaceId, ctx);
       // A team change re-sends the project's dependencies; the graph lock keeps a concurrent
       // dependency delete from committing in between (taken before the row lock, as elsewhere).
       if (patch.teamIds) await lockProjectGraph(tx, workspaceId);
@@ -746,7 +746,7 @@ export async function updateProject(
  */
 export async function deleteProject(ctx: CommandContext, workspaceId: string, projectId: string) {
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     await lockProjectGraph(tx, workspaceId);
     const { links } = await lockProject(tx, actor, projectId);
     authorize(actor, "project.write", { teamIds: links.teamIds });
@@ -840,7 +840,7 @@ export async function createMilestone(
   const data = parse(createMilestoneSchema, input);
   return ctx.db
     .transaction(async (tx) => {
-      const actor = await loadActor(tx, workspaceId, ctx.principalId);
+      const actor = await loadActor(tx, workspaceId, ctx);
       // Share lock: milestones can be added side by side; the project can't change teams meanwhile.
       const { links } = await lockProject(tx, actor, data.projectId, "share");
       authorize(actor, "project.write", { teamIds: links.teamIds });
@@ -917,7 +917,7 @@ export async function updateMilestone(
 ) {
   const patch = parse(updateMilestoneSchema, input);
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     const { milestone: prev, links } = await lockMilestone(tx, actor, milestoneId);
     const set: Partial<typeof schema.projectMilestone.$inferInsert> = { updatedAt: new Date() };
     if (patch.name !== undefined) set.name = patch.name;
@@ -975,7 +975,7 @@ export async function deleteMilestone(
   milestoneId: string,
 ) {
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     const { milestone, links } = await lockMilestone(tx, actor, milestoneId);
     const detached = await tx
       .update(schema.issue)
@@ -1029,7 +1029,7 @@ export async function createProjectDependency(
   const data = parse(projectDependencySchema, input);
   try {
     return await ctx.db.transaction(async (tx) => {
-      const actor = await loadActor(tx, workspaceId, ctx.principalId);
+      const actor = await loadActor(tx, workspaceId, ctx);
       await lockProjectGraph(tx, workspaceId);
       const { links } = await lockProject(tx, actor, data.projectId, "share");
       authorize(actor, "project.write", { teamIds: links.teamIds });
@@ -1091,7 +1091,7 @@ export async function deleteProjectDependency(
   id: string,
 ) {
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     await lockProjectGraph(tx, workspaceId);
     const [d] = await tx
       .select()
@@ -1144,7 +1144,7 @@ export async function createProjectLabel(
   const data = parse(projectLabelSchema, input);
   try {
     return await ctx.db.transaction(async (tx) => {
-      const actor = await loadActor(tx, workspaceId, ctx.principalId);
+      const actor = await loadActor(tx, workspaceId, ctx);
       if (actor.role === "guest") throw new CommandError("forbidden", "Guests can't add labels");
       const [label] = await tx
         .insert(schema.projectLabel)

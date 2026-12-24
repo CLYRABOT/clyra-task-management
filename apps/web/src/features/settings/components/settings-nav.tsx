@@ -7,6 +7,7 @@ import {
   type LucideIcon,
   Palette,
   ScrollText,
+  ShieldCheck,
   UserRound,
   Users,
   UsersRound,
@@ -22,6 +23,7 @@ type Item = {
     | "/$workspace/settings/workspace"
     | "/$workspace/settings/members"
     | "/$workspace/settings/teams"
+    | "/$workspace/settings/security"
     | "/$workspace/settings/audit-log";
   label: string;
   icon: LucideIcon;
@@ -38,6 +40,7 @@ const ADMIN: Item[] = [
   { to: "/$workspace/settings/workspace", label: "Workspace", icon: Building2 },
   { to: "/$workspace/settings/members", label: "Members", icon: Users },
   { to: "/$workspace/settings/teams", label: "Teams", icon: UsersRound },
+  { to: "/$workspace/settings/security", label: "Security", icon: ShieldCheck },
   { to: "/$workspace/settings/audit-log", label: "Audit log", icon: ScrollText },
 ];
 

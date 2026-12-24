@@ -51,7 +51,7 @@ export async function createSubscription(
   const data = parse(createSubscriptionSchema, input);
   return ctx.db
     .transaction(async (tx) => {
-      const actor = await loadActor(tx, workspaceId, ctx.principalId);
+      const actor = await loadActor(tx, workspaceId, ctx);
       await assertVisible(tx, actor, data.target);
       // The replica may not have the row auto-subscribe just wrote (or knows it inactive):
       // subscribing then turns that row on instead of failing.
@@ -122,7 +122,7 @@ export async function updateSubscription(
 ) {
   const data = parse(updateSubscriptionSchema, input);
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     const prev = await ownSubscription(tx, ctx, workspaceId, id);
     // Re-subscribing needs access; unsubscribing never does.
     if (data.active && !prev.active) {
@@ -170,7 +170,7 @@ export async function createTeamNotificationSetting(
   const data = parse(createTeamNotificationSettingSchema, input);
   return ctx.db
     .transaction(async (tx) => {
-      const actor = await loadActor(tx, workspaceId, ctx.principalId);
+      const actor = await loadActor(tx, workspaceId, ctx);
       if (!actor.teamIds.has(data.teamId))
         throw new CommandError("not_found", "Team not found", "teamId");
       const [row] = await tx
@@ -209,7 +209,7 @@ export async function updateTeamNotificationSetting(
 ) {
   const data = parse(updateTeamNotificationSettingSchema, input);
   return ctx.db.transaction(async (tx) => {
-    await loadActor(tx, workspaceId, ctx.principalId);
+    await loadActor(tx, workspaceId, ctx);
     const [prev] = await tx
       .select()
       .from(schema.teamNotificationSetting)

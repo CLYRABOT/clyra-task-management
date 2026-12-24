@@ -43,7 +43,7 @@ export async function createWorkflowState(
 ) {
   const data = parse(createStateSchema, input);
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     authorize(actor, "workflow.manage", { teamId: data.teamId });
     const [last] = await tx
       .select({ max: sql<number | null>`max(${schema.workflowState.position})` })
@@ -81,7 +81,7 @@ export async function updateWorkflowState(
 ) {
   const patch = parse(updateStateSchema, input);
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     const prev = await lockState(tx, workspaceId, stateId);
     authorize(actor, "workflow.manage", { teamId: prev.teamId });
     if (Object.keys(patch).length === 0) return toSyncedState(prev);
@@ -119,7 +119,7 @@ export async function deleteWorkflowState(
 ) {
   const { replacementStateId } = parse(z.object({ replacementStateId: z.uuid() }), input);
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     const prev = await lockState(tx, workspaceId, stateId);
     authorize(actor, "workflow.manage", { teamId: prev.teamId });
     const states = await tx
@@ -179,7 +179,7 @@ export async function updateTeam(
 ) {
   const patch = parse(updateTeamSchema, input);
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     authorize(actor, "team.manage", { teamId });
     const [team] = await tx
       .update(schema.team)
@@ -216,7 +216,7 @@ export async function addTeamMember(
 ) {
   const { principalId } = parse(z.object({ principalId: z.uuid() }), input);
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     authorize(actor, "team.manage", { teamId });
     await loadActor(tx, workspaceId, principalId); // must be a workspace member
     const [existing] = await tx
@@ -259,7 +259,7 @@ export async function removeTeamMember(
 ) {
   const { principalId } = parse(z.object({ principalId: z.uuid() }), input);
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     if (principalId !== ctx.principalId) authorize(actor, "team.manage", { teamId });
     const [tm] = await tx
       .delete(schema.teamMember)

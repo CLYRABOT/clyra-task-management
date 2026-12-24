@@ -75,7 +75,7 @@ export async function changeMemberRole(
 ) {
   const role = parse(memberRoleSchema, input.role);
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     const target = await lockMember(tx, workspaceId, principalId);
     requireManager(actor.role, target);
     if (role === "owner" && actor.role !== "owner")
@@ -142,7 +142,7 @@ async function setSuspended(
 /** Suspend a member: they keep their history, but every access check treats them as an outsider. */
 export async function suspendMember(ctx: CommandContext, workspaceId: string, principalId: string) {
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     if (principalId === ctx.principalId)
       throw new CommandError("validation", "Use Leave workspace to remove yourself");
     const target = await lockMember(tx, workspaceId, principalId);
@@ -160,7 +160,7 @@ export async function unsuspendMember(
   principalId: string,
 ) {
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     const target = await lockMember(tx, workspaceId, principalId);
     requireManager(actor.role, target);
     if (target.status === "active") return target;
@@ -174,7 +174,7 @@ export async function unsuspendMember(
  */
 export async function leaveWorkspace(ctx: CommandContext, workspaceId: string) {
   return ctx.db.transaction(async (tx) => {
-    await loadActor(tx, workspaceId, ctx.principalId);
+    await loadActor(tx, workspaceId, ctx);
     const me = await lockMember(tx, workspaceId, ctx.principalId);
     if (me.role === "owner" && !(await hasOtherActiveOwner(tx, workspaceId, ctx.principalId)))
       throw new CommandError(
@@ -187,7 +187,7 @@ export async function leaveWorkspace(ctx: CommandContext, workspaceId: string) {
 
 /** Members admin list: everyone in the workspace with status, join date and last activity. */
 export async function listMembers(ctx: CommandContext, workspaceId: string) {
-  const actor = await loadActor(ctx.db, workspaceId, ctx.principalId);
+  const actor = await loadActor(ctx.db, workspaceId, ctx);
   if (actor.role !== "owner" && actor.role !== "admin")
     throw new CommandError("forbidden", "Only owners and admins can manage members");
   const lastSeen = ctx.db

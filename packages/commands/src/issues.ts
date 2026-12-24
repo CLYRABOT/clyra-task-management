@@ -311,7 +311,7 @@ export async function createIssue(
   const { description, docState } = createDescription(data);
   try {
     return await run(ctx, async (tx) => {
-      const actor = await loadActor(tx, workspaceId, ctx.principalId);
+      const actor = await loadActor(tx, workspaceId, ctx);
       authorize(actor, "issue.write", { teamId: data.teamId });
 
       const states = await teamStates(tx, data.teamId);
@@ -484,7 +484,7 @@ export async function duplicateIssue(
 ) {
   const data = parse(duplicateIssueSchema, input);
   return run(ctx, async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     // Each copy goes through createIssue (its checks, history, sync) as a savepoint of this one.
     const inner: CommandContext = { ...ctx, db: tx as unknown as Database };
     const source = await readableIssue(tx, actor, data.sourceId);
@@ -612,7 +612,7 @@ export async function updateIssue(
 ) {
   const patch = parse(updateIssueSchema, input);
   return run(ctx, async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     // Graph lock before the row lock: the same order requireParent and relations use.
     // Closing an issue can close its parent or sub-issues (team rules), which also needs the
     // graph lock, so cascades in one workspace don't lock each other's rows in opposite orders.
@@ -1046,7 +1046,7 @@ async function applyCloseRules(
  */
 export async function deleteIssue(ctx: CommandContext, workspaceId: string, issueId: string) {
   return run(ctx, async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     await lockIssueGraph(tx, workspaceId);
     const prev = await lockIssue(tx, workspaceId, issueId);
     authorize(actor, "issue.write", { teamId: prev.teamId });
@@ -1130,7 +1130,7 @@ export async function setIssueLabels(
 ) {
   const { labelIds } = parse(setLabelsSchema, input);
   return run(ctx, async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     const issue = await lockIssue(tx, workspaceId, issueId);
     authorize(actor, "issue.write", { teamId: issue.teamId });
     const wanted = new Set(labelIds);
@@ -1201,7 +1201,7 @@ export async function createIssueRelation(
     throw new CommandError("validation", "An issue can't relate to itself", "relatedIssueId");
   try {
     return await run(ctx, async (tx) => {
-      const actor = await loadActor(tx, workspaceId, ctx.principalId);
+      const actor = await loadActor(tx, workspaceId, ctx);
       await lockIssueGraph(tx, workspaceId);
       // Lock both rows in id order so two opposite requests can't deadlock.
       const locked = new Map<string, IssueRow>();
@@ -1258,7 +1258,7 @@ export async function deleteIssueRelation(
   relationId: string,
 ) {
   return run(ctx, async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     await lockIssueGraph(tx, workspaceId);
     const [rel] = await tx
       .select()
@@ -1303,7 +1303,7 @@ export async function findIssueByIdentifier(
   if (!m) throw new CommandError("not_found", "Issue not found");
   const key = (m[1] as string).toUpperCase();
   const number = Number(m[2]);
-  const actor = await loadActor(ctx.db, workspaceId, ctx.principalId);
+  const actor = await loadActor(ctx.db, workspaceId, ctx);
   const [direct] = await ctx.db
     .select({ issue: schema.issue })
     .from(schema.issue)

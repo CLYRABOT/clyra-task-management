@@ -31,6 +31,7 @@ import {
   toSyncedTeamMember,
   toSyncedTeamNotificationSetting,
   toSyncedUser,
+  type Who,
 } from "@clyra/commands";
 import { type Database, schema } from "@clyra/db";
 import {
@@ -52,12 +53,13 @@ const line = (m: SyncModel, d: object): Line => ({ m, d: d as Record<string, unk
 export async function bootstrap(
   db: Database,
   workspaceId: string,
-  principalId: string,
+  who: Who,
   opts: { teams?: string[] } = {},
 ): Promise<Line[]> {
+  const principalId = typeof who === "string" ? who : who.principalId;
   return db.transaction(
     async (tx) => {
-      const actor = await loadActor(tx, workspaceId, principalId);
+      const actor = await loadActor(tx, workspaceId, who);
       const [ws] = await tx
         .select({ lastSyncId: schema.workspace.lastSyncId })
         .from(schema.workspace)

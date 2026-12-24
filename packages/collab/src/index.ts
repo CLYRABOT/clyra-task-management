@@ -14,11 +14,19 @@ type Logger = {
   error: (obj: object, msg?: string) => void;
 };
 
+/** The membership-check form of a connection: sign-in rules apply when it has a session. */
+const whoOf = (c: Context) =>
+  c.loginMethod === undefined
+    ? c.principalId
+    : { principalId: c.principalId, loginMethod: c.loginMethod };
+
 /** Set at the WebSocket upgrade (session cookie), then per document in onAuthenticate. */
 type Context = {
   principalId: string;
   /** The sign-in session behind the socket, so revoking it can close the socket. */
   sessionId: string | null;
+  /** How that session signed in; undefined without a session (then no sign-in rules apply). */
+  loginMethod?: string | null | undefined;
   workspaceId?: string;
   docKind?: "issue" | "project" | "initiative";
   docId?: string;
@@ -41,7 +49,9 @@ export function createCollabService(deps: {
   allowedOrigins: string[];
   authenticate: (
     headers: Headers,
-  ) => Promise<string | { principalId: string; sessionId: string | null } | null>;
+  ) => Promise<
+    string | { principalId: string; sessionId: string | null; loginMethod?: string | null } | null
+  >;
   log: Logger;
   /** Debounce before persisting a changed document (ms). */
   debounceMs?: number;
@@ -57,7 +67,7 @@ export function createCollabService(deps: {
 
     async onAuthenticate({ context, documentName, connectionConfig }) {
       const ref = parseRichDocName(documentName);
-      const access = ref ? await richDocAccess(db, context.principalId, ref) : null;
+      const access = ref ? await richDocAccess(db, whoOf(context), ref) : null;
       // Same refusal for "no such document" and "not yours", so names can't be probed.
       if (!ref || !access) throw new Error("Document not found");
       connectionConfig.readOnly = !access.canWrite;
@@ -119,13 +129,14 @@ export function createCollabService(deps: {
       const ref = parseRichDocName(name);
       const byPrincipal = new Map<string, Promise<{ canWrite: boolean } | null>>();
       for (const conn of document.getConnections()) {
-        const principalId = (conn.context as Context).principalId;
-        let access = byPrincipal.get(principalId);
+        const context = conn.context as Context;
+        const key = `${context.principalId}:${context.loginMethod}`;
+        let access = byPrincipal.get(key);
         if (!access) {
           access = ref
-            ? richDocAccess(db, principalId, ref).catch(() => ({ canWrite: false }))
+            ? richDocAccess(db, whoOf(context), ref).catch(() => ({ canWrite: false }))
             : Promise.resolve(null);
-          byPrincipal.set(principalId, access);
+          byPrincipal.set(key, access);
         }
         const now = await access;
         if (!now) conn.close({ code: 4403, reason: "Forbidden" } as CloseEvent);
@@ -173,6 +184,7 @@ export function createCollabService(deps: {
             const conn = hocuspocus.handleConnection(ws, request, {
               principalId: who.principalId,
               sessionId: who.sessionId,
+              loginMethod: who.loginMethod,
             });
             ws.on("message", (data: Buffer | ArrayBuffer | Buffer[]) => {
               const bytes = Array.isArray(data) ? Buffer.concat(data) : Buffer.from(data as Buffer);

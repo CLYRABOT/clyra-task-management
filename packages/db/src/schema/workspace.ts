@@ -36,6 +36,8 @@ export const workspace = pgTable("workspace", {
   lastSyncId: bigint("last_sync_id", { mode: "number" }).notNull().default(0),
   /** Last initiative number handed out (I-1, I-2…). */
   initiativeSeq: integer("initiative_seq").notNull().default(0),
+  /** Security settings (sign-in methods…), validated by `workspaceSecuritySchema` in @clyra/domain. */
+  security: jsonb("security").notNull().default({}),
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });

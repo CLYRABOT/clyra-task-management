@@ -112,7 +112,7 @@ export async function createComment(
   const data = parse(commentCreateSchema, input);
   const { body, markdown } = checkedBody(data.body);
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     const issue = await visibleIssue(tx, actor, workspaceId, data.issueId);
     let parentId: string | null = null;
     if (data.parentId) {
@@ -193,7 +193,7 @@ export async function updateComment(
   const data = parse(commentUpdateSchema, input);
   const { body, markdown } = checkedBody(data.body);
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     const { comment, teamId } = await visibleComment(tx, actor, workspaceId, commentId);
     if (comment.userId !== ctx.principalId)
       throw new CommandError("forbidden", "Only the author can edit a comment");
@@ -281,7 +281,7 @@ export async function resolveCommentThread(
 ) {
   const data = parse(commentResolveSchema, input);
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     const { comment, teamId } = await visibleComment(tx, actor, workspaceId, commentId);
     const rootId = comment.parentId ?? comment.id;
     const row = await setResolved(tx, rootId, data.resolved ? ctx.principalId : null, new Date());
@@ -305,7 +305,7 @@ export async function resolveCommentThread(
  */
 export async function deleteComment(ctx: CommandContext, workspaceId: string, commentId: string) {
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     const { comment, teamId } = await visibleComment(tx, actor, workspaceId, commentId);
     const admin = actor.role === "owner" || actor.role === "admin";
     if (comment.userId !== ctx.principalId && !admin)
@@ -349,7 +349,7 @@ export async function createCommentReaction(
   const data = parse(commentReactionSchema, input);
   try {
     return await ctx.db.transaction(async (tx) => {
-      const actor = await loadActor(tx, workspaceId, ctx.principalId);
+      const actor = await loadActor(tx, workspaceId, ctx);
       const { comment, teamId } = await visibleComment(tx, actor, workspaceId, data.commentId);
       const [row] = await tx
         .insert(schema.commentReaction)
@@ -386,7 +386,7 @@ export async function deleteCommentReaction(
   reactionId: string,
 ) {
   return ctx.db.transaction(async (tx) => {
-    await loadActor(tx, workspaceId, ctx.principalId);
+    await loadActor(tx, workspaceId, ctx);
     const [row] = await tx
       .select({ reaction: schema.commentReaction, teamId: schema.issue.teamId })
       .from(schema.commentReaction)

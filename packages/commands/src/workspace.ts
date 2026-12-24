@@ -103,7 +103,7 @@ export async function createTeam(ctx: CommandContext, workspaceId: string, input
   const data = parse(teamSchema, input);
   try {
     return await ctx.db.transaction(async (tx) => {
-      await requireRole(tx, workspaceId, ctx.principalId, ["owner", "admin", "member"]);
+      await requireRole(tx, workspaceId, ctx, ["owner", "admin", "member"]);
       const id = newId();
       const [team] = await tx
         .insert(schema.team)

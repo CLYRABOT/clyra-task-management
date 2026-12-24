@@ -80,7 +80,7 @@ export async function listAuditEntries(
   input: AuditQuery,
 ): Promise<{ entries: AuditEntryView[]; nextCursor: string | null }> {
   const q = parse(auditQuerySchema, input);
-  const actor = await loadActor(ctx.db, workspaceId, ctx.principalId);
+  const actor = await loadActor(ctx.db, workspaceId, ctx);
   if (actor.role !== "owner") {
     await audit(ctx.db, ctx, workspaceId, "audit_log.access_denied");
     throw new CommandError("forbidden", "Only workspace owners can read the audit log");

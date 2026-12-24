@@ -11,5 +11,6 @@ export * from "./notification.ts";
 export * from "./onboarding.ts";
 export * from "./preferences.ts";
 export * from "./project.ts";
+export * from "./security.ts";
 export * from "./sync-protocol.ts";
 export * from "./user-agent.ts";

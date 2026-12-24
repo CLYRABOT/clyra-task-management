@@ -5,6 +5,7 @@ export { AuditLogPage } from "./pages/audit-log-page.tsx";
 export { MembersPage } from "./pages/members-page.tsx";
 export { PreferencesPage } from "./pages/preferences-page.tsx";
 export { ProfilePage } from "./pages/profile-page.tsx";
+export { SecurityPage } from "./pages/security-page.tsx";
 export { SettingsLayout } from "./pages/settings-layout.tsx";
 export { TeamsPage } from "./pages/teams-page.tsx";
 export { WorkspaceSettingsPage } from "./pages/workspace-page.tsx";

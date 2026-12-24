@@ -1,4 +1,4 @@
-export type { Role } from "./access.ts";
+export { activeRole, type Role, type Who } from "./access.ts";
 export { createAttachment, readableAttachment } from "./attachments.ts";
 export { audit, listAuditEntries, pruneAuditEntries, recordAuthEvent } from "./audit.ts";
 export {
@@ -122,6 +122,7 @@ export {
   saveRichDoc,
   seedRichDoc,
 } from "./rich-docs.ts";
+export { getSecuritySettings, updateSecuritySettings } from "./security.ts";
 export {
   addTeamMember,
   createWorkflowState,

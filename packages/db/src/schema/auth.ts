@@ -35,6 +35,8 @@ export const session = pgTable(
     token: text("token").notNull().unique(),
     ipAddress: text("ip_address"),
     userAgent: text("user_agent"),
+    /** How this session signed in (`loginMethodOf`), checked against workspace restrictions. */
+    loginMethod: text("login_method"),
     userId: uuid("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),

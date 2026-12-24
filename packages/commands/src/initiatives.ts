@@ -218,7 +218,7 @@ export async function createInitiative(
   }
   try {
     return await ctx.db.transaction(async (tx) => {
-      const actor = await loadActor(tx, workspaceId, ctx.principalId);
+      const actor = await loadActor(tx, workspaceId, ctx);
       authorize(actor, "initiative.write");
       await lockInitiativeGraph(tx, workspaceId);
       if (data.ownerId) await requireOwner(tx, workspaceId, data.ownerId);
@@ -351,7 +351,7 @@ export async function updateInitiative(
   const data = parse(updateInitiativeSchema, input);
   try {
     return await ctx.db.transaction(async (tx) => {
-      const actor = await loadActor(tx, workspaceId, ctx.principalId);
+      const actor = await loadActor(tx, workspaceId, ctx);
       authorize(actor, "initiative.write");
       const prev = await lockInitiative(tx, workspaceId, id);
       if (data.ownerId) await requireOwner(tx, workspaceId, data.ownerId);
@@ -422,7 +422,7 @@ export async function updateInitiative(
  */
 export async function deleteInitiative(ctx: CommandContext, workspaceId: string, id: string) {
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     authorize(actor, "initiative.write");
     await lockInitiativeGraph(tx, workspaceId);
     await lockInitiative(tx, workspaceId, id);
@@ -477,7 +477,7 @@ export async function addInitiativeParent(
   const data = parse(initiativeParentSchema, input);
   try {
     return await ctx.db.transaction(async (tx) => {
-      const actor = await loadActor(tx, workspaceId, ctx.principalId);
+      const actor = await loadActor(tx, workspaceId, ctx);
       authorize(actor, "initiative.write");
       await lockInitiativeGraph(tx, workspaceId);
       // Id order, so two links between the same pair can't deadlock.
@@ -516,7 +516,7 @@ async function removeLink(
   model: string,
 ) {
   return ctx.db.transaction(async (tx) => {
-    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const actor = await loadActor(tx, workspaceId, ctx);
     authorize(actor, "initiative.write");
     await lockInitiativeGraph(tx, workspaceId);
     const [row] = await tx
@@ -545,7 +545,7 @@ export async function addInitiativeProject(
   const data = parse(initiativeProjectSchema, input);
   try {
     return await ctx.db.transaction(async (tx) => {
-      const actor = await loadActor(tx, workspaceId, ctx.principalId);
+      const actor = await loadActor(tx, workspaceId, ctx);
       authorize(actor, "initiative.write");
       await lockInitiativeGraph(tx, workspaceId);
       await lockInitiative(tx, workspaceId, data.initiativeId, "share");

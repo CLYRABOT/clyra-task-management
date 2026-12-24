@@ -161,7 +161,13 @@ export type MutateResult =
   | {
       clientTxId: string;
       ok: false;
-      code: "validation" | "forbidden" | "not_found" | "conflict" | "internal";
+      code:
+        | "validation"
+        | "forbidden"
+        | "not_found"
+        | "conflict"
+        | "login_method_not_allowed"
+        | "internal";
       message: string;
       field?: string | undefined;
     };

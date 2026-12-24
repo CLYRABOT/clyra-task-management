@@ -21,7 +21,7 @@ const hashToken = (token: string) => createHash("sha256").update(token).digest("
 export async function inviteMembers(ctx: CommandContext, workspaceId: string, input: InvitesInput) {
   const data = parse(invitesSchema, input);
   return ctx.db.transaction(async (tx) => {
-    await requireRole(tx, workspaceId, ctx.principalId, ["owner", "admin"]);
+    await requireRole(tx, workspaceId, ctx, ["owner", "admin"]);
     const [ws] = await tx
       .select({ name: schema.workspace.name })
       .from(schema.workspace)
@@ -295,7 +295,7 @@ async function markAccepted(tx: Tx, id: string) {
 
 /** Pending invitations of a workspace (owners and admins). */
 export async function listInvitations(ctx: CommandContext, workspaceId: string) {
-  await requireRole(ctx.db, workspaceId, ctx.principalId, ["owner", "admin"]);
+  await requireRole(ctx.db, workspaceId, ctx, ["owner", "admin"]);
   const rows = await ctx.db
     .select({
       id: schema.invitation.id,
@@ -316,7 +316,7 @@ export async function revokeInvitation(
   workspaceId: string,
   invitationId: string,
 ) {
-  await requireRole(ctx.db, workspaceId, ctx.principalId, ["owner", "admin"]);
+  await requireRole(ctx.db, workspaceId, ctx, ["owner", "admin"]);
   const [row] = await ctx.db
     .update(schema.invitation)
     .set({ status: "revoked" })

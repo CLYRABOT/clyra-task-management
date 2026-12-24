@@ -1,6 +1,6 @@
 import { createDb, runMigrations, schema } from "@clyra/db";
 import { memoryMailer } from "@clyra/email";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuth } from "./index.ts";
 
@@ -34,6 +34,15 @@ describe.skipIf(!url)("auth", () => {
     created.push(res.user.id);
     return (res.user as unknown as { username: string }).username;
   }
+
+  it("records how a session signed in", async () => {
+    await signUp("Lou", `lou.${tag}@example.com`);
+    const [row] = await db
+      .select({ loginMethod: schema.session.loginMethod })
+      .from(schema.session)
+      .where(eq(schema.session.userId, created.at(-1) ?? ""));
+    expect(row?.loginMethod).toBe("password");
+  });
 
   it("gives each new account a unique username from its name", async () => {
     const name = `Zed ${tag}`;

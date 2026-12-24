@@ -64,6 +64,7 @@ import {
   updateTeam,
   updateTeamNotificationSetting,
   updateWorkflowState,
+  type Who,
 } from "@clyra/commands";
 import { type Database, schema } from "@clyra/db";
 import type { MutateOp, MutateResult, MutateTx } from "@clyra/domain";
@@ -255,10 +256,12 @@ async function retryOnLockConflict<T>(fn: () => Promise<T>): Promise<T> {
  */
 export async function mutate(
   db: Database,
-  principalId: string,
+  who: Who,
   workspaceId: string,
   transactions: MutateTx[],
 ): Promise<MutateResult[]> {
+  const principalId = typeof who === "string" ? who : who.principalId;
+  const loginMethod = typeof who === "string" ? undefined : who.loginMethod;
   const results: MutateResult[] = [];
   for (const t of transactions) {
     try {
@@ -285,6 +288,7 @@ export async function mutate(
           const ctx: CommandContext = {
             db: tx as unknown as Database,
             principalId,
+            loginMethod,
             clientTxId: t.clientTxId,
           };
           for (const op of t.ops) await apply(ctx, workspaceId, op);

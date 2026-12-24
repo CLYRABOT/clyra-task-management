@@ -60,7 +60,13 @@ const auth = createAuth({
 // Sockets remember their session, so revoking a session (Settings → Security) can close them.
 const identify = async (headers: Headers) => {
   const session = await auth.api.getSession({ headers });
-  return session ? { principalId: session.user.id, sessionId: session.session.id } : null;
+  return session
+    ? {
+        principalId: session.user.id,
+        sessionId: session.session.id,
+        loginMethod: session.session.loginMethod ?? null,
+      }
+    : null;
 };
 const sync = createSyncService({
   db,

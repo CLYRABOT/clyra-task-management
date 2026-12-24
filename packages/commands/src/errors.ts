@@ -1,4 +1,10 @@
-export type CommandErrorCode = "validation" | "forbidden" | "not_found" | "conflict";
+export type CommandErrorCode =
+  | "validation"
+  | "forbidden"
+  | "not_found"
+  | "conflict"
+  /** The workspace restricts sign-in methods and this session used another one (W2). */
+  | "login_method_not_allowed";
 
 /** Expected failures. Surfaces map `code` to a status (HTTP 400/403/404/409, sync rejection). */
 export class CommandError extends Error {

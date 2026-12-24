@@ -1,4 +1,10 @@
 import { schema } from "@clyra/db";
+import {
+  LOGIN_METHODS,
+  type LoginMethod,
+  loginMethodAllowed,
+  readWorkspaceSecurity,
+} from "@clyra/domain";
 import { and, eq } from "drizzle-orm";
 import type { CommandContext, Tx } from "./context.ts";
 import { CommandError } from "./errors.ts";
@@ -6,18 +12,29 @@ import { CommandError } from "./errors.ts";
 export type Role = "owner" | "admin" | "member" | "guest";
 
 /**
- * Membership + role check. Non-members get `not_found` (not `forbidden`) so a workspace's
- * existence isn't revealed to outsiders.
+ * Someone acting in a workspace: a bare principal (a job, or checking another person), or a
+ * signed-in session, which also has to pass the workspace's sign-in restrictions.
  */
-export async function requireRole(
+export type Who = string | { principalId: string; loginMethod?: string | null | undefined };
+
+const asLoginMethod = (m: string | null): LoginMethod | null =>
+  (LOGIN_METHODS as readonly string[]).includes(m ?? "") ? (m as LoginMethod) : null;
+
+/**
+ * The role of an active member. Suspended members and outsiders get `not_found`, so a
+ * workspace's existence isn't revealed; a session signed in a way the workspace doesn't allow
+ * gets `login_method_not_allowed`.
+ */
+export async function activeRole(
   tx: Tx | CommandContext["db"],
   workspaceId: string,
-  principalId: string,
-  allowed: Role[],
+  who: Who,
 ): Promise<Role> {
+  const principalId = typeof who === "string" ? who : who.principalId;
   const [m] = await tx
-    .select({ role: schema.member.role })
+    .select({ role: schema.member.role, security: schema.workspace.security })
     .from(schema.member)
+    .innerJoin(schema.workspace, eq(schema.workspace.id, schema.member.workspaceId))
     .where(
       and(
         eq(schema.member.workspaceId, workspaceId),
@@ -26,9 +43,32 @@ export async function requireRole(
       ),
     );
   if (!m) throw new CommandError("not_found", "Workspace not found");
-  if (!allowed.includes(m.role))
-    throw new CommandError("forbidden", "You don't have permission to do this");
+  if (
+    typeof who !== "string" &&
+    who.loginMethod !== undefined &&
+    !loginMethodAllowed(readWorkspaceSecurity(m.security), m.role, asLoginMethod(who.loginMethod))
+  )
+    throw new CommandError(
+      "login_method_not_allowed",
+      "This workspace doesn't allow the way you signed in. Sign in with an allowed method.",
+    );
   return m.role;
+}
+
+/**
+ * Membership + role check. Non-members get `not_found` (not `forbidden`) so a workspace's
+ * existence isn't revealed to outsiders.
+ */
+export async function requireRole(
+  tx: Tx | CommandContext["db"],
+  workspaceId: string,
+  who: Who,
+  allowed: Role[],
+): Promise<Role> {
+  const role = await activeRole(tx, workspaceId, who);
+  if (!allowed.includes(role))
+    throw new CommandError("forbidden", "You don't have permission to do this");
+  return role;
 }
 
 /** A unique violation, optionally of one named constraint. */
