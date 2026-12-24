@@ -16,7 +16,7 @@ import {
 import { Kbd } from "@clyra/ui/components/kbd";
 import { cn } from "@clyra/ui/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, type LinkProps, useNavigate, useParams } from "@tanstack/react-router";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import {
   Box,
   Check,
@@ -37,7 +37,8 @@ import {
   UserRound,
   Users,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
+import { FavoritesNav } from "#/features/favorites/index.ts";
 import {
   clearLocalDocs,
   disposeEngines,
@@ -46,10 +47,10 @@ import {
   useIssues,
   useTeams,
 } from "#/features/issues/index.ts";
+import { activeClass, NavLink, navItemClass, Section } from "#/shared/components/sidebar-nav.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { authClient } from "#/shared/lib/auth-client.ts";
 import { initials } from "#/shared/lib/queries.ts";
-import { setShell } from "#/shared/lib/shell-store.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { type CurrentWorkspace, useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { ThemeSheet } from "./theme-sheet.tsx";
@@ -134,73 +135,6 @@ function WorkspaceSwitcher() {
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
-  );
-}
-
-const navItemClass =
-  "group/nav flex h-7 min-w-0 items-center gap-2 rounded-md px-2 text-[13px] text-sidebar-foreground/80 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring/50";
-const activeClass = "bg-sidebar-accent font-medium text-sidebar-foreground";
-
-function NavLink({
-  icon,
-  label,
-  count,
-  badge,
-  className,
-  ...link
-}: LinkProps & {
-  icon: ReactNode;
-  label: string;
-  count?: number;
-  /** Highlighted count (unread). */
-  badge?: number;
-  className?: string;
-}) {
-  return (
-    <Link
-      {...link}
-      className={cn(navItemClass, className)}
-      activeProps={{ className: activeClass }}
-      activeOptions={{ includeSearch: false }}
-      onClick={() => setShell({ mobileNavOpen: false })}
-    >
-      {icon}
-      <span className="truncate">{label}</span>
-      {badge ? (
-        <span className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground tabular-nums">
-          {badge}
-        </span>
-      ) : count !== undefined ? (
-        <span className="ml-auto text-[12px] text-muted-foreground tabular-nums">{count}</span>
-      ) : null}
-    </Link>
-  );
-}
-
-function Section({
-  title,
-  children,
-  action,
-}: {
-  title: string;
-  children: ReactNode;
-  action?: ReactNode;
-}) {
-  const [open, setOpen] = useState(true);
-  return (
-    <Collapsible open={open} onOpenChange={setOpen}>
-      <div className="group/section flex h-7 items-center pr-1">
-        <CollapsibleTrigger className="flex h-6 flex-1 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50">
-          {title}
-          <ChevronRight
-            className={cn("size-3 transition-transform", open && "rotate-90")}
-            aria-hidden="true"
-          />
-        </CollapsibleTrigger>
-        {action}
-      </div>
-      <CollapsibleContent className="flex flex-col gap-px">{children}</CollapsibleContent>
-    </Collapsible>
   );
 }
 
@@ -389,6 +323,8 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
             count={mine.length}
           />
         </div>
+
+        <FavoritesNav />
 
         <Section title="Teams">
           {teams.map((team) => (

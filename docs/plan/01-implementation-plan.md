@@ -107,8 +107,8 @@ runs alone after the suite); offline edit syncs after reconnect and a guest sees
   - [x] Data model, commands, sync and permissions; create dialog, list, sidebar, issue pickers
   - [x] Project page (overview, live description, milestones, issues)
   - [x] Project activity history
-  - [ ] Later: progress graph over time, favorites, subscriptions and update reminders (needs inbox),
-        resources (links and documents)
+  - [ ] Later: progress graph over time, subscriptions and update reminders (needs inbox), resources
+        (links and documents)
 - [x] Project updates (health: on track / at risk / off track)
 - [ ] Cycles: per-team schedule, auto-create, carry over unfinished issues, cycle progress
   - [x] Team settings: enable, duration 1–8 weeks, start weekday, cooldown, upcoming count (max 15),
@@ -152,6 +152,8 @@ runs alone after the suite); offline edit syncs after reconnect and a guest sees
         filters (standard and advanced, saved per workspace), inline create; updates on the initiative page
   - [ ] Update reminders; activity tab; progress graph; resources
   - [ ] Drop initiatives from a member's replica when they become a guest (with the role-change command)
+- [x] Favorites (ADR-0011): star issues, projects, initiatives, cycles, team views and pages; sidebar section
+      with folders and drag to reorder; Alt+F, O then F
 - [ ] Inbox and notifications: assigned, mentioned, subscribed, state changes; email digest via SMTP
 - [x] Outbox + pg-boss: `outbox` written by commands, exactly-once relay to jobs, worker role, cron, daily prune · [x] snapshot job · [ ] notification jobs (land with inbox)
 - [ ] Trash and restore (30 days): recently deleted issues and projects, undo with ⌘Z

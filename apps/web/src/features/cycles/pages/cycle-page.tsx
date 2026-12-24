@@ -19,6 +19,7 @@ import {
   useTeamCycles,
 } from "#/features/issues/index.ts";
 import { PageHeader } from "#/shared/components/page-header.tsx";
+import { FavoriteButton } from "#/shared/lib/favorite-slot.tsx";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { CycleNumbers, CycleProgressBar, daysLeftLabel } from "../components/cycle-stats.tsx";
 
@@ -72,6 +73,7 @@ export function CyclePage({ teamKey, number }: { teamKey: string; number: number
         </Link>
         <span className="text-muted-foreground">›</span>
         <h1 className="truncate font-medium">{cycle ? cycleName(cycle) : `Cycle ${number}`}</h1>
+        {cycle && <FavoriteButton target={{ kind: "cycle", cycleId: cycle.id }} />}
       </PageHeader>
 
       {!cycle || !phase ? (

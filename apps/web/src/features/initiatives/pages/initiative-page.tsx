@@ -76,6 +76,7 @@ import {
 import { PageHeader } from "#/shared/components/page-header.tsx";
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
+import { FavoriteButton } from "#/shared/lib/favorite-slot.tsx";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { InlineInitiativeComposer } from "../components/create/inline-initiative-composer.tsx";
 import {
@@ -205,6 +206,7 @@ function InitiativeDetail({ initiative }: { initiative: SyncedInitiative }) {
         <span className="shrink-0 text-[12px] text-muted-foreground">
           {initiativeIdentifier(initiative.number)}
         </span>
+        <FavoriteButton target={{ kind: "initiative", initiativeId: initiative.id }} />
       </PageHeader>
 
       <div className="min-h-0 flex-1 overflow-y-auto">

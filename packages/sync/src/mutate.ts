@@ -5,6 +5,8 @@ import {
   CommandError,
   createComment,
   createCommentReaction,
+  createFavorite,
+  createFavoriteFolder,
   createInitiative,
   createInitiativeUpdate,
   createInitiativeUpdateReaction,
@@ -21,6 +23,8 @@ import {
   createWorkflowState,
   deleteComment,
   deleteCommentReaction,
+  deleteFavorite,
+  deleteFavoriteFolder,
   deleteInitiative,
   deleteInitiativeUpdate,
   deleteInitiativeUpdateReaction,
@@ -35,6 +39,7 @@ import {
   deleteReaction,
   deleteWorkflowState,
   duplicateIssue,
+  moveFavorite,
   removeInitiativeParent,
   removeInitiativeProject,
   resolveCommentThread,
@@ -42,6 +47,7 @@ import {
   updateComment,
   updateCycle,
   updateCycleSettings,
+  updateFavoriteFolder,
   updateInitiative,
   updateInitiativeUpdate,
   updateIssue,
@@ -124,6 +130,18 @@ async function apply(ctx: CommandContext, workspaceId: string, op: MutateOp) {
       return createInitiativeUpdateReaction(ctx, workspaceId, d);
     case "delete:initiative_update_reaction":
       return deleteInitiativeUpdateReaction(ctx, workspaceId, (op as { id: string }).id);
+    case "create:favorite":
+      return createFavorite(ctx, workspaceId, d);
+    case "update:favorite":
+      return moveFavorite(ctx, workspaceId, (op as { id: string }).id, d);
+    case "delete:favorite":
+      return deleteFavorite(ctx, workspaceId, (op as { id: string }).id);
+    case "create:favorite_folder":
+      return createFavoriteFolder(ctx, workspaceId, d);
+    case "update:favorite_folder":
+      return updateFavoriteFolder(ctx, workspaceId, (op as { id: string }).id, d);
+    case "delete:favorite_folder":
+      return deleteFavoriteFolder(ctx, workspaceId, (op as { id: string }).id);
     case "create:project":
       return createProject(ctx, workspaceId, d);
     case "update:project":

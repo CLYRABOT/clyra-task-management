@@ -23,6 +23,7 @@ import {
 import { PageHeader } from "#/shared/components/page-header.tsx";
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
+import { FavoriteButton } from "#/shared/lib/favorite-slot.tsx";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { HealthBadge } from "../components/health.tsx";
 import { formatPlanned } from "../components/planned-date-picker.tsx";
@@ -63,6 +64,7 @@ export function ProjectsPage({ teamKey }: { teamKey?: string }) {
           </>
         )}
         <h1 className="font-medium">Projects</h1>
+        {!team && <FavoriteButton target={{ kind: "page", view: "projects" }} />}
       </PageHeader>
 
       {projects.length === 0 ? (

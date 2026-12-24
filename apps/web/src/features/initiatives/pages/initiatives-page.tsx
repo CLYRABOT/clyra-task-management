@@ -7,6 +7,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { PageHeader } from "#/shared/components/page-header.tsx";
+import { FavoriteButton } from "#/shared/lib/favorite-slot.tsx";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { InlineInitiativeComposer } from "../components/create/inline-initiative-composer.tsx";
 import { FilteredEmpty } from "../components/empty/filtered-empty.tsx";
@@ -81,6 +82,7 @@ export function InitiativesPage({
         }
       >
         <h1 className="font-medium">Initiatives</h1>
+        <FavoriteButton target={{ kind: "page", view: "initiatives" }} />
       </PageHeader>
 
       {data.initiatives.length === 0 ? (

@@ -27,6 +27,18 @@ export {
   useTeamCycles,
 } from "./data/cycles.ts";
 export {
+  addFavorite,
+  createFavoriteFolder,
+  deleteFavoriteFolder,
+  moveFavorite,
+  removeFavorite,
+  toggleFavorite,
+  updateFavoriteFolder,
+  useFavoriteFolders,
+  useFavoriteFor,
+  useFavorites,
+} from "./data/favorites.ts";
+export {
   type IssuesQuery,
   type ReactionGroup,
   useIssue,

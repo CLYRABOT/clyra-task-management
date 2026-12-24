@@ -5,6 +5,8 @@ import {
   toSyncedComment,
   toSyncedCommentReaction,
   toSyncedCycle,
+  toSyncedFavorite,
+  toSyncedFavoriteFolder,
   toSyncedInitiative,
   toSyncedInitiativeParent,
   toSyncedInitiativeProject,
@@ -85,6 +87,27 @@ export async function bootstrap(
           .from(schema.projectLabel)
           .where(eq(schema.projectLabel.workspaceId, workspaceId));
         for (const l of projectLabels) out.push(line("project_label", toSyncedProjectLabel(l)));
+        // Personal rows: only the principal's own (they sync to the user: group).
+        const folders = await tx
+          .select()
+          .from(schema.favoriteFolder)
+          .where(
+            and(
+              eq(schema.favoriteFolder.workspaceId, workspaceId),
+              eq(schema.favoriteFolder.userId, principalId),
+            ),
+          );
+        for (const f of folders) out.push(line("favorite_folder", toSyncedFavoriteFolder(f)));
+        const favorites = await tx
+          .select()
+          .from(schema.favorite)
+          .where(
+            and(
+              eq(schema.favorite.workspaceId, workspaceId),
+              eq(schema.favorite.userId, principalId),
+            ),
+          );
+        for (const f of favorites) out.push(line("favorite", toSyncedFavorite(f)));
         // Initiatives are for members; guests don't see them.
         if (actor.role !== "guest") {
           const initiatives = await tx

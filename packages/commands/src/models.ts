@@ -12,6 +12,8 @@ import type {
   SyncedComment,
   SyncedCommentReaction,
   SyncedCycle,
+  SyncedFavorite,
+  SyncedFavoriteFolder,
   SyncedInitiative,
   SyncedInitiativeParent,
   SyncedInitiativeProject,
@@ -62,6 +64,8 @@ export const MODELS = {
   initiativeProject: "initiative_project",
   initiativeUpdate: "initiative_update",
   initiativeUpdateReaction: "initiative_update_reaction",
+  favorite: "favorite",
+  favoriteFolder: "favorite_folder",
 } as const;
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
@@ -372,4 +376,31 @@ export const toSyncedInitiativeUpdateReaction = (
   userId: r.userId,
   emoji: r.emoji,
   createdAt: r.createdAt.toISOString(),
+});
+
+export const toSyncedFavorite = (f: Row<typeof schema.favorite>): SyncedFavorite => ({
+  id: f.id,
+  workspaceId: f.workspaceId,
+  userId: f.userId,
+  folderId: f.folderId,
+  sortOrder: f.sortOrder,
+  kind: f.kind,
+  issueId: f.issueId,
+  projectId: f.projectId,
+  initiativeId: f.initiativeId,
+  cycleId: f.cycleId,
+  teamId: f.teamId,
+  view: f.view,
+  createdAt: f.createdAt.toISOString(),
+});
+
+export const toSyncedFavoriteFolder = (
+  f: Row<typeof schema.favoriteFolder>,
+): SyncedFavoriteFolder => ({
+  id: f.id,
+  workspaceId: f.workspaceId,
+  userId: f.userId,
+  name: f.name,
+  sortOrder: f.sortOrder,
+  createdAt: f.createdAt.toISOString(),
 });

@@ -7,6 +7,8 @@ import type {
   SyncedComment,
   SyncedCommentReaction,
   SyncedCycle,
+  SyncedFavorite,
+  SyncedFavoriteFolder,
   SyncedInitiative,
   SyncedInitiativeParent,
   SyncedInitiativeProject,
@@ -53,6 +55,8 @@ export type WorkspaceData = {
   initiativeParents: SyncedInitiativeParent[];
   initiativeProjects: SyncedInitiativeProject[];
   initiativeUpdates: SyncedInitiativeUpdate[];
+  favorites: SyncedFavorite[];
+  favoriteFolders: SyncedFavoriteFolder[];
   initiativeUpdateReactions: SyncedInitiativeUpdateReaction[];
 };
 
@@ -88,5 +92,7 @@ export const issuesStore = new Store<IssuesState>({
   initiativeParents: [],
   initiativeProjects: [],
   initiativeUpdates: [],
+  favorites: [],
+  favoriteFolders: [],
   initiativeUpdateReactions: [],
 });

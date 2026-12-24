@@ -12,6 +12,14 @@ export type { CommandContext } from "./context.ts";
 export { advanceCycles, updateCycle, updateCycleSettings } from "./cycles.ts";
 export { CommandError, type CommandErrorCode } from "./errors.ts";
 export {
+  createFavorite,
+  createFavoriteFolder,
+  deleteFavorite,
+  deleteFavoriteFolder,
+  moveFavorite,
+  updateFavoriteFolder,
+} from "./favorites.ts";
+export {
   createInitiativeUpdate,
   createInitiativeUpdateReaction,
   deleteInitiativeUpdate,

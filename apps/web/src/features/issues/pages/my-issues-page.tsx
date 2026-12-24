@@ -1,6 +1,7 @@
 import { Inbox } from "lucide-react";
 import { useMemo, useState } from "react";
 import { PageHeader } from "#/shared/components/page-header.tsx";
+import { FavoriteButton } from "#/shared/lib/favorite-slot.tsx";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { EmptyState } from "../components/empty-state.tsx";
@@ -34,6 +35,7 @@ export function MyIssuesPage() {
     <>
       <PageHeader>
         <h1 className="font-medium">My issues</h1>
+        <FavoriteButton target={{ kind: "page", view: "my_issues" }} />
       </PageHeader>
       <Toolbar
         actions={

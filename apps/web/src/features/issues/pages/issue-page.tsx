@@ -37,6 +37,7 @@ import { type ComponentProps, type ReactNode, useEffect, useState } from "react"
 import { PageHeader } from "#/shared/components/page-header.tsx";
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
+import { FavoriteButton } from "#/shared/lib/favorite-slot.tsx";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { IssueActivity } from "../components/activity.tsx";
@@ -395,6 +396,7 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
           </>
         )}
         <h1 className="truncate text-muted-foreground">{identifier}</h1>
+        <FavoriteButton target={{ kind: "issue", issueId: issue.id }} />
       </PageHeader>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">

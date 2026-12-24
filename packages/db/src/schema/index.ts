@@ -5,6 +5,7 @@ export * from "./cycle.ts";
 export * from "./initiative.ts";
 export * from "./issue.ts";
 export * from "./outbox.ts";
+export * from "./personal.ts";
 export * from "./project.ts";
 export * from "./reaction.ts";
 export * from "./rich-doc.ts";

@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronRight, FilterX, Layers } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { PageHeader } from "#/shared/components/page-header.tsx";
+import { FavoriteButton } from "#/shared/lib/favorite-slot.tsx";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { TeamIcon } from "../components/bits.tsx";
 import { EmptyState } from "../components/empty-state.tsx";
@@ -97,6 +98,7 @@ export function TeamIssuesPage({
         <span className="truncate font-medium">{team.name}</span>
         <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/60" aria-hidden="true" />
         <h1 className="truncate text-muted-foreground">Issues</h1>
+        <FavoriteButton target={{ kind: "team_issues", teamId: team.id, view }} />
       </PageHeader>
       <Toolbar
         actions={

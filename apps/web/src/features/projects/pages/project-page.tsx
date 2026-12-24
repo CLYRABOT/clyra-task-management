@@ -28,6 +28,7 @@ import {
   useProjectIssues,
 } from "#/features/issues/index.ts";
 import { PageHeader } from "#/shared/components/page-header.tsx";
+import { FavoriteButton } from "#/shared/lib/favorite-slot.tsx";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { ProjectActivity } from "../components/project-activity.tsx";
@@ -193,6 +194,7 @@ function ProjectDetail({
         <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/60" aria-hidden="true" />
         <ProjectIcon project={project} className="size-3.5" />
         <h1 className="truncate font-medium">{project.name}</h1>
+        <FavoriteButton target={{ kind: "project", projectId: project.id }} />
       </PageHeader>
 
       <div className="flex h-11 shrink-0 items-center gap-1 border-b px-3 md:px-4">
