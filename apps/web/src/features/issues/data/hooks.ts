@@ -298,3 +298,13 @@ export function useWorkspaceStates(workspaceId: string): SyncedWorkflowState[] {
     return states.filter((s) => ids.has(s.teamId));
   }, [teams, states, workspaceId]);
 }
+
+/** Teams the person belongs to (not just can see), by name. */
+export function useMyTeams(workspaceId: string, principalId: string): SyncedTeam[] {
+  const teams = useSelector(issuesStore, (s) => s.teams);
+  const members = useSelector(issuesStore, (s) => s.teamMembers);
+  return useMemo(() => {
+    const mine = new Set(members.filter((m) => m.principalId === principalId).map((m) => m.teamId));
+    return teams.filter((t) => t.workspaceId === workspaceId && mine.has(t.id)).sort(byName);
+  }, [teams, members, workspaceId, principalId]);
+}

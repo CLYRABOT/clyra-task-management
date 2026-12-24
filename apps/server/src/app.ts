@@ -39,9 +39,14 @@ export function createApp(deps: AppDeps) {
   });
 
   app.get("/api/config", (c) =>
-    c.json(
-      deps.publicConfig ?? { googleAuth: false, signup: "open", requireEmailVerification: false },
-    ),
+    c.json({
+      ...(deps.publicConfig ?? {
+        googleAuth: false,
+        signup: "open",
+        requireEmailVerification: false,
+      }),
+      version: deps.version,
+    }),
   );
 
   if (deps.authHandler) {

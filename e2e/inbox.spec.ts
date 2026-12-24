@@ -101,8 +101,12 @@ test("notification settings: turn a category off and keep it", async ({ page }) 
   await page.keyboard.press("i");
   await expect(page).toHaveURL(new RegExp(`/${urlKey}/inbox`));
 
-  await page.getByRole("button", { name: "Account menu" }).click();
-  await page.getByRole("menuitem", { name: "Notifications" }).click();
+  await page.keyboard.press("g");
+  await page.keyboard.press("s");
+  await page
+    .getByRole("navigation", { name: "Settings" })
+    .getByRole("link", { name: "Notifications" })
+    .click();
   await expect(page).toHaveURL(new RegExp(`/${urlKey}/settings/notifications$`));
   const comments = page.getByRole("switch", { name: "Comments" });
   await expect(comments).toHaveAttribute("aria-checked", "true");

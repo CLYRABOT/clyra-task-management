@@ -1,7 +1,8 @@
+import { Button } from "@clyra/ui/components/button";
 import { Switch } from "@clyra/ui/components/switch";
-import { ThemeOptions } from "#/features/workspace/index.ts";
 import { SettingsFrame, SettingsSection } from "#/shared/components/settings-frame.tsx";
-import { setPreferences, usePreferences } from "#/shared/lib/theme.ts";
+import { resetPreferences, setPreferences, usePreferences } from "#/shared/lib/theme.ts";
+import { ThemeOptions } from "../components/theme-options.tsx";
 
 export function PreferencesPage() {
   const prefs = usePreferences();
@@ -27,7 +28,14 @@ export function PreferencesPage() {
           />
         </div>
       </SettingsSection>
-      <SettingsSection title="Theme">
+      <SettingsSection
+        title="Theme"
+        actions={
+          <Button variant="ghost" size="sm" onClick={resetPreferences}>
+            Reset to defaults
+          </Button>
+        }
+      >
         <div className="flex flex-col gap-6">
           <ThemeOptions />
         </div>

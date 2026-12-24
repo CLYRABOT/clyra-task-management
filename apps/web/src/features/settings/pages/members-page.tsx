@@ -15,8 +15,9 @@ import { Skeleton } from "@clyra/ui/components/skeleton";
 import { toast } from "@clyra/ui/components/sonner";
 import { ToggleGroup, ToggleGroupItem } from "@clyra/ui/components/toggle-group";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearch } from "@tanstack/react-router";
 import { Ellipsis, Mail } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { SettingsFrame, SettingsSection } from "#/shared/components/settings-frame.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { ApiError } from "#/shared/lib/api.ts";
@@ -137,6 +138,11 @@ function Invitations() {
   const { data: invites = [] } = useQuery(invitationsQuery(workspace.id));
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<MemberRole>("member");
+  const { invite: focusInvite } = useSearch({ strict: false }) as { invite?: boolean };
+  const inviteRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (focusInvite) inviteRef.current?.focus();
+  }, [focusInvite]);
   const refresh = () => queryClient.invalidateQueries(invitationsQuery(workspace.id));
   const invite = useMutation({
     mutationFn: (v: { email: string; role: MemberRole }) =>
@@ -165,6 +171,7 @@ function Invitations() {
         <Input
           type="email"
           aria-label="Email to invite"
+          ref={inviteRef}
           placeholder="name@company.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}

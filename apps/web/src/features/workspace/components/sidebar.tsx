@@ -1,4 +1,5 @@
 import type { SyncedTeam } from "@clyra/domain";
+import { Badge } from "@clyra/ui/components/badge";
 import { Button } from "@clyra/ui/components/button";
 import {
   Collapsible,
@@ -11,33 +12,38 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@clyra/ui/components/dropdown-menu";
 import { Kbd } from "@clyra/ui/components/kbd";
 import { cn } from "@clyra/ui/lib/utils";
-import { Link, useParams } from "@tanstack/react-router";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import {
-  BellRing,
+  ArrowLeftRight,
   Box,
   Check,
   ChevronDown,
   ChevronRight,
   CircleDot,
-  Ellipsis,
   Inbox,
   Layers,
   LogOut,
-  Palette,
   PanelLeft,
+  Plus,
   RefreshCw,
   Search,
   Settings,
+  SlidersHorizontal,
   SquarePen,
   Target,
+  UserPlus,
   UserRound,
   Users,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FavoritesNav } from "#/features/favorites/index.ts";
 import {
   openCreateIssue,
@@ -47,13 +53,12 @@ import {
   useUnreadNotificationCount,
 } from "#/features/issues/index.ts";
 import { activeClass, NavLink, navItemClass, Section } from "#/shared/components/sidebar-nav.tsx";
-import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { initials } from "#/shared/lib/queries.ts";
-import { setShell } from "#/shared/lib/shell-store.ts";
+import { setShell, useShell } from "#/shared/lib/shell-store.ts";
+import { formatShortcut, useShortcut } from "#/shared/lib/shortcuts.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { type CurrentWorkspace, useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { useSignOut } from "../use-sign-out.ts";
-import { ThemeSheet } from "./theme-sheet.tsx";
 
 function WorkspaceLogo({
   workspace,
@@ -81,12 +86,90 @@ function WorkspaceLogo({
   );
 }
 
-function WorkspaceSwitcher() {
+const isDesktop = () =>
+  typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches;
+
+/** "G then S" for a menu row, from the same keys the shortcut registry uses. */
+const keysLabel = (keys: string) => formatShortcut(keys).join(" then ");
+
+/**
+ * App-wide workspace shortcuts: G then S (Preferences), G then K (Workspace settings), O then W
+ * (Switch workspace), Alt+Shift+Q (Log out). Mount once in the shell.
+ */
+export function WorkspaceShortcuts() {
+  const workspace = useCurrentWorkspace();
+  const navigate = useNavigate();
+  const signOut = useSignOut();
+  const inApp = useShell((s) => s.mode === "app");
+  const params = { workspace: workspace.urlKey };
+  useShortcut(SHORTCUTS.preferences, () => {
+    void navigate({ to: "/$workspace/settings/preferences", params });
+  });
+  useShortcut(SHORTCUTS.settings, () => {
+    void navigate({ to: "/$workspace/settings", params });
+  });
+  useShortcut(
+    SHORTCUTS.switchWorkspace,
+    () => {
+      // The menu lives in the app sidebar: show it first if it's hidden.
+      setShell(
+        isDesktop()
+          ? { sidebarCollapsed: false, workspaceMenu: "switch" }
+          : { mobileNavOpen: true, workspaceMenu: "switch" },
+      );
+    },
+    inApp,
+  );
+  useShortcut(SHORTCUTS.logOut, () => void signOut());
+  return null;
+}
+
+const SHORTCUTS = {
+  preferences: { id: "go-preferences", keys: "g s", label: "Preferences", group: "Navigation" },
+  settings: { id: "go-settings", keys: "g k", label: "Workspace settings", group: "Navigation" },
+  switchWorkspace: {
+    id: "switch-workspace",
+    keys: "o w",
+    label: "Switch workspace",
+    group: "Navigation",
+  },
+  logOut: { id: "log-out", keys: "alt+shift+q", label: "Log out", group: "Account" },
+} as const;
+
+/** Digits 1–9 open a workspace while the Switch workspace submenu is open. */
+function useWorkspaceDigits(open: boolean, urlKeys: string[]) {
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || !/^[1-9]$/.test(e.key)) return;
+      const urlKey = urlKeys[Number(e.key) - 1];
+      if (!urlKey) return;
+      e.preventDefault();
+      setShell({ workspaceMenu: "closed", mobileNavOpen: false });
+      void navigate({ to: "/$workspace", params: { workspace: urlKey } });
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [open, urlKeys, navigate]);
+}
+
+function WorkspaceMenu() {
   const me = useMe();
   const workspace = useCurrentWorkspace();
   const signOut = useSignOut();
+  const state = useShell((s) => s.workspaceMenu);
+  const params = { workspace: workspace.urlKey };
+  const admin = workspace.role === "owner" || workspace.role === "admin";
+  const invites = me.pendingInvitations.length;
+  const urlKeys = useMemo(() => me.workspaces.map((w) => w.urlKey), [me.workspaces]);
+  useWorkspaceDigits(state === "switch", urlKeys);
+  const close = () => setShell({ workspaceMenu: "closed", mobileNavOpen: false });
   return (
-    <DropdownMenu>
+    <DropdownMenu
+      open={state !== "closed"}
+      onOpenChange={(o) => setShell({ workspaceMenu: o ? "open" : "closed" })}
+    >
       <DropdownMenuTrigger asChild>
         <button
           type="button"
@@ -98,27 +181,77 @@ function WorkspaceSwitcher() {
           <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-60">
-        <DropdownMenuLabel className="truncate text-xs font-normal text-muted-foreground">
-          {me.user.email}
-        </DropdownMenuLabel>
-        {me.workspaces.map((w) => (
-          <DropdownMenuItem key={w.id} asChild className="gap-2 text-[13px]">
-            <Link to="/$workspace" params={{ workspace: w.urlKey }}>
-              <WorkspaceLogo workspace={w} />
-              <span className="truncate">{w.name}</span>
-              {w.id === workspace.id && <Check className="ml-auto size-3.5" aria-hidden="true" />}
-            </Link>
-          </DropdownMenuItem>
-        ))}
-        <DropdownMenuSeparator />
+      <DropdownMenuContent align="start" className="w-64">
         <DropdownMenuItem asChild className="gap-2 text-[13px]">
-          <Link to="/$workspace/settings/workspace" params={{ workspace: workspace.urlKey }}>
-            <Settings aria-hidden="true" /> Workspace settings
+          <Link to="/$workspace/settings/preferences" params={params} onClick={close}>
+            <SlidersHorizontal aria-hidden="true" /> Preferences…
+            <DropdownMenuShortcut>{keysLabel(SHORTCUTS.preferences.keys)}</DropdownMenuShortcut>
           </Link>
         </DropdownMenuItem>
+        <DropdownMenuItem asChild className="gap-2 text-[13px]">
+          <Link to="/$workspace/settings" params={params} onClick={close}>
+            <Settings aria-hidden="true" /> Workspace settings
+            <DropdownMenuShortcut>{keysLabel(SHORTCUTS.settings.keys)}</DropdownMenuShortcut>
+          </Link>
+        </DropdownMenuItem>
+        {admin && (
+          <DropdownMenuItem asChild className="gap-2 text-[13px]">
+            <Link
+              to="/$workspace/settings/members"
+              params={params}
+              search={{ invite: true }}
+              onClick={close}
+            >
+              <UserPlus aria-hidden="true" /> Invite and manage members
+            </Link>
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuSub
+          open={state === "switch"}
+          onOpenChange={(o) => setShell({ workspaceMenu: o ? "switch" : "open" })}
+        >
+          <DropdownMenuSubTrigger className="gap-2 text-[13px]">
+            <ArrowLeftRight className="size-4 text-muted-foreground" aria-hidden="true" />
+            Switch workspace
+            <DropdownMenuShortcut>{keysLabel(SHORTCUTS.switchWorkspace.keys)}</DropdownMenuShortcut>
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="w-64">
+            <DropdownMenuLabel className="truncate text-xs font-normal text-muted-foreground">
+              {me.user.email}
+            </DropdownMenuLabel>
+            {me.workspaces.map((w, i) => (
+              <DropdownMenuItem key={w.id} asChild className="gap-2 text-[13px]">
+                <Link to="/$workspace" params={{ workspace: w.urlKey }} onClick={close}>
+                  <WorkspaceLogo workspace={w} />
+                  <span className="truncate">{w.name}</span>
+                  {w.id === workspace.id && (
+                    <Check className="size-3.5 shrink-0" aria-label="Current workspace" />
+                  )}
+                  {i < 9 && <DropdownMenuShortcut>{i + 1}</DropdownMenuShortcut>}
+                </Link>
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+              Account
+            </DropdownMenuLabel>
+            <DropdownMenuItem asChild className="gap-2 text-[13px]">
+              <Link to="/onboarding/workspace" search={{ another: true }} onClick={close}>
+                <Plus aria-hidden="true" /> Create or join a workspace…
+                {invites > 0 && (
+                  <Badge className="ml-auto" aria-label={`${invites} pending invitations`}>
+                    {invites}
+                  </Badge>
+                )}
+              </Link>
+            </DropdownMenuItem>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+        <DropdownMenuSeparator />
         <DropdownMenuItem className="gap-2 text-[13px]" onSelect={() => void signOut()}>
           <LogOut aria-hidden="true" /> Log out
+          <DropdownMenuShortcut>{keysLabel(SHORTCUTS.logOut.keys)}</DropdownMenuShortcut>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -208,53 +341,6 @@ function TeamNav({ team, workspace }: { team: SyncedTeam; workspace: CurrentWork
   );
 }
 
-function UserMenu() {
-  const me = useMe();
-  const workspace = useCurrentWorkspace();
-  const signOut = useSignOut();
-  const [themesOpen, setThemesOpen] = useState(false);
-  return (
-    <div className="flex items-center gap-2 rounded-md px-1.5 py-1">
-      <UserAvatar id={me.user.id} name={me.user.name} image={me.user.image} className="size-6" />
-      <div className="min-w-0 flex-1 leading-tight">
-        <div className="truncate text-[13px] font-medium">{me.user.name}</div>
-        <div className="truncate text-[11px] text-muted-foreground">{me.user.email}</div>
-      </div>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            className="text-muted-foreground"
-            aria-label="Account menu"
-          >
-            <Ellipsis aria-hidden="true" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" side="top" className="w-48">
-          <DropdownMenuItem className="gap-2 text-[13px]" onSelect={() => setThemesOpen(true)}>
-            <Palette aria-hidden="true" /> Themes
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild className="gap-2 text-[13px]">
-            <Link
-              to="/$workspace/settings/notifications"
-              params={{ workspace: workspace.urlKey }}
-              onClick={() => setShell({ mobileNavOpen: false })}
-            >
-              <BellRing aria-hidden="true" /> Notifications
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem className="gap-2 text-[13px]" onSelect={() => void signOut()}>
-            <LogOut aria-hidden="true" /> Log out
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <ThemeSheet open={themesOpen} onOpenChange={setThemesOpen} />
-    </div>
-  );
-}
-
 /** Sidebar body; the shell renders it fixed on desktop and inside a sheet on mobile. */
 export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
   const me = useMe();
@@ -271,7 +357,7 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
   return (
     <div className="flex h-full flex-col gap-3 px-2 pt-2 pb-2">
       <div className="flex items-center gap-1">
-        <WorkspaceSwitcher />
+        <WorkspaceMenu />
         <Button
           variant="ghost"
           size="icon-sm"
@@ -353,15 +439,13 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
             label="Members"
           />
           <NavLink
-            to="/$workspace/settings/profile"
+            to="/$workspace/settings"
             params={ws}
             icon={<Settings className="size-4 shrink-0" aria-hidden="true" />}
             label="Settings"
           />
         </Section>
       </nav>
-
-      <UserMenu />
     </div>
   );
 }

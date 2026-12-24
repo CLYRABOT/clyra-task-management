@@ -58,6 +58,8 @@ export type PublicConfig = {
   googleAuth: boolean;
   signup: "open" | "invite-only";
   requireEmailVerification: boolean;
+  /** The running server's version (settings Overview). */
+  version: string;
 };
 
 export const configQuery = queryOptions({

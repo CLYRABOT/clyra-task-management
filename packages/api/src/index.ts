@@ -264,7 +264,8 @@ export function createApi(deps: {
         : first.teamCount === 0
           ? "team"
           : "done";
-    const pendingInvitations = first ? [] : await pendingInvitationsFor(db, user.email);
+    // Also listed once you have a workspace: the workspace menu shows a count (K3).
+    const pendingInvitations = keyWs ? [] : await pendingInvitationsFor(db, user.email);
     return c.json({
       user: {
         id: user.id,

@@ -1,23 +1,9 @@
 import { ACCENTS, APPEARANCES, DENSITIES, FONTS, LAYOUTS, type Preferences } from "@clyra/domain";
-import { Button } from "@clyra/ui/components/button";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@clyra/ui/components/sheet";
 import { ToggleGroup, ToggleGroupItem } from "@clyra/ui/components/toggle-group";
 import { cn } from "@clyra/ui/lib/utils";
 import { Check, Monitor, Moon, Sun } from "lucide-react";
 import type { ReactNode } from "react";
-import {
-  flushPreferences,
-  resetPreferences,
-  setPreferences,
-  usePreferences,
-} from "#/shared/lib/theme.ts";
+import { setPreferences, usePreferences } from "#/shared/lib/theme.ts";
 
 const APPEARANCE: Record<Preferences["appearance"], { label: string; icon: typeof Sun }> = {
   light: { label: "Light", icon: Sun },
@@ -126,8 +112,7 @@ function LayoutPreview({ layout }: { layout: Preferences["layout"] }) {
   );
 }
 
-/** Personal appearance settings. Changes apply immediately and are saved to your account. */
-/** Appearance, colour, density, layout and font. Used by the Themes sheet and Settings → Preferences. */
+/** Appearance, colour, density, layout and font for Settings → Preferences. Saved to the account. */
 export function ThemeOptions() {
   const prefs = usePreferences();
   return (
@@ -237,51 +222,5 @@ export function ThemeOptions() {
         </Choice>
       </Section>
     </>
-  );
-}
-
-export function ThemeSheet({
-  open,
-  onOpenChange,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  return (
-    <Sheet
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) flushPreferences();
-        onOpenChange(next);
-      }}
-    >
-      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-sm">
-        <SheetHeader className="border-b px-5 py-4">
-          <SheetTitle>Themes</SheetTitle>
-          <SheetDescription>
-            Changes apply straight away and follow you to your other devices.
-          </SheetDescription>
-        </SheetHeader>
-
-        <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-5 py-5">
-          <ThemeOptions />
-        </div>
-
-        <SheetFooter className="flex-row justify-between border-t px-5 py-3">
-          <Button variant="ghost" size="sm" onClick={resetPreferences}>
-            Reset to defaults
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => {
-              flushPreferences();
-              onOpenChange(false);
-            }}
-          >
-            Done
-          </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
   );
 }

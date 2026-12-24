@@ -11,17 +11,15 @@ import {
 import { useNavigate } from "@tanstack/react-router";
 import { Store, useStore } from "@tanstack/react-store";
 import { Clock } from "lucide-react";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { type IndexedIssue, useSearchIndex } from "#/features/issues/index.ts";
 import { useRecent } from "#/shared/lib/recent.ts";
+import { useShortcut } from "#/shared/lib/shortcuts.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 
 const pickerStore = new Store({ open: false });
 const setOpen = (open: boolean) => pickerStore.setState(() => ({ open }));
-
-/** How long after O the I still counts as the second key. */
-const SEQUENCE_MS = 1000;
 
 /** Clock button for the page header. */
 export function RecentIssuesButton() {
@@ -52,26 +50,10 @@ export function RecentIssuesPicker() {
     return ids.map((id) => byId.get(id)).filter((i): i is IndexedIssue => Boolean(i));
   }, [ids, index]);
 
-  useEffect(() => {
-    let pressedO = 0;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
-      const t = e.target as HTMLElement | null;
-      if (t?.closest("input, textarea, select, [contenteditable=true], [role=dialog]")) return;
-      const key = e.key.toLowerCase();
-      if (key === "o") {
-        pressedO = Date.now();
-        return;
-      }
-      if (key === "i" && Date.now() - pressedO < SEQUENCE_MS) {
-        pressedO = 0;
-        e.preventDefault();
-        setOpen(true);
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, []);
+  useShortcut(
+    { id: "open-recent-issue", keys: "o i", label: "Open recent issue", group: "Navigation" },
+    () => setOpen(true),
+  );
 
   return (
     <CommandDialog

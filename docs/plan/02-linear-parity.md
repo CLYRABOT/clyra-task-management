@@ -335,15 +335,15 @@ requests, Slack/Teams, Download desktop app. The nav shows **only pages that exi
 
 **Shell**
 
-- [ ] **N1 Settings mode layout.**
+- [x] **N1 Settings mode layout.**
   - The settings route sets `staticData: { shell: "settings" }`. `AppShell` reads the deepest match and renders
     `SettingsSidebar` instead of `Sidebar` in the same `<aside>` and mobile sheet. Keep one shell so dialogs, the live bar,
     and favorites keep working.
   - Remove the inner nav column from `SettingsLayout`.
   - Pages use the full inset panel with a centred content column (max-width ≈ 720 px for forms, wider for tables).
-- [ ] **N2 Back to app.** When the user enters settings, store the last non-settings location in `shell-store`. "‹ Back
+- [x] **N2 Back to app.** When the user enters settings, store the last non-settings location in `shell-store`. "‹ Back
       to app" and `Esc` (when no input is focused and no dialog is open) return there. If there's none, go to `/$workspace`.
-- [ ] **N3 Settings sidebar navigation.**
+- [x] **N3 Settings sidebar navigation.**
   - Driven by one typed config (`features/settings/nav.ts`): groups → items with `to`, label, icon, `keywords`, and
     `visible(role, capabilities)`.
   - Groups in order: Overview · Issues (Labels, Templates†) · Projects (Labels, Statuses, Updates†, Templates†) · Features
@@ -352,13 +352,13 @@ requests, Slack/Teams, Download desktop app. The nav shows **only pages that exi
     Security & access†, Connected accounts†).
   - † marks pages from other tasks. Each one is added to the config in the same PR that builds its page.
   - The active item is highlighted. Group headings are muted. The list scrolls on its own while "Back to app" and Search stay pinned.
-- [ ] **N4 Settings search.** The "Search…" box filters the sidebar items by label and `keywords` as you type (for
+- [x] **N4 Settings search.** The "Search…" box filters the sidebar items by label and `keywords` as you type (for
       example "invite" → Members, "theme" → Preferences). `↑`/`↓` move through the results, `Enter` opens one, and `Esc`
       clears the box. `/` focuses it while in settings mode.
 
 **Pages**
 
-- [ ] **O1 Overview page** (`/settings`, which becomes the default instead of redirecting to Profile).
+- [x] **O1 Overview page** (`/settings`, which becomes the default instead of redirecting to Profile).
   - Title and subtitle.
   - A **Complete setup** card with rows that show their real state and an action: invite teammates (→ Members), create a
     team (→ Teams), set up triage (→ team settings, once triage lands), connect GitHub and import from Linear (both
@@ -388,17 +388,17 @@ requests, Slack/Teams, Download desktop app. The nav shows **only pages that exi
 
 **Workspace menu and shortcuts**
 
-- [ ] **K1 Shared key sequences.** Write `useKeySequence` / a registry in `shared/lib/` (two-key sequences within 800 ms,
+- [x] **K1 Shared key sequences.** Write `useKeySequence` / a registry in `shared/lib/` (two-key sequences within 800 ms,
       ignored while typing in inputs or editors or when a dialog has focus). Move `G` `I` onto it. Register `G` `S`
       (Preferences), `G` `K` (Workspace settings), `O` `W` (open Switch workspace), and `Alt+Shift+Q` (Log out). The future
       shortcut help sheet lists them from the same registry.
-- [ ] **K2 Workspace menu.**
+- [x] **K2 Workspace menu.**
   - Rebuild `WorkspaceSwitcher` to match 2.1, without the desktop app and "Add an account…" items.
   - Every item shows its shortcut on the right, using `DropdownMenuShortcut`.
   - "Invite and manage members" opens Members with the invite dialog already open (`?invite=1`).
   - Remove the bottom `UserMenu`, since its items now live in the workspace menu and in Preferences, and theme moves into
     the Preferences page.
-- [ ] **K3 Switch workspace submenu.**
+- [x] **K3 Switch workspace submenu.**
   - The header shows the signed-in email, then the workspaces with their logos and a ✓ on the current one. Digits `1`–`9`
     jump while the submenu is open.
   - "Create or join a workspace…" opens the onboarding workspace step, which lists pending invitations

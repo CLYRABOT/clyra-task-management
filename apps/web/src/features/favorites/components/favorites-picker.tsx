@@ -9,14 +9,12 @@ import {
   CommandList,
 } from "@clyra/ui/components/command";
 import { type NavigateOptions, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useFavorites } from "#/features/issues/index.ts";
+import { useShortcut } from "#/shared/lib/shortcuts.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { useFavoriteEntry } from "../data/use-favorite-entry.ts";
 import { FavoriteIcon } from "./favorite-icon.tsx";
-
-/** How long after O the F still counts as the second key. */
-const SEQUENCE_MS = 1000;
 
 /** Mount once in the app shell. */
 export function FavoritesPicker() {
@@ -24,28 +22,10 @@ export function FavoritesPicker() {
   const favorites = useFavorites(workspace.id);
   const [open, setOpen] = useState(false);
 
-  useEffect(() => {
-    let pressedO = 0;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
-      const t = e.target as HTMLElement | null;
-      if (t?.closest("input, textarea, select, [contenteditable=true], [role=dialog]")) return;
-      const key = e.key.toLowerCase();
-      if (key === "o") {
-        pressedO = Date.now();
-        return;
-      }
-      if (key === "f" && Date.now() - pressedO < SEQUENCE_MS) {
-        pressedO = 0;
-        // Claimed here so single-key F shortcuts (the list filters) leave it alone.
-        e.preventDefault();
-        setOpen(true);
-      }
-    };
-    // Capture phase: runs before the bubbling listeners that own plain F.
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, []);
+  useShortcut(
+    { id: "open-favorite", keys: "o f", label: "Open favorite", group: "Navigation" },
+    () => setOpen(true),
+  );
 
   return (
     <CommandDialog

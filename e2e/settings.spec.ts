@@ -41,7 +41,7 @@ test("members: an admin suspends a teammate, who is sent away live, then lets th
   const { owner, mate, urlKey } = await ownerAndMate(browser, id);
 
   await owner.goto(`/${urlKey}/settings`);
-  await expect(owner).toHaveURL(new RegExp(`/${urlKey}/settings/profile$`));
+  await expect(owner.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
   await settingsNav(owner).getByRole("link", { name: "Members" }).click();
   const list = owner.getByRole("list", { name: "Workspace members" });
   await expect(list.getByRole("listitem")).toHaveCount(2);

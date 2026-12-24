@@ -49,6 +49,7 @@ export {
   useIssueLabels,
   useIssues,
   useLabels,
+  useMyTeams,
   useSearchIndex,
   useSubIssues,
   useTeamByKey,

@@ -24,3 +24,10 @@ declare module "@tanstack/react-router" {
     router: ReturnType<typeof getRouter>;
   }
 }
+
+declare module "@tanstack/react-router" {
+  interface StaticDataRouteOption {
+    /** "settings" swaps the app sidebar for the settings sidebar (settings mode). */
+    shell?: "settings";
+  }
+}

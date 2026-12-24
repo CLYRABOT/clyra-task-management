@@ -50,7 +50,7 @@ export function passesChips(
         return stateName(issue.stateId) === c.name;
       case "label":
         return (issue.labelIds ?? []).some((l) => labelName(l) === c.name);
-      case "none":
+      default:
         return true;
     }
   });

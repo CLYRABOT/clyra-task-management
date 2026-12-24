@@ -9,9 +9,11 @@ test("themes: changes apply at once, are saved to the account and follow you", a
   await page.getByRole("button", { name: "Skip for now" }).click();
   await expect(page.getByText("No issues yet")).toBeVisible();
 
-  await page.getByRole("button", { name: "Account menu" }).click();
-  await page.getByRole("menuitem", { name: "Themes" }).click();
-  const sheet = page.getByRole("dialog", { name: "Themes" });
+  // Workspace menu → Preferences, where the theme lives.
+  await page.getByRole("button", { name: /^Workspace: / }).click();
+  await page.getByRole("menuitem", { name: /Preferences/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/${urlKey}/settings/preferences$`));
+  const sheet = page.getByRole("region", { name: "Theme" });
   await expect(sheet).toBeVisible();
 
   const html = page.locator("html");
@@ -28,8 +30,6 @@ test("themes: changes apply at once, are saved to the account and follow you", a
   await expect(html).toHaveAttribute("data-layout", "classic");
   await sheet.getByRole("radio", { name: /Geist Mono/ }).click();
   await expect(html).toHaveAttribute("data-font", "geist-mono");
-  await sheet.getByRole("button", { name: "Done" }).click();
-  await expect(sheet).toBeHidden();
 
   // Saved on the server: a fresh browser (no local copy) signed in as the same person gets it.
   const other = await browser.newContext({ storageState: await page.context().storageState() });
@@ -43,8 +43,6 @@ test("themes: changes apply at once, are saved to the account and follow you", a
   await other.close();
 
   // Reset to defaults.
-  await page.getByRole("button", { name: "Account menu" }).click();
-  await page.getByRole("menuitem", { name: "Themes" }).click();
   await sheet.getByRole("button", { name: "Reset to defaults" }).click();
   await expect(html).toHaveAttribute("data-accent", "blue");
   await expect(html).toHaveAttribute("data-layout", "modern");

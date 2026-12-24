@@ -35,7 +35,8 @@ describe("parseSearchQuery", () => {
     let seed = 7;
     for (let i = 0; i < 2000; i++) {
       let s = "";
-      const len = (seed = (seed * 48271) % 2147483647) % 40;
+      seed = (seed * 48271) % 2147483647;
+      const len = seed % 40;
       for (let j = 0; j < len; j++) {
         seed = (seed * 48271) % 2147483647;
         s += alphabet[seed % alphabet.length];

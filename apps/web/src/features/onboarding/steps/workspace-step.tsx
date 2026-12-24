@@ -5,7 +5,7 @@ import { Spinner } from "@clyra/ui/components/spinner";
 import { useStore } from "@tanstack/react-form";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Building2, CircleCheck, CircleX } from "lucide-react";
 import { useRef, useState } from "react";
 import { JoinWorkspaces } from "#/features/invitations/index.ts";
@@ -32,6 +32,8 @@ const host = typeof window === "undefined" ? "clyra.app/" : `${window.location.h
 export function WorkspaceStep() {
   const me = useMe();
   const invited = me.pendingInvitations.length > 0;
+  const { another } = useSearch({ strict: false }) as { another?: boolean };
+  const home = me.workspaces[0] ? `/${me.workspaces[0].urlKey}` : null;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [formError, setFormError] = useState<string | null>(null);
@@ -52,7 +54,9 @@ export function WorkspaceStep() {
       try {
         await api("/api/v1/workspaces", { body: value });
         const me = await queryClient.fetchQuery({ ...meQuery, staleTime: 0 });
-        if (me) await navigate({ href: stepPath(me) });
+        // A second workspace starts empty: its owner creates the first team in settings.
+        if (another) await navigate({ href: `/${value.urlKey}/settings/teams` });
+        else if (me) await navigate({ href: stepPath(me) });
       } catch (e) {
         setFormError(
           applyServerError(formApi.setFieldMeta, ["name", "urlKey"] as const, e) || null,
@@ -102,8 +106,14 @@ export function WorkspaceStep() {
   return (
     <StepFrame
       step="workspace"
-      back="/onboarding/profile"
-      title={invited ? "Join your team" : "Create your workspace"}
+      back={another && home ? home : "/onboarding/profile"}
+      title={
+        another
+          ? "Create or join a workspace"
+          : invited
+            ? "Join your team"
+            : "Create your workspace"
+      }
       description={
         invited
           ? "Join a workspace you've been invited to, or start a new one."

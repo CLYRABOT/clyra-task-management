@@ -44,6 +44,7 @@ import {
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { FormAlert, toErrors, useAppForm } from "#/shared/form/index.ts";
+import { useShortcut } from "#/shared/lib/shortcuts.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { closeCreateProject, openCreateProject, useProjectsUi } from "../ui-store.ts";
 import { ProjectIconPicker } from "./icon-picker.tsx";
@@ -58,19 +59,6 @@ import {
   TeamsPicker,
 } from "./project-pickers.tsx";
 
-function isTyping(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return (
-    target.isContentEditable ||
-    target.tagName === "INPUT" ||
-    target.tagName === "TEXTAREA" ||
-    target.tagName === "SELECT"
-  );
-}
-
-/** How long "N" waits for "P" in the N-then-P shortcut. */
-const SEQUENCE_MS = 1000;
-
 /**
  * The create-project dialog plus its "N then P" shortcut. Mount once in the app shell; open it
  * from anywhere with `openCreateProject(teamId)`.
@@ -84,22 +72,9 @@ export function CreateProjectDialog() {
   const teams = useTeams(workspace.id);
   const routeTeam = teams.find((t) => t.key.toLowerCase() === teamKey?.toLowerCase());
 
-  useEffect(() => {
-    let pressedN = 0;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
-      if (isTyping(e.target) || document.querySelector("[role=dialog],[role=menu]")) return;
-      const key = e.key.toLowerCase();
-      if (key === "n") pressedN = Date.now();
-      else if (key === "p" && Date.now() - pressedN < SEQUENCE_MS) {
-        e.preventDefault();
-        pressedN = 0;
-        openCreateProject(routeTeam?.id ?? null);
-      } else pressedN = 0;
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [routeTeam]);
+  useShortcut({ id: "new-project", keys: "n p", label: "New project", group: "Create" }, () =>
+    openCreateProject(routeTeam?.id ?? null),
+  );
 
   const teamId = defaultTeamId ?? routeTeam?.id ?? teams[0]?.id;
 

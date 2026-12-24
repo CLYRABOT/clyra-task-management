@@ -1,0 +1,143 @@
+import {
+  Bell,
+  Building2,
+  KeyRound,
+  LayoutGrid,
+  type LucideIcon,
+  Palette,
+  ScrollText,
+  ShieldCheck,
+  UserRound,
+  Users,
+  UsersRound,
+} from "lucide-react";
+import type { CurrentWorkspace } from "#/shared/lib/use-workspace.ts";
+
+export type SettingsPath =
+  | "/$workspace/settings"
+  | "/$workspace/settings/profile"
+  | "/$workspace/settings/preferences"
+  | "/$workspace/settings/notifications"
+  | "/$workspace/settings/account-security"
+  | "/$workspace/settings/workspace"
+  | "/$workspace/settings/members"
+  | "/$workspace/settings/teams"
+  | "/$workspace/settings/security"
+  | "/$workspace/settings/audit-log";
+
+type Role = CurrentWorkspace["role"];
+
+export type SettingsNavItem = {
+  to: SettingsPath;
+  label: string;
+  icon: LucideIcon;
+  /** Extra words settings search matches, e.g. "invite" finds Members. */
+  keywords: string[];
+  visible?: (role: Role) => boolean;
+};
+
+export type SettingsNavGroup = { title: string | null; items: SettingsNavItem[] };
+
+const admin = (role: Role) => role === "owner" || role === "admin";
+
+/**
+ * The settings sidebar, in order. Only pages that exist are listed; a page's task adds its entry
+ * here. "Your teams" is built from the viewer's teams by the sidebar.
+ */
+export const SETTINGS_NAV: SettingsNavGroup[] = [
+  {
+    title: null,
+    items: [
+      {
+        to: "/$workspace/settings",
+        label: "Overview",
+        icon: LayoutGrid,
+        keywords: ["setup", "getting started", "version"],
+      },
+    ],
+  },
+  {
+    title: "Administration",
+    items: [
+      {
+        to: "/$workspace/settings/workspace",
+        label: "Workspace",
+        icon: Building2,
+        keywords: ["name", "logo", "url", "delete workspace"],
+        visible: admin,
+      },
+      {
+        to: "/$workspace/settings/members",
+        label: "Members",
+        icon: Users,
+        keywords: ["invite", "people", "roles", "suspend", "guests"],
+        visible: admin,
+      },
+      {
+        to: "/$workspace/settings/teams",
+        label: "Teams",
+        icon: UsersRound,
+        keywords: ["create team", "private"],
+        visible: admin,
+      },
+      {
+        to: "/$workspace/settings/security",
+        label: "Security",
+        icon: ShieldCheck,
+        keywords: ["login methods", "sign-in", "restrict", "google", "passkey"],
+        visible: admin,
+      },
+      {
+        to: "/$workspace/settings/audit-log",
+        label: "Audit log",
+        icon: ScrollText,
+        keywords: ["events", "history", "logins"],
+        visible: (role) => role === "owner",
+      },
+    ],
+  },
+  {
+    title: "Account",
+    items: [
+      {
+        to: "/$workspace/settings/profile",
+        label: "Profile",
+        icon: UserRound,
+        keywords: ["name", "avatar", "username", "email", "leave workspace"],
+      },
+      {
+        to: "/$workspace/settings/preferences",
+        label: "Preferences",
+        icon: Palette,
+        keywords: ["theme", "dark mode", "appearance", "font", "density", "full names"],
+      },
+      {
+        to: "/$workspace/settings/notifications",
+        label: "Notifications",
+        icon: Bell,
+        keywords: ["email", "digest", "inbox"],
+      },
+      {
+        to: "/$workspace/settings/account-security",
+        label: "Security & access",
+        icon: KeyRound,
+        keywords: [
+          "sessions",
+          "passkeys",
+          "api keys",
+          "tokens",
+          "connected accounts",
+          "google",
+          "password",
+        ],
+      },
+    ],
+  },
+];
+
+/** Does an item match the settings search? Label or keyword, case-insensitive. */
+export function matchesSearch(item: { label: string; keywords: string[] }, query: string) {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return [item.label, ...item.keywords].some((w) => w.toLowerCase().includes(q));
+}

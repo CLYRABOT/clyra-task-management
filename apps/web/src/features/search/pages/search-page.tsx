@@ -132,36 +132,37 @@ export function SearchPage({ initialQuery = "" }: { initialQuery?: string }) {
       </PageHeader>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6 md:px-8">
-          <form
-            role="search"
-            className="flex items-center gap-2 rounded-lg border bg-background px-3 shadow-xs focus-within:ring-2 focus-within:ring-ring/50"
-            onSubmit={(e) => {
-              e.preventDefault();
-              remember();
-            }}
-          >
-            <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <input
-              aria-label="Search issues and projects"
-              placeholder='Search… try ENG-12, "exact phrase" or @team'
-              className="h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
-              // biome-ignore lint/a11y/noAutofocus: the search screen exists to type into
-              autoFocus
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            {query && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Clear search"
-                onClick={() => setQuery("")}
-              >
-                <X className="size-4" aria-hidden="true" />
-              </Button>
-            )}
-          </form>
+          <search>
+            <form
+              className="flex items-center gap-2 rounded-lg border bg-background px-3 shadow-xs focus-within:ring-2 focus-within:ring-ring/50"
+              onSubmit={(e) => {
+                e.preventDefault();
+                remember();
+              }}
+            >
+              <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <input
+                aria-label="Search issues and projects"
+                placeholder='Search… try ENG-12, "exact phrase" or @team'
+                className="h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
+                // biome-ignore lint/a11y/noAutofocus: the search screen exists to type into
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              {query && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Clear search"
+                  onClick={() => setQuery("")}
+                >
+                  <X className="size-4" aria-hidden="true" />
+                </Button>
+              )}
+            </form>
+          </search>
 
           <div className="flex flex-wrap items-center gap-3">
             <Tabs value={tab} onValueChange={(t) => setTab(t as Tab)}>
@@ -223,7 +224,10 @@ export function SearchPage({ initialQuery = "" }: { initialQuery?: string }) {
             <div className="flex flex-col gap-6">
               {tab !== "projects" && (
                 <section aria-labelledby="search-issues">
-                  <h2 id="search-issues" className="mb-2 text-[12px] font-medium text-muted-foreground">
+                  <h2
+                    id="search-issues"
+                    className="mb-2 text-[12px] font-medium text-muted-foreground"
+                  >
                     Issues
                     {server.isFetching && <span className="ml-2">Searching…</span>}
                   </h2>
@@ -450,6 +454,14 @@ function RecentPanel({ userId, onPick }: { userId: string; onPick: (q: string) =
   );
 }
 
-function ProjectResultIcon({ project }: { project: Parameters<typeof ProjectIcon>[0]["project"] | undefined }) {
-  return project ? <ProjectIcon project={project} /> : <span className="size-4" aria-hidden="true" />;
+function ProjectResultIcon({
+  project,
+}: {
+  project: Parameters<typeof ProjectIcon>[0]["project"] | undefined;
+}) {
+  return project ? (
+    <ProjectIcon project={project} />
+  ) : (
+    <span className="size-4" aria-hidden="true" />
+  );
 }

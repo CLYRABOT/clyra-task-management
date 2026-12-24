@@ -1,9 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { onboardOwner, unique } from "./helpers.ts";
 
-test("favorites: star pages, file them in a folder, remove, open with O F", async ({
-  page,
-}) => {
+test("favorites: star pages, file them in a folder, remove, open with O F", async ({ page }) => {
   const id = unique();
   const urlKey = await onboardOwner(page, id);
   await page.getByRole("button", { name: "Skip for now" }).click();
