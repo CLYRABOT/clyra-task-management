@@ -9,21 +9,26 @@ import {
   createProject,
   createProjectDependency,
   createProjectLabel,
+  createProjectUpdate,
+  createProjectUpdateReaction,
   createTeam,
   createWorkspace,
   deleteMilestone,
   deleteProject,
   deleteProjectDependency,
+  deleteProjectUpdate,
+  deleteProjectUpdateReaction,
   richDocAccess,
   updateIssue,
   updateMilestone,
   updateProject,
+  updateProjectUpdate,
 } from "./index.ts";
 
 const url = process.env.DATABASE_URL ?? "";
 
 const doc = (text: string) => ({
-  type: "doc",
+  type: "doc" as const,
   content: [{ type: "paragraph", content: [{ type: "text", text }] }],
 });
 
@@ -356,5 +361,133 @@ describe.skipIf(!url)("projects", () => {
     });
     // The name is free again.
     await project({ name: p.name });
+  });
+
+  it("project updates: editors post, authors edit, admins delete; reactions follow", async () => {
+    const p = await project({ teamIds: [eng] });
+    const post = (by: string, over: Record<string, unknown> = {}) =>
+      createProjectUpdate(as(by), ws, {
+        id: newId(),
+        projectId: p.id,
+        health: "on_track",
+        body: doc("All good"),
+        ...over,
+      });
+    let before = await head();
+    const u = await post(member);
+    expect(u).toMatchObject({ health: "on_track", userId: member, editedAt: null });
+    expect(await summary(before)).toEqual([`project_update:I:team:${eng}`]);
+    await expect(post(guest)).rejects.toMatchObject({ code: "forbidden" });
+    await expect(post(outsider)).rejects.toMatchObject({ code: "not_found" });
+    await expect(post(member, { body: { type: "doc", content: [] } })).rejects.toMatchObject({
+      field: "body",
+    });
+
+    const edited = await updateProjectUpdate(as(member), ws, u.id, { health: "at_risk" });
+    expect(edited).toMatchObject({ health: "at_risk" });
+    expect(edited.editedAt).not.toBeNull();
+    await expect(
+      updateProjectUpdate(as(owner), ws, u.id, { health: "off_track" }),
+    ).rejects.toMatchObject({ code: "forbidden" });
+    await expect(post(member, { id: u.id })).rejects.toMatchObject({ code: "conflict" });
+
+    // Guests can react; one reaction per person per emoji.
+    const r = await createProjectUpdateReaction(as(guest), ws, {
+      id: newId(),
+      updateId: u.id,
+      emoji: "🎉",
+    });
+    await expect(
+      createProjectUpdateReaction(as(guest), ws, { id: newId(), updateId: u.id, emoji: "🎉" }),
+    ).rejects.toMatchObject({ code: "conflict" });
+    await expect(deleteProjectUpdateReaction(as(member), ws, r.id)).rejects.toMatchObject({
+      code: "not_found",
+    });
+
+    // A team that gains the project gets its updates and their reactions.
+    before = await head();
+    await updateProject(as(owner), ws, p.id, { teamIds: [eng, ops] });
+    const both = [`team:${eng}`, `team:${ops}`].sort().join(",");
+    expect(await summary(before)).toEqual([
+      `project:I:${both}`,
+      `project_update:I:${both}`,
+      `project_update_reaction:I:${both}`,
+    ]);
+
+    await expect(deleteProjectUpdate(as(guest), ws, u.id)).rejects.toMatchObject({
+      code: "forbidden",
+    });
+    before = await head();
+    await deleteProjectUpdate(as(owner), ws, u.id);
+    expect((await actionsSince(before)).map((a) => `${a.model}:${a.action}`)).toEqual([
+      "project_update_reaction:D",
+      "project_update:D",
+    ]);
+    const left = await db
+      .select()
+      .from(schema.projectUpdateReaction)
+      .where(eq(schema.projectUpdateReaction.updateId, u.id));
+    expect(left).toEqual([]);
+  });
+
+  it("records project history for property, milestone and dependency changes", async () => {
+    const other = await project();
+    const p = await project();
+    await updateProject(as(owner), ws, p.id, {
+      priority: 1,
+      leadId: member,
+      targetDate: { date: "2027-06-01", resolution: "month" },
+    });
+    // Saving the same values again adds nothing.
+    await updateProject(as(owner), ws, p.id, { priority: 1 });
+    const m = await createMilestone(as(owner), ws, { id: newId(), projectId: p.id, name: "A" });
+    await updateMilestone(as(owner), ws, m.id, { sortOrder: 5 });
+    await updateMilestone(as(owner), ws, m.id, { name: "B" });
+    await deleteMilestone(as(owner), ws, m.id);
+    const d = await createProjectDependency(as(owner), ws, {
+      id: newId(),
+      projectId: p.id,
+      blockedById: other.id,
+    });
+    await deleteProjectDependency(as(owner), ws, d.id);
+    const rows = await db
+      .select()
+      .from(schema.projectHistory)
+      .where(eq(schema.projectHistory.projectId, p.id))
+      .orderBy(asc(schema.projectHistory.createdAt), asc(schema.projectHistory.id));
+    expect(rows.map((r) => r.kind)).toEqual([
+      "created",
+      "updated",
+      "milestone_created",
+      "milestone_updated",
+      "milestone_deleted",
+      "dependency_added",
+      "dependency_removed",
+    ]);
+    expect(rows[1]?.changes).toEqual({
+      priority: { from: 0, to: 1 },
+      leadId: { from: null, to: member },
+      targetDate: { from: null, to: { date: "2027-06-01", resolution: "month" } },
+    });
+    expect(rows[3]?.changes).toMatchObject({ name: { from: "A", to: "B" } });
+    // Creating with blockers records both sides too.
+    const blocked = await project({ blockedByIds: [other.id] });
+    const blockedRows = await db
+      .select()
+      .from(schema.projectHistory)
+      .where(eq(schema.projectHistory.projectId, blocked.id));
+    expect(blockedRows.map((r) => r.changes)).toContainEqual({
+      blockedById: { from: null, to: other.id },
+    });
+    const otherRows = await db
+      .select()
+      .from(schema.projectHistory)
+      .where(eq(schema.projectHistory.projectId, other.id));
+    expect(otherRows.map((r) => r.changes)).toContainEqual({
+      blockingId: { from: null, to: p.id },
+    });
+    expect(otherRows.map((r) => r.changes)).toContainEqual({
+      blockingId: { from: null, to: blocked.id },
+    });
   });
 });

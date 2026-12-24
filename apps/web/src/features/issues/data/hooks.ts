@@ -123,7 +123,7 @@ export type ReactionGroup = {
 type ReactionRow = { id: string; userId: string; emoji: string; createdAt: string };
 
 /** Reactions grouped by emoji, in the order each emoji was first used. */
-function groupReactions(rows: ReactionRow[], viewerId: string): ReactionGroup[] {
+export function groupReactions(rows: ReactionRow[], viewerId: string): ReactionGroup[] {
   const groups = new Map<string, ReactionGroup & { first: string }>();
   for (const r of rows) {
     const g = groups.get(r.emoji) ?? {

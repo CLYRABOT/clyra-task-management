@@ -130,12 +130,17 @@ describe("Replica relations", () => {
       line("project", { id: "p-1", teamIds: [T1] }),
       line("project_milestone", { id: "m-1", projectId: "p-1" }),
       line("project_milestone", { id: "m-both", projectId: "p-both" }),
+      line("project_update", { id: "u-1", projectId: "p-1" }),
+      line("project_update_reaction", { id: "ur-1", projectId: "p-1", updateId: "u-1" }),
+      line("project_update", { id: "u-both", projectId: "p-both" }),
       line("project_dependency", { id: "d", projectId: "p-1", blockedById: "p-both" }),
       meta,
     ]);
     r.dropTeams([T1]);
     expect(ids(r, "project")).toEqual(["p-both"]);
     expect(ids(r, "project_milestone")).toEqual(["m-both"]);
+    expect(ids(r, "project_update")).toEqual(["u-both"]);
+    expect(ids(r, "project_update_reaction")).toEqual([]);
     // p-both is still here, so the dependency stays.
     expect(ids(r, "project_dependency")).toEqual(["d"]);
 
@@ -147,6 +152,7 @@ describe("Replica relations", () => {
     expect(ids(r, "project_milestone")).toEqual(["m-both"]);
     r.apply([act("project", "D", "p-both")]);
     expect(ids(r, "project_milestone")).toEqual([]);
+    expect(ids(r, "project_update")).toEqual([]);
     expect(ids(r, "project_dependency")).toEqual([]);
   });
 });

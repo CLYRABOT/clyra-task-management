@@ -25,6 +25,8 @@ export const STORED_MODELS = [
   "project_milestone",
   "project_dependency",
   "project_label",
+  "project_update",
+  "project_update_reaction",
 ] as const satisfies readonly SyncModel[];
 export type StoredModel = (typeof STORED_MODELS)[number];
 
@@ -168,18 +170,21 @@ export class Replica {
   }
 
   /**
-   * Remove what hung off projects no longer held: milestones go with their project; a
+   * Remove what hung off projects no longer held: milestones, updates and their reactions go
+   * with their project; a
    * dependency stays while either of its projects is still here.
    */
   private cascadeProjects(removed: Set<string>, batches: Batches) {
     if (removed.size === 0) return;
     const projects = this.rows.get("project") ?? new Map<string, Row>();
     const gone = (id: unknown) => removed.has(String(id)) && !projects.has(String(id));
-    const milestones = this.rows.get("project_milestone");
-    for (const row of [...(milestones?.values() ?? [])]) {
-      if (!gone(row.projectId)) continue;
-      milestones?.delete(row.id);
-      push(batches, "project_milestone", { type: "delete", key: row.id });
+    for (const m of ["project_milestone", "project_update", "project_update_reaction"] as const) {
+      const table = this.rows.get(m);
+      for (const row of [...(table?.values() ?? [])]) {
+        if (!gone(row.projectId)) continue;
+        table?.delete(row.id);
+        push(batches, m, { type: "delete", key: row.id });
+      }
     }
     const deps = this.rows.get("project_dependency");
     for (const row of [...(deps?.values() ?? [])]) {

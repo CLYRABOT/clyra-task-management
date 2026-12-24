@@ -124,6 +124,7 @@ function CreateIssueForm({
     parentId: defaults.parentId ?? null,
     dueDate: defaults.dueDate ?? null,
     projectId: defaults.projectId ?? null,
+    milestoneId: defaults.projectId ? (defaults.milestoneId ?? null) : null,
   }));
 
   const form = useAppForm({
@@ -199,7 +200,10 @@ function CreateIssueForm({
               form.setFieldValue("stateId", null);
               // A project not shared with the new team can't hold the issue.
               const p = projects.find((x) => x.id === form.getFieldValue("projectId"));
-              if (p && !p.teamIds.includes(id)) form.setFieldValue("projectId", null);
+              if (p && !p.teamIds.includes(id)) {
+                form.setFieldValue("projectId", null);
+                form.setFieldValue("milestoneId", null);
+              }
             }}
           >
             <Button
@@ -322,7 +326,11 @@ function CreateIssueForm({
         <ProjectPicker
           projects={teamProjects}
           value={v.projectId ?? null}
-          onChange={(id) => form.setFieldValue("projectId", id)}
+          onChange={(id) => {
+            form.setFieldValue("projectId", id);
+            // A milestone belongs to its project.
+            form.setFieldValue("milestoneId", null);
+          }}
         >
           <Pill aria-label={`Project: ${project?.name ?? "None"}`}>
             {project ? (

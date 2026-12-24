@@ -6,6 +6,7 @@ import type { schema } from "@clyra/db";
 import type {
   DateResolution,
   Priority,
+  ProjectHealth,
   ProjectStatus,
   SyncedComment,
   SyncedCommentReaction,
@@ -18,6 +19,8 @@ import type {
   SyncedProject,
   SyncedProjectDependency,
   SyncedProjectLabel,
+  SyncedProjectUpdate,
+  SyncedProjectUpdateReaction,
   SyncedTeam,
   SyncedTeamMember,
   SyncedUser,
@@ -43,6 +46,8 @@ export const MODELS = {
   projectMilestone: "project_milestone",
   projectDependency: "project_dependency",
   projectLabel: "project_label",
+  projectUpdate: "project_update",
+  projectUpdateReaction: "project_update_reaction",
   issueHistory: "issue_history",
 } as const;
 
@@ -198,6 +203,32 @@ export const toSyncedProjectLabel = (l: Row<typeof schema.projectLabel>): Synced
   workspaceId: l.workspaceId,
   name: l.name,
   color: l.color,
+});
+
+export const toSyncedProjectUpdate = (
+  u: Row<typeof schema.projectUpdate>,
+): SyncedProjectUpdate => ({
+  id: u.id,
+  workspaceId: u.workspaceId,
+  projectId: u.projectId,
+  userId: u.userId,
+  health: u.health as ProjectHealth,
+  body: u.body as Record<string, unknown>,
+  createdAt: u.createdAt.toISOString(),
+  updatedAt: u.updatedAt.toISOString(),
+  editedAt: iso(u.editedAt),
+});
+
+export const toSyncedProjectUpdateReaction = (
+  r: Row<typeof schema.projectUpdateReaction>,
+): SyncedProjectUpdateReaction => ({
+  id: r.id,
+  workspaceId: r.workspaceId,
+  projectId: r.projectId,
+  updateId: r.updateId,
+  userId: r.userId,
+  emoji: r.emoji,
+  createdAt: r.createdAt.toISOString(),
 });
 
 export const toSyncedIssueLabel = (l: Row<typeof schema.issueLabel>): SyncedIssueLabel => ({

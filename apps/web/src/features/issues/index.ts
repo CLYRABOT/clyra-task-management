@@ -1,6 +1,7 @@
 /** Public surface of the issues feature: screens, the create dialog and the data seam. */
 export { Pill, TeamIcon } from "./components/bits.tsx";
 export { CreateIssueDialog } from "./components/create-issue-dialog.tsx";
+export { CrossTeamIssueList } from "./components/issue-views.tsx";
 export {
   AssigneePicker,
   LabelsPicker,
@@ -14,6 +15,7 @@ export {
   ProjectIcon,
   ProjectStatusIcon,
 } from "./components/project-bits.tsx";
+export { ReactionList } from "./components/reactions.tsx";
 export {
   type IssuesQuery,
   useIssue,
@@ -37,17 +39,42 @@ export {
   updateIssue,
 } from "./data/mutations.ts";
 export {
+  type ProgressCounts,
+  useIssueProgress,
+  useLatestProjectUpdates,
   useMilestones,
   useProject,
+  useProjectDependencies,
+  useProjectHistory,
+  useProjectIssues,
   useProjectLabels,
   useProjectProgress,
   useProjects,
+  useProjectUpdateReactions,
+  useProjectUpdates,
 } from "./data/project-hooks.ts";
-export { createProject, createProjectLabel, updateProject } from "./data/project-mutations.ts";
+export {
+  createMilestone,
+  createProject,
+  createProjectDependency,
+  createProjectLabel,
+  createProjectUpdate,
+  deleteMilestone,
+  deleteProject,
+  deleteProjectDependency,
+  deleteProjectUpdate,
+  editProjectUpdate,
+  toggleProjectUpdateReaction,
+  updateMilestone,
+  updateProject,
+} from "./data/project-mutations.ts";
 export { disposeEngines, useSyncStatus } from "./data/sync.ts";
-export { EmojiPanel } from "./editor/emoji-picker.tsx";
+export { EmojiPanel, EmojiPicker } from "./editor/emoji-picker.tsx";
+export { LazyProjectDescription } from "./editor/lazy-project-description.tsx";
 export { LazyRichEditor, type RichEditorHandle } from "./editor/lazy-rich-editor.tsx";
 export { clearLocalDocs } from "./editor/local-docs.ts";
+export { relativeTime, shortDate } from "./lib/format.ts";
+export { useIssueLookups } from "./lib/lookups.ts";
 export { type IssueLayout, type IssueView, isIssueView } from "./lib/view.ts";
 export { IssuePage } from "./pages/issue-page.tsx";
 export { MyIssuesPage } from "./pages/my-issues-page.tsx";

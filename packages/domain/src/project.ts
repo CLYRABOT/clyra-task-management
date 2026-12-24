@@ -3,6 +3,7 @@
  * and optionally split into milestones.
  */
 import { z } from "zod";
+import { docBodySchema } from "./comment.ts";
 import { emojiSchema, prioritySchema } from "./issue.ts";
 
 export const PROJECT_STATUSES = [
@@ -243,6 +244,76 @@ export type SyncedProjectLabel = {
   workspaceId: string;
   name: string;
   color: string;
+};
+
+/** Health of a project, set with each project update. */
+export const PROJECT_HEALTH = [
+  { id: "on_track", name: "On track" },
+  { id: "at_risk", name: "At risk" },
+  { id: "off_track", name: "Off track" },
+] as const;
+export type ProjectHealth = (typeof PROJECT_HEALTH)[number]["id"];
+export const projectHealthSchema = z.enum(PROJECT_HEALTH.map((h) => h.id) as [ProjectHealth]);
+
+export const projectUpdateCreateSchema = z.object({
+  id: z.uuid(),
+  projectId: z.uuid(),
+  health: projectHealthSchema,
+  body: docBodySchema,
+});
+export type ProjectUpdateCreateInput = z.input<typeof projectUpdateCreateSchema>;
+
+export const projectUpdateEditSchema = z
+  .object({ health: projectHealthSchema.optional(), body: docBodySchema.optional() })
+  .refine((v) => v.health !== undefined || v.body !== undefined, "Nothing to change");
+export type ProjectUpdateEditInput = z.input<typeof projectUpdateEditSchema>;
+
+export const projectUpdateReactionSchema = z.object({
+  id: z.uuid(),
+  updateId: z.uuid(),
+  emoji: emojiSchema,
+});
+export type ProjectUpdateReactionInput = z.infer<typeof projectUpdateReactionSchema>;
+
+/** A project update (health + a short write-up) as clients hold it. */
+export type SyncedProjectUpdate = {
+  id: string;
+  workspaceId: string;
+  projectId: string;
+  userId: string;
+  health: ProjectHealth;
+  body: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+  editedAt: string | null;
+};
+
+export type SyncedProjectUpdateReaction = {
+  id: string;
+  workspaceId: string;
+  projectId: string;
+  updateId: string;
+  userId: string;
+  emoji: string;
+  createdAt: string;
+};
+
+/** One entry of a project's activity: who changed what. `changes` is { field: { from, to } }. */
+export type ProjectHistoryEntry = {
+  id: string;
+  workspaceId: string;
+  projectId: string;
+  actorId: string | null;
+  kind:
+    | "created"
+    | "updated"
+    | "milestone_created"
+    | "milestone_updated"
+    | "milestone_deleted"
+    | "dependency_added"
+    | "dependency_removed";
+  changes: Record<string, { from: unknown; to: unknown }>;
+  createdAt: string;
 };
 
 const MONTHS = [

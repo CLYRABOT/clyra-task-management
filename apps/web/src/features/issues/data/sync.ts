@@ -25,6 +25,8 @@ const MODEL_TO_KEY = {
   project_milestone: "milestones",
   project_dependency: "projectDependencies",
   project_label: "projectLabels",
+  project_update: "projectUpdates",
+  project_update_reaction: "projectUpdateReactions",
 } as const satisfies Partial<Record<keyof SyncEngine["collections"], StoreKey>>;
 
 const engines = new Map<string, SyncEngine>();

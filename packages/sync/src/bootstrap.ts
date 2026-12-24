@@ -11,6 +11,8 @@ import {
   toSyncedProject,
   toSyncedProjectDependency,
   toSyncedProjectLabel,
+  toSyncedProjectUpdate,
+  toSyncedProjectUpdateReaction,
   toSyncedReaction,
   toSyncedRelation,
   toSyncedState,
@@ -25,7 +27,7 @@ import {
   SYNC_SCHEMA_VERSION,
   type SyncModel,
 } from "@clyra/domain";
-import { and, eq, gt, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 
 type Line = BootstrapLine;
 const line = (m: SyncModel, d: object): Line => ({ m, d: d as Record<string, unknown> });
@@ -109,34 +111,43 @@ export async function bootstrap(
           );
         const projectIds = visible.map((p) => p.id);
         if (projectIds.length) {
-          const [projects, pTeams, pMembers, pLabels, milestones, deps] = await Promise.all([
-            tx.select().from(schema.project).where(inArray(schema.project.id, projectIds)),
-            tx
-              .select()
-              .from(schema.projectTeam)
-              .where(inArray(schema.projectTeam.projectId, projectIds)),
-            tx
-              .select()
-              .from(schema.projectMember)
-              .where(inArray(schema.projectMember.projectId, projectIds)),
-            tx
-              .select()
-              .from(schema.projectLabelLink)
-              .where(inArray(schema.projectLabelLink.projectId, projectIds)),
-            tx
-              .select()
-              .from(schema.projectMilestone)
-              .where(inArray(schema.projectMilestone.projectId, projectIds)),
-            tx
-              .select()
-              .from(schema.projectDependency)
-              .where(
-                or(
-                  inArray(schema.projectDependency.projectId, projectIds),
-                  inArray(schema.projectDependency.blockedById, projectIds),
+          const [projects, pTeams, pMembers, pLabels, milestones, deps, updates, updateReactions] =
+            await Promise.all([
+              tx.select().from(schema.project).where(inArray(schema.project.id, projectIds)),
+              tx
+                .select()
+                .from(schema.projectTeam)
+                .where(inArray(schema.projectTeam.projectId, projectIds)),
+              tx
+                .select()
+                .from(schema.projectMember)
+                .where(inArray(schema.projectMember.projectId, projectIds)),
+              tx
+                .select()
+                .from(schema.projectLabelLink)
+                .where(inArray(schema.projectLabelLink.projectId, projectIds)),
+              tx
+                .select()
+                .from(schema.projectMilestone)
+                .where(inArray(schema.projectMilestone.projectId, projectIds)),
+              tx
+                .select()
+                .from(schema.projectDependency)
+                .where(
+                  or(
+                    inArray(schema.projectDependency.projectId, projectIds),
+                    inArray(schema.projectDependency.blockedById, projectIds),
+                  ),
                 ),
-              ),
-          ]);
+              tx
+                .select()
+                .from(schema.projectUpdate)
+                .where(inArray(schema.projectUpdate.projectId, projectIds)),
+              tx
+                .select()
+                .from(schema.projectUpdateReaction)
+                .where(inArray(schema.projectUpdateReaction.projectId, projectIds)),
+            ]);
           const group = <T extends { projectId: string }>(rows: T[], pick: (r: T) => string) => {
             const m = new Map<string, string[]>();
             for (const r of rows) m.set(r.projectId, [...(m.get(r.projectId) ?? []), pick(r)]);
@@ -158,6 +169,9 @@ export async function bootstrap(
             );
           for (const m of milestones) out.push(line("project_milestone", toSyncedMilestone(m)));
           for (const d of deps) out.push(line("project_dependency", toSyncedProjectDependency(d)));
+          for (const u of updates) out.push(line("project_update", toSyncedProjectUpdate(u)));
+          for (const r of updateReactions)
+            out.push(line("project_update_reaction", toSyncedProjectUpdateReaction(r)));
         }
 
         // Eager issues: open ones plus those closed recently. Older closed issues load lazily.
@@ -234,8 +248,47 @@ export async function bootstrap(
 export async function batch(
   db: Database,
   actor: Actor,
-  q: { model: "issue_history"; issueId: string } | { model: "closed_issues"; teamId: string },
+  q:
+    | { model: "issue_history"; issueId: string }
+    | { model: "project_history"; projectId: string }
+    | { model: "closed_issues"; teamId: string },
 ): Promise<Line[]> {
+  if (q.model === "project_history") {
+    const [project] = await db
+      .select({ id: schema.project.id })
+      .from(schema.project)
+      .where(
+        and(
+          eq(schema.project.id, q.projectId),
+          eq(schema.project.workspaceId, actor.workspaceId),
+          isNull(schema.project.deletedAt),
+        ),
+      );
+    if (!project) return [];
+    const teams = await db
+      .select({ teamId: schema.projectTeam.teamId })
+      .from(schema.projectTeam)
+      .where(eq(schema.projectTeam.projectId, q.projectId));
+    if (!teams.some((t) => actor.teamIds.has(t.teamId))) return [];
+    const rows = await db
+      .select()
+      .from(schema.projectHistory)
+      .where(eq(schema.projectHistory.projectId, q.projectId))
+      // The newest 1000, oldest first.
+      .orderBy(desc(schema.projectHistory.createdAt), desc(schema.projectHistory.id))
+      .limit(1000);
+    return rows.reverse().map((h) =>
+      line("project_history", {
+        id: h.id,
+        workspaceId: h.workspaceId,
+        projectId: h.projectId,
+        actorId: h.actorId,
+        kind: h.kind,
+        changes: h.changes,
+        createdAt: h.createdAt.toISOString(),
+      }),
+    );
+  }
   if (q.model === "issue_history") {
     const [issue] = await db
       .select({ teamId: schema.issue.teamId })

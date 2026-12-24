@@ -29,6 +29,9 @@ import { Route as OnboardingProfileRouteImport } from './routes/onboarding/profi
 import { Route as OnboardingTeamRouteImport } from './routes/onboarding/team'
 import { Route as OnboardingWorkspaceRouteImport } from './routes/onboarding/workspace'
 import { Route as WorkspaceIssueIdentifierRouteImport } from './routes/$workspace/issue/$identifier'
+import { Route as WorkspaceProjectProjectIdIndexRouteImport } from './routes/$workspace/project/$projectId/index'
+import { Route as WorkspaceProjectProjectIdActivityRouteImport } from './routes/$workspace/project/$projectId/activity'
+import { Route as WorkspaceProjectProjectIdIssuesRouteImport } from './routes/$workspace/project/$projectId/issues'
 import { Route as WorkspaceTeamTeamKeyViewRouteImport } from './routes/$workspace/team/$teamKey/$view'
 import { Route as WorkspaceTeamTeamKeyProjectsRouteImport } from './routes/$workspace/team/$teamKey/projects'
 
@@ -133,6 +136,24 @@ const WorkspaceIssueIdentifierRoute =
     path: '/issue/$identifier',
     getParentRoute: () => WorkspaceRouteRoute,
   } as any)
+const WorkspaceProjectProjectIdIndexRoute =
+  WorkspaceProjectProjectIdIndexRouteImport.update({
+    id: '/project/$projectId/',
+    path: '/project/$projectId/',
+    getParentRoute: () => WorkspaceRouteRoute,
+  } as any)
+const WorkspaceProjectProjectIdActivityRoute =
+  WorkspaceProjectProjectIdActivityRouteImport.update({
+    id: '/project/$projectId/activity',
+    path: '/project/$projectId/activity',
+    getParentRoute: () => WorkspaceRouteRoute,
+  } as any)
+const WorkspaceProjectProjectIdIssuesRoute =
+  WorkspaceProjectProjectIdIssuesRouteImport.update({
+    id: '/project/$projectId/issues',
+    path: '/project/$projectId/issues',
+    getParentRoute: () => WorkspaceRouteRoute,
+  } as any)
 const WorkspaceTeamTeamKeyViewRoute =
   WorkspaceTeamTeamKeyViewRouteImport.update({
     id: '/team/$teamKey/$view',
@@ -167,8 +188,11 @@ export interface FileRoutesByFullPath {
   '/$workspace/': typeof WorkspaceIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
   '/$workspace/issue/$identifier': typeof WorkspaceIssueIdentifierRoute
+  '/$workspace/project/$projectId/activity': typeof WorkspaceProjectProjectIdActivityRoute
+  '/$workspace/project/$projectId/issues': typeof WorkspaceProjectProjectIdIssuesRoute
   '/$workspace/team/$teamKey/$view': typeof WorkspaceTeamTeamKeyViewRoute
   '/$workspace/team/$teamKey/projects': typeof WorkspaceTeamTeamKeyProjectsRoute
+  '/$workspace/project/$projectId/': typeof WorkspaceProjectProjectIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -189,8 +213,11 @@ export interface FileRoutesByTo {
   '/$workspace': typeof WorkspaceIndexRoute
   '/onboarding': typeof OnboardingIndexRoute
   '/$workspace/issue/$identifier': typeof WorkspaceIssueIdentifierRoute
+  '/$workspace/project/$projectId/activity': typeof WorkspaceProjectProjectIdActivityRoute
+  '/$workspace/project/$projectId/issues': typeof WorkspaceProjectProjectIdIssuesRoute
   '/$workspace/team/$teamKey/$view': typeof WorkspaceTeamTeamKeyViewRoute
   '/$workspace/team/$teamKey/projects': typeof WorkspaceTeamTeamKeyProjectsRoute
+  '/$workspace/project/$projectId': typeof WorkspaceProjectProjectIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -214,8 +241,11 @@ export interface FileRoutesById {
   '/$workspace/': typeof WorkspaceIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
   '/$workspace/issue/$identifier': typeof WorkspaceIssueIdentifierRoute
+  '/$workspace/project/$projectId/activity': typeof WorkspaceProjectProjectIdActivityRoute
+  '/$workspace/project/$projectId/issues': typeof WorkspaceProjectProjectIdIssuesRoute
   '/$workspace/team/$teamKey/$view': typeof WorkspaceTeamTeamKeyViewRoute
   '/$workspace/team/$teamKey/projects': typeof WorkspaceTeamTeamKeyProjectsRoute
+  '/$workspace/project/$projectId/': typeof WorkspaceProjectProjectIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -240,8 +270,11 @@ export interface FileRouteTypes {
     | '/$workspace/'
     | '/onboarding/'
     | '/$workspace/issue/$identifier'
+    | '/$workspace/project/$projectId/activity'
+    | '/$workspace/project/$projectId/issues'
     | '/$workspace/team/$teamKey/$view'
     | '/$workspace/team/$teamKey/projects'
+    | '/$workspace/project/$projectId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -262,8 +295,11 @@ export interface FileRouteTypes {
     | '/$workspace'
     | '/onboarding'
     | '/$workspace/issue/$identifier'
+    | '/$workspace/project/$projectId/activity'
+    | '/$workspace/project/$projectId/issues'
     | '/$workspace/team/$teamKey/$view'
     | '/$workspace/team/$teamKey/projects'
+    | '/$workspace/project/$projectId'
   id:
     | '__root__'
     | '/'
@@ -286,8 +322,11 @@ export interface FileRouteTypes {
     | '/$workspace/'
     | '/onboarding/'
     | '/$workspace/issue/$identifier'
+    | '/$workspace/project/$projectId/activity'
+    | '/$workspace/project/$projectId/issues'
     | '/$workspace/team/$teamKey/$view'
     | '/$workspace/team/$teamKey/projects'
+    | '/$workspace/project/$projectId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -443,6 +482,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspaceIssueIdentifierRouteImport
       parentRoute: typeof WorkspaceRouteRoute
     }
+    '/$workspace/project/$projectId/': {
+      id: '/$workspace/project/$projectId/'
+      path: '/project/$projectId'
+      fullPath: '/$workspace/project/$projectId/'
+      preLoaderRoute: typeof WorkspaceProjectProjectIdIndexRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
+    }
+    '/$workspace/project/$projectId/activity': {
+      id: '/$workspace/project/$projectId/activity'
+      path: '/project/$projectId/activity'
+      fullPath: '/$workspace/project/$projectId/activity'
+      preLoaderRoute: typeof WorkspaceProjectProjectIdActivityRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
+    }
+    '/$workspace/project/$projectId/issues': {
+      id: '/$workspace/project/$projectId/issues'
+      path: '/project/$projectId/issues'
+      fullPath: '/$workspace/project/$projectId/issues'
+      preLoaderRoute: typeof WorkspaceProjectProjectIdIssuesRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
+    }
     '/$workspace/team/$teamKey/$view': {
       id: '/$workspace/team/$teamKey/$view'
       path: '/team/$teamKey/$view'
@@ -468,8 +528,11 @@ interface WorkspaceRouteRouteChildren {
   WorkspaceSettingsRoute: typeof WorkspaceSettingsRoute
   WorkspaceIndexRoute: typeof WorkspaceIndexRoute
   WorkspaceIssueIdentifierRoute: typeof WorkspaceIssueIdentifierRoute
+  WorkspaceProjectProjectIdActivityRoute: typeof WorkspaceProjectProjectIdActivityRoute
+  WorkspaceProjectProjectIdIssuesRoute: typeof WorkspaceProjectProjectIdIssuesRoute
   WorkspaceTeamTeamKeyViewRoute: typeof WorkspaceTeamTeamKeyViewRoute
   WorkspaceTeamTeamKeyProjectsRoute: typeof WorkspaceTeamTeamKeyProjectsRoute
+  WorkspaceProjectProjectIdIndexRoute: typeof WorkspaceProjectProjectIdIndexRoute
 }
 
 const WorkspaceRouteRouteChildren: WorkspaceRouteRouteChildren = {
@@ -480,8 +543,12 @@ const WorkspaceRouteRouteChildren: WorkspaceRouteRouteChildren = {
   WorkspaceSettingsRoute: WorkspaceSettingsRoute,
   WorkspaceIndexRoute: WorkspaceIndexRoute,
   WorkspaceIssueIdentifierRoute: WorkspaceIssueIdentifierRoute,
+  WorkspaceProjectProjectIdActivityRoute:
+    WorkspaceProjectProjectIdActivityRoute,
+  WorkspaceProjectProjectIdIssuesRoute: WorkspaceProjectProjectIdIssuesRoute,
   WorkspaceTeamTeamKeyViewRoute: WorkspaceTeamTeamKeyViewRoute,
   WorkspaceTeamTeamKeyProjectsRoute: WorkspaceTeamTeamKeyProjectsRoute,
+  WorkspaceProjectProjectIdIndexRoute: WorkspaceProjectProjectIdIndexRoute,
 }
 
 const WorkspaceRouteRouteWithChildren = WorkspaceRouteRoute._addFileChildren(

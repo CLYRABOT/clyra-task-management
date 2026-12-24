@@ -54,6 +54,10 @@ export type DomainEvent =
     }
   | { topic: "project.deleted"; payload: { projectId: string; teamIds: string[] } }
   | {
+      topic: "project_update.created";
+      payload: { updateId: string; projectId: string; health: string };
+    }
+  | {
       /**
        * A collaborative document was persisted; its markdown copy needs refreshing. `name` says
        * which (`issue:<id>:description`, `project:<id>:description`); `issueId` is kept for

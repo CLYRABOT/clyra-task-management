@@ -24,7 +24,10 @@ export type SyncModel =
   | "project_milestone"
   | "project_dependency"
   | "project_label"
+  | "project_update"
+  | "project_update_reaction"
   | "issue_history"
+  | "project_history"
   | "workspace"
   | "group";
 
@@ -69,6 +72,8 @@ export type MutateOp =
         | "project_milestone"
         | "project_dependency"
         | "project_label"
+        | "project_update"
+        | "project_update_reaction"
         | "workflow_state";
       data: Record<string, unknown>;
     }
@@ -81,7 +86,8 @@ export type MutateOp =
         | "team"
         | "comment"
         | "project"
-        | "project_milestone";
+        | "project_milestone"
+        | "project_update";
       id: string;
       data: Record<string, unknown>;
     }
@@ -96,7 +102,9 @@ export type MutateOp =
         | "comment_reaction"
         | "project"
         | "project_milestone"
-        | "project_dependency";
+        | "project_dependency"
+        | "project_update"
+        | "project_update_reaction";
       id: string;
     }
   | { op: "delete"; model: "workflow_state"; id: string; data: { replacementStateId: string } }

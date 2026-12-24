@@ -248,4 +248,46 @@ describe.skipIf(!url)("sync service", () => {
     await a.next((m) => m.t === "presence" && m.users.join() === owner);
     a.sock.close();
   });
+
+  it("projects: updates and reactions bootstrap with the project; history is for its viewers", async () => {
+    const projectId = newId();
+    const updateId = newId();
+    const body = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "Hi" }] }],
+    };
+    const { result } = await mutate(owner, [
+      { op: "create", model: "project", data: { id: projectId, name: `P ${tag}`, teamIds: [eng] } },
+      {
+        op: "create",
+        model: "project_update",
+        data: { id: updateId, projectId, health: "at_risk", body },
+      },
+      {
+        op: "create",
+        model: "project_update_reaction",
+        data: { id: newId(), updateId, emoji: "👍" },
+      },
+    ]);
+    expect(result.ok).toBe(true);
+    const models = (await boot(owner)).flatMap((l) => ("m" in l ? [l.m] : []));
+    expect(models).toContain("project_update");
+    expect(models).toContain("project_update_reaction");
+    expect((await boot(owner, [ops])).some((l) => "m" in l && l.m === "project_update")).toBe(
+      false,
+    );
+
+    const history = async (who: string) =>
+      (
+        (await (
+          await http(
+            who,
+            `/sync/batch?workspaceId=${ws}&model=project_history&projectId=${projectId}`,
+          )
+        ).json()) as { lines: BootstrapLine[] }
+      ).lines.flatMap((l) => ("m" in l ? [(l.d as { kind: string }).kind] : []));
+    expect(await history(owner)).toEqual(["created"]);
+    // The guest isn't on Engineering, so the project and its history are invisible.
+    expect(await history(guest)).toEqual([]);
+  });
 });
