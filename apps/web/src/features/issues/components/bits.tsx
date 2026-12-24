@@ -1,6 +1,7 @@
 import type { SyncedLabel, SyncedTeam, SyncedWorkflowState } from "@clyra/domain";
 import { cn } from "@clyra/ui/lib/utils";
 import { CalendarClock, Triangle } from "lucide-react";
+import type { ComponentProps } from "react";
 import { WorkflowStateIcon } from "#/shared/components/status-icon.tsx";
 import { dueInfo } from "../lib/format.ts";
 import { stateProgress } from "../lib/view.ts";
@@ -104,5 +105,21 @@ export function Estimate({ value, className }: { value: number; className?: stri
       <Triangle className="size-2.5" aria-hidden="true" />
       {value}
     </span>
+  );
+}
+
+/** A property chip in create dialogs: opens a picker, shows the current value. */
+export function Pill({ className, children, ...props }: ComponentProps<"button">) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        "inline-flex h-7 max-w-48 items-center gap-1.5 truncate rounded-md border bg-background px-2 text-[12px] font-medium text-foreground/80 shadow-xs transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50",
+        className,
+      )}
+      {...props}
+    >
+      {children}
+    </button>
   );
 }
