@@ -288,3 +288,52 @@ test("change email: the old address approves, the new one confirms, then it chan
   await page.getByRole("button", { name: /changed their email address/ }).click();
   await expect(page.getByRole("list", { name: "Audit events" }).getByText(newEmail)).toBeVisible();
 });
+
+test("API keys: create one, call the API with it, and revoke it", async ({ page, playwright }) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  await page.goto(`/${urlKey}/settings/account-security`);
+  await expect(page.getByText("No API keys yet.")).toBeVisible();
+
+  await page.getByRole("button", { name: "New API key" }).click();
+  await page.getByLabel("Name").fill("Reporting script");
+  await page.getByRole("button", { name: "Create key" }).click();
+  const secret = await page.getByRole("textbox", { name: "New API key" }).inputValue();
+  expect(secret).toMatch(/^clyra_/);
+  await page.getByRole("button", { name: "Done" }).click();
+  const keys = page.getByRole("list", { name: "API keys" });
+  await expect(keys.getByText("Reporting script")).toBeVisible();
+  await expect(keys.getByText("Never used")).toBeVisible();
+
+  // A cookie-less client: only the key authenticates it.
+  const client = await playwright.request.newContext({
+    baseURL: page.url().replace(/^(https?:\/\/[^/]+).*$/, "$1"),
+    extraHTTPHeaders: { authorization: `Bearer ${secret}` },
+  });
+  const me = await client.get("/api/v1/me");
+  expect(me.status()).toBe(200);
+  const { workspaces } = (await me.json()) as { workspaces: { id: string }[] };
+  expect(workspaces).toHaveLength(1);
+  const ws = workspaces[0]?.id ?? "";
+  expect((await client.get(`/api/v1/workspaces/${ws}/search?q=anything`)).status()).toBe(200);
+  // A read key can't change anything, and no key can manage keys or sessions.
+  expect(
+    (
+      await client.post(`/api/v1/workspaces/${ws}/teams`, { data: { name: "X", key: "XX" } })
+    ).status(),
+  ).toBe(403);
+  expect((await client.get(`/api/v1/workspaces/${ws}/api-keys`)).status()).toBe(403);
+  expect((await client.get("/api/v1/me/sessions")).status()).toBe(403);
+
+  await page.reload();
+  await expect(keys.getByText(/Last used/)).toBeVisible();
+  await keys.getByRole("button", { name: "Revoke Reporting script" }).click();
+  await expect(page.getByText("No API keys yet.")).toBeVisible();
+  expect((await client.get("/api/v1/me")).status()).toBe(401);
+  await client.dispose();
+
+  await page.goto(`/${urlKey}/settings/audit-log`);
+  const events = page.getByRole("list", { name: "Audit events" });
+  await expect(events.getByText("revoked an API key")).toBeVisible();
+  await expect(events.getByText("created an API key")).toBeVisible();
+});

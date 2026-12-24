@@ -204,6 +204,13 @@
       "when": 1798140947348,
       "tag": "0028_outstanding_nocturne",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798141572715,
+      "tag": "0029_lumpy_jack_power",
+      "breakpoints": true
     }
   ]
 }

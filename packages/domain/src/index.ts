@@ -1,4 +1,5 @@
 export * from "./account.ts";
+export * from "./api-key.ts";
 export * from "./attachment.ts";
 export * from "./audit.ts";
 export * from "./comment.ts";

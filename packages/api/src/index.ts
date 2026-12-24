@@ -6,6 +6,7 @@ import {
   changeMemberRole,
   checkUrlKey,
   checkUsername,
+  createApiKey,
   createAttachment,
   createTeam,
   createWorkspace,
@@ -14,6 +15,7 @@ import {
   getSecuritySettings,
   inviteMembers,
   leaveWorkspace,
+  listApiKeys,
   listAuditEntries,
   listInvitations,
   listMembers,
@@ -21,6 +23,8 @@ import {
   pendingInvitationsFor,
   readableAttachment,
   removeTeamMember,
+  resolveApiKey,
+  revokeApiKey,
   revokeInvitation,
   searchWorkspace,
   suspendMember,
@@ -34,8 +38,10 @@ import {
 } from "@clyra/commands";
 import { type Database, schema } from "@clyra/db";
 import {
+  type ApiKeyGrant,
   AUDIT_EVENT_TYPES,
   type AuditQuery,
+  type CreateApiKeyInput,
   cleanFileName,
   INLINE_IMAGE_TYPES,
   loginMethodAllowed,
@@ -53,13 +59,14 @@ import { and, count, eq, inArray } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
+import { keyMayCall } from "./api-key-access.ts";
 import { type FileStore, MAX_IMAGE_BYTES, sniffImageType } from "./files.ts";
 import { requestInfo } from "./request-info.ts";
 import { sessionRoutes } from "./sessions.ts";
 
 export { type FileStore, localFileStore } from "./files.ts";
 
-type Vars = { userId: string; loginMethod: string | null };
+type Vars = { userId: string; loginMethod: string | null; apiKey: ApiKeyGrant | null };
 
 const attachmentUrl = (id: string, name: string) =>
   `/api/v1/attachments/${id}/${encodeURIComponent(name)}`;
@@ -106,8 +113,27 @@ export function createApi(deps: {
     return c.json({ invitation: preview });
   });
 
-  // Every /api/v1 route requires a session.
+  // Every /api/v1 route requires a session or a personal API key (Authorization: Bearer clyra_…).
   api.use("/api/v1/*", async (c, next) => {
+    const bearer = /^Bearer\s+(\S+)$/i.exec(c.req.header("authorization") ?? "")?.[1];
+    if (bearer) {
+      const resolved = await resolveApiKey(db, bearer);
+      if (!resolved)
+        return c.json(
+          { error: { code: "unauthorized", message: "Invalid, expired or revoked API key" } },
+          401,
+        );
+      if (!keyMayCall(resolved.grant, c.req.method, c.req.path))
+        return c.json(
+          { error: { code: "forbidden", message: "This API key can't make this request" } },
+          403,
+        );
+      c.set("userId", resolved.principalId);
+      c.set("loginMethod", null);
+      c.set("apiKey", resolved.grant);
+      return next();
+    }
+    c.set("apiKey", null);
     const session = await auth.api.getSession({ headers: c.req.raw.headers });
     if (!session)
       return c.json({ error: { code: "unauthorized", message: "Sign in required" } }, 401);
@@ -120,8 +146,24 @@ export function createApi(deps: {
   const cmd = (c: Context<{ Variables: Vars }>) => ({
     db,
     principalId: c.get("userId"),
-    loginMethod: c.get("loginMethod"),
+    // A key request carries no sign-in method: its grant limits it instead.
+    loginMethod: c.get("apiKey") ? undefined : c.get("loginMethod"),
+    apiKey: c.get("apiKey"),
     request: requestInfo(c),
+  });
+
+  api.get("/api/v1/workspaces/:id/api-keys", async (c) =>
+    c.json({
+      keys: await listApiKeys(cmd(c), c.req.param("id"), { all: c.req.query("all") === "1" }),
+    }),
+  );
+  api.post("/api/v1/workspaces/:id/api-keys", async (c) => {
+    const body = await c.req.json().catch(() => ({}));
+    return c.json(await createApiKey(cmd(c), c.req.param("id"), body as CreateApiKeyInput), 201);
+  });
+  api.delete("/api/v1/workspaces/:id/api-keys/:keyId", async (c) => {
+    await revokeApiKey(cmd(c), c.req.param("id"), c.req.param("keyId"));
+    return c.json({ ok: true });
   });
 
   sessionRoutes(api, { db, auth });
@@ -168,6 +210,7 @@ export function createApi(deps: {
 
   api.get("/api/v1/me", async (c) => {
     const userId = c.get("userId");
+    const keyWs = c.get("apiKey")?.workspaceId;
     const [user] = await db.select().from(schema.user).where(eq(schema.user.id, userId));
     if (!user) return c.json({ error: { code: "not_found", message: "User not found" } }, 404);
     const workspaces = await db
@@ -182,7 +225,14 @@ export function createApi(deps: {
       .from(schema.member)
       .innerJoin(schema.workspace, eq(schema.workspace.id, schema.member.workspaceId))
       // A suspended membership (left, or suspended by an admin) no longer opens the workspace.
-      .where(and(eq(schema.member.principalId, userId), eq(schema.member.status, "active")));
+      .where(
+        and(
+          eq(schema.member.principalId, userId),
+          eq(schema.member.status, "active"),
+          // An API key only ever sees its own workspace.
+          keyWs ? eq(schema.member.workspaceId, keyWs) : undefined,
+        ),
+      );
     const teamCounts = workspaces.length
       ? await db
           .select({ workspaceId: schema.team.workspaceId, n: count() })
@@ -199,7 +249,7 @@ export function createApi(deps: {
     const withTeams = workspaces.map(({ security, ...w }) => {
       const rules = readWorkspaceSecurity(security);
       // The app shows "sign in with an allowed method" instead of the workspace (W2).
-      const blocked = !loginMethodAllowed(rules, w.role, loginMethod);
+      const blocked = !keyWs && !loginMethodAllowed(rules, w.role, loginMethod);
       return {
         ...w,
         teamCount: teamCounts.find((t) => t.workspaceId === w.id)?.n ?? 0,

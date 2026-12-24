@@ -1,4 +1,5 @@
 import type { Database } from "@clyra/db";
+import type { ApiKeyGrant } from "@clyra/domain";
 
 /** Who is acting. `principalId` is the user (or, later, agent) making the change. */
 export type CommandContext = {
@@ -13,6 +14,8 @@ export type CommandContext = {
    * calls) they don't. Null means a session from before methods were recorded.
    */
   loginMethod?: string | null | undefined;
+  /** Set when the request was authenticated by a personal API key: limits what it may reach. */
+  apiKey?: ApiKeyGrant | null | undefined;
   /** Where the request came from, recorded on audit entries. */
   request?: RequestInfo | undefined;
 };

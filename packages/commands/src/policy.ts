@@ -56,9 +56,12 @@ export async function loadActor(db: Db, workspaceId: string, who: Who): Promise<
       ),
     );
   const memberOf = new Set(mine.map((t) => t.teamId));
+  // An API key limited to some teams sees only those, and only while its owner still can.
+  const keyTeams = typeof who === "string" ? null : (who.apiKey?.teamIds ?? null);
   // Members see every public team; private teams and guests need an explicit team membership.
   const visible = teams
     .filter((t) => memberOf.has(t.id) || (!t.private && m.role !== "guest"))
+    .filter((t) => !keyTeams || keyTeams.includes(t.id))
     .map((t) => t.id);
   return {
     principalId,

@@ -21,7 +21,7 @@ type Db = CommandContext["db"] | Tx;
  */
 export async function audit(
   tx: Db,
-  ctx: Pick<CommandContext, "principalId" | "request">,
+  ctx: Pick<CommandContext, "principalId" | "request" | "apiKey">,
   workspaceId: string,
   type: AuditEventType,
   metadata: Record<string, unknown> = {},
@@ -31,11 +31,11 @@ export async function audit(
     workspaceId,
     type,
     actorId: ctx.principalId,
-    actorKind: "user",
+    actorKind: ctx.apiKey ? "api_key" : "user",
     ip: ctx.request?.ip ?? null,
     userAgent: ctx.request?.userAgent ?? null,
-    authMethod: ctx.request?.authMethod ?? null,
-    metadata,
+    authMethod: ctx.apiKey ? "api_key" : (ctx.request?.authMethod ?? null),
+    metadata: ctx.apiKey ? { ...metadata, apiKeyId: ctx.apiKey.id } : metadata,
   });
 }
 

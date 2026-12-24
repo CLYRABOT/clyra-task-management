@@ -37,6 +37,13 @@ suspension and usernames. Three rules from the earlier ADRs are under pressure:
 - **Usernames are unique per account**, generated at sign-up from the name or email (Better Auth
   `user.create.before`), changeable in settings, and shown instead of full names when a person turns off
   "Display full names".
+- **Personal API keys (A4) act as their owner, narrowed.** A key belongs to one workspace and stores only a
+  SHA-256 of its `clyra_…` secret, which is shown once. `Authorization: Bearer` requests resolve to the owner plus
+  an `ApiKeyGrant` carried in `CommandContext.apiKey`. `activeRole` refuses other workspaces and caps `read` and
+  `write` keys at member rights; `loadActor` narrows visible teams to the key's list. At the route level,
+  `read` keys may only GET, and no key may manage keys, sessions or the account. A key stops working when it is
+  revoked, expires, or its owner is no longer an active member. It skips the workspace sign-in restrictions
+  because a session that passed them created it. Entries written through a key have `actor_kind = api_key`.
 
 ## Consequences
 

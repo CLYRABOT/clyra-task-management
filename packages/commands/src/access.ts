@@ -1,5 +1,6 @@
 import { schema } from "@clyra/db";
 import {
+  type ApiKeyGrant,
   LOGIN_METHODS,
   type LoginMethod,
   loginMethodAllowed,
@@ -12,10 +13,17 @@ import { CommandError } from "./errors.ts";
 export type Role = "owner" | "admin" | "member" | "guest";
 
 /**
- * Someone acting in a workspace: a bare principal (a job, or checking another person), or a
- * signed-in session, which also has to pass the workspace's sign-in restrictions.
+ * Someone acting in a workspace: a bare principal (a job, or checking another person), a
+ * signed-in session, which also has to pass the workspace's sign-in restrictions, or a request
+ * made with a personal API key, which is held to the key's workspace, scope and teams.
  */
-export type Who = string | { principalId: string; loginMethod?: string | null | undefined };
+export type Who =
+  | string
+  | {
+      principalId: string;
+      loginMethod?: string | null | undefined;
+      apiKey?: ApiKeyGrant | null | undefined;
+    };
 
 const asLoginMethod = (m: string | null): LoginMethod | null =>
   (LOGIN_METHODS as readonly string[]).includes(m ?? "") ? (m as LoginMethod) : null;
@@ -43,6 +51,14 @@ export async function activeRole(
       ),
     );
   if (!m) throw new CommandError("not_found", "Workspace not found");
+  const key = typeof who === "string" ? null : (who.apiKey ?? null);
+  if (key) {
+    if (key.workspaceId !== workspaceId) throw new CommandError("not_found", "Workspace not found");
+    // The key was created from a session that passed the sign-in rules, so they aren't re-applied.
+    // Below admin scope, a key never acts with more than member rights.
+    if (key.scope !== "admin" && (m.role === "owner" || m.role === "admin")) return "member";
+    return m.role;
+  }
   if (
     typeof who !== "string" &&
     who.loginMethod !== undefined &&

@@ -87,9 +87,17 @@ describe.skipIf(!url)("background jobs", () => {
        values ($1, $3, $4, '{}', now() - interval '2 minutes'), ($2, $3, $4, '{}', now())`,
       [newId(), newId(), workspaceId, topic],
     );
-    await relayOnce(pool, boss, new Map([[`test.other.${tag}`, []]]));
-    // The old one is swept; the fresh one waits in case a newer worker consumes it.
-    expect(await pending(topic)).toBe(1);
+    // The old one is swept; the fresh one waits in case a newer worker consumes it. Polled, because
+    // another worker on the same database (a running dev server) may hold the row for a moment.
+    await expect
+      .poll(
+        async () => {
+          await relayOnce(pool, boss, new Map([[`test.other.${tag}`, []]]));
+          return pending(topic);
+        },
+        { timeout: 10_000, interval: 300 },
+      )
+      .toBe(1);
   });
 
   it("runs a job from an emitted event, woken by NOTIFY, and retries it after a failure", async () => {

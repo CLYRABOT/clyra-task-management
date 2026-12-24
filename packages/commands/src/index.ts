@@ -1,4 +1,5 @@
-export { activeRole, type Role, type Who } from "./access.ts";
+export { activeRole, type Role, requireRole, type Who } from "./access.ts";
+export { createApiKey, listApiKeys, resolveApiKey, revokeApiKey } from "./api-keys.ts";
 export { createAttachment, readableAttachment } from "./attachments.ts";
 export { audit, listAuditEntries, pruneAuditEntries, recordAuthEvent } from "./audit.ts";
 export {
