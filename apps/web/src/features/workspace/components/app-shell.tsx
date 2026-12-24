@@ -3,6 +3,7 @@ import { Skeleton } from "@clyra/ui/components/skeleton";
 import { cn } from "@clyra/ui/lib/utils";
 import type { ReactNode } from "react";
 import { CreateIssueDialog } from "#/features/issues/index.ts";
+import { CreateProjectDialog } from "#/features/projects/index.ts";
 import { HeaderSlotProvider } from "#/shared/lib/header-slot.tsx";
 import { setShell, useShell } from "#/shared/lib/shell-store.ts";
 import { useReportTimeZone } from "../time-zone.ts";
@@ -43,6 +44,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <HeaderSlotProvider value={<LiveBar />}>{children}</HeaderSlotProvider>
       </main>
       <CreateIssueDialog />
+      <CreateProjectDialog />
     </div>
   );
 }

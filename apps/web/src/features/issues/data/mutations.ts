@@ -93,6 +93,18 @@ export async function updateIssue(
       Object.assign(draft, patch, { updatedAt: now });
       if (patch.stateId && patch.stateId !== prev?.stateId)
         Object.assign(draft, lifecycle(patch.stateId, prev, now));
+      // Mirrors the server: a new project clears the milestone, and moving to a team the
+      // project isn't shared with leaves the project.
+      if (patch.projectId !== undefined && patch.projectId !== prev?.projectId)
+        draft.milestoneId = patch.milestoneId ?? null;
+      const projectId = patch.projectId === undefined ? prev?.projectId : patch.projectId;
+      if (patch.teamId && patch.projectId === undefined && projectId) {
+        const project = issuesStore.state.projects.find((p) => p.id === projectId);
+        if (project && !project.teamIds.includes(patch.teamId)) {
+          draft.projectId = null;
+          draft.milestoneId = null;
+        }
+      }
     });
   });
 }

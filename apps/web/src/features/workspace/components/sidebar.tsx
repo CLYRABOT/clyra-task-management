@@ -18,6 +18,7 @@ import { cn } from "@clyra/ui/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, type LinkProps, useNavigate, useParams } from "@tanstack/react-router";
 import {
+  Box,
   Check,
   ChevronDown,
   ChevronRight,
@@ -260,6 +261,12 @@ function TeamNav({ team, workspace }: { team: SyncedTeam; workspace: CurrentWork
           label="Backlog"
           count={backlog.length}
         />
+        <NavLink
+          to="/$workspace/team/$teamKey/projects"
+          params={params}
+          icon={<Box className="size-3.5 shrink-0" aria-hidden="true" />}
+          label="Projects"
+        />
       </CollapsibleContent>
     </Collapsible>
   );
@@ -375,6 +382,12 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
         </Section>
 
         <Section title="Workspace">
+          <NavLink
+            to="/$workspace/projects"
+            params={ws}
+            icon={<Box className="size-4 shrink-0" aria-hidden="true" />}
+            label="Projects"
+          />
           <NavLink
             to="/$workspace/members"
             params={ws}

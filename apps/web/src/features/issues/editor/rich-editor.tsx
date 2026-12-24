@@ -52,7 +52,8 @@ type Props = {
   content?: JSONContent;
   canEdit: boolean;
   workspaceId: string;
-  issueId: string;
+  /** Where uploads are attached. Without it (a project draft) files can't be added yet. */
+  issueId?: string;
   label: string;
   placeholder?: string;
   className?: string;
@@ -101,6 +102,10 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
   const upload = (files: File[], pos: number | null) => {
     const editor = editorRef.current;
     if (!editor || !files.length) return;
+    if (!issueId) {
+      toast.info("Files can be added once this is created");
+      return;
+    }
     const pending = insertFiles(editor, issueId, files, pos, (message) => toast.error(message));
     toast.promise(pending, {
       loading:
@@ -112,6 +117,10 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
   const pickFiles = (kind: "image" | "file") => {
     const input = fileInput.current;
     if (!input) return;
+    if (!issueId) {
+      toast.info("Files can be added once this is created");
+      return;
+    }
     pickKind.current = kind;
     input.accept = kind === "image" ? "image/png,image/jpeg,image/gif,image/webp" : "";
     input.click();

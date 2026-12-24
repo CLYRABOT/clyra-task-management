@@ -104,6 +104,8 @@ runs alone after the suite); offline edit syncs after reconnect and a guest sees
 ### M2: Planning features (weeks 7–10)
 
 - [ ] Projects (multi-team, lead, status, dates), milestones, project page
+  - [x] Data model, commands, sync and permissions; create dialog, list, sidebar, issue pickers
+  - [ ] Project page (overview, live description, milestones, issues)
 - [ ] Project updates (health: on track / at risk / off track)
 - [ ] Cycles: per-team schedule, auto-create, carry over unfinished issues, cycle progress
 - [ ] Triage: per-team toggle, accept / decline / mark duplicate / snooze

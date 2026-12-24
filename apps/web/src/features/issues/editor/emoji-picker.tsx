@@ -75,16 +75,36 @@ export function EmojiPicker({
   label?: string;
 }) {
   const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>{children}</PopoverTrigger>
+      <PopoverContent align="start" className="w-[296px] p-0" aria-label={label}>
+        <EmojiPanel
+          onPick={(e) => {
+            setOpen(false);
+            onPick(e);
+          }}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** The picker's content, for hosts with their own popover (the project icon picker). */
+export function EmojiPanel({
+  onPick,
+  className,
+}: {
+  onPick: (emoji: EmojiItem) => void;
+  className?: string;
+}) {
   const [query, setQuery] = useState("");
   const [hover, setHover] = useState<EmojiItem | null>(null);
-  const recent = useMemo(
-    () =>
-      open
-        ? readRecent()
-            .map((n) => byName.get(n))
-            .filter((e): e is EmojiItem => Boolean(e?.emoji))
-        : [],
-    [open],
+  // Read once per mount: the panel mounts each time its popover opens.
+  const [recent] = useState(() =>
+    readRecent()
+      .map((n) => byName.get(n))
+      .filter((e): e is EmojiItem => Boolean(e?.emoji)),
   );
   const results = useMemo(
     () => (query.trim() ? searchEmoji(emojis, query.trim(), 64) : null),
@@ -93,7 +113,6 @@ export function EmojiPicker({
 
   const pick = (e: EmojiItem) => {
     remember(e.name);
-    setOpen(false);
     setQuery("");
     onPick(e);
   };
@@ -118,63 +137,54 @@ export function EmojiPicker({
   );
 
   return (
-    <Popover
-      open={open}
-      onOpenChange={(o) => {
-        setOpen(o);
-        if (!o) setQuery("");
-      }}
-    >
-      <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent align="start" className="w-[296px] p-0" aria-label={label}>
-        <div className="border-b p-2">
-          <input
-            aria-label="Search emoji"
-            placeholder="Search emoji…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              const first = results?.[0];
-              if (e.key === "Enter" && first) {
-                e.preventDefault();
-                pick(first);
-              }
-            }}
-            className="h-8 w-full rounded-md bg-transparent px-2 text-[13px] outline-none placeholder:text-muted-foreground"
-          />
-        </div>
-        <div className="h-72 overflow-y-auto px-2 py-1.5">
-          {results ? (
-            results.length ? (
-              <Section title="Results">{grid(results)}</Section>
-            ) : (
-              <p className="px-1 py-6 text-center text-[13px] text-muted-foreground">
-                No emoji found
-              </p>
-            )
+    <div className={className}>
+      <div className="border-b p-2">
+        <input
+          aria-label="Search emoji"
+          placeholder="Search emoji…"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            const first = results?.[0];
+            if (e.key === "Enter" && first) {
+              e.preventDefault();
+              pick(first);
+            }
+          }}
+          className="h-8 w-full rounded-md bg-transparent px-2 text-[13px] outline-none placeholder:text-muted-foreground"
+        />
+      </div>
+      <div className="h-72 overflow-y-auto px-2 py-1.5">
+        {results ? (
+          results.length ? (
+            <Section title="Results">{grid(results)}</Section>
           ) : (
-            <>
-              <Section title="Frequently used">{grid(recent)}</Section>
-              {grouped.map((g) => (
-                <Section key={g.title} title={g.title} lazy>
-                  {grid(g.items)}
-                </Section>
-              ))}
-            </>
-          )}
-        </div>
-        <div className="flex h-9 items-center gap-2 border-t px-3 text-[12px] text-muted-foreground">
-          {hover ? (
-            <>
-              <span className="text-[18px] leading-none">{hover.emoji}</span>
-              <span className="truncate">:{hover.shortcodes[0] ?? hover.name}:</span>
-            </>
-          ) : (
-            "Pick an emoji"
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
+            <p className="px-1 py-6 text-center text-[13px] text-muted-foreground">
+              No emoji found
+            </p>
+          )
+        ) : (
+          <>
+            <Section title="Frequently used">{grid(recent)}</Section>
+            {grouped.map((g) => (
+              <Section key={g.title} title={g.title} lazy>
+                {grid(g.items)}
+              </Section>
+            ))}
+          </>
+        )}
+      </div>
+      <div className="flex h-9 items-center gap-2 border-t px-3 text-[12px] text-muted-foreground">
+        {hover ? (
+          <>
+            <span className="text-[18px] leading-none">{hover.emoji}</span>
+            <span className="truncate">:{hover.shortcodes[0] ?? hover.name}:</span>
+          </>
+        ) : (
+          "Pick an emoji"
+        )}
+      </div>
+    </div>
   );
 }
 

@@ -11,30 +11,32 @@ import { Kbd } from "@clyra/ui/components/kbd";
 import { Label } from "@clyra/ui/components/label";
 import { toast } from "@clyra/ui/components/sonner";
 import { Switch } from "@clyra/ui/components/switch";
-import { cn } from "@clyra/ui/lib/utils";
 import { useStore } from "@tanstack/react-form";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { CalendarClock, ChevronRight, Tag, Triangle, UserRound } from "lucide-react";
-import { type ComponentProps, useEffect, useState } from "react";
+import { Box, CalendarClock, ChevronRight, Tag, Triangle, UserRound } from "lucide-react";
+import { useEffect, useState } from "react";
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { FormAlert, toErrors, useAppForm } from "#/shared/form/index.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { useLabels, useTeams, useUsers, useWorkflowStates } from "../data/hooks.ts";
 import { createIssue } from "../data/mutations.ts";
+import { useProjects } from "../data/project-hooks.ts";
 import { dueInfo } from "../lib/format.ts";
 import { orderedStates } from "../lib/view.ts";
 import { closeCreateIssue, openCreateIssue, restartCreateIssue, useIssuesUi } from "../ui-store.ts";
-import { StateIcon, TeamIcon } from "./bits.tsx";
+import { Pill, StateIcon, TeamIcon } from "./bits.tsx";
 import {
   AssigneePicker,
   DueDatePicker,
   EstimatePicker,
   LabelsPicker,
   PriorityPicker,
+  ProjectPicker,
   StatusPicker,
   TeamPicker,
 } from "./pickers.tsx";
+import { ProjectIcon } from "./project-bits.tsx";
 
 function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -104,6 +106,7 @@ function CreateIssueForm({
   const teams = useTeams(workspaceId);
   const users = useUsers(workspaceId);
   const labels = useLabels(workspaceId);
+  const projects = useProjects(workspaceId);
   const createMore = useCreateMore();
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -120,6 +123,7 @@ function CreateIssueForm({
     labelIds: defaults.labelIds ?? [],
     parentId: defaults.parentId ?? null,
     dueDate: defaults.dueDate ?? null,
+    projectId: defaults.projectId ?? null,
   }));
 
   const form = useAppForm({
@@ -174,6 +178,8 @@ function CreateIssueForm({
     orderedStates(states).find((s) => s.type === "unstarted" || s.type === "backlog");
   const assignee = users.find((u) => u.id === v.assigneeId);
   const chosenLabels = labels.filter((l) => v.labelIds.includes(l.id));
+  const teamProjects = projects.filter((p) => p.teamIds.includes(v.teamId));
+  const project = projects.find((p) => p.id === v.projectId);
 
   return (
     <form
@@ -191,6 +197,9 @@ function CreateIssueForm({
             onChange={(id) => {
               form.setFieldValue("teamId", id);
               form.setFieldValue("stateId", null);
+              // A project not shared with the new team can't hold the issue.
+              const p = projects.find((x) => x.id === form.getFieldValue("projectId"));
+              if (p && !p.teamIds.includes(id)) form.setFieldValue("projectId", null);
             }}
           >
             <Button
@@ -310,6 +319,20 @@ function CreateIssueForm({
                 : `${chosenLabels.length} labels`}
           </Pill>
         </LabelsPicker>
+        <ProjectPicker
+          projects={teamProjects}
+          value={v.projectId ?? null}
+          onChange={(id) => form.setFieldValue("projectId", id)}
+        >
+          <Pill aria-label={`Project: ${project?.name ?? "None"}`}>
+            {project ? (
+              <ProjectIcon project={project} className="size-3.5" />
+            ) : (
+              <Box className="size-3.5 text-muted-foreground" aria-hidden="true" />
+            )}
+            {project?.name ?? "Project"}
+          </Pill>
+        </ProjectPicker>
         <EstimatePicker value={v.estimate} onChange={(e) => form.setFieldValue("estimate", e)}>
           <Pill aria-label={`Estimate: ${v.estimate ?? "None"}`}>
             <Triangle className="size-3 text-muted-foreground" aria-hidden="true" />
@@ -373,19 +396,4 @@ function useCreateMore() {
       setValue(v);
     },
   };
-}
-
-function Pill({ className, children, ...props }: ComponentProps<"button">) {
-  return (
-    <button
-      type="button"
-      className={cn(
-        "inline-flex h-7 max-w-48 items-center gap-1.5 truncate rounded-md border bg-background px-2 text-[12px] font-medium text-foreground/80 shadow-xs transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50",
-        className,
-      )}
-      {...props}
-    >
-      {children}
-    </button>
-  );
 }

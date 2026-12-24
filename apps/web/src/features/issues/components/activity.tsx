@@ -1,9 +1,12 @@
 import { issueIdentifier, PRIORITIES, type Priority, type SyncedIssue } from "@clyra/domain";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useSelector } from "@tanstack/react-store";
 import {
   ArrowRightLeft,
+  Box,
   CalendarClock,
   CircleDot,
+  Diamond,
   GitFork,
   Link2,
   Pencil,
@@ -23,6 +26,7 @@ import {
   useIssues,
   useLabels,
 } from "../data/hooks.ts";
+import { issuesStore } from "../data/store.ts";
 import { engineFor } from "../data/sync.ts";
 import { relativeTime, shortDate } from "../lib/format.ts";
 import type { IssueLookups } from "../lib/lookups.ts";
@@ -82,6 +86,10 @@ export function IssueActivity({
   const { data: history = [], isPending } = useIssueHistory(issue, labelKey);
 
   const labelName = useMemo(() => new Map(labels.map((l) => [l.id, l])), [labels]);
+  const projects = useSelector(issuesStore, (st) => st.projects);
+  const milestones = useSelector(issuesStore, (st) => st.milestones);
+  const nameIn = (rows: { id: string; name: string }[], id: unknown, fallback: string) =>
+    rows.find((r) => r.id === id)?.name ?? fallback;
   const issueById = useMemo(() => new Map(issues.map((i) => [i.id, i])), [issues]);
   const identifierOf = (id: unknown) => {
     const other = typeof id === "string" ? issueById.get(id) : undefined;
@@ -229,6 +237,36 @@ export function IssueActivity({
           break;
         case "description":
           lines.push({ icon: <Pencil />, text: "updated the description" });
+          break;
+        case "projectId":
+          lines.push({
+            icon: <Box />,
+            text: to ? (
+              <>
+                added to project <Strong>{nameIn(projects, to, "a project")}</Strong>
+              </>
+            ) : (
+              <>
+                removed from project <Strong>{nameIn(projects, from, "a project")}</Strong>
+              </>
+            ),
+          });
+          break;
+        case "milestoneId":
+          // Cleared as a side effect of leaving a project: the project line already says it.
+          if (!to && entry.changes.projectId) break;
+          lines.push({
+            icon: <Diamond />,
+            text: to ? (
+              <>
+                set milestone to <Strong>{nameIn(milestones, to, "a milestone")}</Strong>
+              </>
+            ) : (
+              <>
+                removed milestone <Strong>{nameIn(milestones, from, "a milestone")}</Strong>
+              </>
+            ),
+          });
           break;
         case "teamId":
           lines.push({

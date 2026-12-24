@@ -8,6 +8,8 @@ import {
   type Priority,
   type SyncedIssue,
   type SyncedLabel,
+  type SyncedMilestone,
+  type SyncedProject,
   type SyncedTeam,
   type SyncedUser,
   type SyncedWorkflowState,
@@ -25,17 +27,20 @@ import { Input } from "@clyra/ui/components/input";
 import { Label } from "@clyra/ui/components/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@clyra/ui/components/popover";
 import { cn } from "@clyra/ui/lib/utils";
-import { Check, CircleDashed, Triangle, UserRound } from "lucide-react";
+import { Box, Check, CircleDashed, Diamond, Triangle, UserRound } from "lucide-react";
 import { type ReactElement, type ReactNode, useState } from "react";
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { toIsoDate } from "../lib/format.ts";
 import { orderedStates } from "../lib/view.ts";
 import { StateIcon, TeamIcon } from "./bits.tsx";
+import { ProjectIcon } from "./project-bits.tsx";
 
 type Option = { value: string; label: string; icon?: ReactNode; keywords?: string[] };
 
-function OptionPicker({
+export type { Option as PickerOption };
+
+export function OptionPicker({
   children,
   label,
   options,
@@ -199,7 +204,7 @@ export function LabelsPicker({
   onChange,
   children,
 }: {
-  labels: SyncedLabel[];
+  labels: Pick<SyncedLabel, "id" | "name" | "color">[];
   value: string[];
   onChange: (labelIds: string[]) => void;
   children: ReactElement;
@@ -312,6 +317,71 @@ export function ParentPicker({
         ...issues.map((i) => ({
           value: i.id,
           label: `${teamKey}-${i.number} ${i.title}`,
+        })),
+      ]}
+    >
+      {children}
+    </OptionPicker>
+  );
+}
+
+/** Projects the issue can join: those shared with its team. */
+export function ProjectPicker({
+  projects,
+  value,
+  onChange,
+  children,
+}: {
+  projects: SyncedProject[];
+  value: string | null;
+  onChange: (projectId: string | null) => void;
+  children: ReactElement;
+}) {
+  return (
+    <OptionPicker
+      label="Add to project"
+      selected={[value ?? "none"]}
+      onSelect={(v) => onChange(v === "none" ? null : v)}
+      options={[
+        {
+          value: "none",
+          label: "No project",
+          icon: <Box className="size-3.5 text-muted-foreground" aria-hidden="true" />,
+        },
+        ...projects.map((p) => ({
+          value: p.id,
+          label: p.name,
+          icon: <ProjectIcon project={p} className="size-3.5" />,
+        })),
+      ]}
+    >
+      {children}
+    </OptionPicker>
+  );
+}
+
+export function MilestonePicker({
+  milestones,
+  value,
+  onChange,
+  children,
+}: {
+  milestones: SyncedMilestone[];
+  value: string | null;
+  onChange: (milestoneId: string | null) => void;
+  children: ReactElement;
+}) {
+  return (
+    <OptionPicker
+      label="Set milestone"
+      selected={[value ?? "none"]}
+      onSelect={(v) => onChange(v === "none" ? null : v)}
+      options={[
+        { value: "none", label: "No milestone" },
+        ...milestones.map((m) => ({
+          value: m.id,
+          label: m.name,
+          icon: <Diamond className="size-3.5 text-muted-foreground" aria-hidden="true" />,
         })),
       ]}
     >

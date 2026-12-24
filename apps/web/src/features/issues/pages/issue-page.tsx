@@ -11,9 +11,11 @@ import { toast } from "@clyra/ui/components/sonner";
 import { cn } from "@clyra/ui/lib/utils";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
+  Box,
   CalendarClock,
   ChevronRight,
   CircleDashed,
+  Diamond,
   Ellipsis,
   FileQuestion,
   Link2,
@@ -38,10 +40,13 @@ import {
   DueDatePicker,
   EstimatePicker,
   LabelsPicker,
+  MilestonePicker,
   ParentPicker,
   PriorityPicker,
+  ProjectPicker,
   StatusPicker,
 } from "../components/pickers.tsx";
+import { ProjectIcon } from "../components/project-bits.tsx";
 import { SubIssueComposer } from "../components/sub-issue-composer.tsx";
 import {
   useIssue,
@@ -55,6 +60,7 @@ import {
   useWorkflowStates,
 } from "../data/hooks.ts";
 import { deleteIssue, setIssueLabels, updateIssue } from "../data/mutations.ts";
+import { useMilestones, useProject, useProjects } from "../data/project-hooks.ts";
 import { LazyCommentComposer, LazyCommentThread } from "../editor/lazy-comments.tsx";
 import { LazyDescriptionEditor } from "../editor/lazy-description.tsx";
 import { useIssueLookups } from "../lib/lookups.ts";
@@ -93,6 +99,10 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
   const parent = useIssue(issue.parentId);
   const teamIssues = useIssues({ workspaceId: workspace.id, teamId: issue.teamId });
   const lookups = useIssueLookups(workspace.id);
+  const allProjects = useProjects(workspace.id);
+  const project = useProject(issue.projectId);
+  const milestones = useMilestones(issue.projectId);
+  const milestone = milestones.find((m) => m.id === issue.milestoneId);
   const key = team?.key ?? "?";
   const identifier = issueIdentifier(key, issue.number);
   const state = states.find((s) => s.id === issue.stateId);
@@ -169,6 +179,40 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
           </FieldButton>
         </LabelsPicker>
       </Field>
+      <Field variant={variant} label="Project">
+        <ProjectPicker
+          projects={allProjects.filter((p) => p.teamIds.includes(issue.teamId))}
+          value={issue.projectId}
+          onChange={(projectId) => update({ projectId })}
+        >
+          <FieldButton variant={variant} aria-label={`Project: ${project?.name ?? "None"}`}>
+            {project ? (
+              <ProjectIcon project={project} className="size-3.5" />
+            ) : (
+              <Box className="size-3.5 text-muted-foreground" aria-hidden="true" />
+            )}
+            <span className={cn("truncate", !project && "text-muted-foreground")}>
+              {project?.name ?? "Add to project"}
+            </span>
+          </FieldButton>
+        </ProjectPicker>
+      </Field>
+      {project && milestones.length > 0 && (
+        <Field variant={variant} label="Milestone">
+          <MilestonePicker
+            milestones={milestones}
+            value={issue.milestoneId}
+            onChange={(milestoneId) => update({ milestoneId })}
+          >
+            <FieldButton variant={variant} aria-label={`Milestone: ${milestone?.name ?? "None"}`}>
+              <Diamond className="size-3.5 text-muted-foreground" aria-hidden="true" />
+              <span className={cn("truncate", !milestone && "text-muted-foreground")}>
+                {milestone?.name ?? "Set milestone"}
+              </span>
+            </FieldButton>
+          </MilestonePicker>
+        </Field>
+      )}
       <Field variant={variant} label="Estimate">
         <EstimatePicker value={issue.estimate} onChange={(estimate) => update({ estimate })}>
           <FieldButton variant={variant} aria-label={`Estimate: ${issue.estimate ?? "None"}`}>
