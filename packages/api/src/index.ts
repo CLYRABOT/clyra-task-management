@@ -13,6 +13,7 @@ import {
   getNotificationPreferences,
   inviteMembers,
   leaveWorkspace,
+  listAuditEntries,
   listInvitations,
   listMembers,
   loadActor,
@@ -30,6 +31,8 @@ import {
 } from "@clyra/commands";
 import { type Database, schema } from "@clyra/db";
 import {
+  AUDIT_EVENT_TYPES,
+  type AuditQuery,
   cleanFileName,
   INLINE_IMAGE_TYPES,
   MAX_ATTACHMENT_BYTES,
@@ -41,10 +44,11 @@ import {
 } from "@clyra/domain";
 import { invitationEmail, type Mailer } from "@clyra/email";
 import { and, count, eq, inArray } from "drizzle-orm";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { type FileStore, MAX_IMAGE_BYTES, sniffImageType } from "./files.ts";
+import { requestInfo } from "./request-info.ts";
 import { sessionRoutes } from "./sessions.ts";
 
 export { type FileStore, localFileStore } from "./files.ts";
@@ -104,7 +108,34 @@ export function createApi(deps: {
     await next();
   });
 
+  /** Command context for a request: who, plus where from (recorded on audit entries). */
+  const cmd = (c: Context<{ Variables: Vars }>) => ({
+    db,
+    principalId: c.get("userId"),
+    request: requestInfo(c),
+  });
+
   sessionRoutes(api, { db, auth });
+
+  api.get("/api/v1/audit/event-types", (c) =>
+    c.json({
+      types: Object.entries(AUDIT_EVENT_TYPES).map(([type, description]) => ({
+        type,
+        description,
+      })),
+    }),
+  );
+
+  api.get("/api/v1/workspaces/:id/audit", async (c) => {
+    const types = c.req.query("types");
+    const result = await listAuditEntries(cmd(c), c.req.param("id"), {
+      types: types ? (types.split(",") as AuditQuery["types"]) : undefined,
+      hideAuth: c.req.query("hideAuth") === "1",
+      cursor: c.req.query("cursor") || undefined,
+      limit: Number(c.req.query("limit") ?? 50) || 50,
+    });
+    return c.json(result);
+  });
 
   api.get("/api/v1/me", async (c) => {
     const userId = c.get("userId");
@@ -167,7 +198,7 @@ export function createApi(deps: {
 
   api.patch("/api/v1/me/preferences", async (c) => {
     const preferences = await updatePreferences(
-      { db, principalId: c.get("userId") },
+      cmd(c),
       (await c.req.json().catch(() => ({}))) as PreferencesPatch,
     );
     return c.json({ preferences });
@@ -179,7 +210,7 @@ export function createApi(deps: {
 
   api.patch("/api/v1/me/notification-preferences", async (c) => {
     const preferences = await updateNotificationPreferences(
-      { db, principalId: c.get("userId") },
+      cmd(c),
       (await c.req.json().catch(() => ({}))) as NotificationPreferencesPatch,
     );
     return c.json({ preferences });
@@ -187,26 +218,24 @@ export function createApi(deps: {
 
   api.put("/api/v1/me/time-zone", async (c) => {
     const result = await updateTimeZone(
-      { db, principalId: c.get("userId") },
+      cmd(c),
       (await c.req.json().catch(() => ({}))) as TimeZoneInput,
     );
     return c.json(result);
   });
 
   api.patch("/api/v1/me/profile", async (c) => {
-    const user = await updateProfile({ db, principalId: c.get("userId") }, await c.req.json());
+    const user = await updateProfile(cmd(c), await c.req.json());
     return c.json({ user });
   });
 
   api.get("/api/v1/me/username-available", async (c) =>
-    c.json(
-      await checkUsername({ db, principalId: c.get("userId") }, c.req.query("username") ?? ""),
-    ),
+    c.json(await checkUsername(cmd(c), c.req.query("username") ?? "")),
   );
 
   api.patch("/api/v1/me/username", async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { username: unknown };
-    return c.json(await updateUsername({ db, principalId: c.get("userId") }, body));
+    return c.json(await updateUsername(cmd(c), body));
   });
 
   api.get("/api/v1/workspaces/check-url", async (c) => {
@@ -214,19 +243,12 @@ export function createApi(deps: {
   });
 
   api.post("/api/v1/workspaces", async (c) => {
-    const workspace = await createWorkspace(
-      { db, principalId: c.get("userId") },
-      await c.req.json(),
-    );
+    const workspace = await createWorkspace(cmd(c), await c.req.json());
     return c.json({ workspace }, 201);
   });
 
   api.post("/api/v1/workspaces/:id/teams", async (c) => {
-    const team = await createTeam(
-      { db, principalId: c.get("userId") },
-      c.req.param("id"),
-      await c.req.json(),
-    );
+    const team = await createTeam(cmd(c), c.req.param("id"), await c.req.json());
     return c.json({ team }, 201);
   });
 
@@ -250,32 +272,24 @@ export function createApi(deps: {
   });
 
   api.post("/api/v1/workspaces/:id/teams/:teamId/members", async (c) => {
-    await addTeamMember(
-      { db, principalId: c.get("userId") },
-      c.req.param("id"),
-      c.req.param("teamId"),
-      await c.req.json(),
-    );
+    await addTeamMember(cmd(c), c.req.param("id"), c.req.param("teamId"), await c.req.json());
     return c.body(null, 204);
   });
 
   api.delete("/api/v1/workspaces/:id/teams/:teamId/members/:principalId", async (c) => {
-    await removeTeamMember(
-      { db, principalId: c.get("userId") },
-      c.req.param("id"),
-      c.req.param("teamId"),
-      { principalId: c.req.param("principalId") },
-    );
+    await removeTeamMember(cmd(c), c.req.param("id"), c.req.param("teamId"), {
+      principalId: c.req.param("principalId"),
+    });
     return c.body(null, 204);
   });
 
   api.get("/api/v1/workspaces/:id/members", async (c) => {
-    const members = await listMembers({ db, principalId: c.get("userId") }, c.req.param("id"));
+    const members = await listMembers(cmd(c), c.req.param("id"));
     return c.json({ members });
   });
 
   api.patch("/api/v1/workspaces/:id/members/:principalId", async (c) => {
-    const ctx = { db, principalId: c.get("userId") };
+    const ctx = cmd(c);
     const id = c.req.param("id");
     const target = c.req.param("principalId");
     const body = (await c.req.json().catch(() => ({}))) as { role?: unknown; status?: unknown };
@@ -288,16 +302,12 @@ export function createApi(deps: {
   });
 
   api.post("/api/v1/workspaces/:id/leave", async (c) => {
-    await leaveWorkspace({ db, principalId: c.get("userId") }, c.req.param("id"));
+    await leaveWorkspace(cmd(c), c.req.param("id"));
     return c.body(null, 204);
   });
 
   api.post("/api/v1/workspaces/:id/invitations", async (c) => {
-    const result = await inviteMembers(
-      { db, principalId: c.get("userId") },
-      c.req.param("id"),
-      await c.req.json(),
-    );
+    const result = await inviteMembers(cmd(c), c.req.param("id"), await c.req.json());
     // After commit. Delivery failures are logged, not surfaced: the invite exists and can be
     // re-sent. (Moves to the job queue with M2.)
     for (const { email, token } of result.tokens) {
@@ -316,19 +326,12 @@ export function createApi(deps: {
   });
 
   api.get("/api/v1/workspaces/:id/invitations", async (c) => {
-    const invitations = await listInvitations(
-      { db, principalId: c.get("userId") },
-      c.req.param("id"),
-    );
+    const invitations = await listInvitations(cmd(c), c.req.param("id"));
     return c.json({ invitations });
   });
 
   api.delete("/api/v1/workspaces/:id/invitations/:invitationId", async (c) => {
-    await revokeInvitation(
-      { db, principalId: c.get("userId") },
-      c.req.param("id"),
-      c.req.param("invitationId"),
-    );
+    await revokeInvitation(cmd(c), c.req.param("id"), c.req.param("invitationId"));
     return c.body(null, 204);
   });
 
@@ -344,7 +347,7 @@ export function createApi(deps: {
           ? { invitationId: body.invitationId }
           : null;
     if (!by) throw new CommandError("validation", "Provide token or invitationId");
-    const result = await acceptInvitation({ db, principalId: c.get("userId") }, by);
+    const result = await acceptInvitation(cmd(c), by);
     return c.json(result);
   });
 
@@ -394,7 +397,7 @@ export function createApi(deps: {
           : declared);
       let stored = false;
       const row = await createAttachment(
-        { db, principalId: c.get("userId") },
+        cmd(c),
         { id, issueId, name: cleanFileName(file.name), contentType, size: bytes.byteLength },
         async (fileId) => {
           await files.putPrivate(fileId, bytes);

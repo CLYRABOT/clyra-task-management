@@ -1,9 +1,10 @@
 import type { Auth } from "@clyra/auth";
-import { CommandError } from "@clyra/commands";
+import { CommandError, recordAuthEvent } from "@clyra/commands";
 import { type Database, schema } from "@clyra/db";
 import { parseUserAgent, SESSION_REVOKED_CHANNEL } from "@clyra/domain";
 import { and, desc, eq, gt, sql } from "drizzle-orm";
 import type { Hono } from "hono";
+import { requestInfo } from "./request-info.ts";
 
 /**
  * Your sign-in sessions (Settings → Security & access). Tokens never leave the server: the client
@@ -68,6 +69,12 @@ export function sessionRoutes(api: Hono<any>, deps: { db: Database; auth: Auth }
     if (!row) throw new CommandError("not_found", "Session not found");
     await auth.api.revokeSession({ headers: c.req.raw.headers, body: { token: row.token } });
     await announce([id]);
+    await recordAuthEvent(db, {
+      userId: current.user.id,
+      type: "session.revoked",
+      request: requestInfo(c),
+      metadata: { sessionId: id },
+    });
     return c.body(null, 204);
   });
 
@@ -81,6 +88,13 @@ export function sessionRoutes(api: Hono<any>, deps: { db: Database; auth: Auth }
     await auth.api.revokeOtherSessions({ headers: c.req.raw.headers });
     const ids = others.map((o) => o.id).filter((id) => id !== current.session.id);
     await announce(ids);
+    if (ids.length)
+      await recordAuthEvent(db, {
+        userId: current.user.id,
+        type: "session.revoked",
+        request: requestInfo(c),
+        metadata: { sessionIds: ids },
+      });
     return c.json({ revoked: ids.length });
   });
 }

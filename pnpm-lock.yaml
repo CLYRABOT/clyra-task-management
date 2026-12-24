@@ -408,6 +408,9 @@ importers:
 
   packages/auth:
     dependencies:
+      '@clyra/commands':
+        specifier: workspace:*
+        version: link:../commands
       '@clyra/db':
         specifier: workspace:*
         version: link:../db

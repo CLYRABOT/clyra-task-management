@@ -11,7 +11,10 @@ export type JobLogger = {
 type Db = ReturnType<typeof createDb>;
 
 /** What a handler gets: the Drizzle client for commands and queries, the raw pool for plain SQL. */
-export type JobContext = { db: Db["db"]; pool: Db["pool"]; log: JobLogger };
+/** Operator settings jobs need, from the server env. */
+export type JobSettings = { auditRetentionDays: number };
+
+export type JobContext = { db: Db["db"]; pool: Db["pool"]; log: JobLogger; settings: JobSettings };
 
 /**
  * One background job type. A job runs from an outbox event (`on`), on a schedule (`cron`), or

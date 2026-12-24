@@ -3,6 +3,7 @@ import { schema } from "@clyra/db";
 import { type InvitesInput, invitesSchema, newId } from "@clyra/domain";
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { requireRole } from "./access.ts";
+import { audit } from "./audit.ts";
 import type { CommandContext, Tx } from "./context.ts";
 import { CommandError } from "./errors.ts";
 import { MODELS, toSyncedUser } from "./models.ts";
@@ -57,6 +58,7 @@ export async function inviteMembers(ctx: CommandContext, workspaceId: string, in
           set: values,
         });
       created.push({ email: inv.email, token });
+      await audit(tx, ctx, workspaceId, "member.invited", { email: inv.email, role: inv.role });
     }
     return {
       invited: created.map((c) => c.email),
@@ -253,6 +255,7 @@ export async function acceptInvitation(
           .returning({ id: schema.teamMember.id, teamId: schema.teamMember.teamId })
       : [];
     await markAccepted(tx, inv.id);
+    await audit(tx, ctx, ws.id, "member.joined", { role: inv.role, invitationId: inv.id });
     if ("token" in by && !user.emailVerified) {
       await tx
         .update(schema.user)

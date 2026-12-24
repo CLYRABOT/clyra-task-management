@@ -1,4 +1,4 @@
-import { pruneNotifications } from "@clyra/commands";
+import { pruneAuditEntries, pruneNotifications } from "@clyra/commands";
 import type { JobDefinition } from "./definitions.ts";
 
 /** How long rows that only matter briefly are kept before the daily prune removes them. */
@@ -20,7 +20,7 @@ export const pruneJob: JobDefinition = {
   cron: "17 3 * * *",
   queue: { retryLimit: 2, expireInSeconds: 600 },
   concurrency: 1,
-  async handle(_job, { db, pool, log }) {
+  async handle(_job, { db, pool, log, settings }) {
     const deleted = async (text: string, days: number) =>
       (await pool.query(text, [`${days} days`])).rowCount ?? 0;
     const outbox = await deleted(
@@ -37,6 +37,11 @@ export const pruneJob: JobDefinition = {
     );
     // Through a command, so open clients drop the pruned notifications too.
     const notifications = await pruneNotifications(db);
-    log.info({ outbox, clientTransactions, verifications, notifications }, "pruned old rows");
+    // Batched: the audit log is the one table here that can hold millions of rows.
+    const audit = await pruneAuditEntries(db, { days: settings.auditRetentionDays });
+    log.info(
+      { outbox, clientTransactions, verifications, notifications, audit },
+      "pruned old rows",
+    );
   },
 };

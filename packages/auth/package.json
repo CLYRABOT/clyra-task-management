@@ -11,6 +11,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@clyra/commands": "workspace:*",
     "@clyra/db": "workspace:*",
     "@clyra/domain": "workspace:*",
     "@clyra/email": "workspace:*",

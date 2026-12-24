@@ -1,6 +1,7 @@
 /** Public surface of the settings feature: the /settings layout and its pages. */
 export { AdminOnly } from "./components/admin-only.tsx";
 export { AccountSecurityPage } from "./pages/account-security-page.tsx";
+export { AuditLogPage } from "./pages/audit-log-page.tsx";
 export { MembersPage } from "./pages/members-page.tsx";
 export { PreferencesPage } from "./pages/preferences-page.tsx";
 export { ProfilePage } from "./pages/profile-page.tsx";

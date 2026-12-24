@@ -152,7 +152,7 @@ describe.skipIf(!url)("background jobs", () => {
       [newId(), expired, newId(), valid],
     );
 
-    const ctx: JobContext = { db, pool, log: silent };
+    const ctx: JobContext = { db, pool, log: silent, settings: { auditRetentionDays: 90 } };
     await pruneJob.handle({ id: "manual", data: {} } as Job<unknown>, ctx);
 
     const outboxIds = (
@@ -221,7 +221,7 @@ describe.skipIf(!url)("rich text snapshot", () => {
         payload: { name, issueId: issue.id },
       },
     } as unknown as Parameters<typeof richTextSnapshotJob.handle>[0];
-    const jobCtx: JobContext = { db, pool, log: silent };
+    const jobCtx: JobContext = { db, pool, log: silent, settings: { auditRetentionDays: 90 } };
     await richTextSnapshotJob.handle(job, jobCtx);
     await richTextSnapshotJob.handle(job, jobCtx);
 
@@ -247,6 +247,7 @@ describe.skipIf(!url)("rich text snapshot", () => {
       db,
       pool,
       log: { ...silent, warn: (o: unknown) => warnings.push(o) },
+      settings: { auditRetentionDays: 90 },
     });
     expect(warnings).toHaveLength(1);
   });

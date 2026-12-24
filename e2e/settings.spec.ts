@@ -144,3 +144,26 @@ test("sessions: list devices and revoke another one, which signs that tab out", 
   // The revoked tab is closed out live and lands on sign-in.
   await expect(phone).toHaveURL(/\/login/, { timeout: 15_000 });
 });
+
+test("audit log: the owner sees member events, a member is kept out", async ({ browser }) => {
+  const id = unique();
+  const { owner, mate, urlKey } = await ownerAndMate(browser, id);
+
+  await owner.goto(`/${urlKey}/settings/profile`);
+  await settingsNav(owner).getByRole("link", { name: "Audit log" }).click();
+  const events = owner.getByRole("list", { name: "Audit events" });
+  await expect(events.getByText("joined the workspace")).toBeVisible();
+  await expect(events.getByText("invited someone to the workspace")).toBeVisible();
+
+  await events.getByRole("button", { name: /joined the workspace/ }).click();
+  await expect(events.getByText("IP address")).toBeVisible();
+
+  await owner.getByRole("combobox", { name: "Event type" }).click();
+  await owner.getByRole("option", { name: "Invited someone to the workspace" }).click();
+  await expect(events.getByText("joined the workspace")).toHaveCount(0);
+  await expect(events.getByText("invited someone to the workspace")).toBeVisible();
+
+  await mate.goto(`/${urlKey}/settings/audit-log`);
+  await expect(mate.getByText("Only workspace owners can open this page.")).toBeVisible();
+  await expect(settingsNav(mate).getByRole("link", { name: "Audit log" })).toHaveCount(0);
+});

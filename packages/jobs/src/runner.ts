@@ -6,6 +6,7 @@ import {
   type JobContext,
   type JobDefinition,
   type JobLogger,
+  type JobSettings,
 } from "./definitions.ts";
 import { pruneJob } from "./maintenance.ts";
 import { notifyFanoutJob } from "./notify.ts";
@@ -36,6 +37,7 @@ export function createJobRunner(opts: {
   // biome-ignore lint/suspicious/noExplicitAny: a registry of jobs with different data types
   jobs?: readonly JobDefinition<any>[];
   relayPollMs?: number;
+  settings?: Partial<JobSettings>;
 }) {
   const jobs = opts.jobs ?? JOBS;
   const names = new Set<string>();
@@ -55,7 +57,12 @@ export function createJobRunner(opts: {
     max: 4,
   });
   boss.on("error", (err) => opts.log.error({ err }, "job queue error"));
-  const ctx: JobContext = { db: opts.db, pool: opts.pool, log: opts.log };
+  const ctx: JobContext = {
+    db: opts.db,
+    pool: opts.pool,
+    log: opts.log,
+    settings: { auditRetentionDays: 90, ...opts.settings },
+  };
   let relay: ReturnType<typeof startRelay> | null = null;
 
   return {

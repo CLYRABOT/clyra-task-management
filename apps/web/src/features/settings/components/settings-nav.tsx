@@ -6,6 +6,7 @@ import {
   KeyRound,
   type LucideIcon,
   Palette,
+  ScrollText,
   UserRound,
   Users,
   UsersRound,
@@ -20,7 +21,8 @@ type Item = {
     | "/$workspace/settings/account-security"
     | "/$workspace/settings/workspace"
     | "/$workspace/settings/members"
-    | "/$workspace/settings/teams";
+    | "/$workspace/settings/teams"
+    | "/$workspace/settings/audit-log";
   label: string;
   icon: LucideIcon;
 };
@@ -36,6 +38,7 @@ const ADMIN: Item[] = [
   { to: "/$workspace/settings/workspace", label: "Workspace", icon: Building2 },
   { to: "/$workspace/settings/members", label: "Members", icon: Users },
   { to: "/$workspace/settings/teams", label: "Teams", icon: UsersRound },
+  { to: "/$workspace/settings/audit-log", label: "Audit log", icon: ScrollText },
 ];
 
 export const isWorkspaceAdmin = (role: string) => role === "owner" || role === "admin";

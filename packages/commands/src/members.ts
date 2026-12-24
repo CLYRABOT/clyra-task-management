@@ -2,6 +2,7 @@ import { schema } from "@clyra/db";
 import { memberRoleSchema } from "@clyra/domain";
 import { and, eq, sql } from "drizzle-orm";
 import type { Role } from "./access.ts";
+import { audit } from "./audit.ts";
 import type { CommandContext, Tx } from "./context.ts";
 import { CommandError } from "./errors.ts";
 import { MODELS } from "./models.ts";
@@ -88,6 +89,11 @@ export async function changeMemberRole(
       .where(eq(schema.member.id, target.id))
       .returning();
     if (!row) throw new Error("update failed");
+    await audit(tx, ctx, workspaceId, "member.role_changed", {
+      principalId,
+      from: target.role,
+      to: role,
+    });
     await appendSyncActions(
       tx,
       workspaceId,
@@ -115,6 +121,14 @@ async function setSuspended(
     .where(eq(schema.member.id, target.id))
     .returning();
   if (!row) throw new Error("update failed");
+  const self = target.principalId === ctx.principalId;
+  await audit(
+    tx,
+    ctx,
+    target.workspaceId,
+    suspended ? (self ? "member.left" : "member.suspended") : "member.unsuspended",
+    { principalId: target.principalId },
+  );
   await appendSyncActions(
     tx,
     target.workspaceId,

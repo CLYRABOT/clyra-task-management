@@ -2,6 +2,7 @@ import { schema } from "@clyra/db";
 import { newId, WORKFLOW_STATE_TYPES } from "@clyra/domain";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { audit } from "./audit.ts";
 import type { CommandContext, Tx } from "./context.ts";
 import { CommandError } from "./errors.ts";
 import { MODELS, toSyncedState, toSyncedTeam } from "./models.ts";
@@ -230,6 +231,7 @@ export async function addTeamMember(
       .values({ id: newId(), teamId, principalId, workspaceId })
       .returning();
     if (!tm) throw new Error("insert failed");
+    await audit(tx, ctx, workspaceId, "team.member_added", { teamId, principalId });
     await appendSyncActions(
       tx,
       workspaceId,
@@ -270,6 +272,7 @@ export async function removeTeamMember(
       )
       .returning();
     if (!tm) throw new CommandError("not_found", "Not a member of this team");
+    await audit(tx, ctx, workspaceId, "team.member_removed", { teamId, principalId });
     await appendSyncActions(
       tx,
       workspaceId,

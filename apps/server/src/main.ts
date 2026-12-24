@@ -109,7 +109,13 @@ if (serveWeb) {
 
 let jobs: JobRunner | null = null;
 if (runJobs) {
-  jobs = createJobRunner({ databaseUrl: env.DATABASE_URL, db, pool, log });
+  jobs = createJobRunner({
+    databaseUrl: env.DATABASE_URL,
+    db,
+    pool,
+    log,
+    settings: { auditRetentionDays: env.CLYRA_AUDIT_RETENTION_DAYS },
+  });
   try {
     await jobs.start();
   } catch (err) {

@@ -1,5 +1,6 @@
 export * from "./account.ts";
 export * from "./attachment.ts";
+export * from "./audit.ts";
 export * from "./comment.ts";
 export * from "./cycle.ts";
 export * from "./favorite.ts";

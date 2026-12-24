@@ -7,6 +7,14 @@ export type CommandContext = {
   principalId: string;
   /** Set when the change comes from a sync client, so it can match the delta to its pending tx. */
   clientTxId?: string | null;
+  /** Where the request came from, recorded on audit entries. */
+  request?: RequestInfo | undefined;
+};
+
+export type RequestInfo = {
+  ip?: string | null | undefined;
+  userAgent?: string | null | undefined;
+  authMethod?: string | null | undefined;
 };
 
 export type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];

@@ -33,6 +33,8 @@ const envSchema = z.object({
   CLYRA_SIGNUP: z.enum(["open", "invite-only"]).default("open"),
   /** Throttle sign-in/sign-up/reset per IP. Default: on in production, off in development. */
   CLYRA_AUTH_RATE_LIMIT: z.stringbool().optional(),
+  /** Days the workspace audit log is kept before the daily prune deletes older entries. */
+  CLYRA_AUDIT_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -179,7 +179,7 @@ Sources: [search](https://linear.app/docs/search) · [profile](https://linear.ap
 
 ### 1.8 Audit log
 
-- [ ] **L1 Audit store and writer.**
+- [x] **L1 Audit store and writer.**
   - Table `audit_entry`: `id`, `workspace_id`, `type`, `actor_id`, `actor_kind`, `ip`, `country` (nullable, D3),
     `user_agent`, `auth_method`, `metadata` jsonb, `created_at`. Index on `(workspace_id, created_at desc)` and
     `(workspace_id, type)`.
@@ -187,7 +187,7 @@ Sources: [search](https://linear.app/docs/search) · [profile](https://linear.ap
     through `CommandContext`.
   - Auth events come from `recordAuthEvent` (D4).
   - Audit entries are **never** put in the sync stream; they're served over REST only.
-- [ ] **L2 Event catalog** in `@clyra/domain` (`AUDIT_EVENT_TYPES` with a description each, served at
+- [x] **L2 Event catalog** in `@clyra/domain` (`AUDIT_EVENT_TYPES` with a description each, served at
       `GET /api/v1/audit/event-types`). Starting list:
   - `user.login`, `user.logout`, `session.revoked`, `user.email_changed`, `passkey.added`, `passkey.removed`
   - `member.invited`, `member.joined`, `member.role_changed`, `member.suspended`, `member.unsuspended`, `member.left`
@@ -196,9 +196,9 @@ Sources: [search](https://linear.app/docs/search) · [profile](https://linear.ap
   - `security.settings_changed`, `export.started`, `workspace.deleted`
   - `integration.connected`, `integration.disconnected`, `app.requested`, `app.approved`, `app.denied`, `app.revoked`
   - Enterprise adds: `saml.*`, `scim.*`, `domain.*`.
-- [ ] **L3 Retention.** The daily `maintenance.prune` job deletes entries older than `CLYRA_AUDIT_RETENTION_DAYS` (default 90,
+- [x] **L3 Retention.** The daily `maintenance.prune` job deletes entries older than `CLYRA_AUDIT_RETENTION_DAYS` (default 90,
       D7), in batches.
-- [ ] **L4 Audit log page (Community, owner only).** Recent events with actor, type, IP, time, and expandable metadata.
+- [x] **L4 Audit log page (Community, owner only).** Recent events with actor, type, IP, time, and expandable metadata.
       Filter by event type and offer a "Hide sign-in events" toggle. Cursor pagination. The server enforces owner-only access
       and logs denied attempts.
 - [ ] **L5 Enterprise audit (in `ee/`, after E0).**

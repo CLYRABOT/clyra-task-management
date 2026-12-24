@@ -176,6 +176,13 @@
       "when": 1798136356013,
       "tag": "0024_cold_madrox",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798138499452,
+      "tag": "0025_mixed_multiple_man",
+      "breakpoints": true
     }
   ]
 }

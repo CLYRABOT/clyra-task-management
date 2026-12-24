@@ -1,5 +1,6 @@
 export type { Role } from "./access.ts";
 export { createAttachment, readableAttachment } from "./attachments.ts";
+export { audit, listAuditEntries, pruneAuditEntries, recordAuthEvent } from "./audit.ts";
 export {
   createComment,
   createCommentReaction,
@@ -8,7 +9,7 @@ export {
   resolveCommentThread,
   updateComment,
 } from "./comments.ts";
-export type { CommandContext } from "./context.ts";
+export type { CommandContext, RequestInfo } from "./context.ts";
 export { advanceCycles, updateCycle, updateCycleSettings } from "./cycles.ts";
 export { CommandError, type CommandErrorCode } from "./errors.ts";
 export {

@@ -1,3 +1,4 @@
+import { recordAuthEvent } from "@clyra/commands";
 import { type Database, schema } from "@clyra/db";
 import { generateUsername, newId } from "@clyra/domain";
 import { type Mailer, resetPasswordEmail, verifyEmail } from "@clyra/email";
@@ -119,6 +120,33 @@ export function createAuth(opts: AuthOptions) {
       storeSessionInDatabase: true,
     },
     databaseHooks: {
+      // Sign-in and sign-out reach the audit log through one command (ADR-0012).
+      session: {
+        create: {
+          after: async (session, context) => {
+            await recordAuthEvent(db, {
+              userId: session.userId,
+              type: "user.login",
+              request: {
+                ip: session.ipAddress ?? null,
+                userAgent: session.userAgent ?? null,
+                authMethod: authMethodOf(context?.path),
+              },
+            }).catch((err) => console.error("audit login failed", err));
+          },
+        },
+        delete: {
+          after: async (session, context) => {
+            // Revocations are recorded by the sessions API; expiry cleanup isn't an event.
+            if (context?.path !== "/sign-out") return;
+            await recordAuthEvent(db, {
+              userId: session.userId,
+              type: "user.logout",
+              request: { ip: session.ipAddress ?? null, userAgent: session.userAgent ?? null },
+            }).catch((err) => console.error("audit logout failed", err));
+          },
+        },
+      },
       user: {
         create: {
           before: async (user) => {
@@ -158,6 +186,18 @@ async function freeUsername(db: Database, name: string | null | undefined, email
     .where(like(schema.user.username, `${escapeLike(base.slice(0, 28))}%`));
   const taken = new Set(rows.map((r) => r.username));
   return generateUsername(name, email, (c) => taken.has(c));
+}
+
+/** How a session was started, from the auth endpoint that created it. */
+export function authMethodOf(path: string | undefined): string | null {
+  if (!path) return null;
+  if (path.startsWith("/sign-in/email") || path.startsWith("/sign-up/email")) return "password";
+  if (path.startsWith("/callback/")) return path.slice("/callback/".length) || "oauth";
+  if (path.includes("email-otp")) return "email_code";
+  if (path.includes("passkey")) return "passkey";
+  if (path.startsWith("/verify-email")) return "email_link";
+  if (path.startsWith("/reset-password")) return "password_reset";
+  return path.replace(/^\//, "") || null;
 }
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (m) => `\\${m}`);
