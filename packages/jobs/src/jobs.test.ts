@@ -6,6 +6,7 @@ import {
   type EventTopic,
   emit,
   saveRichDoc,
+  seedRichDoc,
 } from "@clyra/commands";
 import { createDb, runMigrations, schema } from "@clyra/db";
 import { newId } from "@clyra/domain";
@@ -228,5 +229,23 @@ describe.skipIf(!url)("rich text snapshot", () => {
       await pool.query("select 1 from sync_action where model_id = $1 and action = 'U'", [issue.id])
     ).rows;
     expect(updates).toHaveLength(1);
+  });
+
+  it("richtext.snapshot gives up on a state that can't be decoded instead of retrying", async () => {
+    const ws = newId();
+    const name = richDocName({ kind: "issue", id: newId(), field: "description" });
+    // Seeded, not saved: no event, so a dev worker on this database never sees it.
+    await seedRichDoc(db, { name, workspaceId: ws, state: Uint8Array.of(8) });
+    const warnings: unknown[] = [];
+    const job = {
+      id: "broken",
+      data: { topic: "richdoc.saved", workspaceId: ws, actorId: newId(), payload: { name } },
+    } as unknown as Parameters<typeof richTextSnapshotJob.handle>[0];
+    await richTextSnapshotJob.handle(job, {
+      db,
+      pool,
+      log: { ...silent, warn: (o: unknown) => warnings.push(o) },
+    });
+    expect(warnings).toHaveLength(1);
   });
 });
