@@ -2,9 +2,11 @@ import { schema } from "@clyra/db";
 import {
   type CommentCreateInput,
   type CommentReactionInput,
+  type CommentResolveInput,
   type CommentUpdateInput,
   commentCreateSchema,
   commentReactionSchema,
+  commentResolveSchema,
   commentUpdateSchema,
 } from "@clyra/domain";
 import {
@@ -121,6 +123,8 @@ export async function createComment(
       // Threads are one level deep: replying to a reply joins the same thread.
       parentId = parent.parentId ?? parent.id;
     }
+    // A reply to a resolved thread reopens it: the conversation isn't over after all.
+    const reopened = parentId ? await setResolved(tx, parentId, null, new Date()) : null;
     const [row] = await tx
       .insert(schema.comment)
       .values({
@@ -146,6 +150,7 @@ export async function createComment(
           syncGroups: [groups.team(issue.teamId)],
           data: toSyncedComment(row),
         },
+        ...(reopened ? [resolveAction(reopened, issue.teamId)] : []),
       ],
       ctx.clientTxId ?? null,
     );
@@ -224,6 +229,66 @@ export async function updateComment(
         },
       ]);
     return synced;
+  });
+}
+
+/**
+ * Sets or clears a thread's resolved state (row-locked, so a racing reply and resolve end in
+ * commit order). Returns the updated row, or null when nothing changed.
+ */
+async function setResolved(tx: Tx, rootId: string, by: string | null, now: Date) {
+  const [root] = await tx
+    .select({ resolvedAt: schema.comment.resolvedAt })
+    .from(schema.comment)
+    .where(eq(schema.comment.id, rootId))
+    .for("update");
+  if (!root || Boolean(root.resolvedAt) === Boolean(by)) return null;
+  const [row] = await tx
+    .update(schema.comment)
+    .set({ resolvedAt: by ? now : null, resolvedById: by })
+    .where(eq(schema.comment.id, rootId))
+    .returning();
+  return row ?? null;
+}
+
+function resolveAction(row: typeof schema.comment.$inferSelect, teamId: string) {
+  const synced = toSyncedComment(row);
+  return {
+    model: MODELS.comment,
+    modelId: row.id,
+    action: "U" as const,
+    syncGroups: [groups.team(teamId)],
+    data: { resolvedAt: synced.resolvedAt, resolvedById: synced.resolvedById },
+  };
+}
+
+/**
+ * Resolve or reopen a thread. Anyone who can comment on the issue may, on any thread; a reply
+ * id resolves the thread it belongs to.
+ */
+export async function resolveCommentThread(
+  ctx: CommandContext,
+  workspaceId: string,
+  commentId: string,
+  input: CommentResolveInput,
+) {
+  const data = parse(commentResolveSchema, input);
+  return ctx.db.transaction(async (tx) => {
+    const actor = await loadActor(tx, workspaceId, ctx.principalId);
+    const { comment, teamId } = await visibleComment(tx, actor, workspaceId, commentId);
+    const rootId = comment.parentId ?? comment.id;
+    const row = await setResolved(tx, rootId, data.resolved ? ctx.principalId : null, new Date());
+    if (row)
+      await appendSyncActions(
+        tx,
+        workspaceId,
+        ctx.principalId,
+        [resolveAction(row, teamId)],
+        ctx.clientTxId ?? null,
+      );
+    const [current] = await tx.select().from(schema.comment).where(eq(schema.comment.id, rootId));
+    if (!current) throw new CommandError("not_found", "Comment not found");
+    return toSyncedComment(current);
   });
 }
 

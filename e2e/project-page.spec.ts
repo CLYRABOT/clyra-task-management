@@ -62,6 +62,7 @@ test("project page: edit properties, post an update, milestones, activity, issue
     .getByRole("navigation", { name: "Project" })
     .getByRole("link", { name: "Activity" })
     .click();
+  await expect(page).toHaveURL(/\/activity$/);
   const feed = page.getByRole("list", { name: "Project activity" });
   await expect(feed).toContainText("created the project");
   await expect(feed).toContainText("set priority to High");

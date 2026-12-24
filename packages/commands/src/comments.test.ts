@@ -10,6 +10,7 @@ import {
   createWorkspace,
   deleteComment,
   deleteCommentReaction,
+  resolveCommentThread,
   updateComment,
 } from "./index.ts";
 
@@ -224,5 +225,39 @@ describe.skipIf(!url)("comments", () => {
       ["I", [`team:${team}`]],
       ["D", [`team:${team}`]],
     ]);
+  });
+
+  it("resolves a thread from any of its comments; a reply reopens it", async () => {
+    const a = await issue();
+    const root = await comment(a.id, text("Should we cache this?"));
+    const reply = await comment(a.id, text("Probably"), root.id, member);
+
+    // Anyone who can see the issue may resolve, from the root or a reply; it lands on the root.
+    const resolved = await resolveCommentThread(as(member), ws, reply.id, { resolved: true });
+    expect(resolved).toMatchObject({ id: root.id, resolvedById: member });
+    expect(resolved.resolvedAt).not.toBeNull();
+    const [r] = await db.select().from(schema.comment).where(eq(schema.comment.id, reply.id));
+    expect(r?.resolvedAt).toBeNull();
+    await expect(
+      resolveCommentThread(as(outsider), ws, root.id, { resolved: true }),
+    ).rejects.toMatchObject({ code: "not_found" });
+
+    // Resolving again changes nothing and syncs nothing.
+    const count = async () => (await actionsFor([root.id])).filter((x) => x.action === "U").length;
+    const before = await count();
+    await resolveCommentThread(as(owner), ws, root.id, { resolved: true });
+    expect(await count()).toBe(before);
+
+    // A new reply reopens it, in the same transaction as the reply.
+    await comment(a.id, text("Actually, one more thing"), root.id);
+    const [reopened] = await db.select().from(schema.comment).where(eq(schema.comment.id, root.id));
+    expect(reopened).toMatchObject({ resolvedAt: null, resolvedById: null });
+    const last = (await actionsFor([root.id])).at(-1);
+    expect(last).toMatchObject({ action: "U", data: { resolvedAt: null, resolvedById: null } });
+
+    // And it can be reopened by hand too.
+    await resolveCommentThread(as(owner), ws, root.id, { resolved: true });
+    const open = await resolveCommentThread(as(owner), ws, root.id, { resolved: false });
+    expect(open.resolvedAt).toBeNull();
   });
 });

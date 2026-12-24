@@ -13,6 +13,9 @@ export type SyncedComment = {
   createdAt: string;
   updatedAt: string;
   editedAt: string | null;
+  /** On a thread's first comment: when and by whom the thread was resolved. */
+  resolvedAt: string | null;
+  resolvedById: string | null;
 };
 
 export type SyncedCommentReaction = {
@@ -41,6 +44,9 @@ export type CommentCreateInput = z.input<typeof commentCreateSchema>;
 
 export const commentUpdateSchema = z.object({ body: docBodySchema });
 export type CommentUpdateInput = z.input<typeof commentUpdateSchema>;
+
+export const commentResolveSchema = z.object({ resolved: z.boolean() });
+export type CommentResolveInput = z.input<typeof commentResolveSchema>;
 
 export const commentReactionSchema = z.object({
   id: z.uuid(),
