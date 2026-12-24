@@ -4,7 +4,9 @@
  */
 import type { schema } from "@clyra/db";
 import type {
+  DateResolution,
   Priority,
+  ProjectStatus,
   SyncedComment,
   SyncedCommentReaction,
   SyncedIssue,
@@ -12,6 +14,10 @@ import type {
   SyncedIssueReaction,
   SyncedIssueRelation,
   SyncedLabel,
+  SyncedMilestone,
+  SyncedProject,
+  SyncedProjectDependency,
+  SyncedProjectLabel,
   SyncedTeam,
   SyncedTeamMember,
   SyncedUser,
@@ -33,6 +39,10 @@ export const MODELS = {
   issueReaction: "issue_reaction",
   comment: "comment",
   commentReaction: "comment_reaction",
+  project: "project",
+  projectMilestone: "project_milestone",
+  projectDependency: "project_dependency",
+  projectLabel: "project_label",
   issueHistory: "issue_history",
 } as const;
 
@@ -87,6 +97,8 @@ export const toSyncedIssue = (i: Row<typeof schema.issue>): SyncedIssue => ({
   estimate: i.estimate,
   parentId: i.parentId,
   dueDate: i.dueDate,
+  projectId: i.projectId,
+  milestoneId: i.milestoneId,
   sortOrder: i.sortOrder,
   startedAt: iso(i.startedAt),
   completedAt: iso(i.completedAt),
@@ -126,6 +138,66 @@ export const toSyncedCommentReaction = (
   userId: r.userId,
   emoji: r.emoji,
   createdAt: r.createdAt.toISOString(),
+});
+
+export const toSyncedProject = (
+  p: Row<typeof schema.project>,
+  links: { teamIds: string[]; memberIds: string[]; labelIds: string[] },
+): SyncedProject => ({
+  id: p.id,
+  workspaceId: p.workspaceId,
+  name: p.name,
+  summary: p.summary,
+  icon: p.icon,
+  color: p.color,
+  status: p.status as ProjectStatus,
+  priority: p.priority,
+  leadId: p.leadId,
+  creatorId: p.creatorId,
+  teamIds: links.teamIds,
+  memberIds: links.memberIds,
+  labelIds: links.labelIds,
+  startDate: p.startDate,
+  startDateResolution: p.startDateResolution as DateResolution | null,
+  targetDate: p.targetDate,
+  targetDateResolution: p.targetDateResolution as DateResolution | null,
+  sortOrder: p.sortOrder,
+  description: p.description,
+  createdAt: p.createdAt.toISOString(),
+  updatedAt: p.updatedAt.toISOString(),
+  startedAt: iso(p.startedAt),
+  completedAt: iso(p.completedAt),
+  canceledAt: iso(p.canceledAt),
+});
+
+export const toSyncedMilestone = (m: Row<typeof schema.projectMilestone>): SyncedMilestone => ({
+  id: m.id,
+  workspaceId: m.workspaceId,
+  projectId: m.projectId,
+  name: m.name,
+  description: m.description,
+  targetDate: m.targetDate,
+  targetDateResolution: m.targetDateResolution as DateResolution | null,
+  sortOrder: m.sortOrder,
+  createdAt: m.createdAt.toISOString(),
+  updatedAt: m.updatedAt.toISOString(),
+});
+
+export const toSyncedProjectDependency = (
+  d: Row<typeof schema.projectDependency>,
+): SyncedProjectDependency => ({
+  id: d.id,
+  workspaceId: d.workspaceId,
+  projectId: d.projectId,
+  blockedById: d.blockedById,
+  createdAt: d.createdAt.toISOString(),
+});
+
+export const toSyncedProjectLabel = (l: Row<typeof schema.projectLabel>): SyncedProjectLabel => ({
+  id: l.id,
+  workspaceId: l.workspaceId,
+  name: l.name,
+  color: l.color,
 });
 
 export const toSyncedIssueLabel = (l: Row<typeof schema.issueLabel>): SyncedIssueLabel => ({

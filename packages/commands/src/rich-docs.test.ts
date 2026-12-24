@@ -63,11 +63,14 @@ describe.skipIf(!url)("rich docs", () => {
 
   it("grants access to members only, and not to deleted or unknown issues", async () => {
     const a = await issue();
-    expect(await richDocAccess(db, owner, a.id)).toEqual({ workspaceId: ws, canWrite: true });
-    expect(await richDocAccess(db, outsider, a.id)).toBeNull();
-    expect(await richDocAccess(db, owner, newId())).toBeNull();
+    expect(await richDocAccess(db, owner, { kind: "issue", id: a.id })).toEqual({
+      workspaceId: ws,
+      canWrite: true,
+    });
+    expect(await richDocAccess(db, outsider, { kind: "issue", id: a.id })).toBeNull();
+    expect(await richDocAccess(db, owner, { kind: "issue", id: newId() })).toBeNull();
     await deleteIssue(ctx(), ws, a.id);
-    expect(await richDocAccess(db, owner, a.id)).toBeNull();
+    expect(await richDocAccess(db, owner, { kind: "issue", id: a.id })).toBeNull();
   });
 
   it("records attachments for writers and shows them only to people who see the issue", async () => {
@@ -148,8 +151,8 @@ describe.skipIf(!url)("rich docs", () => {
   it("saves state and emits richdoc.saved in the same transaction", async () => {
     const a = await issue();
     const name = `issue:${a.id}:description`;
-    await saveRichDoc(ctx(), { name, workspaceId: ws, issueId: a.id, state: Uint8Array.of(7) });
-    await saveRichDoc(ctx(), { name, workspaceId: ws, issueId: a.id, state: Uint8Array.of(8) });
+    await saveRichDoc(ctx(), { name, workspaceId: ws, state: Uint8Array.of(7) });
+    await saveRichDoc(ctx(), { name, workspaceId: ws, state: Uint8Array.of(8) });
     expect([...((await loadRichDoc(db, name)) ?? [])]).toEqual([8]);
     const events = await db
       .select()

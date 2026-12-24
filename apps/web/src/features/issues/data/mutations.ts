@@ -57,6 +57,8 @@ export async function createIssue(
     estimate: input.estimate,
     parentId: input.parentId,
     dueDate: input.dueDate,
+    projectId: input.projectId ?? null,
+    milestoneId: input.milestoneId ?? null,
     sortOrder: teamIssues.reduce((min, i) => Math.min(min, i.sortOrder), 0) - 1,
     ...lifecycle(stateId, null, now),
     createdAt: now,

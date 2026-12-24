@@ -21,6 +21,10 @@ export const STORED_MODELS = [
   "issue_reaction",
   "comment",
   "comment_reaction",
+  "project",
+  "project_milestone",
+  "project_dependency",
+  "project_label",
 ] as const satisfies readonly SyncModel[];
 export type StoredModel = (typeof STORED_MODELS)[number];
 
@@ -99,6 +103,7 @@ export class Replica {
   apply(actions: SyncAction[]): Set<StoredModel> {
     const batches: Batches = new Map();
     const removedIssues = new Set<string>();
+    const removedProjects = new Set<string>();
     for (const a of actions) {
       if (!isStored(a.model)) continue;
       const table = this.rows.get(a.model);
@@ -119,11 +124,13 @@ export class Replica {
         table.delete(a.modelId);
         push(batches, a.model, { type: "delete", key: a.modelId });
         if (a.model === "issue") removedIssues.add(a.modelId);
+        if (a.model === "project") removedProjects.add(a.modelId);
       }
     }
     // Judged on the state at the END of the batch: a team move arrives as D then I of the same
     // issue (with its labels and relations re-sent), and must not lose or flicker them.
     this.cascade(removedIssues, batches);
+    this.cascadeProjects(removedProjects, batches);
     for (const [m, msgs] of batches) this.emit(m, msgs);
     return new Set(batches.keys());
   }
@@ -144,8 +151,44 @@ export class Replica {
         if (m === "issue") removedIssues.add(row.id);
       }
     }
+    // Projects span teams: one goes when none of its teams is still held here.
+    const projects = this.rows.get("project");
+    const heldTeams = new Set(this.rows.get("team")?.keys() ?? []);
+    const removedProjects = new Set<string>();
+    for (const row of [...(projects?.values() ?? [])]) {
+      const ids = (row.teamIds as string[] | undefined) ?? [];
+      if (!ids.some((t) => teams.has(t)) || ids.some((t) => heldTeams.has(t))) continue;
+      projects?.delete(row.id);
+      push(batches, "project", { type: "delete", key: row.id });
+      removedProjects.add(row.id);
+    }
     this.cascade(removedIssues, batches);
+    this.cascadeProjects(removedProjects, batches);
     for (const [m, msgs] of batches) this.emit(m, msgs);
+  }
+
+  /**
+   * Remove what hung off projects no longer held: milestones go with their project; a
+   * dependency stays while either of its projects is still here.
+   */
+  private cascadeProjects(removed: Set<string>, batches: Batches) {
+    if (removed.size === 0) return;
+    const projects = this.rows.get("project") ?? new Map<string, Row>();
+    const gone = (id: unknown) => removed.has(String(id)) && !projects.has(String(id));
+    const milestones = this.rows.get("project_milestone");
+    for (const row of [...(milestones?.values() ?? [])]) {
+      if (!gone(row.projectId)) continue;
+      milestones?.delete(row.id);
+      push(batches, "project_milestone", { type: "delete", key: row.id });
+    }
+    const deps = this.rows.get("project_dependency");
+    for (const row of [...(deps?.values() ?? [])]) {
+      const touched = gone(row.projectId) || gone(row.blockedById);
+      if (!touched || projects.has(String(row.projectId)) || projects.has(String(row.blockedById)))
+        continue;
+      deps?.delete(row.id);
+      push(batches, "project_dependency", { type: "delete", key: row.id });
+    }
   }
 
   /**

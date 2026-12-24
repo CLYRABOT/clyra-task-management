@@ -7,6 +7,10 @@ import {
   toSyncedIssue,
   toSyncedIssueLabel,
   toSyncedLabel,
+  toSyncedMilestone,
+  toSyncedProject,
+  toSyncedProjectDependency,
+  toSyncedProjectLabel,
   toSyncedReaction,
   toSyncedRelation,
   toSyncedState,
@@ -68,6 +72,11 @@ export async function bootstrap(
           .from(schema.label)
           .where(and(eq(schema.label.workspaceId, workspaceId), isNull(schema.label.teamId)));
         for (const l of wsLabels) out.push(line("label", toSyncedLabel(l)));
+        const projectLabels = await tx
+          .select()
+          .from(schema.projectLabel)
+          .where(eq(schema.projectLabel.workspaceId, workspaceId));
+        for (const l of projectLabels) out.push(line("project_label", toSyncedProjectLabel(l)));
       }
 
       if (teamIds.length) {
@@ -88,6 +97,68 @@ export async function bootstrap(
           .from(schema.label)
           .where(inArray(schema.label.teamId, teamIds));
         for (const l of labels) out.push(line("label", toSyncedLabel(l)));
+
+        // Projects shared with any visible team, with all their links (a team id the viewer
+        // can't see is only an id), milestones and dependencies.
+        const visible = await tx
+          .selectDistinct({ id: schema.projectTeam.projectId })
+          .from(schema.projectTeam)
+          .innerJoin(schema.project, eq(schema.project.id, schema.projectTeam.projectId))
+          .where(
+            and(inArray(schema.projectTeam.teamId, teamIds), isNull(schema.project.deletedAt)),
+          );
+        const projectIds = visible.map((p) => p.id);
+        if (projectIds.length) {
+          const [projects, pTeams, pMembers, pLabels, milestones, deps] = await Promise.all([
+            tx.select().from(schema.project).where(inArray(schema.project.id, projectIds)),
+            tx
+              .select()
+              .from(schema.projectTeam)
+              .where(inArray(schema.projectTeam.projectId, projectIds)),
+            tx
+              .select()
+              .from(schema.projectMember)
+              .where(inArray(schema.projectMember.projectId, projectIds)),
+            tx
+              .select()
+              .from(schema.projectLabelLink)
+              .where(inArray(schema.projectLabelLink.projectId, projectIds)),
+            tx
+              .select()
+              .from(schema.projectMilestone)
+              .where(inArray(schema.projectMilestone.projectId, projectIds)),
+            tx
+              .select()
+              .from(schema.projectDependency)
+              .where(
+                or(
+                  inArray(schema.projectDependency.projectId, projectIds),
+                  inArray(schema.projectDependency.blockedById, projectIds),
+                ),
+              ),
+          ]);
+          const group = <T extends { projectId: string }>(rows: T[], pick: (r: T) => string) => {
+            const m = new Map<string, string[]>();
+            for (const r of rows) m.set(r.projectId, [...(m.get(r.projectId) ?? []), pick(r)]);
+            return (id: string) => (m.get(id) ?? []).sort();
+          };
+          const teamsOf = group(pTeams, (r) => r.teamId);
+          const membersOf = group(pMembers, (r) => r.userId);
+          const labelsOf = group(pLabels, (r) => r.labelId);
+          for (const p of projects)
+            out.push(
+              line(
+                "project",
+                toSyncedProject(p, {
+                  teamIds: teamsOf(p.id),
+                  memberIds: membersOf(p.id),
+                  labelIds: labelsOf(p.id),
+                }),
+              ),
+            );
+          for (const m of milestones) out.push(line("project_milestone", toSyncedMilestone(m)));
+          for (const d of deps) out.push(line("project_dependency", toSyncedProjectDependency(d)));
+        }
 
         // Eager issues: open ones plus those closed recently. Older closed issues load lazily.
         const cutoff = new Date(Date.now() - EAGER_CLOSED_ISSUE_DAYS * 86_400_000);

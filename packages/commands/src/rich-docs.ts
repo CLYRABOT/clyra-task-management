@@ -1,4 +1,5 @@
 import { type Database, schema } from "@clyra/db";
+import { parseRichDocName, type RichDocRef } from "@clyra/richtext";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { CommandContext } from "./context.ts";
 import { MODELS } from "./models.ts";
@@ -14,15 +15,17 @@ import { appendSyncActions, groups } from "./sync.ts";
 export type RichDocAccess = { workspaceId: string; canWrite: boolean };
 
 /**
- * Whether `principalId` may open the description of `issueId`, and edit it. Null when the issue
- * doesn't exist, is deleted, or isn't visible to them (one answer for all three, so the editor
- * can't be used to probe for issues).
+ * Whether `principalId` may open a document (an issue's or a project's description), and edit it.
+ * Null when its owner doesn't exist, is deleted, or isn't visible to them (one answer for all
+ * three, so the editor can't be used to probe for ids).
  */
 export async function richDocAccess(
   db: Database,
   principalId: string,
-  issueId: string,
+  ref: Pick<RichDocRef, "kind" | "id">,
 ): Promise<RichDocAccess | null> {
+  if (ref.kind === "project") return projectDocAccess(db, principalId, ref.id);
+  const issueId = ref.id;
   const [issue] = await db
     .select({ workspaceId: schema.issue.workspaceId, teamId: schema.issue.teamId })
     .from(schema.issue)
@@ -37,6 +40,30 @@ export async function richDocAccess(
     };
   } catch {
     return null; // not a member of the workspace
+  }
+}
+
+async function projectDocAccess(
+  db: Database,
+  principalId: string,
+  projectId: string,
+): Promise<RichDocAccess | null> {
+  const [project] = await db
+    .select({ workspaceId: schema.project.workspaceId })
+    .from(schema.project)
+    .where(and(eq(schema.project.id, projectId), isNull(schema.project.deletedAt)));
+  if (!project) return null;
+  const teams = await db
+    .select({ teamId: schema.projectTeam.teamId })
+    .from(schema.projectTeam)
+    .where(eq(schema.projectTeam.projectId, projectId));
+  const teamIds = teams.map((t) => t.teamId);
+  try {
+    const actor = await loadActor(db, project.workspaceId, principalId);
+    if (!can(actor, "project.read", { teamIds })) return null;
+    return { workspaceId: project.workspaceId, canWrite: can(actor, "project.write", { teamIds }) };
+  } catch {
+    return null;
   }
 }
 
@@ -64,13 +91,15 @@ export async function seedRichDoc(
 }
 
 /**
- * Persist the latest state of an issue description and queue the markdown snapshot. The collab
- * service only saves for connections it authorized to write; `principalId` is the last editor.
+ * Persist the latest state of a document and queue its markdown snapshot. The collab service only
+ * saves for connections it authorized to write; `principalId` is the last editor.
  */
 export async function saveRichDoc(
   ctx: CommandContext,
-  input: { name: string; workspaceId: string; issueId: string; state: Uint8Array },
+  input: { name: string; workspaceId: string; state: Uint8Array },
 ): Promise<void> {
+  const ref = parseRichDocName(input.name);
+  if (!ref) throw new Error(`not a document name: ${input.name}`);
   await ctx.db.transaction(async (tx) => {
     await tx
       .insert(schema.richDoc)
@@ -80,7 +109,10 @@ export async function saveRichDoc(
         set: { state: input.state, updatedAt: sql`now()` },
       });
     await emit(tx, input.workspaceId, ctx.principalId, [
-      { topic: "richdoc.saved", payload: { name: input.name, issueId: input.issueId } },
+      {
+        topic: "richdoc.saved",
+        payload: { name: input.name, ...(ref.kind === "issue" && { issueId: ref.id }) },
+      },
     ]);
   });
 }

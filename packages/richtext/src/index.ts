@@ -111,6 +111,12 @@ export function markdownToYUpdate(markdown: string): Uint8Array {
   return Y.encodeStateAsUpdate(doc);
 }
 
+/** A Yjs update that creates a document with this (schema-checked) JSON content. */
+export function jsonToYUpdate(json: JSONContent): Uint8Array {
+  const doc = prosemirrorJSONToYDoc(tools().schema, json, FRAGMENT);
+  return Y.encodeStateAsUpdate(doc);
+}
+
 /** Markdown for a stored Yjs state (the derived copy). */
 export function yStateToMarkdown(state: Uint8Array): string {
   const doc = new Y.Doc();
@@ -118,8 +124,13 @@ export function yStateToMarkdown(state: Uint8Array): string {
   return jsonToMarkdown(yDocToProsemirrorJSON(doc, FRAGMENT) as JSONContent);
 }
 
-/** Document names: `<kind>:<id>:<field>`. Only issue descriptions exist so far. */
-export type RichDocRef = { kind: "issue"; id: string; field: "description" };
+/** Document names: `<kind>:<id>:<field>`: issue and project descriptions. */
+export const RICH_DOC_KINDS = ["issue", "project"] as const;
+export type RichDocRef = {
+  kind: (typeof RICH_DOC_KINDS)[number];
+  id: string;
+  field: "description";
+};
 
 // Lowercase only: Postgres matches a UUID in any case, so one issue must have one document name.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -130,7 +141,7 @@ export function richDocName(ref: RichDocRef): string {
 
 export function parseRichDocName(name: string): RichDocRef | null {
   const [kind, id, field, ...rest] = name.split(":");
-  if (rest.length || kind !== "issue" || field !== "description" || !id || !UUID.test(id))
-    return null;
-  return { kind, id, field };
+  const known = (RICH_DOC_KINDS as readonly string[]).includes(kind ?? "");
+  if (rest.length || !known || field !== "description" || !id || !UUID.test(id)) return null;
+  return { kind: kind as RichDocRef["kind"], id, field };
 }

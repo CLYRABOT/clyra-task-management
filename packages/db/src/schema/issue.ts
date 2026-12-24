@@ -15,6 +15,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { project, projectMilestone } from "./project.ts";
 import { principal, team, workflowState, workspace } from "./workspace.ts";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
@@ -43,6 +44,11 @@ export const issue = pgTable(
     estimate: integer("estimate"),
     parentId: uuid("parent_id").references((): AnyPgColumn => issue.id, { onDelete: "set null" }),
     dueDate: date("due_date", { mode: "string" }),
+    projectId: uuid("project_id").references(() => project.id, { onDelete: "set null" }),
+    /** A milestone of `project_id`; cleared whenever the project changes. */
+    milestoneId: uuid("milestone_id").references(() => projectMilestone.id, {
+      onDelete: "set null",
+    }),
     sortOrder: doublePrecision("sort_order").notNull().default(0),
     startedAt: ts("started_at"),
     completedAt: ts("completed_at"),
@@ -58,6 +64,8 @@ export const issue = pgTable(
     index("issue_team_state_idx").on(t.teamId, t.stateId),
     index("issue_assignee_idx").on(t.assigneeId),
     index("issue_parent_idx").on(t.parentId),
+    index("issue_project_idx").on(t.projectId),
+    index("issue_milestone_idx").on(t.milestoneId),
     check("issue_not_own_parent", sql`${t.parentId} is null or ${t.parentId} <> ${t.id}`),
   ],
 );

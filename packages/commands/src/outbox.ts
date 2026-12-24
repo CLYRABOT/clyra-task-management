@@ -45,9 +45,22 @@ export type DomainEvent =
       payload: { commentId: string; issueId: string; teamId: string; mentionedUserIds: string[] };
     }
   | {
-      /** A collaborative document was persisted; its markdown copy needs refreshing. */
+      topic: "project.created";
+      payload: { projectId: string; teamIds: string[]; leadId: string | null };
+    }
+  | {
+      topic: "project.updated";
+      payload: { projectId: string; teamIds: string[]; fields: string[] };
+    }
+  | { topic: "project.deleted"; payload: { projectId: string; teamIds: string[] } }
+  | {
+      /**
+       * A collaborative document was persisted; its markdown copy needs refreshing. `name` says
+       * which (`issue:<id>:description`, `project:<id>:description`); `issueId` is kept for
+       * issue documents so events queued by older servers still work.
+       */
       topic: "richdoc.saved";
-      payload: { name: string; issueId: string };
+      payload: { name: string; issueId?: string };
     };
 
 export type EventTopic = DomainEvent["topic"];
