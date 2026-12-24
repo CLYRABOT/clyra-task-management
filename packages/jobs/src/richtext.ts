@@ -1,5 +1,6 @@
 import {
   applyDescriptionSnapshot,
+  applyInitiativeDescriptionSnapshot,
   applyProjectDescriptionSnapshot,
   loadRichDoc,
 } from "@clyra/commands";
@@ -35,6 +36,8 @@ export const richTextSnapshotJob = onEvent({
     }
     if (ref.kind === "project")
       await applyProjectDescriptionSnapshot(ctx, event.workspaceId, ref.id, markdown);
+    else if (ref.kind === "initiative")
+      await applyInitiativeDescriptionSnapshot(ctx, event.workspaceId, ref.id, markdown);
     else await applyDescriptionSnapshot(ctx, event.workspaceId, ref.id, markdown);
   },
 });

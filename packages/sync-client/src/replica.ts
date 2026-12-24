@@ -28,6 +28,9 @@ export const STORED_MODELS = [
   "project_update",
   "project_update_reaction",
   "cycle",
+  "initiative",
+  "initiative_parent",
+  "initiative_project",
 ] as const satisfies readonly SyncModel[];
 export type StoredModel = (typeof STORED_MODELS)[number];
 

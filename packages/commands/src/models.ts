@@ -5,12 +5,16 @@
 import type { schema } from "@clyra/db";
 import type {
   DateResolution,
+  InitiativeStatus,
   Priority,
   ProjectHealth,
   ProjectStatus,
   SyncedComment,
   SyncedCommentReaction,
   SyncedCycle,
+  SyncedInitiative,
+  SyncedInitiativeParent,
+  SyncedInitiativeProject,
   SyncedIssue,
   SyncedIssueLabel,
   SyncedIssueReaction,
@@ -51,6 +55,9 @@ export const MODELS = {
   projectUpdateReaction: "project_update_reaction",
   issueHistory: "issue_history",
   cycle: "cycle",
+  initiative: "initiative",
+  initiativeParent: "initiative_parent",
+  initiativeProject: "initiative_project",
 } as const;
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
@@ -291,3 +298,44 @@ export function toSyncedUser(
     timeZone: u?.timeZone ?? null,
   };
 }
+
+export const toSyncedInitiative = (i: Row<typeof schema.initiative>): SyncedInitiative => ({
+  id: i.id,
+  workspaceId: i.workspaceId,
+  number: i.number,
+  name: i.name,
+  summary: i.summary,
+  description: i.description,
+  icon: i.icon,
+  color: i.color,
+  status: i.status as InitiativeStatus,
+  priority: i.priority,
+  ownerId: i.ownerId,
+  creatorId: i.creatorId,
+  targetDate: i.targetDate,
+  targetDateResolution: i.targetDateResolution as DateResolution | null,
+  sortOrder: i.sortOrder,
+  createdAt: i.createdAt.toISOString(),
+  updatedAt: i.updatedAt.toISOString(),
+  startedAt: iso(i.startedAt),
+  completedAt: iso(i.completedAt),
+  canceledAt: iso(i.canceledAt),
+});
+
+export const toSyncedInitiativeParent = (
+  p: Row<typeof schema.initiativeParent>,
+): SyncedInitiativeParent => ({
+  id: p.id,
+  workspaceId: p.workspaceId,
+  initiativeId: p.initiativeId,
+  parentId: p.parentId,
+});
+
+export const toSyncedInitiativeProject = (
+  p: Row<typeof schema.initiativeProject>,
+): SyncedInitiativeProject => ({
+  id: p.id,
+  workspaceId: p.workspaceId,
+  initiativeId: p.initiativeId,
+  projectId: p.projectId,
+});

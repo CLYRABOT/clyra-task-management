@@ -1,8 +1,11 @@
 import {
+  addInitiativeParent,
+  addInitiativeProject,
   type CommandContext,
   CommandError,
   createComment,
   createCommentReaction,
+  createInitiative,
   createIssue,
   createIssueRelation,
   createLabel,
@@ -16,6 +19,7 @@ import {
   createWorkflowState,
   deleteComment,
   deleteCommentReaction,
+  deleteInitiative,
   deleteIssue,
   deleteIssueRelation,
   deleteLabel,
@@ -27,11 +31,14 @@ import {
   deleteReaction,
   deleteWorkflowState,
   duplicateIssue,
+  removeInitiativeParent,
+  removeInitiativeProject,
   resolveCommentThread,
   setIssueLabels,
   updateComment,
   updateCycle,
   updateCycleSettings,
+  updateInitiative,
   updateIssue,
   updateLabel,
   updateMilestone,
@@ -88,6 +95,20 @@ async function apply(ctx: CommandContext, workspaceId: string, op: MutateOp) {
       return createCommentReaction(ctx, workspaceId, d);
     case "delete:comment_reaction":
       return deleteCommentReaction(ctx, workspaceId, (op as { id: string }).id);
+    case "create:initiative":
+      return createInitiative(ctx, workspaceId, d);
+    case "update:initiative":
+      return updateInitiative(ctx, workspaceId, (op as { id: string }).id, d);
+    case "delete:initiative":
+      return deleteInitiative(ctx, workspaceId, (op as { id: string }).id);
+    case "create:initiative_parent":
+      return addInitiativeParent(ctx, workspaceId, d);
+    case "delete:initiative_parent":
+      return removeInitiativeParent(ctx, workspaceId, (op as { id: string }).id);
+    case "create:initiative_project":
+      return addInitiativeProject(ctx, workspaceId, d);
+    case "delete:initiative_project":
+      return removeInitiativeProject(ctx, workspaceId, (op as { id: string }).id);
     case "create:project":
       return createProject(ctx, workspaceId, d);
     case "update:project":

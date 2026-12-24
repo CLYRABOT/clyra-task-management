@@ -129,8 +129,8 @@ export function yStateToMarkdown(state: Uint8Array): string {
   return jsonToMarkdown(yStateToJSON(state));
 }
 
-/** Document names: `<kind>:<id>:<field>`: issue and project descriptions. */
-export const RICH_DOC_KINDS = ["issue", "project"] as const;
+/** Document names: `<kind>:<id>:<field>`: issue, project and initiative descriptions. */
+export const RICH_DOC_KINDS = ["issue", "project", "initiative"] as const;
 export type RichDocRef = {
   kind: (typeof RICH_DOC_KINDS)[number];
   id: string;

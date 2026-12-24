@@ -34,6 +34,8 @@ export const workspace = pgTable("workspace", {
   createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
   /** Gapless, per-workspace sync counter. Incremented inside every write transaction (design §5.3). */
   lastSyncId: bigint("last_sync_id", { mode: "number" }).notNull().default(0),
+  /** Last initiative number handed out (I-1, I-2…). */
+  initiativeSeq: integer("initiative_seq").notNull().default(0),
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });

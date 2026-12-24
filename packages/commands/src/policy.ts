@@ -33,7 +33,9 @@ export type Action =
   | "issue.write"
   | "project.create"
   | "project.read"
-  | "project.write";
+  | "project.write"
+  | "initiative.read"
+  | "initiative.write";
 
 /** Loads role and team access. Non-members get `not_found` so a workspace's existence stays private. */
 export async function loadActor(db: Db, workspaceId: string, principalId: string): Promise<Actor> {
@@ -106,6 +108,10 @@ export function can(actor: Actor, action: Action, resource: Resource = {}) {
       return (resource.teamIds ?? []).some((t) => actor.teamIds.has(t));
     case "project.write":
       return actor.role !== "guest" && (resource.teamIds ?? []).some((t) => actor.teamIds.has(t));
+    // Initiatives are workspace-wide: every member but guests sees and edits them.
+    case "initiative.read":
+    case "initiative.write":
+      return actor.role !== "guest";
     case "project.create": {
       const ids = resource.teamIds ?? [];
       return actor.role !== "guest" && ids.length > 0 && ids.every((t) => actor.teamIds.has(t));
@@ -125,6 +131,7 @@ export function authorize(actor: Actor, action: Action, resource: Resource = {})
 export function syncGroupsFor(actor: Actor): string[] {
   return [
     groups.workspace(actor.workspaceId),
+    ...(actor.role === "guest" ? [] : [groups.members(actor.workspaceId)]),
     groups.user(actor.principalId),
     ...[...actor.teamIds].map(groups.team),
   ];
