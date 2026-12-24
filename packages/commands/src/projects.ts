@@ -72,20 +72,19 @@ const notFoundAs =
   };
 
 async function linksOf(tx: Tx, projectId: string): Promise<Links> {
-  const [teams, members, labels] = await Promise.all([
-    tx
-      .select({ id: schema.projectTeam.teamId })
-      .from(schema.projectTeam)
-      .where(eq(schema.projectTeam.projectId, projectId)),
-    tx
-      .select({ id: schema.projectMember.userId })
-      .from(schema.projectMember)
-      .where(eq(schema.projectMember.projectId, projectId)),
-    tx
-      .select({ id: schema.projectLabelLink.labelId })
-      .from(schema.projectLabelLink)
-      .where(eq(schema.projectLabelLink.projectId, projectId)),
-  ]);
+  // One after another: a transaction is one connection, which can't run queries in parallel.
+  const teams = await tx
+    .select({ id: schema.projectTeam.teamId })
+    .from(schema.projectTeam)
+    .where(eq(schema.projectTeam.projectId, projectId));
+  const members = await tx
+    .select({ id: schema.projectMember.userId })
+    .from(schema.projectMember)
+    .where(eq(schema.projectMember.projectId, projectId));
+  const labels = await tx
+    .select({ id: schema.projectLabelLink.labelId })
+    .from(schema.projectLabelLink)
+    .where(eq(schema.projectLabelLink.projectId, projectId));
   const sorted = (rows: { id: string }[]) => rows.map((r) => r.id).sort();
   return { teamIds: sorted(teams), memberIds: sorted(members), labelIds: sorted(labels) };
 }
