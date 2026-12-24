@@ -46,7 +46,9 @@ export {
   deleteIssue,
   deleteIssueRelation,
   setIssueLabels,
+  type TeamPatch,
   updateIssue,
+  updateTeam,
 } from "./data/mutations.ts";
 export {
   type ProgressCounts,

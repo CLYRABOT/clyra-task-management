@@ -199,6 +199,11 @@ describe.skipIf(!url)("cycles", () => {
       code: "not_found",
     });
 
+    // A sub-issue in the same team joins its parent's cycle.
+    const planned = await team({ cycleId: first.id });
+    const piece = await team({ parentId: planned.id });
+    expect(piece.cycleId).toBe(first.id);
+
     // Taken out by hand while started: In Progress → In Review doesn't put it back.
     const picked = await team();
     await updateIssue(as(owner), ws, picked.id, {

@@ -10,6 +10,7 @@ import {
   createIssue,
   createIssueRelation,
   createLabel,
+  createProject,
   createReaction,
   createTeam,
   createWorkflowState,
@@ -459,5 +460,85 @@ describe.skipIf(!url)("issues", () => {
     const rejected = input({ title: "" });
     await expect(createIssue(ctx(), ws, rejected)).rejects.toBeInstanceOf(CommandError);
     expect(await events(rejected.id)).toEqual([]);
+  });
+
+  it("sub-issues inherit project and cycle, and team rules close parents and sub-issues", async () => {
+    const sub = (await createTeam(ctx(), ws, { name: "Subtasks", key: "SUB" })).id;
+    const st = await states(sub);
+    const of = (type: string, name?: string) => {
+      const s = st.find((x) => x.type === type && (!name || x.name === name));
+      if (!s) throw new Error(type);
+      return s.id;
+    };
+    const row = async (id: string) =>
+      (await db.select().from(schema.issue).where(eq(schema.issue.id, id)))[0];
+    const project = await createProject(ctx(), ws, {
+      id: newId(),
+      name: `Inherit ${tag}`,
+      teamIds: [sub],
+    });
+
+    // Left out → inherited; given explicitly (even null) → kept; another team → no project.
+    const parent = await createIssue(ctx(), ws, input({ teamId: sub, projectId: project.id }));
+    const child = await createIssue(ctx(), ws, input({ teamId: sub, parentId: parent.id }));
+    expect(child.projectId).toBe(project.id);
+    const optedOut = await createIssue(
+      ctx(),
+      ws,
+      input({ teamId: sub, parentId: parent.id, projectId: null }),
+    );
+    expect(optedOut.projectId).toBeNull();
+    const elsewhere = await createIssue(ctx(), ws, input({ teamId: ops, parentId: parent.id }));
+    expect(elsewhere.projectId).toBeNull();
+
+    // Rules off: closing every sub-issue leaves the parent alone.
+    for (const c of [child, optedOut, elsewhere])
+      await updateIssue(ctx(), ws, c.id, {
+        stateId:
+          c.teamId === sub
+            ? of("completed")
+            : (await states(ops)).find((x) => x.type === "completed")?.id,
+      });
+    expect((await row(parent.id))?.stateId).not.toBe(of("completed"));
+
+    // Auto-close parent: the last sub-issue closing completes it, with no actor.
+    await updateTeam(ctx(), ws, sub, { autoCloseParent: true, autoCloseChildren: true });
+    const p2 = await createIssue(ctx(), ws, input({ teamId: sub }));
+    const a = await createIssue(ctx(), ws, input({ teamId: sub, parentId: p2.id }));
+    const b = await createIssue(ctx(), ws, input({ teamId: sub, parentId: p2.id }));
+    await updateIssue(ctx(), ws, a.id, { stateId: of("canceled") });
+    expect((await row(p2.id))?.stateId).not.toBe(of("completed"));
+    const before = await head();
+    await updateIssue(ctx(), ws, b.id, { stateId: of("completed") });
+    expect((await row(p2.id))?.stateId).toBe(of("completed"));
+    expect((await row(p2.id))?.completedAt).not.toBeNull();
+    const history = await db
+      .select()
+      .from(schema.issueHistory)
+      .where(eq(schema.issueHistory.issueId, p2.id));
+    expect(history.some((h) => h.actorId === null && h.kind === "updated")).toBe(true);
+    const models = (await actionsSince(before)).map((x) => `${x.model}:${x.action}:${x.modelId}`);
+    expect(models).toContain(`issue:U:${p2.id}`);
+
+    // All canceled: the parent stays open.
+    const p3 = await createIssue(ctx(), ws, input({ teamId: sub }));
+    const c3 = await createIssue(ctx(), ws, input({ teamId: sub, parentId: p3.id }));
+    await updateIssue(ctx(), ws, c3.id, { stateId: of("canceled") });
+    expect((await row(p3.id))?.stateId).not.toBe(of("completed"));
+
+    // Auto-close sub-issues: canceling the parent cancels open ones, down the tree; closed
+    // ones keep their status.
+    const top = await createIssue(ctx(), ws, input({ teamId: sub }));
+    const mid = await createIssue(ctx(), ws, input({ teamId: sub, parentId: top.id }));
+    const leaf = await createIssue(ctx(), ws, input({ teamId: sub, parentId: mid.id }));
+    const done = await createIssue(
+      ctx(),
+      ws,
+      input({ teamId: sub, parentId: top.id, stateId: of("completed") }),
+    );
+    await updateIssue(ctx(), ws, top.id, { stateId: of("canceled") });
+    expect((await row(mid.id))?.stateId).toBe(of("canceled"));
+    expect((await row(leaf.id))?.stateId).toBe(of("canceled"));
+    expect((await row(done.id))?.stateId).toBe(of("completed"));
   });
 });

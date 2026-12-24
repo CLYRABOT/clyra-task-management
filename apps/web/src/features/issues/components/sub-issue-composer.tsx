@@ -1,4 +1,11 @@
-import { createIssueSchema, newId, PRIORITIES, type SyncedIssue } from "@clyra/domain";
+import {
+  createIssueSchema,
+  cycleName,
+  cyclePhase,
+  newId,
+  PRIORITIES,
+  type SyncedIssue,
+} from "@clyra/domain";
 import { Button } from "@clyra/ui/components/button";
 import {
   DropdownMenu,
@@ -8,24 +15,30 @@ import {
 } from "@clyra/ui/components/dropdown-menu";
 import { toast } from "@clyra/ui/components/sonner";
 import { cn } from "@clyra/ui/lib/utils";
-import { CalendarClock, MoreHorizontal, Tag, Triangle, UserRound } from "lucide-react";
+import { Box, CalendarClock, MoreHorizontal, Tag, Triangle, UserRound } from "lucide-react";
 import { type ComponentProps, type KeyboardEvent, useRef, useState } from "react";
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
+import { useCycle, useTeamCycles } from "../data/cycles.ts";
 import { useLabels, useTeams, useUsers, useWorkflowStates } from "../data/hooks.ts";
 import { createIssue } from "../data/mutations.ts";
+import { useProjects } from "../data/project-hooks.ts";
+import { issuesStore } from "../data/store.ts";
 import { dueInfo } from "../lib/format.ts";
 import { orderedStates } from "../lib/view.ts";
 import { StateIcon, TeamIcon } from "./bits.tsx";
+import { CycleIcon, CyclePicker } from "./cycle-bits.tsx";
 import {
   AssigneePicker,
   DueDatePicker,
   EstimatePicker,
   LabelsPicker,
   PriorityPicker,
+  ProjectPicker,
   StatusPicker,
   TeamPicker,
 } from "./pickers.tsx";
+import { ProjectIcon } from "./project-bits.tsx";
 
 type Draft = {
   teamId: string;
@@ -37,12 +50,17 @@ type Draft = {
   estimate: number | null;
   labelIds: string[];
   dueDate: string | null;
+  projectId: string | null;
+  milestoneId: string | null;
+  cycleId: string | null;
 };
 
 /**
  * Inline "add sub-issue" card under the parent's sub-issue list: title, description and
  * properties without leaving the page. It stays open after Create, ready for the next one.
- * New sub-issues start in the parent's team, with the parent's assignee.
+ * New sub-issues start in the parent's team with its assignee and priority, its project (when
+ * shared with the team) and its cycle (same team, while the cycle is open), like the server's
+ * defaults; each shows as a chip that can be changed.
  */
 export function SubIssueComposer({
   parent,
@@ -52,16 +70,28 @@ export function SubIssueComposer({
   onClose: () => void;
 }) {
   const workspaceId = parent.workspaceId;
+  const inherited = (teamId: string) => {
+    const s = issuesStore.state;
+    const project = s.projects.find((p) => p.id === parent.projectId);
+    const shared = Boolean(project?.teamIds.includes(teamId));
+    const cycle = s.cycles.find((c) => c.id === parent.cycleId);
+    return {
+      projectId: shared ? parent.projectId : null,
+      milestoneId: shared ? parent.milestoneId : null,
+      cycleId: cycle && !cycle.completedAt && teamId === parent.teamId ? cycle.id : null,
+    };
+  };
   const fresh = (teamId: string): Draft => ({
     teamId,
     title: "",
     description: "",
     stateId: null,
     assigneeId: parent.assigneeId,
-    priority: 0,
+    priority: parent.priority,
     estimate: null,
     labelIds: [],
     dueDate: null,
+    ...inherited(teamId),
   });
   const [draft, setDraft] = useState<Draft>(() => fresh(parent.teamId));
   const [extra, setExtra] = useState<{ estimate: boolean; due: boolean }>({
@@ -84,6 +114,10 @@ export function SubIssueComposer({
     orderedStates(states).find((s) => s.type === "unstarted" || s.type === "backlog");
   const assignee = users.find((u) => u.id === draft.assigneeId);
   const chosenLabels = labels.filter((l) => draft.labelIds.includes(l.id));
+  const projects = useProjects(workspaceId);
+  const project = projects.find((p) => p.id === draft.projectId);
+  const teamCycles = useTeamCycles(team);
+  const cycle = useCycle(draft.cycleId);
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
 
   // Set by the "more" menu; its picker opens once the menu has closed.
@@ -108,6 +142,9 @@ export function SubIssueComposer({
       labelIds: draft.labelIds,
       parentId: parent.id,
       dueDate: draft.dueDate,
+      projectId: draft.projectId,
+      milestoneId: draft.milestoneId,
+      cycleId: draft.cycleId,
     };
     const parsed = createIssueSchema.safeParse(input);
     if (!parsed.success) {
@@ -120,7 +157,15 @@ export function SubIssueComposer({
     try {
       await createIssue(workspaceId, parsed.data);
       // Ready for the next one: same team, assignee and status; text cleared.
-      setDraft((d) => ({ ...fresh(d.teamId), stateId: d.stateId, assigneeId: d.assigneeId }));
+      setDraft((d) => ({
+        ...fresh(d.teamId),
+        stateId: d.stateId,
+        assigneeId: d.assigneeId,
+        priority: d.priority,
+        projectId: d.projectId,
+        milestoneId: d.milestoneId,
+        cycleId: d.cycleId,
+      }));
       titleRef.current?.focus();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't create the sub-issue");
@@ -194,7 +239,18 @@ export function SubIssueComposer({
           <TeamPicker
             teams={teams}
             value={draft.teamId}
-            onChange={(id) => set({ teamId: id, stateId: null, labelIds: [] })}
+            onChange={(id) => {
+              const keepProject = projects
+                .find((p) => p.id === draft.projectId)
+                ?.teamIds.includes(id);
+              set({
+                teamId: id,
+                stateId: null,
+                labelIds: [],
+                cycleId: null,
+                ...(keepProject ? {} : { projectId: null, milestoneId: null }),
+              });
+            }}
           >
             <Chip aria-label={`Team: ${team.name}`}>
               <TeamIcon team={team} className="size-3.5 text-[8px]" />
@@ -249,6 +305,38 @@ export function SubIssueComposer({
                 : `${chosenLabels.length} labels`}
           </Chip>
         </LabelsPicker>
+        <ProjectPicker
+          projects={projects.filter((p) => p.teamIds.includes(draft.teamId))}
+          value={draft.projectId}
+          onChange={(id) =>
+            set({
+              projectId: id,
+              milestoneId: id === draft.projectId ? draft.milestoneId : null,
+            })
+          }
+        >
+          <Chip aria-label={`Project: ${project?.name ?? "None"}`}>
+            {project ? (
+              <ProjectIcon project={project} className="size-3.5" />
+            ) : (
+              <Box className="size-3.5 text-muted-foreground" aria-hidden="true" />
+            )}
+            <span className="truncate">{project?.name ?? "Project"}</span>
+          </Chip>
+        </ProjectPicker>
+        {team?.cyclesEnabled && (
+          <CyclePicker
+            cycles={[...(teamCycles.current ? [teamCycles.current] : []), ...teamCycles.upcoming]}
+            timeZone={team.timeZone}
+            value={draft.cycleId}
+            onChange={(id) => set({ cycleId: id })}
+          >
+            <Chip aria-label={`Cycle: ${cycle ? cycleName(cycle) : "None"}`}>
+              <CycleIcon phase={cycle ? cyclePhase(cycle, teamCycles.today) : "none"} />
+              {cycle ? cycleName(cycle) : "Cycle"}
+            </Chip>
+          </CyclePicker>
+        )}
         {(extra.estimate || draft.estimate !== null) && (
           <EstimatePicker value={draft.estimate} onChange={(v) => set({ estimate: v })}>
             <Chip ref={estimateChip} aria-label={`Estimate: ${draft.estimate ?? "None"}`}>

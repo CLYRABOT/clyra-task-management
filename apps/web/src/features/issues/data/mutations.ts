@@ -7,6 +7,7 @@ import {
   type IssueRelationInput,
   newId,
   type SyncedIssue,
+  type SyncedTeam,
   todayIn,
   type UpdateIssueInput,
 } from "@clyra/domain";
@@ -354,4 +355,21 @@ export async function toggleCommentReaction(
       });
     },
   );
+}
+
+export type TeamPatch = Partial<
+  Pick<SyncedTeam, "name" | "icon" | "color" | "autoCloseParent" | "autoCloseChildren">
+>;
+
+export async function updateTeam(
+  workspaceId: string,
+  teamId: string,
+  patch: TeamPatch,
+): Promise<void> {
+  const engine = engineFor(workspaceId);
+  await engine.mutate([{ op: "update", model: "team", id: teamId, data: patch }], () => {
+    engine.collections.team.update(teamId, (draft: Draft) => {
+      Object.assign(draft, patch);
+    });
+  });
 }
