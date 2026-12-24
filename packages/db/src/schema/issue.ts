@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
+  boolean,
   check,
   date,
   doublePrecision,
@@ -108,6 +109,11 @@ export const label = pgTable(
     teamId: uuid("team_id").references(() => team.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     color: text("color").notNull(),
+    description: text("description"),
+    /** A label group's labels point at it. Groups are one level deep and same-scope. */
+    parentId: uuid("parent_id").references((): AnyPgColumn => label.id, { onDelete: "set null" }),
+    /** A group holds labels and is never applied itself; an issue takes at most one of its labels. */
+    isGroup: boolean("is_group").notNull().default(false),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [
@@ -131,6 +137,8 @@ export const issueLabel = pgTable(
     labelId: uuid("label_id")
       .notNull()
       .references(() => label.id, { onDelete: "cascade" }),
+    /** When the label was applied: the labels page shows "Last applied". */
+    createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [
     uniqueIndex("issue_label_uq").on(t.issueId, t.labelId),

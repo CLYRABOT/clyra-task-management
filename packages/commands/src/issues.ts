@@ -7,6 +7,7 @@ import {
   type IssueRelationInput,
   issueIdentifier,
   issueRelationSchema,
+  labelSetProblem,
   newId,
   type UpdateIssueInput,
   updateIssueSchema,
@@ -131,7 +132,12 @@ async function requireAssignable(tx: Tx, actor: Actor, teamId: string, assigneeI
 async function requireLabels(tx: Tx, workspaceId: string, teamId: string, labelIds: string[]) {
   if (labelIds.length === 0) return;
   const found = await tx
-    .select({ id: schema.label.id })
+    .select({
+      id: schema.label.id,
+      name: schema.label.name,
+      parentId: schema.label.parentId,
+      isGroup: schema.label.isGroup,
+    })
     .from(schema.label)
     .where(
       and(
@@ -142,6 +148,20 @@ async function requireLabels(tx: Tx, workspaceId: string, teamId: string, labelI
     );
   if (found.length !== new Set(labelIds).size)
     throw new CommandError("validation", "A label doesn't belong to this team", "labelIds");
+  const parentIds = [...new Set(found.map((l) => l.parentId).filter((p): p is string => !!p))];
+  const parents = parentIds.length
+    ? await tx
+        .select({
+          id: schema.label.id,
+          name: schema.label.name,
+          parentId: schema.label.parentId,
+          isGroup: schema.label.isGroup,
+        })
+        .from(schema.label)
+        .where(inArray(schema.label.id, parentIds))
+    : [];
+  const problem = labelSetProblem(found, parents);
+  if (problem) throw new CommandError("validation", problem, "labelIds");
 }
 
 const MAX_PARENT_DEPTH = 50;

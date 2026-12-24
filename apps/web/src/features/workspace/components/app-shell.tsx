@@ -25,10 +25,13 @@ function useShellMode() {
   const settings = useRouterState({
     select: (s) => s.matches.some((m) => m.staticData?.shell === "settings"),
   });
-  const href = useRouterState({ select: (s) => s.location.href });
+  const location = useRouterState({ select: (s) => s.location });
   useEffect(() => {
-    setShell(settings ? { mode: "settings" } : { mode: "app", lastAppHref: href });
-  }, [settings, href]);
+    // The location changes before the new route matches, so check the path too: a settings URL
+    // must never become the place "Back to app" returns to.
+    const inSettings = settings || location.pathname.split("/")[2] === "settings";
+    setShell(inSettings ? { mode: "settings" } : { mode: "app", lastAppHref: location.href });
+  }, [settings, location]);
   return settings;
 }
 

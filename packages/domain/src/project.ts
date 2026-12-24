@@ -187,7 +187,12 @@ export const projectLabelSchema = z.object({
   id: z.uuid(),
   name: z.string().trim().min(1, "Give the label a name").max(40),
   color: projectColorSchema,
+  description: z.string().trim().max(255, "At most 255 characters").nullable().optional(),
 });
+export const projectLabelPatchSchema = projectLabelSchema
+  .pick({ name: true, color: true, description: true })
+  .partial();
+export type ProjectLabelPatch = z.input<typeof projectLabelPatchSchema>;
 export type ProjectLabelInput = z.infer<typeof projectLabelSchema>;
 
 export type SyncedProject = {
@@ -244,6 +249,8 @@ export type SyncedProjectLabel = {
   workspaceId: string;
   name: string;
   color: string;
+  description: string | null;
+  createdAt: string;
 };
 
 /** Health of a project, set with each project update. */

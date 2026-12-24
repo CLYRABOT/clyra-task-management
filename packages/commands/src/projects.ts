@@ -8,9 +8,11 @@ import {
   type ProjectDependencyInput,
   type ProjectHistoryEntry,
   type ProjectLabelInput,
+  type ProjectLabelPatch,
   type ProjectStatus,
   periodEnd,
   projectDependencySchema,
+  projectLabelPatchSchema,
   projectLabelSchema,
   type UpdateMilestoneInput,
   type UpdateProjectInput,
@@ -1148,7 +1150,13 @@ export async function createProjectLabel(
       if (actor.role === "guest") throw new CommandError("forbidden", "Guests can't add labels");
       const [label] = await tx
         .insert(schema.projectLabel)
-        .values({ ...data, color: data.color.toLowerCase(), workspaceId })
+        .values({
+          id: data.id,
+          name: data.name,
+          color: data.color.toLowerCase(),
+          description: data.description || null,
+          workspaceId,
+        })
         .returning();
       if (!label) throw new Error("insert failed");
       await appendSyncActions(
@@ -1278,5 +1286,112 @@ export async function applyProjectDescriptionSnapshot(
       ctx.clientTxId ?? null,
     );
     return true;
+  });
+}
+
+async function lockProjectLabel(tx: Tx, workspaceId: string, labelId: string) {
+  const [label] = await tx
+    .select()
+    .from(schema.projectLabel)
+    .where(
+      and(eq(schema.projectLabel.id, labelId), eq(schema.projectLabel.workspaceId, workspaceId)),
+    )
+    .for("update");
+  if (!label) throw new CommandError("not_found", "Label not found");
+  return label;
+}
+
+/** Rename, recolour or describe a project label; any non-guest member may, as with creating. */
+export async function updateProjectLabel(
+  ctx: CommandContext,
+  workspaceId: string,
+  labelId: string,
+  input: ProjectLabelPatch,
+) {
+  const patch = parse(projectLabelPatchSchema, input);
+  try {
+    return await ctx.db.transaction(async (tx) => {
+      const actor = await loadActor(tx, workspaceId, ctx);
+      if (actor.role === "guest") throw new CommandError("forbidden", "Guests can't edit labels");
+      const prev = await lockProjectLabel(tx, workspaceId, labelId);
+      const set = {
+        ...patch,
+        ...(patch.color && { color: patch.color.toLowerCase() }),
+        ...(patch.description !== undefined && { description: patch.description || null }),
+      };
+      if (Object.keys(set).length === 0) return toSyncedProjectLabel(prev);
+      const [label] = await tx
+        .update(schema.projectLabel)
+        .set(set)
+        .where(eq(schema.projectLabel.id, labelId))
+        .returning();
+      if (!label) throw new Error("update failed");
+      await appendSyncActions(
+        tx,
+        workspaceId,
+        ctx.principalId,
+        [
+          {
+            model: MODELS.projectLabel,
+            modelId: labelId,
+            action: "U",
+            syncGroups: [groups.workspace(workspaceId)],
+            data: set,
+          },
+        ],
+        ctx.clientTxId ?? null,
+      );
+      return toSyncedProjectLabel(label);
+    });
+  } catch (e) {
+    if (isUniqueViolation(e))
+      throw new CommandError("conflict", "A label with this name exists", "name");
+    throw e;
+  }
+}
+
+/**
+ * Delete a project label (owners and admins: it's shared by every project). It comes off every
+ * project, and each changed project syncs its new label list to its teams.
+ */
+export async function deleteProjectLabel(
+  ctx: CommandContext,
+  workspaceId: string,
+  labelId: string,
+) {
+  await ctx.db.transaction(async (tx) => {
+    const actor = await loadActor(tx, workspaceId, ctx);
+    if (actor.role !== "owner" && actor.role !== "admin")
+      throw new CommandError("forbidden", "Only owners and admins can delete project labels");
+    await lockProjectLabel(tx, workspaceId, labelId);
+    const linked = await tx
+      .select({ projectId: schema.projectLabelLink.projectId })
+      .from(schema.projectLabelLink)
+      .where(eq(schema.projectLabelLink.labelId, labelId));
+    const changed: { id: string; links: Links }[] = [];
+    for (const { projectId } of linked)
+      changed.push({ id: projectId, links: await linksOf(tx, projectId) });
+    await tx.delete(schema.projectLabel).where(eq(schema.projectLabel.id, labelId));
+    await appendSyncActions(
+      tx,
+      workspaceId,
+      ctx.principalId,
+      [
+        ...changed.map((p) => ({
+          model: MODELS.project,
+          modelId: p.id,
+          action: "U" as const,
+          syncGroups: teamGroups(p.links.teamIds),
+          data: { labelIds: p.links.labelIds.filter((l) => l !== labelId) },
+        })),
+        {
+          model: MODELS.projectLabel,
+          modelId: labelId,
+          action: "D",
+          syncGroups: [groups.workspace(workspaceId)],
+        },
+      ],
+      ctx.clientTxId ?? null,
+    );
   });
 }

@@ -14,6 +14,7 @@ import {
   getNotificationPreferences,
   getSecuritySettings,
   inviteMembers,
+  labelUsage,
   leaveWorkspace,
   listApiKeys,
   listAuditEntries,
@@ -151,6 +152,10 @@ export function createApi(deps: {
     apiKey: c.get("apiKey"),
     request: requestInfo(c),
   });
+
+  api.get("/api/v1/workspaces/:id/labels/usage", async (c) =>
+    c.json(await labelUsage(cmd(c), c.req.param("id"))),
+  );
 
   api.get("/api/v1/workspaces/:id/api-keys", async (c) =>
     c.json({

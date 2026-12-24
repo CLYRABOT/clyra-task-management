@@ -81,6 +81,13 @@ export {
   toggleInitiativeUpdateReaction,
   updateInitiative,
 } from "./data/initiative-mutations.ts";
+export {
+  createLabel,
+  deleteLabel,
+  deleteProjectLabel,
+  updateLabel,
+  updateProjectLabel,
+} from "./data/label-mutations.ts";
 export { ensureWorkspaceData, firstTeamKey } from "./data/load.ts";
 export {
   createIssue,

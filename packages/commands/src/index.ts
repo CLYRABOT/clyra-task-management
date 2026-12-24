@@ -58,7 +58,7 @@ export {
   setIssueLabels,
   updateIssue,
 } from "./issues.ts";
-export { createLabel, deleteLabel, updateLabel } from "./labels.ts";
+export { createLabel, deleteLabel, type LabelUsage, labelUsage, updateLabel } from "./labels.ts";
 export {
   changeMemberRole,
   leaveWorkspace,
@@ -111,8 +111,10 @@ export {
   deleteMilestone,
   deleteProject,
   deleteProjectDependency,
+  deleteProjectLabel,
   updateMilestone,
   updateProject,
+  updateProjectLabel,
 } from "./projects.ts";
 export { createReaction, deleteReaction } from "./reactions.ts";
 export {

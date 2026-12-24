@@ -38,6 +38,7 @@ import {
   deleteNotification,
   deleteProject,
   deleteProjectDependency,
+  deleteProjectLabel,
   deleteProjectUpdate,
   deleteProjectUpdateReaction,
   deleteReaction,
@@ -59,6 +60,7 @@ import {
   updateMilestone,
   updateNotification,
   updateProject,
+  updateProjectLabel,
   updateProjectUpdate,
   updateSubscription,
   updateTeam,
@@ -182,6 +184,10 @@ async function apply(ctx: CommandContext, workspaceId: string, op: MutateOp) {
       return deleteProjectDependency(ctx, workspaceId, (op as { id: string }).id);
     case "create:project_label":
       return createProjectLabel(ctx, workspaceId, d);
+    case "update:project_label":
+      return updateProjectLabel(ctx, workspaceId, (op as { id: string }).id, d);
+    case "delete:project_label":
+      return deleteProjectLabel(ctx, workspaceId, (op as { id: string }).id);
     case "create:project_update":
       return createProjectUpdate(ctx, workspaceId, d);
     case "update:project_update":

@@ -1,0 +1,138 @@
+import { Button } from "@clyra/ui/components/button";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import {
+  createLabel,
+  createProjectLabel,
+  deleteLabel,
+  deleteProjectLabel,
+  updateLabel,
+  updateProjectLabel,
+  useLabels,
+  useProjectLabels,
+  useTeams,
+} from "#/features/issues/index.ts";
+import { SettingsFrame } from "#/shared/components/settings-frame.tsx";
+import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
+import {
+  type Creating,
+  type LabelRow,
+  LabelsTable,
+  type LabelUsageView,
+} from "../components/labels-table.tsx";
+import { type LabelUsage, labelUsageQuery } from "../data/labels.ts";
+
+const usageMap = (rows: LabelUsage[] | undefined) =>
+  new Map<string, LabelUsageView>((rows ?? []).map((r) => [r.labelId, r]));
+
+/** Usage numbers change as labels are applied: refetch after this page's own edits. */
+function useUsage(workspaceId: string) {
+  const queryClient = useQueryClient();
+  const query = useQuery(labelUsageQuery(workspaceId));
+  const refresh = () => queryClient.invalidateQueries(labelUsageQuery(workspaceId));
+  return { data: query.data, refresh };
+}
+
+/**
+ * Settings → Issues → Labels: workspace labels and the labels of every team you can see, with
+ * groups. Workspace labels are admins'; team labels anyone on the team but guests (as in the
+ * label commands), so members can read the page and edit their teams' labels.
+ */
+export function IssueLabelsPage() {
+  const workspace = useCurrentWorkspace();
+  const labels = useLabels(workspace.id);
+  const teams = useTeams(workspace.id);
+  const usage = useUsage(workspace.id);
+  const admin = workspace.role === "owner" || workspace.role === "admin";
+  const teamNames = useMemo(() => new Map(teams.map((t) => [t.id, t.name])), [teams]);
+  const may = (l: LabelRow | null) =>
+    l === null || !l.teamId
+      ? admin
+      : admin || (workspace.role !== "guest" && teamNames.has(l.teamId));
+  const map = useMemo(() => usageMap(usage.data?.issueLabels), [usage.data]);
+  const [creating, setCreating] = useState<Creating>(null);
+  return (
+    <SettingsFrame
+      title="Issue labels"
+      wide
+      actions={
+        admin && (
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              className="rounded-full"
+              onClick={() => setCreating({ isGroup: true })}
+            >
+              New group
+            </Button>
+            <Button
+              size="sm"
+              className="rounded-full"
+              onClick={() => setCreating({ isGroup: false })}
+            >
+              New label
+            </Button>
+          </>
+        )
+      }
+    >
+      <LabelsTable
+        countLabel="Issues"
+        labels={labels}
+        usage={map}
+        teams={teams}
+        groups
+        creating={creating}
+        onCreatingChange={setCreating}
+        canEdit={may}
+        canDelete={(l) => may(l)}
+        onCreate={(input) => createLabel(workspace.id, { ...input, teamId: null })}
+        onUpdate={(id, patch) => updateLabel(workspace.id, id, patch)}
+        onDelete={(id) => deleteLabel(workspace.id, id).then(usage.refresh)}
+      />
+    </SettingsFrame>
+  );
+}
+
+/** Settings → Projects → Labels. Any member but guests may add and edit; admins delete. */
+export function ProjectLabelsPage() {
+  const workspace = useCurrentWorkspace();
+  const labels = useProjectLabels(workspace.id);
+  const usage = useUsage(workspace.id);
+  const admin = workspace.role === "owner" || workspace.role === "admin";
+  const map = useMemo(() => usageMap(usage.data?.projectLabels), [usage.data]);
+  const [creating, setCreating] = useState<Creating>(null);
+  return (
+    <SettingsFrame
+      title="Project labels"
+      wide
+      actions={
+        workspace.role !== "guest" && (
+          <Button
+            size="sm"
+            className="rounded-full"
+            onClick={() => setCreating({ isGroup: false })}
+          >
+            New label
+          </Button>
+        )
+      }
+    >
+      <LabelsTable
+        countLabel="Projects"
+        labels={labels}
+        usage={map}
+        creating={creating}
+        onCreatingChange={setCreating}
+        canEdit={() => workspace.role !== "guest"}
+        canDelete={() => admin}
+        onCreate={async ({ name, color, description }) =>
+          createProjectLabel(workspace.id, { name, color, description })
+        }
+        onUpdate={(id, patch) => updateProjectLabel(workspace.id, id, patch)}
+        onDelete={(id) => deleteProjectLabel(workspace.id, id).then(usage.refresh)}
+      />
+    </SettingsFrame>
+  );
+}

@@ -365,7 +365,7 @@ requests, Slack/Teams, Download desktop app. The nav shows **only pages that exi
     shown only once M4 builds them).
   - A row is marked done when its condition holds, and the card hides when every row is done.
   - Footer with the instance version and release-notes link (D11).
-- [ ] **N5 Labels pages: Issues → Labels and Projects → Labels.**
+- [x] **N5 Labels pages: Issues → Labels and Projects → Labels.**
   - One shared `LabelsTable` component from `@clyra/ui` primitives: the title, "New label" (primary) and "New group"
     buttons, "Filter by name…", and sortable columns Name, Description, Used in (teams; "Workspace" when `team_id` is
     null), Issues (or Projects), Last applied, and Created.

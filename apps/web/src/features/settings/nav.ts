@@ -7,6 +7,8 @@ import {
   Palette,
   ScrollText,
   ShieldCheck,
+  Tag,
+  Tags,
   UserRound,
   Users,
   UsersRound,
@@ -23,7 +25,9 @@ export type SettingsPath =
   | "/$workspace/settings/members"
   | "/$workspace/settings/teams"
   | "/$workspace/settings/security"
-  | "/$workspace/settings/audit-log";
+  | "/$workspace/settings/audit-log"
+  | "/$workspace/settings/issue-labels"
+  | "/$workspace/settings/project-labels";
 
 type Role = CurrentWorkspace["role"];
 
@@ -53,6 +57,28 @@ export const SETTINGS_NAV: SettingsNavGroup[] = [
         label: "Overview",
         icon: LayoutGrid,
         keywords: ["setup", "getting started", "version"],
+      },
+    ],
+  },
+  {
+    title: "Issues",
+    items: [
+      {
+        to: "/$workspace/settings/issue-labels",
+        label: "Labels",
+        icon: Tag,
+        keywords: ["issue labels", "label groups", "tags"],
+      },
+    ],
+  },
+  {
+    title: "Projects",
+    items: [
+      {
+        to: "/$workspace/settings/project-labels",
+        label: "Labels",
+        icon: Tags,
+        keywords: ["project labels", "tags"],
       },
     ],
   },

@@ -114,8 +114,45 @@ export const labelSchema = z.object({
   teamId: z.uuid().nullable(),
   name: z.string().trim().min(1, "Required").max(48, "At most 48 characters"),
   color: z.string().regex(/^#[0-9a-f]{6}$/i, "Use a hex color like #4f46e5"),
+  description: z.string().trim().max(255, "At most 255 characters").nullable().optional(),
+  /** The label group this label belongs to. */
+  parentId: z.uuid().nullable().optional(),
+  /** A group: holds labels, isn't applied to issues itself. */
+  isGroup: z.boolean().optional(),
 });
-export type LabelInput = z.infer<typeof labelSchema>;
+export type LabelInput = z.input<typeof labelSchema>;
+
+export const labelPatchSchema = z
+  .object({
+    name: labelSchema.shape.name,
+    color: labelSchema.shape.color,
+    description: labelSchema.shape.description,
+    parentId: labelSchema.shape.parentId,
+  })
+  .partial();
+export type LabelPatch = z.input<typeof labelPatchSchema>;
+
+type GroupedLabel = { id: string; name: string; parentId: string | null; isGroup: boolean };
+
+/**
+ * Why a set of labels can't go on one issue, or null: a group itself is never applied, and an issue
+ * takes at most one label from each group.
+ */
+export function labelSetProblem(labels: GroupedLabel[], all: GroupedLabel[]): string | null {
+  const group = labels.find((l) => l.isGroup);
+  if (group) return `"${group.name}" is a label group; pick one of its labels`;
+  const seen = new Map<string, string>();
+  for (const l of labels) {
+    if (!l.parentId) continue;
+    const other = seen.get(l.parentId);
+    if (other) {
+      const name = all.find((g) => g.id === l.parentId)?.name ?? "this group";
+      return `Only one label from "${name}" can be applied (${other}, ${l.name})`;
+    }
+    seen.set(l.parentId, l.name);
+  }
+  return null;
+}
 
 export const issueRelationSchema = z.object({
   id: z.uuid(),
@@ -189,6 +226,10 @@ export type SyncedLabel = {
   teamId: string | null;
   name: string;
   color: string;
+  description: string | null;
+  parentId: string | null;
+  isGroup: boolean;
+  createdAt: string;
 };
 
 /** An emoji reaction on an issue (one per person per emoji). */

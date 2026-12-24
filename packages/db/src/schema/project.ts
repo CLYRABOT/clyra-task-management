@@ -127,6 +127,7 @@ export const projectLabel = pgTable(
       .references(() => workspace.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     color: text("color").notNull(),
+    description: text("description"),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("project_label_name_uq").on(t.workspaceId, sql`lower(${t.name})`)],
@@ -142,6 +143,7 @@ export const projectLabelLink = pgTable(
       .notNull()
       .references(() => projectLabel.id, { onDelete: "cascade" }),
     workspaceId: uuid("workspace_id").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [
     primaryKey({ columns: [t.projectId, t.labelId] }),

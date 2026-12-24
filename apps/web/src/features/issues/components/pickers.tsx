@@ -205,30 +205,39 @@ export function LabelsPicker({
   onChange,
   children,
 }: {
-  labels: Pick<SyncedLabel, "id" | "name" | "color">[];
+  labels: (Pick<SyncedLabel, "id" | "name" | "color"> &
+    Partial<Pick<SyncedLabel, "parentId" | "isGroup">>)[];
   value: string[];
   onChange: (labelIds: string[]) => void;
   children: ReactElement;
 }) {
+  const byId = new Map(labels.map((l) => [l.id, l]));
+  const parentOf = (id: string) => byId.get(id)?.parentId ?? null;
   return (
     <OptionPicker
       label="Add labels"
       multiple
       selected={value}
-      onSelect={(id) =>
-        onChange(value.includes(id) ? value.filter((v) => v !== id) : [...value, id])
-      }
-      options={labels.map((l) => ({
-        value: l.id,
-        label: l.name,
-        icon: (
-          <span
-            aria-hidden="true"
-            className="size-2 shrink-0 rounded-full"
-            style={{ backgroundColor: l.color }}
-          />
-        ),
-      }))}
+      onSelect={(id) => {
+        if (value.includes(id)) return onChange(value.filter((v) => v !== id));
+        // One label per group: picking another label of the same group replaces it.
+        const group = parentOf(id);
+        onChange([...value.filter((v) => !group || parentOf(v) !== group), id]);
+      }}
+      // Groups hold labels; they're never applied themselves.
+      options={labels
+        .filter((l) => !l.isGroup)
+        .map((l) => ({
+          value: l.id,
+          label: l.parentId ? `${byId.get(l.parentId)?.name ?? ""} › ${l.name}` : l.name,
+          icon: (
+            <span
+              aria-hidden="true"
+              className="size-2 shrink-0 rounded-full"
+              style={{ backgroundColor: l.color }}
+            />
+          ),
+        }))}
     >
       {children}
     </OptionPicker>

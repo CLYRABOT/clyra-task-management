@@ -136,6 +136,10 @@ export const toSyncedLabel = (l: Row<typeof schema.label>): SyncedLabel => ({
   teamId: l.teamId,
   name: l.name,
   color: l.color,
+  description: l.description,
+  parentId: l.parentId,
+  isGroup: l.isGroup,
+  createdAt: l.createdAt.toISOString(),
 });
 
 export const toSyncedIssue = (i: Omit<Row<typeof schema.issue>, "searchVector">): SyncedIssue => ({
@@ -258,6 +262,8 @@ export const toSyncedProjectLabel = (l: Row<typeof schema.projectLabel>): Synced
   workspaceId: l.workspaceId,
   name: l.name,
   color: l.color,
+  description: l.description,
+  createdAt: l.createdAt.toISOString(),
 });
 
 export const toSyncedProjectUpdate = (
@@ -286,7 +292,9 @@ export const toSyncedProjectUpdateReaction = (
   createdAt: r.createdAt.toISOString(),
 });
 
-export const toSyncedIssueLabel = (l: Row<typeof schema.issueLabel>): SyncedIssueLabel => ({
+export const toSyncedIssueLabel = (
+  l: Pick<Row<typeof schema.issueLabel>, "id" | "workspaceId" | "issueId" | "labelId">,
+): SyncedIssueLabel => ({
   id: l.id,
   workspaceId: l.workspaceId,
   issueId: l.issueId,

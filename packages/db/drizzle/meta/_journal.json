@@ -211,6 +211,13 @@
       "when": 1798141572715,
       "tag": "0029_lumpy_jack_power",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798143296778,
+      "tag": "0030_square_ultron",
+      "breakpoints": true
     }
   ]
 }

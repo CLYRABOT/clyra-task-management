@@ -129,10 +129,17 @@ export function updateProject(
 
 export function createProjectLabel(
   workspaceId: string,
-  input: { name: string; color: string },
+  input: { name: string; color: string; description?: string | null },
 ): SyncedProjectLabel {
   const engine = engineFor(workspaceId);
-  const label = { id: newId(), workspaceId, name: input.name.trim(), color: input.color };
+  const label: SyncedProjectLabel = {
+    id: newId(),
+    workspaceId,
+    name: input.name.trim(),
+    color: input.color,
+    description: input.description?.trim() || null,
+    createdAt: new Date().toISOString(),
+  };
   const data = { id: label.id, name: label.name, color: label.color };
   engine
     .mutate([{ op: "create", model: "project_label", data }], () => {

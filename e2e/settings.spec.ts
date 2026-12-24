@@ -337,3 +337,71 @@ test("API keys: create one, call the API with it, and revoke it", async ({ page,
   await expect(events.getByText("revoked an API key")).toBeVisible();
   await expect(events.getByText("created an API key")).toBeVisible();
 });
+
+test("settings mode: menu, back to app, shortcuts, search, and issue labels", async ({ page }) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  await page.goto(`/${urlKey}/team/ENG/active`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+
+  // The workspace menu opens settings mode, which replaces the app sidebar.
+  await page.getByRole("button", { name: /^Workspace: / }).click();
+  await page.getByRole("menuitem", { name: /Workspace settings/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Back to app" }).first().click();
+  await expect(page).toHaveURL(new RegExp(`/${urlKey}/team/ENG/active$`));
+
+  // G then S opens Preferences; Esc goes back to the same page.
+  await page.getByRole("heading", { level: 1 }).click();
+  await page.keyboard.press("g");
+  await page.keyboard.press("s");
+  await expect(page).toHaveURL(new RegExp(`/${urlKey}/settings/preferences$`));
+  await page.getByRole("heading", { level: 1, name: "Preferences" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(new RegExp(`/${urlKey}/team/ENG/active$`));
+
+  // G then K, then settings search: "invite" finds Members, Enter opens it.
+  await page.getByRole("heading", { level: 1 }).click();
+  await page.keyboard.press("g");
+  await page.keyboard.press("k");
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  const nav = settingsNav(page);
+  await page.getByRole("searchbox", { name: "Search settings" }).first().fill("invite");
+  await expect(nav.getByRole("link")).toHaveCount(1);
+  await page.getByRole("searchbox", { name: "Search settings" }).first().press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/${urlKey}/settings/members$`));
+
+  // Issue labels: create a group and a label, rename it, put it in the group, delete it.
+  await page.goto(`/${urlKey}/settings/issue-labels`);
+  await page.getByRole("button", { name: "New group" }).click();
+  await page.getByLabel("New group name").fill("Type");
+  await page.getByLabel("New group name").press("Enter");
+  await page.getByRole("button", { name: "New label", exact: true }).click();
+  await page.getByLabel("New label name").fill("Bugg");
+  await page.getByLabel("New label name").press("Enter");
+  const table = page.getByRole("table");
+  await expect(table.getByText("Bugg")).toBeVisible();
+
+  await page.getByRole("button", { name: "Edit label name: Bugg" }).click();
+  await page.getByLabel("Label name", { exact: true }).fill("Bug");
+  await page.getByLabel("Label name", { exact: true }).press("Enter");
+  await expect(table.getByText("Bug", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Actions for Bug" }).click();
+  await page.getByRole("menuitem", { name: "Move to group" }).click();
+  await page.getByRole("menuitem", { name: "Type" }).click();
+  // Grouped labels sit under their group: collapsing the group hides it.
+  await page.getByRole("button", { name: "Collapse Type" }).click();
+  await expect(table.getByText("Bug", { exact: true })).toBeHidden();
+  await page.getByRole("button", { name: "Expand Type" }).click();
+
+  await page.getByRole("button", { name: "Actions for Bug" }).click();
+  await page.getByRole("menuitem", { name: "Delete…" }).click();
+  await expect(page.getByText(/It isn't used anywhere\./)).toBeVisible();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(table.getByText("Bug", { exact: true })).toBeHidden();
+  await page.reload();
+  await expect(table.getByText("Type")).toBeVisible();
+  await expect(table.getByText("Bug", { exact: true })).toBeHidden();
+});
