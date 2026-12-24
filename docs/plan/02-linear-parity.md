@@ -118,7 +118,7 @@ Sources: [search](https://linear.app/docs/search) · [profile](https://linear.ap
       everywhere through `@clyra/ui`.
 - [x] **P3 "Display full names" preference** (per viewer): show full names or usernames for everyone. Stored in
       `user.preferences` via `updatePreferences`, and applied through F4.
-- [ ] **P4 Change email**, which applies to the user account in every workspace:
+- [x] **P4 Change email**, which applies to the user account in every workspace:
   - The user hovers the email, clicks the pencil, and enters a new address. Confirmation links go to **both** the old and the
     new address, and the change happens only after both are clicked. Tokens expire after 24 h and are single use.
   - Use Better Auth's change-email flow if it supports dual confirmation. Otherwise build a small `email_change` table

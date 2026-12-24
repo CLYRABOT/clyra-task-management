@@ -2,7 +2,14 @@ import { passkey } from "@better-auth/passkey";
 import { recordAuthEvent } from "@clyra/commands";
 import { type Database, schema } from "@clyra/db";
 import { generateUsername, loginMethodOf, newId } from "@clyra/domain";
-import { type Mailer, resetPasswordEmail, signInCodeEmail, verifyEmail } from "@clyra/email";
+import {
+  changeEmailConfirmEmail,
+  changeEmailVerifyEmail,
+  type Mailer,
+  resetPasswordEmail,
+  signInCodeEmail,
+  verifyEmail,
+} from "@clyra/email";
 import { type BetterAuthOptions, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
@@ -78,7 +85,14 @@ export function createAuth(opts: AuthOptions) {
       autoSignInAfterVerification: true,
       expiresIn: 60 * 60 * 24, // 24 hours
       sendVerificationEmail: async ({ user, url }) => {
-        sendLater(mailer.send(verifyEmail(user.email, url)));
+        // A verified account getting this mail is changing its address: this is step 2 (P4).
+        sendLater(
+          mailer.send(
+            user.emailVerified
+              ? changeEmailVerifyEmail(user.email, url)
+              : verifyEmail(user.email, url),
+          ),
+        );
       },
     },
     account: {
@@ -161,6 +175,14 @@ export function createAuth(opts: AuthOptions) {
       },
     },
     user: {
+      // Both addresses must approve: the current one first, then the new one (P4). An existing
+      // address gets no mail, and the API doesn't say so, so emails can't be probed.
+      changeEmail: {
+        enabled: true,
+        sendChangeEmailConfirmation: async ({ user, newEmail, url }) => {
+          sendLater(mailer.send(changeEmailConfirmEmail(user.email, newEmail, url)));
+        },
+      },
       additionalFields: {
         profileCompletedAt: { type: "date", required: false, input: false },
         username: { type: "string", required: false, input: false },
@@ -210,6 +232,18 @@ export function createAuth(opts: AuthOptions) {
         },
       },
       user: {
+        update: {
+          after: async (user, context) => {
+            if (context?.path !== "/verify-email") return;
+            const change = changeEmailToken(context.query?.token);
+            if (!change) return;
+            await recordAuthEvent(db, {
+              userId: user.id,
+              type: "user.email_changed",
+              metadata: { from: change.email, to: change.updateTo },
+            }).catch((err) => console.error("audit email change failed", err));
+          },
+        },
         create: {
           before: async (user) => {
             if (opts.signup === "invite-only" && !(await maySignUp(db, user.email))) {
@@ -261,6 +295,23 @@ export function authMethodOf(path: string | undefined): string | null {
   if (path.startsWith("/verify-email")) return "email_link";
   if (path.startsWith("/reset-password")) return "password_reset";
   return path.replace(/^\//, "") || null;
+}
+
+/**
+ * The payload of a change-email verification link. Better Auth has verified the token by the time
+ * the user row is updated, so reading it here is safe.
+ */
+function changeEmailToken(token: unknown): { email: string; updateTo: string } | null {
+  if (typeof token !== "string") return null;
+  try {
+    const payload = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString());
+    // Verified accounts confirm on both addresses ("change-email-verification" is the last
+    // step); unverified ones only on the new one (no request type).
+    const last = payload.requestType === "change-email-verification" || !payload.requestType;
+    return last && payload.updateTo ? { email: payload.email, updateTo: payload.updateTo } : null;
+  } catch {
+    return null;
+  }
 }
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (m) => `\\${m}`);

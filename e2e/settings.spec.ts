@@ -246,3 +246,39 @@ test("passkeys: add, rename, sign in with one, and remove it", async ({ page }) 
   await expect(events.getByText("removed a passkey")).toBeVisible();
   await expect(events.getByText("added a passkey")).toBeVisible();
 });
+
+test("change email: the old address approves, the new one confirms, then it changes", async ({
+  page,
+}) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  const oldEmail = `owner.${id}@example.com`;
+  const newEmail = `moved.${id}@example.com`;
+  // Verified accounts confirm on both addresses, so verify this one first.
+  await page.goto(
+    linkIn(await latestEmail(oldEmail, "Verify your email"), /http\S+verify-email\S+/),
+  );
+
+  await page.goto(`/${urlKey}/settings/profile`);
+  await page.getByRole("button", { name: "Change email" }).click();
+  await page.getByLabel("New email").fill(newEmail);
+  await page.getByRole("button", { name: "Send confirmation" }).click();
+  await expect(page.getByRole("status")).toContainText(`Check ${oldEmail}`);
+
+  await page.goto(
+    linkIn(
+      await latestEmail(oldEmail, "Confirm your Clyra email change"),
+      /http\S+verify-email\S+/,
+    ),
+  );
+  await expect(page.locator("#account-email")).toHaveValue(oldEmail);
+  await page.goto(
+    linkIn(await latestEmail(newEmail, "Confirm your new Clyra email"), /http\S+verify-email\S+/),
+  );
+  await expect(page).toHaveURL(new RegExp(`/${urlKey}/settings/profile$`));
+  await expect(page.locator("#account-email")).toHaveValue(newEmail);
+
+  await page.goto(`/${urlKey}/settings/audit-log`);
+  await page.getByRole("button", { name: /changed their email address/ }).click();
+  await expect(page.getByRole("list", { name: "Audit events" }).getByText(newEmail)).toBeVisible();
+});

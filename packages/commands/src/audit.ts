@@ -50,7 +50,12 @@ export async function recordAuthEvent(
     userId: string;
     type: Extract<
       AuditEventType,
-      "user.login" | "user.logout" | "session.revoked" | "passkey.added" | "passkey.removed"
+      | "user.login"
+      | "user.logout"
+      | "session.revoked"
+      | "passkey.added"
+      | "passkey.removed"
+      | "user.email_changed"
     >;
     request?: RequestInfo | undefined;
     metadata?: Record<string, unknown>;

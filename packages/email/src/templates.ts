@@ -73,6 +73,51 @@ If you didn't try to sign in, ignore this email.`,
   };
 }
 
+/** Email change, step 1: the current address approves the change (P4). */
+export function changeEmailConfirmEmail(to: string, newEmail: string, url: string): Email {
+  return {
+    to,
+    subject: "Confirm your Clyra email change",
+    html: layout({
+      preheader: `Approve changing your sign-in email to ${newEmail}.`,
+      heading: "Confirm your email change",
+      body: `Someone asked to change the email of this Clyra account to <strong>${esc(newEmail)}</strong>. Approve it here, then confirm the new address from the email we send there. The link expires in 24 hours.`,
+      cta: "Approve the change",
+      url,
+      footer:
+        "If you didn't ask for this, ignore this email and your address stays the same. Consider changing your password.",
+    }),
+    text: `Confirm your Clyra email change
+
+Approve changing this account's email to ${newEmail}:
+${url}
+
+If you didn't ask for this, ignore this email.`,
+  };
+}
+
+/** Email change, step 2: the new address proves it works; the change happens on click (P4). */
+export function changeEmailVerifyEmail(to: string, url: string): Email {
+  return {
+    to,
+    subject: "Confirm your new Clyra email address",
+    html: layout({
+      preheader: "One click to start using this address for Clyra.",
+      heading: "Confirm your new email",
+      body: "Confirm this address to finish changing the email of your Clyra account. The link expires in 24 hours.",
+      cta: "Confirm new email",
+      url,
+      footer: "If you didn't ask for this, ignore this email.",
+    }),
+    text: `Confirm your new Clyra email address
+
+Open this link to finish the change:
+${url}
+
+If you didn't ask for this, ignore this email.`,
+  };
+}
+
 export function verifyEmail(to: string, url: string): Email {
   return {
     to,

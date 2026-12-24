@@ -9,8 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@clyra/ui/components/dialog";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@clyra/ui/components/field";
-import { Input } from "@clyra/ui/components/input";
+import { FieldDescription, FieldGroup } from "@clyra/ui/components/field";
 import { toast } from "@clyra/ui/components/sonner";
 import { Spinner } from "@clyra/ui/components/spinner";
 import { useDebouncedValue } from "@tanstack/react-pacer";
@@ -25,6 +24,7 @@ import { ApiError, api } from "#/shared/lib/api.ts";
 import { initials, meQuery } from "#/shared/lib/queries.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
+import { ChangeEmail } from "../components/change-email.tsx";
 import { leaveWorkspace, saveUsername, usernameCheckQuery } from "../data/account.ts";
 
 const refetchMe = (queryClient: ReturnType<typeof useQueryClient>) =>
@@ -244,7 +244,6 @@ function LeaveWorkspace() {
 }
 
 export function ProfilePage() {
-  const me = useMe();
   return (
     <SettingsFrame title="Profile" description="How teammates see you across every workspace.">
       <SettingsSection title="Your details">
@@ -253,11 +252,8 @@ export function ProfilePage() {
       <SettingsSection title="Username">
         <UsernameForm />
       </SettingsSection>
-      <SettingsSection title="Email">
-        <Field>
-          <FieldLabel htmlFor="settings-email">Email</FieldLabel>
-          <Input id="settings-email" value={me.user.email} readOnly disabled />
-        </Field>
+      <SettingsSection title="Email" description="Used to sign in to every workspace.">
+        <ChangeEmail />
       </SettingsSection>
       <LeaveWorkspace />
     </SettingsFrame>
