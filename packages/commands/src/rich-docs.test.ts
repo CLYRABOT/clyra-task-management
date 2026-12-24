@@ -1,5 +1,6 @@
 import { createDb, runMigrations, schema } from "@clyra/db";
 import { newId } from "@clyra/domain";
+import { jsonToYUpdate } from "@clyra/richtext";
 import { and, asc, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -19,6 +20,13 @@ import {
 } from "./index.ts";
 
 const url = process.env.DATABASE_URL ?? "";
+
+// Real Yjs states: the dev worker shares this database and renders every saved document.
+const yState = (text: string) =>
+  jsonToYUpdate({
+    type: "doc",
+    content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+  });
 
 describe.skipIf(!url)("rich docs", () => {
   const { db, pool } = createDb(url || "postgres://unused");
@@ -142,18 +150,20 @@ describe.skipIf(!url)("rich docs", () => {
 
   it("keeps the first seed when two servers seed the same document", async () => {
     const name = `issue:${newId()}:description`;
-    const first = await seedRichDoc(db, { name, workspaceId: ws, state: Uint8Array.of(1, 2) });
-    const second = await seedRichDoc(db, { name, workspaceId: ws, state: Uint8Array.of(3) });
-    expect([...first]).toEqual([1, 2]);
-    expect([...second]).toEqual([1, 2]);
+    const a = yState("first");
+    const first = await seedRichDoc(db, { name, workspaceId: ws, state: a });
+    const second = await seedRichDoc(db, { name, workspaceId: ws, state: yState("second") });
+    expect([...first]).toEqual([...a]);
+    expect([...second]).toEqual([...a]);
   });
 
   it("saves state and emits richdoc.saved in the same transaction", async () => {
     const a = await issue();
     const name = `issue:${a.id}:description`;
-    await saveRichDoc(ctx(), { name, workspaceId: ws, state: Uint8Array.of(7) });
-    await saveRichDoc(ctx(), { name, workspaceId: ws, state: Uint8Array.of(8) });
-    expect([...((await loadRichDoc(db, name)) ?? [])]).toEqual([8]);
+    const latest = yState("two");
+    await saveRichDoc(ctx(), { name, workspaceId: ws, state: yState("one") });
+    await saveRichDoc(ctx(), { name, workspaceId: ws, state: latest });
+    expect([...((await loadRichDoc(db, name)) ?? [])]).toEqual([...latest]);
     const events = await db
       .select()
       .from(schema.outbox)
