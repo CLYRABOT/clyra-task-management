@@ -9,6 +9,7 @@ export { NewTeamPage } from "./pages/new-team-page.tsx";
 export { OverviewPage } from "./pages/overview-page.tsx";
 export { PreferencesPage } from "./pages/preferences-page.tsx";
 export { ProfilePage } from "./pages/profile-page.tsx";
+export { ProjectStatusesPage } from "./pages/project-statuses-page.tsx";
 export { SecurityPage } from "./pages/security-page.tsx";
 export { SettingsLayout } from "./pages/settings-layout.tsx";
 export { TeamGeneralPage } from "./pages/team-general-page.tsx";

@@ -1,6 +1,7 @@
 import {
   Bell,
   Building2,
+  CircleDashed,
   KeyRound,
   LayoutGrid,
   type LucideIcon,
@@ -27,7 +28,8 @@ export type SettingsPath =
   | "/$workspace/settings/security"
   | "/$workspace/settings/audit-log"
   | "/$workspace/settings/issue-labels"
-  | "/$workspace/settings/project-labels";
+  | "/$workspace/settings/project-labels"
+  | "/$workspace/settings/project-statuses";
 
 type Role = CurrentWorkspace["role"];
 
@@ -79,6 +81,12 @@ export const SETTINGS_NAV: SettingsNavGroup[] = [
         label: "Labels",
         icon: Tags,
         keywords: ["project labels", "tags"],
+      },
+      {
+        to: "/$workspace/settings/project-statuses",
+        label: "Statuses",
+        icon: CircleDashed,
+        keywords: ["project statuses", "project status", "planned", "paused", "completed"],
       },
     ],
   },

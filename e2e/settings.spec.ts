@@ -496,3 +496,16 @@ test("teams: the table lists teams, and a new team is created from its own page"
   await expect(table.getByRole("link", { name: /Design Ops/ })).toBeVisible();
   await expect(table.getByRole("rowheader", { name: /All teams\s*1/ })).toBeVisible();
 });
+
+test("project statuses: settings search finds the read-only list", async ({ page }) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  await page.goto(`/${urlKey}/settings`);
+  const search = page.getByRole("searchbox", { name: "Search settings" }).first();
+  await search.fill("paused");
+  await search.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/${urlKey}/settings/project-statuses$`));
+  const list = page.getByRole("list", { name: "Project statuses" });
+  await expect(list.getByRole("listitem")).toHaveCount(6);
+  await expect(list.getByText("Paused")).toBeVisible();
+});

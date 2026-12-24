@@ -43,6 +43,7 @@ import { Route as WorkspaceSettingsNotificationsRouteImport } from './routes/$wo
 import { Route as WorkspaceSettingsPreferencesRouteImport } from './routes/$workspace/settings/preferences'
 import { Route as WorkspaceSettingsProfileRouteImport } from './routes/$workspace/settings/profile'
 import { Route as WorkspaceSettingsProjectLabelsRouteImport } from './routes/$workspace/settings/project-labels'
+import { Route as WorkspaceSettingsProjectStatusesRouteImport } from './routes/$workspace/settings/project-statuses'
 import { Route as WorkspaceSettingsSecurityRouteImport } from './routes/$workspace/settings/security'
 import { Route as WorkspaceSettingsWorkspaceRouteImport } from './routes/$workspace/settings/workspace'
 import { Route as WorkspaceProjectProjectIdIndexRouteImport } from './routes/$workspace/project/$projectId/index'
@@ -240,6 +241,12 @@ const WorkspaceSettingsProjectLabelsRoute =
     path: '/project-labels',
     getParentRoute: () => WorkspaceSettingsRouteRoute,
   } as any)
+const WorkspaceSettingsProjectStatusesRoute =
+  WorkspaceSettingsProjectStatusesRouteImport.update({
+    id: '/project-statuses',
+    path: '/project-statuses',
+    getParentRoute: () => WorkspaceSettingsRouteRoute,
+  } as any)
 const WorkspaceSettingsSecurityRoute =
   WorkspaceSettingsSecurityRouteImport.update({
     id: '/security',
@@ -365,6 +372,7 @@ export interface FileRoutesByFullPath {
   '/$workspace/settings/preferences': typeof WorkspaceSettingsPreferencesRoute
   '/$workspace/settings/profile': typeof WorkspaceSettingsProfileRoute
   '/$workspace/settings/project-labels': typeof WorkspaceSettingsProjectLabelsRoute
+  '/$workspace/settings/project-statuses': typeof WorkspaceSettingsProjectStatusesRoute
   '/$workspace/settings/security': typeof WorkspaceSettingsSecurityRoute
   '/$workspace/settings/workspace': typeof WorkspaceSettingsWorkspaceRoute
   '/$workspace/settings/': typeof WorkspaceSettingsIndexRoute
@@ -413,6 +421,7 @@ export interface FileRoutesByTo {
   '/$workspace/settings/preferences': typeof WorkspaceSettingsPreferencesRoute
   '/$workspace/settings/profile': typeof WorkspaceSettingsProfileRoute
   '/$workspace/settings/project-labels': typeof WorkspaceSettingsProjectLabelsRoute
+  '/$workspace/settings/project-statuses': typeof WorkspaceSettingsProjectStatusesRoute
   '/$workspace/settings/security': typeof WorkspaceSettingsSecurityRoute
   '/$workspace/settings/workspace': typeof WorkspaceSettingsWorkspaceRoute
   '/$workspace/settings': typeof WorkspaceSettingsIndexRoute
@@ -465,6 +474,7 @@ export interface FileRoutesById {
   '/$workspace/settings/preferences': typeof WorkspaceSettingsPreferencesRoute
   '/$workspace/settings/profile': typeof WorkspaceSettingsProfileRoute
   '/$workspace/settings/project-labels': typeof WorkspaceSettingsProjectLabelsRoute
+  '/$workspace/settings/project-statuses': typeof WorkspaceSettingsProjectStatusesRoute
   '/$workspace/settings/security': typeof WorkspaceSettingsSecurityRoute
   '/$workspace/settings/workspace': typeof WorkspaceSettingsWorkspaceRoute
   '/$workspace/settings/': typeof WorkspaceSettingsIndexRoute
@@ -518,6 +528,7 @@ export interface FileRouteTypes {
     | '/$workspace/settings/preferences'
     | '/$workspace/settings/profile'
     | '/$workspace/settings/project-labels'
+    | '/$workspace/settings/project-statuses'
     | '/$workspace/settings/security'
     | '/$workspace/settings/workspace'
     | '/$workspace/settings/'
@@ -566,6 +577,7 @@ export interface FileRouteTypes {
     | '/$workspace/settings/preferences'
     | '/$workspace/settings/profile'
     | '/$workspace/settings/project-labels'
+    | '/$workspace/settings/project-statuses'
     | '/$workspace/settings/security'
     | '/$workspace/settings/workspace'
     | '/$workspace/settings'
@@ -617,6 +629,7 @@ export interface FileRouteTypes {
     | '/$workspace/settings/preferences'
     | '/$workspace/settings/profile'
     | '/$workspace/settings/project-labels'
+    | '/$workspace/settings/project-statuses'
     | '/$workspace/settings/security'
     | '/$workspace/settings/workspace'
     | '/$workspace/settings/'
@@ -887,6 +900,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspaceSettingsProjectLabelsRouteImport
       parentRoute: typeof WorkspaceSettingsRouteRoute
     }
+    '/$workspace/settings/project-statuses': {
+      id: '/$workspace/settings/project-statuses'
+      path: '/project-statuses'
+      fullPath: '/$workspace/settings/project-statuses'
+      preLoaderRoute: typeof WorkspaceSettingsProjectStatusesRouteImport
+      parentRoute: typeof WorkspaceSettingsRouteRoute
+    }
     '/$workspace/settings/security': {
       id: '/$workspace/settings/security'
       path: '/security'
@@ -1005,6 +1025,7 @@ interface WorkspaceSettingsRouteRouteChildren {
   WorkspaceSettingsPreferencesRoute: typeof WorkspaceSettingsPreferencesRoute
   WorkspaceSettingsProfileRoute: typeof WorkspaceSettingsProfileRoute
   WorkspaceSettingsProjectLabelsRoute: typeof WorkspaceSettingsProjectLabelsRoute
+  WorkspaceSettingsProjectStatusesRoute: typeof WorkspaceSettingsProjectStatusesRoute
   WorkspaceSettingsSecurityRoute: typeof WorkspaceSettingsSecurityRoute
   WorkspaceSettingsWorkspaceRoute: typeof WorkspaceSettingsWorkspaceRoute
   WorkspaceSettingsIndexRoute: typeof WorkspaceSettingsIndexRoute
@@ -1027,6 +1048,8 @@ const WorkspaceSettingsRouteRouteChildren: WorkspaceSettingsRouteRouteChildren =
     WorkspaceSettingsPreferencesRoute: WorkspaceSettingsPreferencesRoute,
     WorkspaceSettingsProfileRoute: WorkspaceSettingsProfileRoute,
     WorkspaceSettingsProjectLabelsRoute: WorkspaceSettingsProjectLabelsRoute,
+    WorkspaceSettingsProjectStatusesRoute:
+      WorkspaceSettingsProjectStatusesRoute,
     WorkspaceSettingsSecurityRoute: WorkspaceSettingsSecurityRoute,
     WorkspaceSettingsWorkspaceRoute: WorkspaceSettingsWorkspaceRoute,
     WorkspaceSettingsIndexRoute: WorkspaceSettingsIndexRoute,
