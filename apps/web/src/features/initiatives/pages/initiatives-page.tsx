@@ -5,9 +5,10 @@
 import { Button } from "@clyra/ui/components/button";
 import { useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PageHeader } from "#/shared/components/page-header.tsx";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
+import { InlineInitiativeComposer } from "../components/create/inline-initiative-composer.tsx";
 import { FilteredEmpty } from "../components/empty/filtered-empty.tsx";
 import { NoInitiatives } from "../components/empty/no-initiatives.tsx";
 import { InitiativesList } from "../components/list/initiatives-list.tsx";
@@ -15,10 +16,11 @@ import { AdvancedFilterDialog } from "../components/toolbar/advanced-filter/adva
 import { FilterBar } from "../components/toolbar/filter-bar.tsx";
 import { ListToolbar } from "../components/toolbar/list-toolbar.tsx";
 import { useInitiativeList } from "../data/use-initiative-list.ts";
+import { composerDefaults } from "../model/composer-defaults.ts";
 import { EMPTY_FILTER, toggleSetValue } from "../model/filters.ts";
 import { INITIATIVE_TABS, type InitiativeTab } from "../model/view-config.ts";
+import { draftIsFor, startInitiativeDraft, useInitiativeDraft } from "../store/composer-store.ts";
 import { clearFilter, setInitiativesView } from "../store/view-store.ts";
-import { openCreateInitiative } from "../ui-store.ts";
 
 export function InitiativesPage({
   tab,
@@ -32,7 +34,21 @@ export function InitiativesPage({
   const navigate = useNavigate();
   const data = useInitiativeList(workspace.id, tab);
   const [advancedOpen, setAdvancedOpen] = useState(false);
-  const create = () => openCreateInitiative();
+  const drafting = useInitiativeDraft((s) => draftIsFor(s, null));
+  const session = useInitiativeDraft((s) => s.session);
+  const create = () => startInitiativeDraft();
+  const defaults = useMemo(
+    () => composerDefaults(tab, data.view.filter, data.lookups.viewerId),
+    [tab, data.view.filter, data.lookups.viewerId],
+  );
+  const composer = drafting && (
+    <InlineInitiativeComposer
+      key={session}
+      workspaceId={workspace.id}
+      defaults={defaults}
+      className="mx-2 my-2 md:mx-3"
+    />
+  );
 
   useEffect(() => {
     if (!legacyCompleted) return;
@@ -68,7 +84,11 @@ export function InitiativesPage({
       </PageHeader>
 
       {data.initiatives.length === 0 ? (
-        <NoInitiatives onCreate={create} />
+        drafting ? (
+          <div className="mx-auto w-full max-w-3xl pt-6">{composer}</div>
+        ) : (
+          <NoInitiatives onCreate={create} />
+        )
       ) : (
         <>
           <ListToolbar
@@ -88,11 +108,14 @@ export function InitiativesPage({
             onAdvanced={() => setAdvancedOpen(true)}
           />
           {data.list.shown === 0 ? (
-            <FilteredEmpty
-              hidden={data.list.hidden}
-              tabLabel={tabLabel}
-              onClear={() => clearFilter(workspace.id)}
-            />
+            <>
+              {composer}
+              <FilteredEmpty
+                hidden={data.list.hidden}
+                tabLabel={tabLabel}
+                onClear={() => clearFilter(workspace.id)}
+              />
+            </>
           ) : (
             <InitiativesList
               list={data.list}
@@ -102,7 +125,9 @@ export function InitiativesPage({
               collapsed={data.collapsed}
               onToggle={data.toggleCollapsed}
               workspaceKey={workspace.urlKey}
-            />
+            >
+              {composer}
+            </InitiativesList>
           )}
           <AdvancedFilterDialog
             open={advancedOpen}

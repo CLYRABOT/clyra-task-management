@@ -59,6 +59,7 @@ import {
   useInitiative,
   useInitiativeLinks,
   useInitiatives,
+  useInitiativeUpdates,
   useLatestProjectUpdates,
   useProjectProgress,
   useProjects,
@@ -76,6 +77,7 @@ import { PageHeader } from "#/shared/components/page-header.tsx";
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
+import { InlineInitiativeComposer } from "../components/create/inline-initiative-composer.tsx";
 import {
   InitiativeIcon,
   InitiativeStatusIcon,
@@ -83,7 +85,8 @@ import {
   statusLabel,
   sumProgress,
 } from "../components/initiative-bits.tsx";
-import { openCreateInitiative } from "../ui-store.ts";
+import { InitiativeUpdates } from "../components/updates/initiative-updates.tsx";
+import { draftIsFor, startInitiativeDraft, useInitiativeDraft } from "../store/composer-store.ts";
 
 const ignore = () => {};
 
@@ -121,6 +124,7 @@ function InitiativeDetail({ initiative }: { initiative: SyncedInitiative }) {
   const initiatives = useInitiatives(ws);
   const links = useInitiativeLinks(ws);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const health = useInitiativeUpdates(initiative.id)[0]?.health;
   const canEdit = workspace.role !== "guest";
   const update = (patch: Parameters<typeof updateInitiative>[2]) =>
     void updateInitiative(ws, initiative.id, patch).catch(ignore);
@@ -294,6 +298,7 @@ function InitiativeDetail({ initiative }: { initiative: SyncedInitiative }) {
               links={links}
               canEdit={canEdit}
             />
+            {health && <HealthBadge health={health} className="px-1.5" />}
           </section>
 
           {parentLinks.length > 0 && (
@@ -316,6 +321,8 @@ function InitiativeDetail({ initiative }: { initiative: SyncedInitiative }) {
               })}
             </p>
           )}
+
+          <InitiativeUpdates initiative={initiative} canEdit={canEdit} />
 
           <section aria-labelledby="description-heading" className="mt-10">
             <h2 id="description-heading" className="mb-3 text-[13px] font-semibold">
@@ -646,6 +653,8 @@ function SubInitiatives({
   );
   const fail = (e: { message?: string }) =>
     toast.error(e.message ?? "Couldn't change the sub-initiatives");
+  const drafting = useInitiativeDraft((s) => draftIsFor(s, initiative.id));
+  const session = useInitiativeDraft((s) => s.session);
 
   return (
     <Section
@@ -676,7 +685,7 @@ function SubInitiatives({
               size="icon-sm"
               className="size-7 text-muted-foreground"
               aria-label="New sub-initiative"
-              onClick={() => openCreateInitiative([initiative.id])}
+              onClick={() => startInitiativeDraft([initiative.id])}
             >
               <Plus className="size-4" aria-hidden="true" />
             </Button>
@@ -684,10 +693,20 @@ function SubInitiatives({
         )
       }
     >
+      {drafting && (
+        <InlineInitiativeComposer
+          key={session}
+          workspaceId={ws}
+          parentIds={[initiative.id]}
+          className="mb-2"
+        />
+      )}
       {childLinks.length === 0 ? (
-        <p className="rounded-lg border border-dashed px-4 py-6 text-center text-[13px] text-muted-foreground">
-          No sub-initiatives. Break a large goal into smaller initiatives.
-        </p>
+        !drafting && (
+          <p className="rounded-lg border border-dashed px-4 py-6 text-center text-[13px] text-muted-foreground">
+            No sub-initiatives. Break a large goal into smaller initiatives.
+          </p>
+        )
       ) : (
         <ul aria-label="Sub-initiatives" className="rounded-lg border">
           {childLinks.map((l) => {

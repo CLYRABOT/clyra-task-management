@@ -28,6 +28,7 @@ export {
 } from "./data/cycles.ts";
 export {
   type IssuesQuery,
+  type ReactionGroup,
   useIssue,
   useIssueByIdentifier,
   useIssueLabels,

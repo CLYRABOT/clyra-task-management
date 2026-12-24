@@ -148,8 +148,8 @@ runs alone after the suite); offline edit syncs after reconnect and a guest sees
       guests (`wsm:` sync group)
   - [x] Labels (the workspace's project labels) and initiative updates with health and reactions (server and
         sync; the latest update is the initiative's health)
-  - [ ] List views: display options (grouping, ordering, properties), filters (standard and advanced), inline
-        create
+  - [x] List views: Active / Planned / All tabs, display options (grouping, ordering, properties),
+        filters (standard and advanced, saved per workspace), inline create; updates on the initiative page
   - [ ] Update reminders; activity tab; progress graph; resources
   - [ ] Drop initiatives from a member's replica when they become a guest (with the role-change command)
 - [ ] Inbox and notifications: assigned, mentioned, subscribed, state changes; email digest via SMTP

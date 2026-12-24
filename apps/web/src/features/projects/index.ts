@@ -10,6 +10,11 @@ export {
   LeadPicker as PersonPicker,
   ProjectLabelsPicker,
 } from "./components/project-pickers.tsx";
+export {
+  type StatusUpdate,
+  StatusUpdateCard,
+  StatusUpdateComposer,
+} from "./components/updates.tsx";
 export { ProjectPage, type ProjectTab } from "./pages/project-page.tsx";
 export { ProjectsPage } from "./pages/projects-page.tsx";
 export { openCreateProject } from "./ui-store.ts";

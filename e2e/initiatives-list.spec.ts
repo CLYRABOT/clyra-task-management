@@ -1,19 +1,20 @@
 import { expect, type Page, test } from "@playwright/test";
 import { onboardOwner, unique } from "./helpers.ts";
 
-async function createInitiative(page: Page, name: string, status?: "Active") {
+/** Creates through the inline composer; the status defaults from the tab (Active here). */
+async function createInitiative(page: Page, name: string, status?: "Planned") {
   await page
     .getByRole("button", { name: /new initiative/i })
     .first()
     .click();
-  const dialog = page.getByRole("dialog", { name: "New initiative" });
-  await dialog.getByLabel("Initiative name").fill(name);
+  const composer = page.getByRole("form", { name: "New initiative" });
+  await composer.getByLabel("Initiative name").fill(name);
   if (status) {
-    await dialog.getByRole("button", { name: "Status: Planned" }).click();
+    await composer.getByRole("button", { name: "Status: Active" }).click();
     await page.getByRole("option", { name: status }).click();
   }
-  await dialog.getByRole("button", { name: "Create initiative" }).click();
-  await expect(dialog).toBeHidden();
+  await composer.getByRole("button", { name: "Create initiative" }).click();
+  await expect(composer).toBeHidden();
 }
 
 test("initiatives list: filters, filter bar, display options, advanced filter", async ({
@@ -28,13 +29,11 @@ test("initiatives list: filters, filter bar, display options, advanced filter", 
   const alpha = `Alpha ${id}`;
   const beta = `Beta ${id}`;
   await page.getByRole("button", { name: "Create new initiative" }).click();
-  const first = page.getByRole("dialog", { name: "New initiative" });
+  const first = page.getByRole("form", { name: "New initiative" });
   await first.getByLabel("Initiative name").fill(alpha);
-  await first.getByRole("button", { name: "Status: Planned" }).click();
-  await page.getByRole("option", { name: "Active" }).click();
-  await first.getByRole("button", { name: "Create initiative" }).click();
+  await page.keyboard.press("Enter");
   await expect(first).toBeHidden();
-  await createInitiative(page, beta);
+  await createInitiative(page, beta, "Planned");
 
   await page.goto(`/${urlKey}/initiatives?tab=all`);
   const list = page.getByRole("list", { name: "Initiatives" });
@@ -110,4 +109,73 @@ test("initiatives list: filters, filter bar, display options, advanced filter", 
   await page.goto(`/${urlKey}/initiatives?tab=completed`);
   await expect(page).toHaveURL(/tab=all/);
   await expect(bar.getByRole("button", { name: "2 statuses", exact: true })).toBeVisible();
+});
+
+test("initiatives: inline composer keys, labels filter, updates set health", async ({ page }) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await expect(page.getByText("No issues yet")).toBeVisible();
+
+  await page.goto(`/${urlKey}/initiatives?tab=all`);
+  const gamma = `Gamma ${id}`;
+  const delta = `Delta ${id}`;
+  const label = `Infra ${id}`;
+  await page.getByRole("button", { name: "Create new initiative" }).click();
+  const composer = page.getByRole("form", { name: "New initiative" });
+
+  // Esc cancels without creating anything.
+  await composer.getByLabel("Initiative name").fill("Throwaway");
+  await page.keyboard.press("Escape");
+  await expect(composer).toBeHidden();
+  await expect(page.getByRole("button", { name: "Create new initiative" })).toBeVisible();
+
+  // ⌘/Ctrl+Enter creates and opens a fresh composer for the next one.
+  await page.getByRole("button", { name: "Create new initiative" }).click();
+  await composer.getByLabel("Initiative name").fill(gamma);
+  await composer.getByRole("button", { name: "Labels: None" }).click();
+  await page.getByRole("combobox", { name: "Add labels" }).fill(label);
+  await page.getByRole("option", { name: `Create label “${label}”` }).click();
+  await page.keyboard.press("Escape");
+  await expect(composer.getByRole("button", { name: `Labels: ${label}` })).toBeVisible();
+  await composer.getByLabel("Initiative name").press("ControlOrMeta+Enter");
+  await expect(composer.getByLabel("Initiative name")).toHaveValue("");
+  await expect(composer.getByLabel("Initiative name")).toBeFocused();
+  await composer.getByLabel("Initiative name").fill(delta);
+  await page.keyboard.press("Enter");
+  await expect(composer).toBeHidden();
+
+  const list = page.getByRole("list", { name: "Initiatives" });
+  const row = (name: string) => list.getByRole("link", { name: new RegExp(name) });
+  await expect(row(gamma)).toBeVisible();
+  await expect(row(delta)).toBeVisible();
+
+  // Filter by the label: only Gamma carries it.
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  await page.getByRole("option", { name: "Labels" }).click();
+  await page.getByRole("option", { name: new RegExp(`^${label}`) }).click();
+  await page.keyboard.press("Escape");
+  await expect(row(gamma)).toBeVisible();
+  await expect(row(delta)).toHaveCount(0);
+  await page
+    .getByRole("region", { name: "Active filters" })
+    .getByRole("button", { name: "Clear" })
+    .click();
+
+  // Post an update with a health; the list shows it.
+  await row(gamma).click();
+  await expect(page.getByRole("heading", { level: 1, name: gamma })).toBeVisible();
+  await page.getByRole("button", { name: "Write first initiative update" }).click();
+  const update = page.getByRole("region", { name: "New update" });
+  await update.getByRole("button", { name: "Health: On track" }).click();
+  await page.getByRole("option", { name: "At risk" }).click();
+  await update.getByRole("textbox", { name: "Update" }).click();
+  await page.keyboard.type("Waiting on the vendor.");
+  await update.getByRole("button", { name: "Post update" }).click();
+  const card = page.getByRole("article", { name: /Update by/ });
+  await expect(card.getByText("Waiting on the vendor.")).toBeVisible();
+  await expect(card.getByText("At risk")).toBeVisible();
+
+  await page.goto(`/${urlKey}/initiatives?tab=all`);
+  await expect(row(gamma).getByText("At risk")).toBeVisible();
 });

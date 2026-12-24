@@ -25,19 +25,18 @@ test("initiatives: create, nest a sub-initiative, link a project, roll up, delet
   await expect(page).toHaveURL(new RegExp(`/${urlKey}/initiatives$`));
   await page.getByRole("button", { name: "Create new initiative" }).click();
 
-  const dialog = page.getByRole("dialog", { name: "New initiative" });
+  // Created inline, not in a modal. On the Active tab it starts out Active.
+  const composer = page.getByRole("form", { name: "New initiative" });
   const parentName = `Grow revenue ${id}`;
-  await dialog.getByLabel("Initiative name").fill(parentName);
-  await dialog.getByLabel("Summary").fill("Double ARR this year");
-  await dialog.getByRole("button", { name: "Status: Planned" }).click();
-  await page.getByRole("option", { name: "Active" }).click();
-  await dialog.getByRole("button", { name: "Target date: None" }).click();
+  await expect(composer.getByLabel("Initiative name")).toBeFocused();
+  await composer.getByLabel("Initiative name").fill(parentName);
+  await composer.getByLabel("Summary").fill("Double ARR this year");
+  await expect(composer.getByRole("button", { name: "Status: Active" })).toBeVisible();
+  await composer.getByRole("button", { name: "Target date: None" }).click();
   await page.getByLabel("Type a date").fill("Q4 2027");
   await page.keyboard.press("Enter");
-  await dialog.getByRole("textbox", { name: "Initiative description" }).click();
-  await page.keyboard.type("Why this matters.");
-  await dialog.getByRole("button", { name: "Create initiative" }).click();
-  await expect(dialog).toBeHidden();
+  await composer.getByRole("button", { name: "Create initiative" }).click();
+  await expect(composer).toBeHidden();
 
   // Active tab shows it.
   const list = page.getByRole("list", { name: "Initiatives" });
@@ -45,15 +44,18 @@ test("initiatives: create, nest a sub-initiative, link a project, roll up, delet
   await list.getByRole("link", { name: new RegExp(parentName) }).click();
   await expect(page.getByRole("heading", { level: 1, name: parentName })).toBeVisible();
   await expect(page.getByRole("button", { name: "Target date: Q4 2027" })).toBeVisible();
+  // The description is written on the page after creating.
+  await page.getByRole("textbox", { name: "Initiative description" }).click();
+  await page.keyboard.type("Why this matters.");
   await expect(page.getByText("Why this matters.")).toBeVisible();
 
   // A sub-initiative created from the parent page.
   await page.getByRole("button", { name: "New sub-initiative" }).click();
-  const subDialog = page.getByRole("dialog", { name: "New sub-initiative" });
+  const subComposer = page.getByRole("form", { name: "New sub-initiative" });
   const childName = `Self-serve checkout ${id}`;
-  await subDialog.getByLabel("Initiative name").fill(childName);
-  await subDialog.getByRole("button", { name: "Create initiative" }).click();
-  await expect(subDialog).toBeHidden();
+  await subComposer.getByLabel("Initiative name").fill(childName);
+  await page.keyboard.press("Enter");
+  await expect(subComposer).toBeHidden();
   const subs = page.getByRole("list", { name: "Sub-initiatives" });
   await expect(subs.getByRole("link", { name: childName })).toBeVisible();
 
