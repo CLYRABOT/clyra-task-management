@@ -80,7 +80,7 @@ export function SettingsSidebar() {
     if (entry.kind === "page") void navigate({ to: entry.to, params });
     else
       void navigate({
-        to: "/$workspace/team/$teamKey/settings",
+        to: "/$workspace/settings/teams/$teamKey",
         params: { ...params, teamKey: entry.teamKey },
       });
   };
@@ -165,7 +165,7 @@ export function SettingsSidebar() {
             {groups.teamItems.map((team) => (
               <Link
                 key={team.id}
-                to="/$workspace/team/$teamKey/settings"
+                to="/$workspace/settings/teams/$teamKey"
                 params={{ ...params, teamKey: team.key }}
                 onClick={close}
                 className={cn(itemClass, highlighted === team.id && "bg-sidebar-accent")}

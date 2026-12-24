@@ -382,7 +382,7 @@ requests, Slack/Teams, Download desktop app. The nav shows **only pages that exi
     it exists.
   - Cycles: a link list to each team's cycle settings.
   - Add a page only if it has at least one real setting. Otherwise leave it out of N3.
-- [ ] **N8 Team settings under settings mode** (D9). Move `team-settings-page.tsx` to route
+- [x] **N8 Team settings under settings mode** (D9). Move `team-settings-page.tsx` to route
       `settings/teams/$teamKey` and redirect the old `team/$teamKey/settings`. The page gets sub-tabs General, Members,
       Workflow (states), and Labels (team labels via `LabelsTable` filtered to the team).
 

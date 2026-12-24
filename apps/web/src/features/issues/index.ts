@@ -53,6 +53,7 @@ export {
   useSearchIndex,
   useSubIssues,
   useTeamByKey,
+  useTeamMembers,
   useTeams,
   useUsers,
   useWorkflowStates,
@@ -140,6 +141,11 @@ export {
   updateMilestone,
   updateProject,
 } from "./data/project-mutations.ts";
+export {
+  createWorkflowState,
+  deleteWorkflowState,
+  updateWorkflowState,
+} from "./data/state-mutations.ts";
 export {
   setTeamNotificationSetting,
   toggleSubscription,

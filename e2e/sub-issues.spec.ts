@@ -18,7 +18,7 @@ test("sub-issues: inherit the parent's priority and close the parent by team rul
 
   // The rule is off until the team turns it on.
   await page.getByRole("link", { name: "Team settings" }).click();
-  await expect(page).toHaveURL(new RegExp(`/${urlKey}/team/ENG/settings$`));
+  await expect(page).toHaveURL(new RegExp(`/${urlKey}/settings/teams/ENG$`));
   const rule = page.getByRole("switch", {
     name: "Close the parent when all its sub-issues are done",
   });
@@ -27,6 +27,9 @@ test("sub-issues: inherit the parent's priority and close the parent by team rul
   await expect(rule).toBeChecked();
   await page.reload();
   await expect(rule).toBeChecked();
+  // Team settings live in settings mode; go back to the app for the issue work.
+  await page.getByRole("button", { name: "Back to app" }).first().click();
+  await expect(page.getByRole("link", { name: /^Issues/ })).toBeVisible();
 
   await page.keyboard.press("c");
   const dialog = page.getByRole("dialog", { name: "New issue" });

@@ -20,6 +20,7 @@ import {
   LabelsTable,
   type LabelUsageView,
 } from "../components/labels-table.tsx";
+import { TeamSettingsFrame } from "../components/team-settings-frame.tsx";
 import { type LabelUsage, labelUsageQuery } from "../data/labels.ts";
 
 const usageMap = (rows: LabelUsage[] | undefined) =>
@@ -134,5 +135,58 @@ export function ProjectLabelsPage() {
         onDelete={(id) => deleteProjectLabel(workspace.id, id).then(usage.refresh)}
       />
     </SettingsFrame>
+  );
+}
+
+/** Team settings → Labels: the team's own labels and groups. Anyone on the team but guests edits. */
+export function TeamLabelsPage({ teamKey }: { teamKey: string }) {
+  const workspace = useCurrentWorkspace();
+  const all = useLabels(workspace.id);
+  const usage = useUsage(workspace.id);
+  const map = useMemo(() => usageMap(usage.data?.issueLabels), [usage.data]);
+  const [creating, setCreating] = useState<Creating>(null);
+  const may = workspace.role !== "guest";
+  return (
+    <TeamSettingsFrame
+      teamKey={teamKey}
+      wide
+      actions={() =>
+        may && (
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              className="rounded-full"
+              onClick={() => setCreating({ isGroup: true })}
+            >
+              New group
+            </Button>
+            <Button
+              size="sm"
+              className="rounded-full"
+              onClick={() => setCreating({ isGroup: false })}
+            >
+              New label
+            </Button>
+          </>
+        )
+      }
+    >
+      {(team) => (
+        <LabelsTable
+          countLabel="Issues"
+          labels={all.filter((l) => l.teamId === team.id)}
+          usage={map}
+          groups
+          creating={creating}
+          onCreatingChange={setCreating}
+          canEdit={() => may}
+          canDelete={() => may}
+          onCreate={(input) => createLabel(workspace.id, { ...input, teamId: team.id })}
+          onUpdate={(id, patch) => updateLabel(workspace.id, id, patch)}
+          onDelete={(id) => deleteLabel(workspace.id, id).then(usage.refresh)}
+        />
+      )}
+    </TeamSettingsFrame>
   );
 }

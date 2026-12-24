@@ -405,3 +405,37 @@ test("settings mode: menu, back to app, shortcuts, search, and issue labels", as
   await expect(table.getByText("Type")).toBeVisible();
   await expect(table.getByText("Bug", { exact: true })).toBeHidden();
 });
+
+test("team settings: old URL redirects, tabs, members, a new status, and a team label", async ({
+  page,
+}) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  await page.goto(`/${urlKey}/team/ENG/settings`);
+  await expect(page).toHaveURL(new RegExp(`/${urlKey}/settings/teams/ENG$`));
+  const tabs = page.getByRole("navigation", { name: "Team settings" });
+  await expect(tabs.getByRole("link", { name: "General" })).toHaveAttribute("aria-current", "page");
+
+  await tabs.getByRole("link", { name: "Members" }).click();
+  await expect(page).toHaveURL(/\/settings\/teams\/ENG\/members$/);
+  await expect(page.getByRole("list", { name: "Team members" }).getByText("(you)")).toBeVisible();
+
+  await tabs.getByRole("link", { name: "Workflow" }).click();
+  await page.getByRole("button", { name: "Add started status" }).click();
+  await page.getByLabel("New status name").fill("In QA");
+  await page.getByLabel("New status name").press("Enter");
+  const started = page.getByRole("list", { name: "Started statuses" });
+  await expect(started.getByRole("textbox", { name: "Status name" }).last()).toHaveValue("In QA");
+  await page.getByRole("button", { name: "Delete In QA" }).click({ force: true });
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Delete In QA" })).toHaveCount(0);
+
+  await tabs.getByRole("link", { name: "Labels" }).click();
+  await page.getByRole("button", { name: "New label", exact: true }).click();
+  await page.getByLabel("New label name").fill("Backend");
+  await page.getByLabel("New label name").press("Enter");
+  await expect(page.getByRole("table").getByText("Backend")).toBeVisible();
+  // Team labels show on the workspace labels page with the team as "Used in".
+  await page.goto(`/${urlKey}/settings/issue-labels`);
+  await expect(page.getByRole("row", { name: /Backend/ })).toBeVisible();
+});

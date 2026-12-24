@@ -8,6 +8,7 @@ import type {
   SyncedIssue,
   SyncedLabel,
   SyncedTeam,
+  SyncedTeamMember,
   SyncedUser,
   SyncedWorkflowState,
   WorkflowStateType,
@@ -307,4 +308,10 @@ export function useMyTeams(workspaceId: string, principalId: string): SyncedTeam
     const mine = new Set(members.filter((m) => m.principalId === principalId).map((m) => m.teamId));
     return teams.filter((t) => t.workspaceId === workspaceId && mine.has(t.id)).sort(byName);
   }, [teams, members, workspaceId, principalId]);
+}
+
+/** A team's member rows (principal ids), for team settings. */
+export function useTeamMembers(teamId: string | undefined): SyncedTeamMember[] {
+  const members = useSelector(issuesStore, (s) => s.teamMembers);
+  return useMemo(() => members.filter((m) => m.teamId === teamId), [members, teamId]);
 }

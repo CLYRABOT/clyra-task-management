@@ -331,7 +331,7 @@ function TeamNav({ team, workspace }: { team: SyncedTeam; workspace: CurrentWork
           label="Projects"
         />
         <NavLink
-          to="/$workspace/team/$teamKey/settings"
+          to="/$workspace/settings/teams/$teamKey"
           params={params}
           icon={<Settings className="size-3.5 shrink-0" aria-hidden="true" />}
           label="Team settings"
