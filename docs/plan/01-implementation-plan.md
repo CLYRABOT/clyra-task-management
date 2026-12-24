@@ -126,8 +126,9 @@ runs alone after the suite); offline edit syncs after reconnect and a guest sees
 - [ ] **Issue templates** per team and workspace (title, description, status, priority, assignee,
       project, labels, estimate, sub-issues); Alt+C; team default template
 - [ ] Issue gaps from the Linear docs review (2026-12-24):
-  - [ ] Sub-issues: inherit team, priority, project (cycle when active) on create; team rules to
+  - [x] Sub-issues: inherit team, priority, project (cycle when active) on create; team rules to
         auto-close the parent when all sub-issues close and close sub-issues when the parent is done
+        (team settings page)
   - [ ] Comments: resolve a thread, new issue / sub-issue from a comment
   - [ ] Duplicate issue (optionally with sub-issues); create-by-URL (`/new?title=…&assignee=me…`)
   - [ ] Description history (view and restore earlier versions)

@@ -79,6 +79,10 @@ export const team = pgTable(
     cycleUpcomingCount: integer("cycle_upcoming_count").notNull().default(2),
     cycleAutoAddStarted: boolean("cycle_auto_add_started").notNull().default(false),
     cycleAutoAddCompleted: boolean("cycle_auto_add_completed").notNull().default(false),
+    /** Close the parent once every sub-issue is closed (at least one completed). */
+    autoCloseParent: boolean("auto_close_parent").notNull().default(false),
+    /** Close a parent's open sub-issues when the parent is completed or canceled. */
+    autoCloseChildren: boolean("auto_close_children").notNull().default(false),
     /** Last cycle number handed out, so numbers (and /cycle/N links) are never reused. */
     cycleSeq: integer("cycle_seq").notNull().default(0),
     createdAt: ts("created_at").notNull().defaultNow(),

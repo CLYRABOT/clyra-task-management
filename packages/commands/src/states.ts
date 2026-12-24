@@ -165,6 +165,8 @@ const updateTeamSchema = z
     name: z.string().trim().min(2, "At least 2 characters").max(48, "At most 48 characters"),
     icon: z.string().max(32).nullable(),
     color: color.nullable(),
+    autoCloseParent: z.boolean(),
+    autoCloseChildren: z.boolean(),
   })
   .partial();
 

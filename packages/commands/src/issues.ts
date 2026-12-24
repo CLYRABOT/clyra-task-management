@@ -10,7 +10,7 @@ import {
   updateIssueSchema,
   type WorkflowStateType,
 } from "@clyra/domain";
-import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, notInArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isUniqueViolation } from "./access.ts";
 import type { CommandContext, Tx } from "./context.ts";
@@ -230,6 +230,33 @@ async function relationGroups(tx: Tx, rels: RelationRow[]) {
       .filter((g, i, all) => all.indexOf(g) === i);
 }
 
+/** What a new sub-issue in `teamId` inherits from its parent. */
+async function parentDefaults(tx: Tx, parentId: string, teamId: string) {
+  const [parent] = await tx
+    .select({
+      teamId: schema.issue.teamId,
+      projectId: schema.issue.projectId,
+      milestoneId: schema.issue.milestoneId,
+      cycleId: schema.issue.cycleId,
+    })
+    .from(schema.issue)
+    .where(eq(schema.issue.id, parentId));
+  const shared =
+    parent?.projectId &&
+    (await projectHasTeam(tx, parent.projectId, teamId)) &&
+    (
+      await tx
+        .select({ id: schema.project.id })
+        .from(schema.project)
+        .where(and(eq(schema.project.id, parent.projectId), isNull(schema.project.deletedAt)))
+    ).length > 0;
+  return {
+    projectId: shared ? (parent?.projectId ?? null) : null,
+    milestoneId: shared ? (parent?.milestoneId ?? null) : null,
+    cycleId: parent?.teamId === teamId ? (parent?.cycleId ?? null) : null,
+  };
+}
+
 /** started/completed/canceled timestamps follow the state type, like Linear. */
 function stateTimestamps(prev: IssueRow | null, type: WorkflowStateType, now: Date) {
   return {
@@ -259,9 +286,21 @@ export async function createIssue(
       if (data.assigneeId) await requireAssignable(tx, actor, data.teamId, data.assigneeId);
       await requireLabels(tx, workspaceId, data.teamId, data.labelIds);
       if (data.parentId) await requireParent(tx, actor, data.id, data.parentId);
-      if (data.projectId)
-        await requireIssueProject(tx, actor, data.teamId, data.projectId, data.milestoneId ?? null);
-      else if (data.milestoneId)
+      // A sub-issue takes what the caller left out (undefined, not null) from its parent: the
+      // project when it is shared with the sub-issue's team, and the cycle within one team.
+      const inherited = data.parentId
+        ? await parentDefaults(tx, data.parentId, data.teamId)
+        : { projectId: null, milestoneId: null, cycleId: null };
+      const projectId = data.projectId === undefined ? inherited.projectId : data.projectId;
+      const milestoneId =
+        data.milestoneId !== undefined
+          ? data.milestoneId
+          : data.projectId === undefined
+            ? inherited.milestoneId
+            : null;
+      if (projectId)
+        await requireIssueProject(tx, actor, data.teamId, projectId, milestoneId ?? null);
+      else if (milestoneId)
         throw new CommandError("validation", "Pick a project first", "milestoneId");
 
       // The team row lock serializes numbering, so ENG-123 is never handed out twice.
@@ -274,7 +313,13 @@ export async function createIssue(
       // After the team row lock, like the cycle scheduler, so a cycle can't be completed or
       // removed between this check and commit.
       if (data.cycleId) await requireCycle(tx, data.teamId, data.cycleId);
-      const cycleId = data.cycleId ?? (await autoCycle(tx, data.teamId, state.type));
+      const parentCycle =
+        data.cycleId === undefined &&
+        inherited.cycleId &&
+        !(await cycleIsClosed(tx, inherited.cycleId))
+          ? inherited.cycleId
+          : null;
+      const cycleId = data.cycleId ?? parentCycle ?? (await autoCycle(tx, data.teamId, state.type));
 
       // New issues go to the top of their column.
       const [top] = await tx
@@ -299,8 +344,8 @@ export async function createIssue(
           estimate: data.estimate,
           parentId: data.parentId,
           dueDate: data.dueDate,
-          projectId: data.projectId ?? null,
-          milestoneId: data.milestoneId ?? null,
+          projectId: projectId ?? null,
+          milestoneId: milestoneId ?? null,
           cycleId,
           sortOrder: (top?.min ?? 1) - 1,
           ...stateTimestamps(null, state.type, now),
@@ -399,7 +444,12 @@ export async function updateIssue(
   return run(ctx, async (tx) => {
     const actor = await loadActor(tx, workspaceId, ctx.principalId);
     // Graph lock before the row lock: the same order requireParent and relations use.
-    if (patch.parentId) await lockIssueGraph(tx, workspaceId);
+    // Closing an issue can close its parent or sub-issues (team rules), which also needs the
+    // graph lock, so cascades in one workspace don't lock each other's rows in opposite orders.
+    const graphLocked =
+      Boolean(patch.parentId) ||
+      (patch.stateId !== undefined && (await closeRulesApply(tx, issueId, patch.stateId)));
+    if (graphLocked) await lockIssueGraph(tx, workspaceId);
     // A change that can touch the issue's cycle takes the team row lock first (team → issue, the
     // scheduler's order), so cycles can't be completed or dropped underneath it.
     const cycleSensitive =
@@ -655,9 +705,161 @@ export async function updateIssue(
       ]);
     }
 
+    if (graphLocked && state.id !== prev.stateId && isClosed(state.type))
+      await applyCloseRules(tx, workspaceId, next, state.type, actions);
+
     await appendSyncActions(tx, workspaceId, ctx.principalId, actions, ctx.clientTxId ?? null);
     return toSyncedIssue(next);
   });
+}
+
+const isClosed = (t: string | undefined): t is "completed" | "canceled" =>
+  t === "completed" || t === "canceled";
+
+/** Moving the issue to `stateId` would close it while a parent/sub-issue rule is on. */
+async function closeRulesApply(tx: Tx, issueId: string, stateId: string): Promise<boolean> {
+  const rows = await tx.execute<{ applies: boolean }>(sql`
+    select (
+      (select type from workflow_state where id = ${stateId}) in ('completed', 'canceled')
+      and (
+        (t.auto_close_children and exists (
+          select 1 from issue c where c.parent_id = i.id and c.deleted_at is null))
+        or exists (
+          select 1 from issue p join team pt on pt.id = p.team_id
+          where p.id = i.parent_id and p.deleted_at is null and pt.auto_close_parent)
+      )
+    ) as applies
+    from issue i join team t on t.id = i.team_id
+    where i.id = ${issueId}`);
+  return rows.rows[0]?.applies === true;
+}
+
+async function closedState(tx: Tx, teamId: string, type: "completed" | "canceled") {
+  const [state] = await tx
+    .select()
+    .from(schema.workflowState)
+    .where(and(eq(schema.workflowState.teamId, teamId), eq(schema.workflowState.type, type)))
+    .orderBy(asc(schema.workflowState.position))
+    .limit(1);
+  return state;
+}
+
+/** A state change made by a team rule: no actor, so the activity reads "Clyra". */
+async function autoSetState(
+  tx: Tx,
+  workspaceId: string,
+  row: IssueRow,
+  target: typeof schema.workflowState.$inferSelect,
+  actions: PendingAction[],
+): Promise<IssueRow> {
+  const now = new Date();
+  const [next] = await tx
+    .update(schema.issue)
+    .set({ stateId: target.id, ...stateTimestamps(row, target.type, now), updatedAt: now })
+    .where(eq(schema.issue.id, row.id))
+    .returning();
+  if (!next) throw new Error("update failed");
+  const synced = toSyncedIssue(next);
+  const was = toSyncedIssue(row);
+  const fields = (Object.keys(synced) as (keyof typeof synced)[]).filter(
+    (k) => synced[k] !== was[k],
+  );
+  actions.push({
+    model: MODELS.issue,
+    modelId: row.id,
+    action: "U",
+    syncGroups: [groups.team(row.teamId)],
+    data: Object.fromEntries(fields.map((k) => [k, synced[k]])),
+  });
+  const changes = { stateId: { from: row.stateId, to: target.id } };
+  const history = {
+    id: newId(),
+    workspaceId,
+    issueId: row.id,
+    actorId: null,
+    kind: "updated",
+    changes,
+  };
+  await tx.insert(schema.issueHistory).values(history);
+  actions.push(historyAction(workspaceId, row.teamId, history));
+  await emit(tx, workspaceId, null, [
+    { topic: "issue.updated", payload: { issueId: row.id, teamId: row.teamId, changes } },
+  ]);
+  return next;
+}
+
+/**
+ * Team rules after `issue` closed (callers hold the graph lock):
+ * - its team's "auto-close sub-issues" closes open sub-issues the same way (done → done,
+ *   canceled → canceled), and so on down;
+ * - the parent's team's "auto-close parent" completes the parent once every sub-issue is
+ *   closed and at least one is completed, and so on up.
+ */
+async function applyCloseRules(
+  tx: Tx,
+  workspaceId: string,
+  issue: IssueRow,
+  type: "completed" | "canceled",
+  actions: PendingAction[],
+  direction: "both" | "down" | "up" = "both",
+  depth = 0,
+): Promise<void> {
+  if (depth > MAX_PARENT_DEPTH) return;
+  if (direction !== "up") {
+    const [team] = await tx
+      .select({ on: schema.team.autoCloseChildren })
+      .from(schema.team)
+      .where(eq(schema.team.id, issue.teamId));
+    if (team?.on) {
+      const open = await tx
+        .select({ issue: schema.issue })
+        .from(schema.issue)
+        .innerJoin(schema.workflowState, eq(schema.workflowState.id, schema.issue.stateId))
+        .where(
+          and(
+            eq(schema.issue.parentId, issue.id),
+            isNull(schema.issue.deletedAt),
+            notInArray(schema.workflowState.type, ["completed", "canceled"]),
+          ),
+        )
+        .orderBy(asc(schema.issue.id))
+        .for("update", { of: schema.issue });
+      for (const { issue: child } of open) {
+        const target = await closedState(tx, child.teamId, type);
+        if (!target) continue;
+        const closed = await autoSetState(tx, workspaceId, child, target, actions);
+        await applyCloseRules(tx, workspaceId, closed, type, actions, "down", depth + 1);
+      }
+    }
+  }
+  if (direction !== "down" && issue.parentId) {
+    const [row] = await tx
+      .select({ parent: schema.issue, on: schema.team.autoCloseParent })
+      .from(schema.issue)
+      .innerJoin(schema.team, eq(schema.team.id, schema.issue.teamId))
+      .where(and(eq(schema.issue.id, issue.parentId), isNull(schema.issue.deletedAt)))
+      .for("update", { of: schema.issue });
+    if (!row?.on) return;
+    const types = await tx
+      .select({ id: schema.issue.id, type: schema.workflowState.type })
+      .from(schema.issue)
+      .innerJoin(schema.workflowState, eq(schema.workflowState.id, schema.issue.stateId))
+      .where(
+        or(
+          eq(schema.issue.id, row.parent.id),
+          and(eq(schema.issue.parentId, row.parent.id), isNull(schema.issue.deletedAt)),
+        ),
+      );
+    const parentType = types.find((t) => t.id === row.parent.id)?.type;
+    const children = types.filter((t) => t.id !== row.parent.id);
+    if (isClosed(parentType) || !children.length) return;
+    if (!children.every((c) => isClosed(c.type))) return;
+    if (!children.some((c) => c.type === "completed")) return;
+    const target = await closedState(tx, row.parent.teamId, "completed");
+    if (!target) return;
+    const closed = await autoSetState(tx, workspaceId, row.parent, target, actions);
+    await applyCloseRules(tx, workspaceId, closed, "completed", actions, "up", depth + 1);
+  }
 }
 
 /**

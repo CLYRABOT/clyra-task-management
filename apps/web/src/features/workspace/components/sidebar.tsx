@@ -262,8 +262,7 @@ function TeamNav({ team, workspace }: { team: SyncedTeam; workspace: CurrentWork
           label="Backlog"
           count={backlog.length}
         />
-        {/* Shown before cycles are on too: there's no team settings screen yet, so the
-            Cycles page is where they get turned on. */}
+        {/* Shown before cycles are on too, so the page can offer to turn them on. */}
         <NavLink
           to="/$workspace/team/$teamKey/cycles"
           params={params}
@@ -275,6 +274,12 @@ function TeamNav({ team, workspace }: { team: SyncedTeam; workspace: CurrentWork
           params={params}
           icon={<Box className="size-3.5 shrink-0" aria-hidden="true" />}
           label="Projects"
+        />
+        <NavLink
+          to="/$workspace/team/$teamKey/settings"
+          params={params}
+          icon={<Settings className="size-3.5 shrink-0" aria-hidden="true" />}
+          label="Team settings"
         />
       </CollapsibleContent>
     </Collapsible>

@@ -149,6 +149,8 @@ export type SyncedTeam = {
   cycleUpcomingCount: number;
   cycleAutoAddStarted: boolean;
   cycleAutoAddCompleted: boolean;
+  autoCloseParent: boolean;
+  autoCloseChildren: boolean;
 };
 
 export type SyncedWorkflowState = {
