@@ -111,15 +111,31 @@ runs alone after the suite); offline edit syncs after reconnect and a guest sees
         resources (links and documents)
 - [x] Project updates (health: on track / at risk / off track)
 - [ ] Cycles: per-team schedule, auto-create, carry over unfinished issues, cycle progress
+  - [x] Team settings: enable, duration 1–8 weeks, start weekday, cooldown, upcoming count (max 15),
+        auto-add started/completed issues; disabling completes the current cycle and drops upcoming ones
+  - [x] Cycle job: create upcoming cycles, end the current one and roll unfinished issues over
+  - [x] Cycle on issues (picker, create dialog); cycle pages (current / upcoming / past),
+        scope · started · completed, success % (started counts 25%), capacity from last 3 cycles
+  - [ ] Cycle filter in issue views; completed issues during a cooldown join the previous cycle
+  - [ ] Edit description, move future dates, "Start cycle today" (name editing is done)
 - [ ] Triage: per-team toggle, accept / decline / mark duplicate / snooze
 - [x] Rich text: Tiptap + Yjs via the collab service (Hocuspocus at `/collab`, `rich_doc` table, local-first IndexedDB copy); markdown snapshot job; slash menu, bubble toolbar, checklists, tables with row/column controls, callouts, collapsibles, code highlighting, math, emoji picker · [x] @mentions with member hover cards (online, local time) · [ ] issue links
 - [x] Comments with threads and reactions: `comment` (Tiptap JSON, schema-checked, markdown copy) and `comment_reaction`, synced; one-level threads, edit/delete, `comment.created`/`comment.updated` events carry notifiable mentions for the inbox · [x] issue reactions (`issue_reaction`, synced, emoji picker)
 - [x] Attachments: private upload to local disk (`attachment` table, member-only download), image paste/drop, file cards · [ ] S3 store, attachments list, trash
 - [ ] **Custom fields**: definitions per workspace or team (text, number, select, multi-select, date, user, url); shown in the issue panel and usable in filters
-- [ ] **Issue templates** per team (title, description, labels, fields pre-filled)
+- [ ] **Issue templates** per team and workspace (title, description, status, priority, assignee,
+      project, labels, estimate, sub-issues); Alt+C; team default template
+- [ ] Issue gaps from the Linear docs review (2026-12-24):
+  - [ ] Sub-issues: inherit team, priority, project (cycle when active) on create; team rules to
+        auto-close the parent when all sub-issues close and close sub-issues when the parent is done
+  - [ ] Comments: resolve a thread, new issue / sub-issue from a comment
+  - [ ] Duplicate issue (optionally with sub-issues); create-by-URL (`/new?title=…&assignee=me…`)
+  - [ ] Description history (view and restore earlier versions)
+  - [ ] Team rules: auto-close stale issues, auto-archive closed issues; team archive (G then X)
+  - [ ] Server drafts for the issue composer; recurring issues
 - [ ] Inbox and notifications: assigned, mentioned, subscribed, state changes; email digest via SMTP
 - [x] Outbox + pg-boss: `outbox` written by commands, exactly-once relay to jobs, worker role, cron, daily prune · [x] snapshot job · [ ] notification jobs (land with inbox)
-- [ ] Trash and restore (30 days)
+- [ ] Trash and restore (30 days): recently deleted issues and projects, undo with ⌘Z
 
 **Exit:** a team can run a full two-week cycle in Clyra: triage → plan → work → review progress.
 
@@ -141,6 +157,7 @@ runs alone after the suite); offline edit syncs after reconnect and a guest sees
 
 - [ ] Public REST API `/api/v1` from Zod schemas, OpenAPI 3.1 docs, personal API keys, rate limits
 - [ ] Webhooks: subscriptions, HMAC signatures, retries, delivery log UI, SSRF protection
+- [ ] Releases (after the GitHub App): pipelines, CI access key, issues linked from commits
 - [ ] GitHub App: guided setup for self-hosters, PR/branch/commit linking by identifier, magic words, status automation per team
 - [ ] Importers as jobs with progress: Linear (API), Jira (CSV), GitHub Issues
 - [ ] Data export (JSON/CSV) per workspace

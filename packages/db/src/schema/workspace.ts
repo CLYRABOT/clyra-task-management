@@ -69,6 +69,18 @@ export const team = pgTable(
     color: text("color"),
     private: boolean("private").notNull().default(false),
     issueSeq: integer("issue_seq").notNull().default(0),
+    /** IANA zone the team's calendar runs in: cycles start and end at local midnight. */
+    timeZone: text("time_zone").notNull().default("UTC"),
+    cyclesEnabled: boolean("cycles_enabled").notNull().default(false),
+    cycleDurationWeeks: integer("cycle_duration_weeks").notNull().default(2),
+    /** 0 Sunday … 6 Saturday. */
+    cycleStartDay: integer("cycle_start_day").notNull().default(1),
+    cycleCooldownWeeks: integer("cycle_cooldown_weeks").notNull().default(0),
+    cycleUpcomingCount: integer("cycle_upcoming_count").notNull().default(2),
+    cycleAutoAddStarted: boolean("cycle_auto_add_started").notNull().default(false),
+    cycleAutoAddCompleted: boolean("cycle_auto_add_completed").notNull().default(false),
+    /** Last cycle number handed out, so numbers (and /cycle/N links) are never reused. */
+    cycleSeq: integer("cycle_seq").notNull().default(0),
     createdAt: ts("created_at").notNull().defaultNow(),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },

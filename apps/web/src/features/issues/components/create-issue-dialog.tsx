@@ -1,6 +1,8 @@
 import {
   type CreateIssueInput,
   createIssueSchema,
+  cycleName,
+  cyclePhase,
   issueIdentifier,
   newId,
   PRIORITIES,
@@ -19,6 +21,7 @@ import { PriorityIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { FormAlert, toErrors, useAppForm } from "#/shared/form/index.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
+import { useCycle, useTeamCycles } from "../data/cycles.ts";
 import { useLabels, useTeams, useUsers, useWorkflowStates } from "../data/hooks.ts";
 import { createIssue } from "../data/mutations.ts";
 import { useProjects } from "../data/project-hooks.ts";
@@ -26,6 +29,7 @@ import { dueInfo } from "../lib/format.ts";
 import { orderedStates } from "../lib/view.ts";
 import { closeCreateIssue, openCreateIssue, restartCreateIssue, useIssuesUi } from "../ui-store.ts";
 import { Pill, StateIcon, TeamIcon } from "./bits.tsx";
+import { CycleIcon, CyclePicker } from "./cycle-bits.tsx";
 import {
   AssigneePicker,
   DueDatePicker,
@@ -125,6 +129,7 @@ function CreateIssueForm({
     dueDate: defaults.dueDate ?? null,
     projectId: defaults.projectId ?? null,
     milestoneId: defaults.projectId ? (defaults.milestoneId ?? null) : null,
+    cycleId: defaults.cycleId ?? null,
   }));
 
   const form = useAppForm({
@@ -181,6 +186,8 @@ function CreateIssueForm({
   const chosenLabels = labels.filter((l) => v.labelIds.includes(l.id));
   const teamProjects = projects.filter((p) => p.teamIds.includes(v.teamId));
   const project = projects.find((p) => p.id === v.projectId);
+  const teamCycles = useTeamCycles(team);
+  const cycle = useCycle(v.cycleId);
 
   return (
     <form
@@ -198,6 +205,8 @@ function CreateIssueForm({
             onChange={(id) => {
               form.setFieldValue("teamId", id);
               form.setFieldValue("stateId", null);
+              // Cycles belong to one team.
+              form.setFieldValue("cycleId", null);
               // A project not shared with the new team can't hold the issue.
               const p = projects.find((x) => x.id === form.getFieldValue("projectId"));
               if (p && !p.teamIds.includes(id)) {
@@ -341,6 +350,19 @@ function CreateIssueForm({
             {project?.name ?? "Project"}
           </Pill>
         </ProjectPicker>
+        {team?.cyclesEnabled && (
+          <CyclePicker
+            cycles={[...(teamCycles.current ? [teamCycles.current] : []), ...teamCycles.upcoming]}
+            timeZone={team.timeZone}
+            value={v.cycleId ?? null}
+            onChange={(id) => form.setFieldValue("cycleId", id)}
+          >
+            <Pill aria-label={`Cycle: ${cycle ? cycleName(cycle) : "None"}`}>
+              <CycleIcon phase={cycle ? cyclePhase(cycle, teamCycles.today) : "none"} />
+              {cycle ? cycleName(cycle) : "Cycle"}
+            </Pill>
+          </CyclePicker>
+        )}
         <EstimatePicker value={v.estimate} onChange={(e) => form.setFieldValue("estimate", e)}>
           <Pill aria-label={`Estimate: ${v.estimate ?? "None"}`}>
             <Triangle className="size-3 text-muted-foreground" aria-hidden="true" />

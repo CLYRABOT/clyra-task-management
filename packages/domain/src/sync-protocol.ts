@@ -3,7 +3,7 @@
  * Bump SYNC_SCHEMA_VERSION when synced model shapes change incompatibly: clients on an
  * older version reload the app, then bootstrap again.
  */
-export const SYNC_SCHEMA_VERSION = 1;
+export const SYNC_SCHEMA_VERSION = 2;
 
 /** How long closed (completed/canceled) issues stay in the eager bootstrap; older ones load lazily. */
 export const EAGER_CLOSED_ISSUE_DAYS = 30;
@@ -28,6 +28,7 @@ export type SyncModel =
   | "project_update_reaction"
   | "issue_history"
   | "project_history"
+  | "cycle"
   | "workspace"
   | "group";
 
@@ -87,7 +88,8 @@ export type MutateOp =
         | "comment"
         | "project"
         | "project_milestone"
-        | "project_update";
+        | "project_update"
+        | "cycle";
       id: string;
       data: Record<string, unknown>;
     }
@@ -108,6 +110,7 @@ export type MutateOp =
       id: string;
     }
   | { op: "delete"; model: "workflow_state"; id: string; data: { replacementStateId: string } }
+  | { op: "cycleSettings"; model: "team"; id: string; data: Record<string, unknown> }
   | { op: "setLabels"; model: "issue"; id: string; data: { labelIds: string[] } };
 
 export type MutateTx = { clientTxId: string; ops: MutateOp[] };

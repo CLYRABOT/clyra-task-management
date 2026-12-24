@@ -1,0 +1,1 @@
+ALTER TABLE "team" ADD COLUMN "cycle_seq" integer DEFAULT 0 NOT NULL;

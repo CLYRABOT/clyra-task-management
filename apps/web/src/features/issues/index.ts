@@ -1,6 +1,7 @@
 /** Public surface of the issues feature: screens, the create dialog and the data seam. */
 export { Pill, TeamIcon } from "./components/bits.tsx";
 export { CreateIssueDialog } from "./components/create-issue-dialog.tsx";
+export { CycleIcon, cycleElapsed, cycleRange } from "./components/cycle-bits.tsx";
 export { CrossTeamIssueList } from "./components/issue-views.tsx";
 export {
   AssigneePicker,
@@ -16,6 +17,15 @@ export {
   ProjectStatusIcon,
 } from "./components/project-bits.tsx";
 export { ReactionList } from "./components/reactions.tsx";
+export {
+  type TeamCycles,
+  updateCycle,
+  updateCycleSettings,
+  useCanManageTeam,
+  useCycle,
+  useCycleIssues,
+  useTeamCycles,
+} from "./data/cycles.ts";
 export {
   type IssuesQuery,
   useIssue,

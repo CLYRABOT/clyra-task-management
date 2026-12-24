@@ -1,5 +1,6 @@
 import type { createDb } from "@clyra/db";
 import { PgBoss } from "pg-boss";
+import { cycleScheduleJob } from "./cycles.ts";
 import {
   DEFAULT_QUEUE_OPTIONS,
   type JobContext,
@@ -14,7 +15,11 @@ type Db = ReturnType<typeof createDb>;
 
 /** Every job type the worker runs. Feature jobs (notifications, webhooks, …) are added here. */
 // biome-ignore lint/suspicious/noExplicitAny: a registry of jobs with different data types
-export const JOBS: readonly JobDefinition<any>[] = [pruneJob, richTextSnapshotJob];
+export const JOBS: readonly JobDefinition<any>[] = [
+  pruneJob,
+  richTextSnapshotJob,
+  cycleScheduleJob,
+];
 
 /**
  * The worker side of background work: pg-boss (its tables live in the `pgboss` schema, which it

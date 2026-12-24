@@ -10,6 +10,7 @@ import type {
   ProjectStatus,
   SyncedComment,
   SyncedCommentReaction,
+  SyncedCycle,
   SyncedIssue,
   SyncedIssueLabel,
   SyncedIssueReaction,
@@ -49,6 +50,7 @@ export const MODELS = {
   projectUpdate: "project_update",
   projectUpdateReaction: "project_update_reaction",
   issueHistory: "issue_history",
+  cycle: "cycle",
 } as const;
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
@@ -61,6 +63,29 @@ export const toSyncedTeam = (t: Row<typeof schema.team>): SyncedTeam => ({
   icon: t.icon,
   color: t.color,
   private: t.private,
+  timeZone: t.timeZone,
+  cyclesEnabled: t.cyclesEnabled,
+  cycleDurationWeeks: t.cycleDurationWeeks,
+  cycleStartDay: t.cycleStartDay,
+  cycleCooldownWeeks: t.cycleCooldownWeeks,
+  cycleUpcomingCount: t.cycleUpcomingCount,
+  cycleAutoAddStarted: t.cycleAutoAddStarted,
+  cycleAutoAddCompleted: t.cycleAutoAddCompleted,
+});
+
+export const toSyncedCycle = (c: Row<typeof schema.cycle>): SyncedCycle => ({
+  id: c.id,
+  workspaceId: c.workspaceId,
+  teamId: c.teamId,
+  number: c.number,
+  name: c.name,
+  description: c.description,
+  startsOn: c.startsOn,
+  endsOn: c.endsOn,
+  completedAt: iso(c.completedAt),
+  stats: c.stats ?? null,
+  createdAt: c.createdAt.toISOString(),
+  updatedAt: c.updatedAt.toISOString(),
 });
 
 export const toSyncedTeamMember = (m: Row<typeof schema.teamMember>): SyncedTeamMember => ({
@@ -104,6 +129,7 @@ export const toSyncedIssue = (i: Row<typeof schema.issue>): SyncedIssue => ({
   dueDate: i.dueDate,
   projectId: i.projectId,
   milestoneId: i.milestoneId,
+  cycleId: i.cycleId,
   sortOrder: i.sortOrder,
   startedAt: iso(i.startedAt),
   completedAt: iso(i.completedAt),

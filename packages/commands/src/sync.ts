@@ -18,7 +18,7 @@ export type PendingAction = {
 export async function appendSyncActions(
   tx: Tx,
   workspaceId: string,
-  actorId: string,
+  actorId: string | null,
   actions: PendingAction[],
   clientTxId: string | null = null,
 ): Promise<number> {

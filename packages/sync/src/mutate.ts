@@ -28,6 +28,8 @@ import {
   deleteWorkflowState,
   setIssueLabels,
   updateComment,
+  updateCycle,
+  updateCycleSettings,
   updateIssue,
   updateLabel,
   updateMilestone,
@@ -116,13 +118,17 @@ async function apply(ctx: CommandContext, workspaceId: string, op: MutateOp) {
       return deleteWorkflowState(ctx, workspaceId, (op as { id: string }).id, d);
     case "update:team":
       return updateTeam(ctx, workspaceId, (op as { id: string }).id, d);
+    case "cycleSettings:team":
+      return updateCycleSettings(ctx, workspaceId, (op as { id: string }).id, d);
+    case "update:cycle":
+      return updateCycle(ctx, workspaceId, (op as { id: string }).id, d);
     default:
       throw new CommandError("validation", `Unsupported operation ${op.op} on ${op.model}`);
   }
 }
 
 const opSchema = z.object({
-  op: z.enum(["create", "update", "delete", "setLabels"]),
+  op: z.enum(["create", "update", "delete", "setLabels", "cycleSettings"]),
   model: z.string().max(32),
   id: z.uuid().optional(),
   data: z.record(z.string(), z.unknown()).optional(),

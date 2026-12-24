@@ -7,12 +7,59 @@ import {
   type IssueRelationInput,
   newId,
   type SyncedIssue,
+  todayIn,
   type UpdateIssueInput,
 } from "@clyra/domain";
 import { issuesStore } from "./store.ts";
 import { engineFor } from "./sync.ts";
 
 type Draft = Record<string, unknown>;
+
+/** Mirrors updateIssue's cycle rules: a move leaves the cycle, reopening leaves a finished one,
+ * and reaching a new kind of status may auto-add. */
+function cycleAfter(prev: SyncedIssue, patch: UpdateIssueInput): { cycleId?: string | null } {
+  const s = issuesStore.state;
+  const typeOf = (id: string | undefined) => s.states.find((st) => st.id === id)?.type;
+  const teamId = patch.teamId ?? prev.teamId;
+  const stateId = patch.stateId ?? prev.stateId;
+  // The server picks the same kind of status in the new team, so the old state's type stands in.
+  if (patch.teamId && patch.teamId !== prev.teamId)
+    return { cycleId: autoCycleFor(patch.teamId, stateId) };
+  const prevType = typeOf(prev.stateId);
+  const type = typeOf(stateId);
+  const closed = (t: string | undefined) => t === "completed" || t === "canceled";
+  let cycleId = prev.cycleId;
+  if (closed(prevType) && !closed(type) && cycleId) {
+    const cycle = s.cycles.find((c) => c.id === cycleId);
+    if (!cycle || cycle.completedAt) {
+      const team = s.teams.find((t) => t.id === teamId);
+      const today = todayIn(team?.timeZone ?? "UTC");
+      cycleId =
+        (team?.cyclesEnabled &&
+          s.cycles
+            .filter((c) => c.teamId === teamId && !c.completedAt && c.endsOn > today)
+            .sort((a, b) => a.startsOn.localeCompare(b.startsOn))[0]?.id) ||
+        null;
+    }
+  }
+  if (!cycleId && type !== prevType) cycleId = autoCycleFor(teamId, stateId);
+  return cycleId === prev.cycleId ? {} : { cycleId };
+}
+
+/** Mirrors the server's autoCycle, so the issue lands in the cycle before the server answers. */
+function autoCycleFor(teamId: string, stateId: string): string | null {
+  const s = issuesStore.state;
+  const type = s.states.find((st) => st.id === stateId)?.type;
+  const team = s.teams.find((t) => t.id === teamId);
+  if (!team?.cyclesEnabled || (type !== "started" && type !== "completed")) return null;
+  if (type === "started" ? !team.cycleAutoAddStarted : !team.cycleAutoAddCompleted) return null;
+  const today = todayIn(team.timeZone);
+  const next = s.cycles
+    .filter((c) => c.teamId === teamId && !c.completedAt && c.endsOn > today)
+    .sort((a, b) => a.startsOn.localeCompare(b.startsOn))[0];
+  if (!next) return null;
+  return next.startsOn <= today || type === "started" ? next.id : null;
+}
 
 function lifecycle(stateId: string, prev: SyncedIssue | null, now: string) {
   const type = issuesStore.state.states.find((s) => s.id === stateId)?.type;
@@ -59,6 +106,7 @@ export async function createIssue(
     dueDate: input.dueDate,
     projectId: input.projectId ?? null,
     milestoneId: input.milestoneId ?? null,
+    cycleId: input.cycleId ?? autoCycleFor(input.teamId, stateId),
     sortOrder: teamIssues.reduce((min, i) => Math.min(min, i.sortOrder), 0) - 1,
     ...lifecycle(stateId, null, now),
     createdAt: now,
@@ -98,6 +146,8 @@ export async function updateIssue(
       if (patch.projectId !== undefined && patch.projectId !== prev?.projectId)
         draft.milestoneId = patch.milestoneId ?? null;
       const projectId = patch.projectId === undefined ? prev?.projectId : patch.projectId;
+      // Cycles are per team; reaching started/completed may join the running cycle.
+      if (patch.cycleId === undefined && prev) Object.assign(draft, cycleAfter(prev, patch));
       if (patch.teamId && patch.projectId === undefined && projectId) {
         const project = issuesStore.state.projects.find((p) => p.id === projectId);
         if (project && !project.teamIds.includes(patch.teamId)) {

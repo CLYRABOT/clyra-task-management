@@ -61,6 +61,8 @@ export const createIssueSchema = z.object({
   /** The project must include the issue's team; a milestone must belong to the project. */
   projectId: z.uuid().nullish(),
   milestoneId: z.uuid().nullish(),
+  /** A cycle of the issue's team that hasn't completed. */
+  cycleId: z.uuid().nullish(),
 });
 export type CreateIssueInput = z.infer<typeof createIssueSchema>;
 
@@ -78,6 +80,7 @@ export const updateIssueSchema = z
     teamId: z.uuid(),
     projectId: z.uuid().nullable(),
     milestoneId: z.uuid().nullable(),
+    cycleId: z.uuid().nullable(),
     /** Manual order inside a column/list (fractional index as a float). */
     sortOrder: z.number().finite(),
   })
@@ -121,6 +124,7 @@ export type SyncedIssue = {
   dueDate: string | null;
   projectId: string | null;
   milestoneId: string | null;
+  cycleId: string | null;
   sortOrder: number;
   startedAt: string | null;
   completedAt: string | null;
@@ -137,6 +141,14 @@ export type SyncedTeam = {
   icon: string | null;
   color: string | null;
   private: boolean;
+  timeZone: string;
+  cyclesEnabled: boolean;
+  cycleDurationWeeks: number;
+  cycleStartDay: number;
+  cycleCooldownWeeks: number;
+  cycleUpcomingCount: number;
+  cycleAutoAddStarted: boolean;
+  cycleAutoAddCompleted: boolean;
 };
 
 export type SyncedWorkflowState = {

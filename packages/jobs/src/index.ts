@@ -1,3 +1,4 @@
+export { cycleScheduleJob } from "./cycles.ts";
 export {
   DEFAULT_QUEUE_OPTIONS,
   type JobContext,

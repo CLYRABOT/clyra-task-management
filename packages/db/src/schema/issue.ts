@@ -15,6 +15,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { cycle } from "./cycle.ts";
 import { project, projectMilestone } from "./project.ts";
 import { principal, team, workflowState, workspace } from "./workspace.ts";
 
@@ -49,6 +50,8 @@ export const issue = pgTable(
     milestoneId: uuid("milestone_id").references(() => projectMilestone.id, {
       onDelete: "set null",
     }),
+    /** A cycle of `team_id`; cleared when the issue moves team. */
+    cycleId: uuid("cycle_id").references(() => cycle.id, { onDelete: "set null" }),
     sortOrder: doublePrecision("sort_order").notNull().default(0),
     startedAt: ts("started_at"),
     completedAt: ts("completed_at"),
@@ -66,6 +69,7 @@ export const issue = pgTable(
     index("issue_parent_idx").on(t.parentId),
     index("issue_project_idx").on(t.projectId),
     index("issue_milestone_idx").on(t.milestoneId),
+    index("issue_cycle_idx").on(t.cycleId),
     check("issue_not_own_parent", sql`${t.parentId} is null or ${t.parentId} <> ${t.id}`),
   ],
 );

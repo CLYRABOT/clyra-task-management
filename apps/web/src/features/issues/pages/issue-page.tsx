@@ -1,4 +1,11 @@
-import { issueIdentifier, issueTitleSchema, PRIORITIES, type SyncedIssue } from "@clyra/domain";
+import {
+  cycleName,
+  cyclePhase,
+  issueIdentifier,
+  issueTitleSchema,
+  PRIORITIES,
+  type SyncedIssue,
+} from "@clyra/domain";
 import { Button } from "@clyra/ui/components/button";
 import {
   DropdownMenu,
@@ -33,6 +40,7 @@ import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { IssueActivity } from "../components/activity.tsx";
 import { DueDate, LabelChip, StateIcon, TeamIcon } from "../components/bits.tsx";
+import { CycleIcon, CyclePicker, cycleElapsed } from "../components/cycle-bits.tsx";
 import { EmptyState } from "../components/empty-state.tsx";
 import { IssueRow } from "../components/issue-card.tsx";
 import {
@@ -48,6 +56,7 @@ import {
 } from "../components/pickers.tsx";
 import { ProjectIcon } from "../components/project-bits.tsx";
 import { SubIssueComposer } from "../components/sub-issue-composer.tsx";
+import { useCycle, useTeamCycles } from "../data/cycles.ts";
 import {
   useIssue,
   useIssueByIdentifier,
@@ -103,6 +112,8 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
   const project = useProject(issue.projectId);
   const milestones = useMilestones(issue.projectId);
   const milestone = milestones.find((m) => m.id === issue.milestoneId);
+  const teamCycles = useTeamCycles(team);
+  const cycle = useCycle(issue.cycleId);
   const key = team?.key ?? "?";
   const identifier = issueIdentifier(key, issue.number);
   const state = states.find((s) => s.id === issue.stateId);
@@ -211,6 +222,29 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
               </span>
             </FieldButton>
           </MilestonePicker>
+        </Field>
+      )}
+      {(team?.cyclesEnabled || cycle) && (
+        <Field variant={variant} label="Cycle">
+          <CyclePicker
+            cycles={[...(teamCycles.current ? [teamCycles.current] : []), ...teamCycles.upcoming]}
+            timeZone={team?.timeZone ?? "UTC"}
+            value={issue.cycleId}
+            onChange={(cycleId) => update({ cycleId })}
+          >
+            <FieldButton
+              variant={variant}
+              aria-label={`Cycle: ${cycle ? cycleName(cycle) : "None"}`}
+            >
+              <CycleIcon
+                phase={cycle ? cyclePhase(cycle, teamCycles.today) : "none"}
+                progress={cycle ? cycleElapsed(cycle, teamCycles.today) : 0}
+              />
+              <span className={cn("truncate", !cycle && "text-muted-foreground")}>
+                {cycle ? cycleName(cycle) : "Add to cycle"}
+              </span>
+            </FieldButton>
+          </CyclePicker>
         </Field>
       )}
       <Field variant={variant} label="Estimate">
