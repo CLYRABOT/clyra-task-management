@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { schema } from "@clyra/db";
 import { type InvitesInput, invitesSchema, newId } from "@clyra/domain";
-import { and, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, or, sql } from "drizzle-orm";
 import { requireRole } from "./access.ts";
 import { audit } from "./audit.ts";
 import type { CommandContext, Tx } from "./context.ts";
@@ -31,6 +31,16 @@ export async function inviteMembers(ctx: CommandContext, workspaceId: string, in
       .from(schema.user)
       .where(eq(schema.user.id, ctx.principalId));
 
+    const teamIds = [...new Set(data.teamIds ?? [])];
+    if (teamIds.length) {
+      const found = await tx
+        .select({ id: schema.team.id })
+        .from(schema.team)
+        .where(and(eq(schema.team.workspaceId, workspaceId), inArray(schema.team.id, teamIds)));
+      if (found.length !== teamIds.length)
+        throw new CommandError("validation", "Pick teams from this workspace", "teamIds");
+    }
+
     const emails = [...new Set(data.invites.map((i) => i.email))];
     const existing = await tx
       .select({ email: schema.user.email })
@@ -45,6 +55,7 @@ export async function inviteMembers(ctx: CommandContext, workspaceId: string, in
       const token = randomBytes(24).toString("base64url");
       const values = {
         role: inv.role,
+        teamIds,
         tokenHash: hashToken(token),
         expiresAt: new Date(Date.now() + INVITE_TTL_MS),
         invitedBy: ctx.principalId,
@@ -232,19 +243,21 @@ export async function acceptInvitation(
     await tx
       .insert(schema.member)
       .values({ id: memberId, workspaceId: ws.id, principalId: ctx.principalId, role: inv.role });
-    // Members and admins join every public team; guests only see what they're added to.
-    const publicTeams =
-      inv.role === "guest"
-        ? []
-        : await tx
-            .select({ id: schema.team.id })
-            .from(schema.team)
-            .where(and(eq(schema.team.workspaceId, ws.id), eq(schema.team.private, false)));
-    const teamMembers = publicTeams.length
+    // Members and admins join every public team; guests only see what they're added to. Teams
+    // named on the invitation are joined by anyone, if they still exist in this workspace.
+    const named = inv.teamIds.length ? inArray(schema.team.id, inv.teamIds) : undefined;
+    const which = inv.role === "guest" ? named : or(eq(schema.team.private, false), named);
+    const joinTeams = which
+      ? await tx
+          .select({ id: schema.team.id })
+          .from(schema.team)
+          .where(and(eq(schema.team.workspaceId, ws.id), which))
+      : [];
+    const teamMembers = joinTeams.length
       ? await tx
           .insert(schema.teamMember)
           .values(
-            publicTeams.map((t) => ({
+            joinTeams.map((t) => ({
               id: newId(),
               teamId: t.id,
               principalId: ctx.principalId,
@@ -303,6 +316,7 @@ export async function listInvitations(ctx: CommandContext, workspaceId: string) 
       role: schema.invitation.role,
       expiresAt: schema.invitation.expiresAt,
       createdAt: schema.invitation.createdAt,
+      teamIds: schema.invitation.teamIds,
     })
     .from(schema.invitation)
     .where(

@@ -43,21 +43,25 @@ test("members: an admin suspends a teammate, who is sent away live, then lets th
   await owner.goto(`/${urlKey}/settings`);
   await expect(owner.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
   await settingsNav(owner).getByRole("link", { name: "Members" }).click();
-  const list = owner.getByRole("list", { name: "Workspace members" });
-  await expect(list.getByRole("listitem")).toHaveCount(2);
+  const table = owner.getByRole("table", { name: "Workspace members" });
+  const mia = table.getByRole("row", { name: /Mia Mate/ });
+  await expect(table.getByRole("rowheader", { name: /Active\s*2/ })).toBeVisible();
 
+  await mia.hover();
   await owner.getByRole("button", { name: "Manage Mia Mate" }).click();
   await owner.getByRole("menuitem", { name: "Suspend" }).click();
-  await expect(list.getByText("Suspended")).toBeVisible();
+  await expect(table.getByRole("rowheader", { name: /Suspended\s*1/ })).toBeVisible();
 
   // The teammate's open tab loses the workspace: they have no other, so onboarding takes over.
   await expect(mate).toHaveURL(/\/onboarding\//, { timeout: 15_000 });
 
-  await owner.getByRole("radio", { name: /Suspended/ }).click();
-  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await owner.getByRole("button", { name: "Show: All" }).click();
+  await owner.getByRole("menuitemradio", { name: "Suspended" }).click();
+  await expect(table.getByRole("rowheader", { name: /Active/ })).toHaveCount(0);
+  await mia.hover();
   await owner.getByRole("button", { name: "Manage Mia Mate" }).click();
   await owner.getByRole("menuitem", { name: "Unsuspend" }).click();
-  await expect(list.getByRole("listitem")).toHaveCount(0);
+  await expect(mia).toHaveCount(0);
 
   await mate.goto(`/${urlKey}/team/ENG/all`);
   await expect(mate.getByRole("heading", { level: 1, name: "Issues" })).toBeVisible();
@@ -438,4 +442,31 @@ test("team settings: old URL redirects, tabs, members, a new status, and a team 
   // Team labels show on the workspace labels page with the team as "Used in".
   await page.goto(`/${urlKey}/settings/issue-labels`);
   await expect(page.getByRole("row", { name: /Backend/ })).toBeVisible();
+});
+
+test("members: invite by email into a team, then revoke the invite", async ({ page }) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  await page.goto(`/${urlKey}/settings/members?invite=1`);
+  const dialog = page.getByRole("dialog", { name: "Invite to your workspace" });
+  await dialog.getByLabel("Emails to invite").fill("not-an-email");
+  await dialog.getByRole("button", { name: "Send invites" }).click();
+  await expect(dialog.getByText("Not an email: not-an-email")).toBeVisible();
+
+  const email = `new.${id}@example.com`;
+  await dialog.getByLabel("Emails to invite").fill(email);
+  await dialog.getByRole("button", { name: "Add to teams" }).click();
+  await page.getByRole("option", { name: /ENG/ }).click();
+  await page.keyboard.press("Escape");
+  await dialog.getByRole("button", { name: "Send invites" }).click();
+  await expect(dialog).toBeHidden();
+
+  const table = page.getByRole("table", { name: "Workspace members" });
+  const row = table.getByRole("row", { name: new RegExp(email.replace(/\./g, "\\.")) });
+  await expect(table.getByRole("rowheader", { name: /Pending invites\s*1/ })).toBeVisible();
+  await expect(row).toContainText("1 team");
+  await row.hover();
+  await page.getByRole("button", { name: `Manage invite for ${email}` }).click();
+  await page.getByRole("menuitem", { name: "Revoke invite" }).click();
+  await expect(row).toHaveCount(0);
 });

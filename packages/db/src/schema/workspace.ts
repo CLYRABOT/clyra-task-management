@@ -158,6 +158,8 @@ export const invitation = pgTable(
     email: text("email").notNull(),
     role: memberRole("role").notNull(),
     invitedBy: uuid("invited_by").references(() => principal.id, { onDelete: "set null" }),
+    /** Teams the invitee joins on accepting, besides the public ones members join anyway. */
+    teamIds: uuid("team_ids").array().notNull().default(sql`'{}'::uuid[]`),
     tokenHash: text("token_hash").notNull(),
     status: invitationStatus("status").notNull().default("pending"),
     expiresAt: ts("expires_at").notNull(),

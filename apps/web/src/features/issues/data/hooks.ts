@@ -315,3 +315,15 @@ export function useTeamMembers(teamId: string | undefined): SyncedTeamMember[] {
   const members = useSelector(issuesStore, (s) => s.teamMembers);
   return useMemo(() => members.filter((m) => m.teamId === teamId), [members, teamId]);
 }
+
+/** How many of the visible teams each person is on, for the members table. */
+export function useTeamMemberCounts(workspaceId: string): Map<string, number> {
+  const members = useSelector(issuesStore, (s) => s.teamMembers);
+  return useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const m of members)
+      if (m.workspaceId === workspaceId)
+        counts.set(m.principalId, (counts.get(m.principalId) ?? 0) + 1);
+    return counts;
+  }, [members, workspaceId]);
+}

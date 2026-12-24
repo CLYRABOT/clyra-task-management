@@ -1,4 +1,3 @@
-import { Badge } from "@clyra/ui/components/badge";
 import { Button } from "@clyra/ui/components/button";
 import {
   DropdownMenu,
@@ -10,25 +9,27 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@clyra/ui/components/dropdown-menu";
-import { Input } from "@clyra/ui/components/input";
 import { Skeleton } from "@clyra/ui/components/skeleton";
 import { toast } from "@clyra/ui/components/sonner";
-import { ToggleGroup, ToggleGroupItem } from "@clyra/ui/components/toggle-group";
+import { cn } from "@clyra/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSearch } from "@tanstack/react-router";
-import { Ellipsis, Mail } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { SettingsFrame, SettingsSection } from "#/shared/components/settings-frame.tsx";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { ArrowDown, ArrowUp, ChevronDown, Ellipsis, Mail, Search } from "lucide-react";
+import { Fragment, type ReactNode, useMemo, useState } from "react";
+import { useSyncStatus, useTeamMemberCounts, useTeams } from "#/features/issues/index.ts";
+import { SettingsFrame } from "#/shared/components/settings-frame.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { ApiError } from "#/shared/lib/api.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { AdminOnly } from "../components/admin-only.tsx";
+import { InviteDialog } from "../components/invite-dialog.tsx";
 import {
   invitationsQuery,
+  inviteMembers,
   type MemberRole,
   membersQuery,
-  resendInvite,
+  type PendingInvite,
   revokeInvite,
   updateMember,
   type WorkspaceMember,
@@ -41,14 +42,41 @@ const ROLE_LABEL: Record<MemberRole, string> = {
   guest: "Guest",
 };
 
-type Filter = "all" | "active" | "suspended";
+type Filter = "all" | "members" | "invites" | "suspended";
+const FILTER_LABEL: Record<Filter, string> = {
+  all: "All",
+  members: "Members",
+  invites: "Pending invites",
+  suspended: "Suspended",
+};
+type SortKey = "name" | "email" | "role" | "teams" | "joined" | "seen";
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-const formatDate = (iso: string | null) => (iso ? dateFormat.format(new Date(iso)) : "Never");
-
+const thisYear = new Date().getFullYear();
+const short = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+const long = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const fmt = (iso: string | null) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return d.getFullYear() === thisYear ? short.format(d) : long.format(d);
+};
 const errorText = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong");
+const ROLE_ORDER: Record<MemberRole, number> = { owner: 0, admin: 1, member: 2, guest: 3 };
 
-function MemberRow({ member }: { member: WorkspaceMember }) {
+function RoleBadge({ role }: { role: MemberRole }) {
+  const strong = role === "owner" || role === "admin";
+  return (
+    <span
+      className={cn(
+        "inline-flex h-6 items-center rounded-md px-2 text-[12px]",
+        strong ? "bg-primary/15 font-medium text-primary" : "text-muted-foreground",
+      )}
+    >
+      {ROLE_LABEL[role]}
+    </span>
+  );
+}
+
+function MemberMenu({ member }: { member: WorkspaceMember }) {
   const workspace = useCurrentWorkspace();
   const me = useMe();
   const queryClient = useQueryClient();
@@ -62,246 +90,429 @@ function MemberRow({ member }: { member: WorkspaceMember }) {
     onSuccess: () => queryClient.invalidateQueries(membersQuery(workspace.id)),
     onError: (e) => toast.error(errorText(e)),
   });
+  if (!canManage) return null;
   const suspended = member.status === "suspended";
   const roles: MemberRole[] = isOwner
     ? ["owner", "admin", "member", "guest"]
     : ["admin", "member", "guest"];
   return (
-    <li className="flex items-center gap-3 px-4 py-2.5">
-      <UserAvatar
-        id={member.principalId}
-        name={member.name}
-        image={member.image}
-        className={suspended ? "size-7 opacity-50" : "size-7"}
-      />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <span className="truncate text-[13px] font-medium">{member.name}</span>
-          {self && <span className="text-[12px] text-muted-foreground">(you)</span>}
-          {suspended && <Badge variant="outline">Suspended</Badge>}
-        </div>
-        <div className="truncate text-[12px] text-muted-foreground">
-          {member.email} · @{member.username}
-        </div>
-      </div>
-      <div className="hidden w-28 text-[12px] text-muted-foreground sm:block">
-        <div>Joined {formatDate(member.joinedAt)}</div>
-        <div>Seen {formatDate(member.lastSeenAt)}</div>
-      </div>
-      <span className="w-16 text-right text-[12px] text-muted-foreground">
-        {ROLE_LABEL[member.role]}
-      </span>
-      {canManage ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`Manage ${member.name}`}
-              disabled={change.isPending}
-            >
-              <Ellipsis aria-hidden="true" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
-            <DropdownMenuLabel>Role</DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              value={member.role}
-              onValueChange={(role) => change.mutate({ role: role as MemberRole })}
-            >
-              {roles.map((r) => (
-                <DropdownMenuRadioItem key={r} value={r} className="text-[13px]">
-                  {ROLE_LABEL[r]}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              className="text-[13px]"
-              variant={suspended ? "default" : "destructive"}
-              onSelect={() => change.mutate({ status: suspended ? "active" : "suspended" })}
-            >
-              {suspended ? "Unsuspend" : "Suspend"}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : (
-        <span className="size-8" />
-      )}
-    </li>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label={`Manage ${member.name}`}
+          disabled={change.isPending}
+          className="text-muted-foreground opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+        >
+          <Ellipsis aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuLabel>Role</DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={member.role}
+          onValueChange={(role) => change.mutate({ role: role as MemberRole })}
+        >
+          {roles.map((r) => (
+            <DropdownMenuRadioItem key={r} value={r} className="text-[13px]">
+              {ROLE_LABEL[r]}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          className="text-[13px]"
+          variant={suspended ? "default" : "destructive"}
+          onSelect={() => change.mutate({ status: suspended ? "active" : "suspended" })}
+        >
+          {suspended ? "Unsuspend" : "Suspend"}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
-function Invitations() {
+function InviteMenu({ invite }: { invite: PendingInvite }) {
   const workspace = useCurrentWorkspace();
   const queryClient = useQueryClient();
-  const { data: invites = [] } = useQuery(invitationsQuery(workspace.id));
-  const [email, setEmail] = useState("");
-  const [role, setRole] = useState<MemberRole>("member");
-  const { invite: focusInvite } = useSearch({ strict: false }) as { invite?: boolean };
-  const inviteRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (focusInvite) inviteRef.current?.focus();
-  }, [focusInvite]);
   const refresh = () => queryClient.invalidateQueries(invitationsQuery(workspace.id));
-  const invite = useMutation({
-    mutationFn: (v: { email: string; role: MemberRole }) =>
-      resendInvite(workspace.id, v.email, v.role),
-    onSuccess: (_r, v) => {
-      toast.success(`Invitation sent to ${v.email}`);
-      setEmail("");
+  const resend = useMutation({
+    mutationFn: () =>
+      inviteMembers(workspace.id, [{ email: invite.email, role: invite.role }], invite.teamIds),
+    onSuccess: () => {
+      toast.success(`Invitation sent to ${invite.email}`);
       void refresh();
     },
     onError: (e) => toast.error(errorText(e)),
   });
   const revoke = useMutation({
-    mutationFn: (id: string) => revokeInvite(workspace.id, id),
+    mutationFn: () => revokeInvite(workspace.id, invite.id),
     onSuccess: () => void refresh(),
     onError: (e) => toast.error(errorText(e)),
   });
   return (
-    <SettingsSection title="Invitations" description="People who haven't joined yet.">
-      <form
-        className="mb-3 flex flex-wrap gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (email.trim()) invite.mutate({ email: email.trim(), role });
-        }}
-      >
-        <Input
-          type="email"
-          aria-label="Email to invite"
-          ref={inviteRef}
-          placeholder="name@company.com"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="h-8 min-w-48 flex-1"
-        />
-        <ToggleGroup
-          type="single"
-          aria-label="Role for the invite"
-          variant="outline"
-          size="sm"
-          value={role}
-          onValueChange={(v) => v && setRole(v as MemberRole)}
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label={`Manage invite for ${invite.email}`}
+          className="text-muted-foreground opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
         >
-          {(["admin", "member", "guest"] as const).map((r) => (
-            <ToggleGroupItem key={r} value={r} className="px-2.5 text-[12px]">
-              {ROLE_LABEL[r]}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-        <Button type="submit" size="sm" disabled={invite.isPending || !email.trim()}>
-          <Mail aria-hidden="true" /> Invite
+          <Ellipsis aria-hidden="true" />
         </Button>
-      </form>
-      {invites.length > 0 && (
-        <ul aria-label="Pending invitations" className="divide-y rounded-lg border">
-          {invites.map((inv) => (
-            <li key={inv.id} className="flex items-center gap-3 px-4 py-2">
-              <span className="min-w-0 flex-1 truncate text-[13px]">{inv.email}</span>
-              <span className="text-[12px] text-muted-foreground">{ROLE_LABEL[inv.role]}</span>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={invite.isPending}
-                onClick={() => invite.mutate({ email: inv.email, role: inv.role })}
-              >
-                Resend
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-destructive"
-                disabled={revoke.isPending}
-                onClick={() => revoke.mutate(inv.id)}
-              >
-                Revoke
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </SettingsSection>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-44">
+        <DropdownMenuItem className="text-[13px]" onSelect={() => resend.mutate()}>
+          Resend invite
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className="text-[13px]"
+          variant="destructive"
+          onSelect={() => revoke.mutate()}
+        >
+          Revoke invite
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
+}
+
+function csvCell(v: string | number) {
+  const s = String(v);
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function downloadCsv(name: string, rows: (string | number)[][]) {
+  const blob = new Blob([rows.map((r) => r.map(csvCell).join(",")).join("\n")], {
+    type: "text/csv;charset=utf-8",
+  });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
 }
 
 function Members() {
   const workspace = useCurrentWorkspace();
+  const me = useMe();
+  const navigate = useNavigate();
+  const { invite: inviteOpen } = useSearch({ strict: false }) as { invite?: boolean };
   const { data: members, isPending } = useQuery(membersQuery(workspace.id));
+  const { data: invites = [] } = useQuery(invitationsQuery(workspace.id));
+  const teamCounts = useTeamMemberCounts(workspace.id);
+  const status = useSyncStatus(workspace.id);
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return (members ?? []).filter(
-      (m) =>
-        (filter === "all" || m.status === filter) &&
-        (!q ||
-          m.name.toLowerCase().includes(q) ||
-          m.email.toLowerCase().includes(q) ||
-          m.username.includes(q)),
-    );
-  }, [members, filter, query]);
-  const suspendedCount = members?.filter((m) => m.status === "suspended").length ?? 0;
-  return (
-    <SettingsSection
-      title="Members"
-      actions={
-        <ToggleGroup
-          type="single"
-          aria-label="Show members"
-          variant="outline"
-          size="sm"
-          value={filter}
-          onValueChange={(v) => v && setFilter(v as Filter)}
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "name", dir: 1 });
+  const teams = useTeams(workspace.id);
+
+  const online = (id: string) =>
+    status.online.includes(id) || (id === me.user.id && status.connection === "online");
+  const setInviteOpen = (open: boolean) =>
+    void navigate({
+      to: ".",
+      search: (s: Record<string, unknown>) => ({ ...s, invite: open || undefined }),
+    });
+
+  const q = query.trim().toLowerCase();
+
+  const sections = useMemo(() => {
+    const matches = (...fields: string[]) => !q || fields.some((f) => f.toLowerCase().includes(q));
+    const value = (m: WorkspaceMember): string | number => {
+      switch (sort.key) {
+        case "name":
+          return m.name.toLowerCase();
+        case "email":
+          return m.email.toLowerCase();
+        case "role":
+          return ROLE_ORDER[m.role];
+        case "teams":
+          return teamCounts.get(m.principalId) ?? 0;
+        case "joined":
+          return m.joinedAt;
+        case "seen":
+          return m.lastSeenAt ?? "";
+      }
+    };
+    const cmp = (a: WorkspaceMember, b: WorkspaceMember) => {
+      const x = value(a);
+      const y = value(b);
+      return (x < y ? -1 : x > y ? 1 : 0) * sort.dir;
+    };
+    const shown = (members ?? []).filter((m) => matches(m.name, m.email, m.username));
+    const active = shown.filter((m) => m.status === "active").sort(cmp);
+    const suspended = shown.filter((m) => m.status === "suspended").sort(cmp);
+    const pending = invites
+      .filter((i) => matches(i.email))
+      .sort((a, b) => a.email.localeCompare(b.email) * (sort.key === "email" ? sort.dir : 1));
+    return {
+      active: filter === "all" || filter === "members" ? active : [],
+      suspended: filter === "all" || filter === "suspended" ? suspended : [],
+      pending: filter === "all" || filter === "invites" ? pending : [],
+    };
+  }, [members, invites, filter, q, sort, teamCounts]);
+
+  const exportCsv = () => {
+    const rows: (string | number)[][] = [
+      ["Name", "Username", "Email", "Role", "Status", "Teams", "Joined", "Last seen"],
+      ...(members ?? []).map((m) => [
+        m.name,
+        m.username,
+        m.email,
+        ROLE_LABEL[m.role],
+        m.status,
+        teamCounts.get(m.principalId) ?? 0,
+        m.joinedAt,
+        m.lastSeenAt ?? "",
+      ]),
+      ...invites.map((i) => [
+        "",
+        "",
+        i.email,
+        ROLE_LABEL[i.role],
+        "invited",
+        i.teamIds.length,
+        "",
+        "",
+      ]),
+    ];
+    downloadCsv(`${workspace.urlKey}-members.csv`, rows);
+  };
+
+  const header = (key: SortKey, label: string, className?: string) => {
+    const active = sort.key === key;
+    const Icon = sort.dir === 1 ? ArrowDown : ArrowUp;
+    return (
+      <th
+        scope="col"
+        aria-sort={active ? (sort.dir === 1 ? "ascending" : "descending") : "none"}
+        className={cn("py-2 pr-3 text-left font-normal", className)}
+      >
+        <button
+          type="button"
+          className="inline-flex items-center gap-1 rounded outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+          onClick={() =>
+            setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: 1 }))
+          }
         >
-          <ToggleGroupItem value="all" className="px-2.5 text-[12px]">
-            All
-          </ToggleGroupItem>
-          <ToggleGroupItem value="active" className="px-2.5 text-[12px]">
-            Active
-          </ToggleGroupItem>
-          <ToggleGroupItem value="suspended" className="px-2.5 text-[12px]">
-            Suspended{suspendedCount ? ` (${suspendedCount})` : ""}
-          </ToggleGroupItem>
-        </ToggleGroup>
+          {label}
+          {active && <Icon className="size-3" aria-hidden="true" />}
+        </button>
+      </th>
+    );
+  };
+
+  const group = (title: string, count: number, rows: ReactNode) =>
+    count > 0 && (
+      <Fragment key={title}>
+        <tr>
+          <th
+            scope="rowgroup"
+            colSpan={7}
+            className="bg-subtle/70 px-3 py-2 text-left text-[12px] font-medium text-muted-foreground first:rounded-l-lg"
+          >
+            {title} <span className="ml-1 font-normal">{count}</span>
+          </th>
+        </tr>
+        {rows}
+      </Fragment>
+    );
+
+  const memberRow = (m: WorkspaceMember) => {
+    const n = teamCounts.get(m.principalId) ?? 0;
+    const here = online(m.principalId);
+    return (
+      <tr key={m.principalId} className="group/row h-14 hover:[&>td]:bg-subtle/40">
+        <td className="pr-3 pl-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <UserAvatar
+              id={m.principalId}
+              name={m.name}
+              image={m.image}
+              className={cn("size-7", m.status === "suspended" && "opacity-50")}
+            />
+            <div className="min-w-0">
+              <p className="truncate font-medium">
+                {m.name}
+                {m.principalId === me.user.id && (
+                  <span className="font-normal text-muted-foreground"> (you)</span>
+                )}
+              </p>
+              <p className="truncate text-[12px] text-muted-foreground">{m.username}</p>
+            </div>
+          </div>
+        </td>
+        <td className="hidden truncate pr-3 text-muted-foreground md:table-cell">{m.email}</td>
+        <td className="pr-3">
+          {m.status === "suspended" ? (
+            <span className="text-[12px] text-muted-foreground">Suspended</span>
+          ) : (
+            <RoleBadge role={m.role} />
+          )}
+        </td>
+        <td className="hidden pr-3 text-muted-foreground sm:table-cell">
+          {n ? `${n} ${n === 1 ? "team" : "teams"}` : ""}
+        </td>
+        <td className="hidden pr-3 text-muted-foreground lg:table-cell">{fmt(m.joinedAt)}</td>
+        <td className="hidden pr-3 text-muted-foreground lg:table-cell">
+          {here ? (
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-emerald-500" />
+              Online
+            </span>
+          ) : (
+            fmt(m.lastSeenAt)
+          )}
+        </td>
+        <td className="w-10 pr-2 text-right">
+          <MemberMenu member={m} />
+        </td>
+      </tr>
+    );
+  };
+
+  const inviteRow = (i: PendingInvite) => (
+    <tr key={i.id} className="group/row h-14 hover:[&>td]:bg-subtle/40">
+      <td className="pr-3 pl-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-dashed text-muted-foreground">
+            <Mail className="size-3.5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate font-medium">{i.email}</p>
+            <p className="truncate text-[12px] text-muted-foreground">
+              {i.expired ? "Invite expired" : "Invited"}
+            </p>
+          </div>
+        </div>
+      </td>
+      <td className="hidden truncate pr-3 text-muted-foreground md:table-cell">{i.email}</td>
+      <td className="pr-3">
+        <RoleBadge role={i.role} />
+      </td>
+      <td className="hidden pr-3 text-muted-foreground sm:table-cell">
+        {i.teamIds.length ? `${i.teamIds.length} ${i.teamIds.length === 1 ? "team" : "teams"}` : ""}
+      </td>
+      <td className="hidden pr-3 text-muted-foreground lg:table-cell">{fmt(i.createdAt)}</td>
+      <td className="hidden lg:table-cell" />
+      <td className="w-10 pr-2 text-right">
+        <InviteMenu invite={i} />
+      </td>
+    </tr>
+  );
+
+  const total = sections.active.length + sections.suspended.length + sections.pending.length;
+
+  return (
+    <SettingsFrame
+      title="Members"
+      wide
+      actions={
+        <>
+          <Button variant="outline" size="sm" className="rounded-full" onClick={exportCsv}>
+            Export CSV
+          </Button>
+          <Button size="sm" className="rounded-full" onClick={() => setInviteOpen(true)}>
+            Invite
+          </Button>
+        </>
       }
     >
-      <Input
-        type="search"
-        aria-label="Search members"
-        placeholder="Search by name, email or username"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        className="mb-3 h-8"
-      />
-      {isPending ? (
-        <Skeleton className="h-32 w-full" />
-      ) : shown.length === 0 ? (
-        <p className="rounded-lg border px-4 py-6 text-center text-[13px] text-muted-foreground">
-          No members match.
-        </p>
-      ) : (
-        <ul aria-label="Workspace members" className="divide-y rounded-lg border">
-          {shown.map((m) => (
-            <MemberRow key={m.principalId} member={m} />
-          ))}
-        </ul>
-      )}
-    </SettingsSection>
+      <div className="-mx-3 flex flex-col gap-3">
+        <div className="flex items-center gap-2 px-3">
+          <label className="flex h-9 max-w-sm flex-1 items-center gap-2 rounded-full border bg-subtle/50 px-3 focus-within:ring-2 focus-within:ring-ring/50">
+            <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Search members"
+              placeholder="Search by name or email"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
+            />
+          </label>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label={`Show: ${FILTER_LABEL[filter]}`}
+                className="h-9 rounded-lg"
+              >
+                {FILTER_LABEL[filter]}
+                <ChevronDown aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-44">
+              <DropdownMenuRadioGroup value={filter} onValueChange={(v) => setFilter(v as Filter)}>
+                {(Object.keys(FILTER_LABEL) as Filter[]).map((f) => (
+                  <DropdownMenuRadioItem key={f} value={f} className="text-[13px]">
+                    {FILTER_LABEL[f]}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+
+        {isPending ? (
+          <Skeleton className="mx-3 h-40" />
+        ) : (
+          <div className="overflow-x-auto">
+            <table
+              aria-label="Workspace members"
+              className="w-full table-fixed border-separate border-spacing-0 text-[13px]"
+            >
+              <colgroup>
+                <col />
+                <col className="hidden w-[28%] md:table-column" />
+                <col className="w-24" />
+                <col className="hidden w-24 sm:table-column" />
+                <col className="hidden w-24 lg:table-column" />
+                <col className="hidden w-28 lg:table-column" />
+                <col className="w-10" />
+              </colgroup>
+              <thead className="text-[12px] text-muted-foreground">
+                <tr>
+                  {header("name", "Name", "pl-3")}
+                  {header("email", "Email", "hidden md:table-cell")}
+                  {header("role", "Role")}
+                  {header("teams", "Teams", "hidden sm:table-cell")}
+                  {header("joined", "Joined", "hidden lg:table-cell")}
+                  {header("seen", "Last seen", "hidden lg:table-cell")}
+                  <th scope="col">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {group("Active", sections.active.length, sections.active.map(memberRow))}
+                {group("Suspended", sections.suspended.length, sections.suspended.map(memberRow))}
+                {group("Pending invites", sections.pending.length, sections.pending.map(inviteRow))}
+                {total === 0 && (
+                  <tr>
+                    <td colSpan={7} className="py-10 text-center text-muted-foreground">
+                      {q ? "No members match." : "Nobody here."}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+      <InviteDialog open={!!inviteOpen} onOpenChange={setInviteOpen} teams={teams} />
+    </SettingsFrame>
   );
 }
 
 export function MembersPage() {
   return (
     <AdminOnly title="Members">
-      <SettingsFrame
-        title="Members"
-        description="Change roles, suspend people who shouldn't have access, and manage invitations."
-      >
-        <Members />
-        <Invitations />
-      </SettingsFrame>
+      <Members />
     </AdminOnly>
   );
 }

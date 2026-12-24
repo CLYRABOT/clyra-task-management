@@ -80,6 +80,8 @@ export const invitesSchema = z.object({
     )
     .min(1)
     .max(50),
+  /** Teams every invitee joins on accepting. */
+  teamIds: z.array(z.uuid()).max(50).optional(),
 });
 export type InvitesInput = z.infer<typeof invitesSchema>;
 

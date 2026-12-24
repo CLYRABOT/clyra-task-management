@@ -22,6 +22,7 @@ describe.skipIf(!url)("invitations", () => {
   const tag = `${Date.now()}${Math.floor(Math.random() * 1e4)}`;
   let ownerId = "";
   let workspaceId = "";
+  let engId = "";
 
   async function makeUser(name: string, opts: { verified?: boolean } = {}) {
     const id = newId();
@@ -48,10 +49,32 @@ describe.skipIf(!url)("invitations", () => {
       { name: "Invites", urlKey: `inv-${tag}`, logoUrl: null },
     );
     workspaceId = ws?.id ?? "";
-    await createTeam({ db, principalId: ownerId }, workspaceId, {
+    const eng = await createTeam({ db, principalId: ownerId }, workspaceId, {
       name: "Engineering",
       key: "ENG",
     });
+    engId = eng?.id ?? "";
+  });
+
+  it("an invitation can name teams: a guest joins only those, foreign teams are refused", async () => {
+    const g = await makeUser("guestwithteam");
+    const res = await inviteMembers({ db, principalId: ownerId }, workspaceId, {
+      invites: [{ email: g.email, role: "guest" }],
+      teamIds: [engId],
+    });
+    await acceptInvitation({ db, principalId: g.id }, { token: res.tokens[0]?.token ?? "" });
+    const teams = await db
+      .select({ teamId: schema.teamMember.teamId })
+      .from(schema.teamMember)
+      .where(eq(schema.teamMember.principalId, g.id));
+    expect(teams).toEqual([{ teamId: engId }]);
+
+    await expect(
+      inviteMembers({ db, principalId: ownerId }, workspaceId, {
+        invites: [{ email: `x.${tag}@example.com`, role: "member" }],
+        teamIds: [newId()],
+      }),
+    ).rejects.toMatchObject({ code: "validation", field: "teamIds" });
   });
 
   afterAll(async () => {

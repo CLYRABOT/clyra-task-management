@@ -53,6 +53,7 @@ export {
   useSearchIndex,
   useSubIssues,
   useTeamByKey,
+  useTeamMemberCounts,
   useTeamMembers,
   useTeams,
   useUsers,

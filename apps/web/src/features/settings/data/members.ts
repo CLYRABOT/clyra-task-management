@@ -22,6 +22,8 @@ export type PendingInvite = {
   role: MemberRole;
   createdAt: string;
   expiresAt: string;
+  expired: boolean;
+  teamIds: string[];
 };
 
 export const membersQuery = (workspaceId: string) =>
@@ -59,4 +61,14 @@ export const resendInvite = (workspaceId: string, email: string, role: MemberRol
   api(`/api/v1/workspaces/${workspaceId}/invitations`, {
     method: "POST",
     body: { invites: [{ email, role }] },
+  });
+
+export const inviteMembers = (
+  workspaceId: string,
+  invites: { email: string; role: MemberRole }[],
+  teamIds: string[],
+) =>
+  api<{ invited: string[]; skipped: string[] }>(`/api/v1/workspaces/${workspaceId}/invitations`, {
+    method: "POST",
+    body: { invites, teamIds },
   });
