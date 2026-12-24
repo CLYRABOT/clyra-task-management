@@ -111,6 +111,38 @@ export function useIssueLabels(issueId: string): SyncedLabel[] {
   }, [labels, joins, issueId]);
 }
 
+export type ReactionGroup = {
+  emoji: string;
+  count: number;
+  userIds: string[];
+  /** The viewer's own reaction with this emoji, if any. */
+  mine: string | null;
+};
+
+/** Reactions on an issue grouped by emoji, in the order each emoji was first used. */
+export function useIssueReactions(issueId: string, viewerId: string): ReactionGroup[] {
+  const reactions = useSelector(issuesStore, (s) => s.reactions);
+  return useMemo(() => {
+    const groups = new Map<string, ReactionGroup & { first: string }>();
+    for (const r of reactions) {
+      if (r.issueId !== issueId) continue;
+      const g = groups.get(r.emoji) ?? {
+        emoji: r.emoji,
+        count: 0,
+        userIds: [],
+        mine: null,
+        first: r.createdAt,
+      };
+      g.count++;
+      g.userIds.push(r.userId);
+      if (r.userId === viewerId) g.mine = r.id;
+      if (r.createdAt < g.first) g.first = r.createdAt;
+      groups.set(r.emoji, g);
+    }
+    return [...groups.values()].sort((a, b) => a.first.localeCompare(b.first));
+  }, [reactions, issueId, viewerId]);
+}
+
 export function useUsers(workspaceId: string): SyncedUser[] {
   const users = useSelector(issuesStore, (s) => s.users);
   return useMemo(

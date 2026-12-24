@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { newId } from "@clyra/domain";
 
@@ -6,7 +6,13 @@ import { newId } from "@clyra/domain";
 export interface FileStore {
   put(bytes: Uint8Array, contentType: string): Promise<string>;
   get(name: string): Promise<{ bytes: Uint8Array; contentType: string } | null>;
+  /** Private files (attachments), stored under their row id. Served only after a permission check. */
+  putPrivate(id: string, bytes: Uint8Array): Promise<void>;
+  getPrivate(id: string): Promise<Uint8Array | null>;
+  removePrivate(id: string): Promise<void>;
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const EXT: Record<string, string> = {
   "image/png": "png",
@@ -17,7 +23,26 @@ const EXT: Record<string, string> = {
 const TYPE = Object.fromEntries(Object.entries(EXT).map(([t, e]) => [e, t]));
 
 export function localFileStore(dir: string): FileStore {
+  // Outside the public uploads folder: nothing serves this directory directly.
+  const privateDir = join(dir, "..", "attachments");
   return {
+    async putPrivate(id, bytes) {
+      if (!UUID.test(id)) throw new Error("bad id");
+      await mkdir(privateDir, { recursive: true });
+      await writeFile(join(privateDir, id), bytes);
+    },
+    async getPrivate(id) {
+      if (!UUID.test(id)) return null;
+      try {
+        return await readFile(join(privateDir, id));
+      } catch {
+        return null;
+      }
+    },
+    async removePrivate(id) {
+      if (!UUID.test(id)) return;
+      await rm(join(privateDir, id), { force: true });
+    },
     async put(bytes, contentType) {
       const ext = EXT[contentType];
       if (!ext) throw new Error("unsupported type");

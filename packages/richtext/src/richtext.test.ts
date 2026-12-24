@@ -1,6 +1,9 @@
+import { getSchema } from "@tiptap/core";
+import { prosemirrorJSONToYDoc } from "@tiptap/y-tiptap";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import {
+  editorExtensions,
   FRAGMENT,
   markdownToYUpdate,
   parseRichDocName,
@@ -27,6 +30,79 @@ describe("rich text conversion", () => {
       "const x = 1;",
       "```",
     ].join("\n");
+    expect(yStateToMarkdown(markdownToYUpdate(md))).toBe(md);
+  });
+
+  it("round-trips checklists, highlight, images, math and code", () => {
+    const md = [
+      "- [ ] todo",
+      "- [x] done",
+      "",
+      "==marked== and $x^2$",
+      "",
+      "![shot](/api/v1/attachments/abc/shot.png)",
+      "",
+      "$$\nE = mc^2\n$$",
+      "",
+      "| a   | b   |",
+      "| --- | --- |",
+      "| 1   | 2   |",
+    ].join("\n");
+    expect(yStateToMarkdown(markdownToYUpdate(md))).toBe(md);
+  });
+
+  it("writes callouts, collapsibles, attachments and emoji as portable markdown", () => {
+    const schema = getSchema(editorExtensions());
+    const text = (t: string) => ({ type: "text", text: t });
+    const doc = prosemirrorJSONToYDoc(
+      schema,
+      {
+        type: "doc",
+        content: [
+          {
+            type: "callout",
+            attrs: { kind: "warning" },
+            content: [{ type: "paragraph", content: [text("Careful")] }],
+          },
+          {
+            type: "details",
+            content: [
+              { type: "detailsSummary", content: [text("More")] },
+              {
+                type: "detailsContent",
+                content: [{ type: "paragraph", content: [text("Hidden")] }],
+              },
+            ],
+          },
+          {
+            type: "fileAttachment",
+            attrs: { href: "/api/v1/attachments/1/log.txt", name: "log.txt" },
+          },
+          { type: "paragraph", content: [text("hi "), { type: "emoji", attrs: { name: "tada" } }] },
+        ],
+      },
+      FRAGMENT,
+    );
+    expect(yStateToMarkdown(Y.encodeStateAsUpdate(doc))).toBe(
+      [
+        "> [!WARNING]",
+        "> Careful",
+        "",
+        "<details>",
+        "<summary>More</summary>",
+        "",
+        "Hidden",
+        "</details>",
+        "",
+        "[log.txt](/api/v1/attachments/1/log.txt)",
+        "",
+        "hi 🎉",
+      ].join("\n"),
+    );
+  });
+
+  it("keeps blank lines inside code blocks", () => {
+    const md = "```\na\n\n\nb\n```";
     expect(yStateToMarkdown(markdownToYUpdate(md))).toBe(md);
   });
 

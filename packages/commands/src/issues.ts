@@ -15,7 +15,13 @@ import { z } from "zod";
 import { isUniqueViolation } from "./access.ts";
 import type { CommandContext, Tx } from "./context.ts";
 import { CommandError } from "./errors.ts";
-import { MODELS, toSyncedIssue, toSyncedIssueLabel, toSyncedRelation } from "./models.ts";
+import {
+  MODELS,
+  toSyncedIssue,
+  toSyncedIssueLabel,
+  toSyncedReaction,
+  toSyncedRelation,
+} from "./models.ts";
 import { emit } from "./outbox.ts";
 import { type Actor, authorize, loadActor } from "./policy.ts";
 import { appendSyncActions, groups, type PendingAction } from "./sync.ts";
@@ -484,6 +490,18 @@ export async function updateIssue(
           action: "I",
           syncGroups: [groups.team(teamId)],
           data: toSyncedIssueLabel(l),
+        });
+      const reactions = await tx
+        .select()
+        .from(schema.issueReaction)
+        .where(eq(schema.issueReaction.issueId, issueId));
+      for (const r of reactions)
+        actions.push({
+          model: MODELS.issueReaction,
+          modelId: r.id,
+          action: "I",
+          syncGroups: [groups.team(teamId)],
+          data: toSyncedReaction(r),
         });
       const rels = await tx
         .select()

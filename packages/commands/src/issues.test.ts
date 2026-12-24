@@ -8,6 +8,7 @@ import {
   createIssue,
   createIssueRelation,
   createLabel,
+  createReaction,
   createTeam,
   createWorkflowState,
   createWorkspace,
@@ -128,6 +129,7 @@ describe.skipIf(!url)("issues", () => {
       color: "#ef4444",
     });
     const issue = await createIssue(ctx(), ws, input({ labelIds: [teamLabel.id, wsLabel.id] }));
+    await createReaction(ctx(), ws, { id: newId(), issueId: issue.id, emoji: "🎉" });
     const before = await head();
     const moved = await updateIssue(ctx(), ws, issue.id, { teamId: ops });
     expect(moved.teamId).toBe(ops);
@@ -139,6 +141,8 @@ describe.skipIf(!url)("issues", () => {
     expect(acts).toContain(`issue:I:team:${ops}`);
     expect(acts).toContain(`issue_label:D:team:${eng}`);
     expect(acts).toContain(`issue_label:I:team:${ops}`);
+    // Reactions travel with the issue, like its labels.
+    expect(acts).toContain(`issue_reaction:I:team:${ops}`);
 
     const old = await findIssueByIdentifier(ctx(), ws, `ENG-${issue.number}`);
     expect(old.id).toBe(issue.id);

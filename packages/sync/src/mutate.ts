@@ -4,10 +4,12 @@ import {
   createIssue,
   createIssueRelation,
   createLabel,
+  createReaction,
   createWorkflowState,
   deleteIssue,
   deleteIssueRelation,
   deleteLabel,
+  deleteReaction,
   deleteWorkflowState,
   setIssueLabels,
   updateIssue,
@@ -45,6 +47,10 @@ async function apply(ctx: CommandContext, workspaceId: string, op: MutateOp) {
       return createIssueRelation(ctx, workspaceId, d);
     case "delete:issue_relation":
       return deleteIssueRelation(ctx, workspaceId, (op as { id: string }).id);
+    case "create:issue_reaction":
+      return createReaction(ctx, workspaceId, d);
+    case "delete:issue_reaction":
+      return deleteReaction(ctx, workspaceId, (op as { id: string }).id);
     case "create:workflow_state":
       return createWorkflowState(ctx, workspaceId, d);
     case "update:workflow_state":

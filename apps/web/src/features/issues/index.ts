@@ -24,6 +24,7 @@ export {
   updateIssue,
 } from "./data/mutations.ts";
 export { disposeEngines, useSyncStatus } from "./data/sync.ts";
+export { clearLocalDocs } from "./editor/local-docs.ts";
 export { type IssueLayout, type IssueView, isIssueView } from "./lib/view.ts";
 export { IssuePage } from "./pages/issue-page.tsx";
 export { MyIssuesPage } from "./pages/my-issues-page.tsx";

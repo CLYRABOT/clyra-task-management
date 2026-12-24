@@ -91,4 +91,297 @@
   line-height: normal;
   white-space: nowrap;
   user-select: none;
+  /* Above table cells, selection overlays and the table grips (z-10). */
+  z-index: 30;
+}
+/* In the last column the label would run past the table edge: grow it leftwards. */
+.rich-text tr > :last-child .collaboration-carets__label {
+  left: auto;
+  right: -1px;
+  border-radius: 4px 4px 0 4px;
+}
+
+/* Checklists. */
+.rich-text ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0.2em;
+}
+.rich-text ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5em;
+}
+.rich-text ul[data-type="taskList"] li > label {
+  flex-shrink: 0;
+  margin-top: 0.3em;
+  user-select: none;
+}
+.rich-text ul[data-type="taskList"] li > label input {
+  width: 0.95em;
+  height: 0.95em;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+.rich-text ul[data-type="taskList"] li > div {
+  flex: 1;
+  min-width: 0;
+}
+.rich-text ul[data-type="taskList"] li[data-checked="true"] > div {
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+}
+.rich-text ul[data-type="taskList"] ul[data-type="taskList"] {
+  margin-top: 0.15em;
+}
+
+/* Highlight and underline. */
+.rich-text mark {
+  background: color-mix(in oklab, oklch(0.85 0.16 90) 55%, transparent);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 0.1em;
+}
+
+/* Tables: rounded outline, inner grid lines. The wrapper scrolls wide tables, which clips both axes,
+   so the vertical space lives inside it as padding: a collaborator's caret label in the first row fits. */
+.rich-text .tableWrapper {
+  overflow-x: auto;
+  padding: 0.8em 0;
+}
+.rich-text table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  table-layout: fixed;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin: 0;
+}
+/* No overflow: hidden on the table (it would clip caret labels), so the corner cells carry the rounding. */
+.rich-text tr:first-child > :first-child {
+  border-top-left-radius: 7px;
+}
+.rich-text tr:first-child > :last-child {
+  border-top-right-radius: 7px;
+}
+.rich-text tr:last-child > :first-child {
+  border-bottom-left-radius: 7px;
+}
+.rich-text tr:last-child > :last-child {
+  border-bottom-right-radius: 7px;
+}
+.rich-text th,
+.rich-text td {
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: 0.4em 0.7em;
+  vertical-align: top;
+  position: relative;
+  min-width: 4em;
+}
+.rich-text tr > :last-child {
+  border-right: 0;
+}
+.rich-text tr:last-child > * {
+  border-bottom: 0;
+}
+.rich-text th {
+  background: var(--muted);
+  font-weight: 600;
+  text-align: left;
+}
+.rich-text th > p,
+.rich-text td > p {
+  margin: 0;
+}
+.rich-text .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: color-mix(in oklab, var(--primary) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary) 60%, transparent);
+  pointer-events: none;
+}
+
+/* Row and column grips (table controls). */
+.table-grip {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: 0 0 0 2px var(--background);
+  opacity: 0.85;
+}
+.table-grip:hover,
+.table-grip[data-state="open"] {
+  opacity: 1;
+}
+
+/* Callouts: a tinted block with an accent bar, by kind. */
+.rich-text div[data-callout] {
+  --callout: var(--primary);
+  border-left: 3px solid var(--callout);
+  background: color-mix(in oklab, var(--callout) 9%, transparent);
+  border-radius: 6px;
+  padding: 0.6em 0.9em;
+}
+.rich-text div[data-callout][data-kind="tip"] {
+  --callout: oklch(0.65 0.15 155);
+}
+.rich-text div[data-callout][data-kind="warning"] {
+  --callout: oklch(0.75 0.15 75);
+}
+.rich-text div[data-callout][data-kind="caution"] {
+  --callout: oklch(0.62 0.2 25);
+}
+.rich-text div[data-callout] > * + * {
+  margin-top: 0.4em;
+}
+
+/* Collapsible sections. */
+.rich-text div[data-type="details"] {
+  display: flex;
+  gap: 0.35em;
+  align-items: flex-start;
+}
+.rich-text div[data-type="details"] > div {
+  flex: 1;
+  min-width: 0;
+}
+.rich-text div[data-type="details"] > button {
+  flex-shrink: 0;
+  margin-top: 0.3em;
+  width: 1.1em;
+  height: 1.1em;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted-foreground);
+}
+.rich-text div[data-type="details"] > button:hover {
+  background: var(--accent);
+}
+.rich-text div[data-type="details"] > button::before {
+  content: "";
+  width: 0;
+  height: 0;
+  border-left: 0.32em solid currentColor;
+  border-top: 0.24em solid transparent;
+  border-bottom: 0.24em solid transparent;
+  transition: transform 120ms;
+}
+.rich-text div[data-type="details"].is-open > button::before {
+  transform: rotate(90deg);
+}
+.rich-text div[data-type="details"] summary {
+  font-weight: 600;
+  list-style: none;
+}
+.rich-text div[data-type="details"] summary::-webkit-details-marker {
+  display: none;
+}
+.rich-text div[data-type="detailsContent"] > * + * {
+  margin-top: 0.5em;
+}
+.rich-text div[data-type="detailsContent"] {
+  margin-top: 0.3em;
+}
+
+/* Images. */
+.rich-text img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+}
+.rich-text img.ProseMirror-selectednode {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.rich-text .rich-image img {
+  border-radius: 8px;
+}
+
+/* Math. */
+.rich-text .tiptap-mathematics-render--editable {
+  cursor: pointer;
+  border-radius: 4px;
+}
+.rich-text .tiptap-mathematics-render--editable:hover {
+  background: var(--accent);
+}
+.rich-text div[data-type="block-math"] {
+  text-align: center;
+  padding: 0.4em 0;
+  overflow-x: auto;
+}
+.rich-text .inline-math-error,
+.rich-text .block-math-error {
+  color: var(--destructive);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+/* Emoji nodes render as text. */
+.rich-text span[data-type="emoji"] img {
+  display: inline;
+  height: 1em;
+  width: 1em;
+  border: 0;
+  vertical-align: -0.1em;
+}
+
+/* Syntax highlighting (lowlight/highlight.js classes) with theme-aware colors. */
+.rich-text pre .hljs-comment,
+.rich-text pre .hljs-quote {
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+.rich-text pre .hljs-keyword,
+.rich-text pre .hljs-selector-tag,
+.rich-text pre .hljs-built_in,
+.rich-text pre .hljs-meta {
+  color: oklch(0.6 0.17 300);
+}
+.rich-text pre .hljs-string,
+.rich-text pre .hljs-attr,
+.rich-text pre .hljs-symbol,
+.rich-text pre .hljs-template-variable {
+  color: oklch(0.6 0.13 150);
+}
+.rich-text pre .hljs-number,
+.rich-text pre .hljs-literal,
+.rich-text pre .hljs-type {
+  color: oklch(0.65 0.14 55);
+}
+.rich-text pre .hljs-title,
+.rich-text pre .hljs-section,
+.rich-text pre .hljs-function {
+  color: oklch(0.6 0.14 250);
+}
+.rich-text pre .hljs-variable,
+.rich-text pre .hljs-tag,
+.rich-text pre .hljs-name {
+  color: oklch(0.62 0.16 25);
+}
+
+/* The `/` and `:` trigger text while its menu is open. */
+.rich-text .suggestion {
+  background: var(--muted);
+  border-radius: 3px;
+}
+
+/* Floating popups (slash menu, emoji). Tiptap writes left/top. */
+.rich-text-popup {
+  position: absolute;
+  z-index: 50;
+}
+.rich-text-bubble {
+  z-index: 40;
+}
+
+/* Drop cursor shown while dragging files or blocks. */
+.ProseMirror .ProseMirror-gapcursor::after {
+  border-top-color: var(--foreground);
 }

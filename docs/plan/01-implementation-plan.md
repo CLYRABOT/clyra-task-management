@@ -91,7 +91,7 @@ If any fails and can't be fixed within the second week, we adopt Zero and update
 - [x] Production sync engine (from the spike): eager/lazy split, schema version, keepalive, multi-tab leader; cross-node presence (who's online)
 - [x] Issues: title, description (plain markdown for now), state, assignee, priority, estimate, labels, parent/sub-issues, relations (blocks, related, duplicate), due date
 - [x] Issue identifiers (`ENG-123`), aliases on team move
-- [x] Issue history (recorded server-side, served lazily) · [ ] activity feed UI
+- [x] Issue history (recorded server-side, served lazily) · [x] activity feed UI
 - [x] Basic UI: sidebar, team issue list, board view, issue detail panel, create-issue modal wired to the sync engine; live users in the header
 - [x] Offline indicator and pending-changes state; rejected-transaction toasts
 
@@ -107,9 +107,9 @@ runs alone after the suite); offline edit syncs after reconnect and a guest sees
 - [ ] Project updates (health: on track / at risk / off track)
 - [ ] Cycles: per-team schedule, auto-create, carry over unfinished issues, cycle progress
 - [ ] Triage: per-team toggle, accept / decline / mark duplicate / snooze
-- [x] Rich text: Tiptap + Yjs via the collab service (Hocuspocus at `/collab`, `rich_doc` table); markdown snapshot job · [ ] @mentions; issue links (with comments)
-- [ ] Comments with threads and reactions
-- [ ] Attachments: upload to local disk / S3, image paste, previews
+- [x] Rich text: Tiptap + Yjs via the collab service (Hocuspocus at `/collab`, `rich_doc` table, local-first IndexedDB copy); markdown snapshot job; slash menu, bubble toolbar, checklists, tables with row/column controls, callouts, collapsibles, code highlighting, math, emoji picker · [ ] @mentions; issue links (with comments)
+- [ ] Comments with threads and reactions · [x] issue reactions (`issue_reaction`, synced, emoji picker)
+- [x] Attachments: private upload to local disk (`attachment` table, member-only download), image paste/drop, file cards · [ ] S3 store, attachments list, trash
 - [ ] **Custom fields**: definitions per workspace or team (text, number, select, multi-select, date, user, url); shown in the issue panel and usable in filters
 - [ ] **Issue templates** per team (title, description, labels, fields pre-filled)
 - [ ] Inbox and notifications: assigned, mentioned, subscribed, state changes; email digest via SMTP

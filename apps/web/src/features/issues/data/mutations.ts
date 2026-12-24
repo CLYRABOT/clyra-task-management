@@ -116,6 +116,40 @@ export async function setIssueLabels(
   );
 }
 
+/** Add the viewer's reaction with this emoji, or take it back if it's already there. */
+export async function toggleReaction(
+  workspaceId: string,
+  issueId: string,
+  emoji: string,
+): Promise<void> {
+  const engine = engineFor(workspaceId);
+  const viewerId = issuesStore.state.viewerId[workspaceId];
+  if (!viewerId) return;
+  const mine = issuesStore.state.reactions.find(
+    (r) => r.issueId === issueId && r.userId === viewerId && r.emoji === emoji,
+  );
+  if (mine) {
+    await engine.mutate([{ op: "delete", model: "issue_reaction", id: mine.id }], () => {
+      engine.collections.issue_reaction.delete(mine.id);
+    });
+    return;
+  }
+  const id = newId();
+  await engine.mutate(
+    [{ op: "create", model: "issue_reaction", data: { id, issueId, emoji } }],
+    () => {
+      engine.collections.issue_reaction.insert({
+        id,
+        workspaceId,
+        issueId,
+        userId: viewerId,
+        emoji,
+        createdAt: new Date().toISOString(),
+      });
+    },
+  );
+}
+
 /** Mirrors the server: sub-issues are detached, labels and relations go with the issue. */
 export async function deleteIssue(workspaceId: string, issueId: string): Promise<void> {
   const engine = engineFor(workspaceId);
@@ -128,6 +162,8 @@ export async function deleteIssue(workspaceId: string, issueId: string): Promise
       });
     for (const j of s.issueLabels.filter((j) => j.issueId === issueId))
       engine.collections.issue_label.delete(j.id);
+    for (const r of s.reactions.filter((r) => r.issueId === issueId))
+      engine.collections.issue_reaction.delete(r.id);
     for (const r of s.relations.filter(
       (r) => r.issueId === issueId || r.relatedIssueId === issueId,
     ))

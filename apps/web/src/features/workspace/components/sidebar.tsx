@@ -35,7 +35,14 @@ import {
   Users,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { openCreateIssue, TeamIcon, useIssues, useTeams } from "#/features/issues/index.ts";
+import {
+  clearLocalDocs,
+  disposeEngines,
+  openCreateIssue,
+  TeamIcon,
+  useIssues,
+  useTeams,
+} from "#/features/issues/index.ts";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { authClient } from "#/shared/lib/auth-client.ts";
 import { initials } from "#/shared/lib/queries.ts";
@@ -49,6 +56,9 @@ function useSignOut() {
   const navigate = useNavigate();
   return async () => {
     await authClient.signOut();
+    // Nothing of this account stays in the browser: sync replicas and local document copies.
+    disposeEngines();
+    await clearLocalDocs();
     queryClient.clear();
     await navigate({ to: "/login" });
   };

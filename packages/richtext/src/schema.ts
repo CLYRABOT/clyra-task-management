@@ -1,0 +1,173 @@
+import { type AnyExtension, mergeAttributes, Node, type NodeViewRenderer } from "@tiptap/core";
+import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
+import { Details, DetailsContent, DetailsSummary } from "@tiptap/extension-details";
+import Emoji, { type EmojiOptions, gitHubEmojis, shortcodeToEmoji } from "@tiptap/extension-emoji";
+import Highlight from "@tiptap/extension-highlight";
+import Image from "@tiptap/extension-image";
+import { TaskItem, TaskList } from "@tiptap/extension-list";
+import { BlockMath, InlineMath } from "@tiptap/extension-mathematics";
+import { TableKit } from "@tiptap/extension-table";
+import StarterKit from "@tiptap/starter-kit";
+import { common, createLowlight } from "lowlight";
+
+export const CALLOUT_KINDS = ["note", "tip", "warning", "caution"] as const;
+export type CalloutKind = (typeof CALLOUT_KINDS)[number];
+
+/**
+ * A highlighted note block. Markdown: a GitHub alert (`> [!NOTE]`), which GitHub, GitLab and most
+ * renderers display as a callout and the rest show as a quote.
+ */
+export const Callout = Node.create({
+  name: "callout",
+  group: "block",
+  content: "block+",
+  defining: true,
+  addAttributes() {
+    return {
+      kind: {
+        default: "note",
+        parseHTML: (el) => {
+          const kind = el.getAttribute("data-kind");
+          return CALLOUT_KINDS.includes(kind as CalloutKind) ? kind : "note";
+        },
+        renderHTML: (attrs) => ({ "data-kind": attrs.kind }),
+      },
+    };
+  },
+  parseHTML: () => [{ tag: "div[data-callout]" }],
+  renderHTML: ({ HTMLAttributes }) => [
+    "div",
+    mergeAttributes(HTMLAttributes, { "data-callout": "" }),
+    0,
+  ],
+  renderMarkdown: (node, h) => {
+    const kind = String(node.attrs?.kind ?? "note").toUpperCase();
+    const body = h
+      .renderChildren(node.content ?? [], "\n\n")
+      .split("\n")
+      .map((line) => (line.trim() ? `> ${line}` : ">"));
+    return [`> [!${kind}]`, ...body].join("\n");
+  },
+});
+
+/**
+ * An uploaded file shown as a card. Markdown: a plain link, so the derived copy still leads to it.
+ */
+export const FileAttachment = Node.create({
+  name: "fileAttachment",
+  group: "block",
+  atom: true,
+  draggable: true,
+  addAttributes() {
+    return {
+      href: { default: null },
+      name: { default: "file" },
+      size: { default: null },
+      mime: { default: null },
+    };
+  },
+  parseHTML: () => [
+    {
+      tag: "a[data-file-attachment]",
+      getAttrs: (el) => ({
+        href: el.getAttribute("href"),
+        name: el.getAttribute("data-name") ?? el.textContent,
+        size: Number(el.getAttribute("data-size")) || null,
+        mime: el.getAttribute("data-mime"),
+      }),
+    },
+  ],
+  renderHTML: ({ node }) => [
+    "a",
+    {
+      "data-file-attachment": "",
+      href: node.attrs.href,
+      "data-name": node.attrs.name,
+      "data-size": node.attrs.size,
+      "data-mime": node.attrs.mime,
+      target: "_blank",
+      rel: "noopener noreferrer",
+    },
+    node.attrs.name,
+  ],
+  renderMarkdown: (node) => {
+    const name = String(node.attrs?.name ?? "file").replace(/[[\]\\]/g, "\\$&");
+    return node.attrs?.href ? `[${name}](${node.attrs.href})` : name;
+  },
+});
+
+/** Collapsible sections. Markdown: an HTML `<details>` block, which GitHub-style renderers fold. */
+const MarkdownDetails = Details.extend({
+  renderMarkdown: (node, h) =>
+    `<details>\n${h.renderChildren(node.content ?? [], "\n\n")}\n</details>`,
+});
+const MarkdownDetailsSummary = DetailsSummary.extend({
+  renderMarkdown: (node, h) => `<summary>${h.renderChildren(node.content ?? [])}</summary>`,
+});
+const MarkdownDetailsContent = DetailsContent.extend({
+  renderMarkdown: (node, h) => h.renderChildren(node.content ?? [], "\n\n"),
+});
+
+/** Emoji nodes become the character itself in markdown (Tiptap writes `:shortcode:`). */
+const UnicodeEmoji = Emoji.extend({
+  renderMarkdown: (node) => {
+    const name = node.attrs?.name;
+    if (!name) return "";
+    return shortcodeToEmoji(name, gitHubEmojis)?.emoji ?? `:${name}:`;
+  },
+});
+
+export const lowlight = createLowlight(common);
+
+export type EditorUiOptions = {
+  /** Emoji picker shown after `:` (browser only). */
+  emojiSuggestion?: EmojiOptions["suggestion"];
+  /** Called when a math formula is clicked, to edit it. */
+  onMathClick?: (kind: "inline" | "block", latex: string, pos: number) => void;
+  /** Interactive view for uploaded files (the default is a plain link). */
+  fileAttachmentView?: NodeViewRenderer;
+  /** Interactive view for images (resize, toolbar). */
+  imageView?: NodeViewRenderer;
+};
+
+/**
+ * Editor extensions that define the document schema. UI-only extensions (placeholder, carets,
+ * menus) are added by the editor on top; they don't change the schema.
+ */
+export function editorExtensions(ui: EditorUiOptions = {}): AnyExtension[] {
+  return [
+    StarterKit.configure({
+      // Yjs keeps the undo history in collaborative editing.
+      undoRedo: false,
+      codeBlock: false,
+      link: { openOnClick: false, autolink: true, defaultProtocol: "https" },
+    }),
+    CodeBlockLowlight.configure({ lowlight, defaultLanguage: null }),
+    TaskList,
+    TaskItem.configure({ nested: true }),
+    TableKit.configure({ table: { resizable: false } }),
+    Highlight,
+    (ui.imageView ? Image.extend({ addNodeView: () => ui.imageView ?? null }) : Image).configure({
+      inline: false,
+      allowBase64: false,
+    }),
+    ui.fileAttachmentView
+      ? FileAttachment.extend({ addNodeView: () => ui.fileAttachmentView ?? null })
+      : FileAttachment,
+    Callout,
+    MarkdownDetails.configure({ persist: true }),
+    MarkdownDetailsSummary,
+    MarkdownDetailsContent,
+    InlineMath.configure({
+      onClick: (node, pos) => ui.onMathClick?.("inline", String(node.attrs.latex ?? ""), pos),
+    }),
+    BlockMath.configure({
+      onClick: (node, pos) => ui.onMathClick?.("block", String(node.attrs.latex ?? ""), pos),
+    }),
+    UnicodeEmoji.configure({
+      emojis: gitHubEmojis,
+      enableEmoticons: true,
+      ...(ui.emojiSuggestion && { suggestion: ui.emojiSuggestion }),
+    }),
+  ];
+}

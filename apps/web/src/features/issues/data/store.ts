@@ -6,6 +6,7 @@
 import type {
   SyncedIssue,
   SyncedIssueLabel,
+  SyncedIssueReaction,
   SyncedIssueRelation,
   SyncedLabel,
   SyncedTeam,
@@ -22,6 +23,7 @@ export type WorkspaceData = {
   issueLabels: SyncedIssueLabel[];
   users: SyncedUser[];
   relations: SyncedIssueRelation[];
+  reactions: SyncedIssueReaction[];
 };
 
 export type IssuesState = WorkspaceData & {
@@ -41,4 +43,5 @@ export const issuesStore = new Store<IssuesState>({
   issueLabels: [],
   users: [],
   relations: [],
+  reactions: [],
 });

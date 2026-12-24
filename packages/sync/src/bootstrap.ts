@@ -5,6 +5,7 @@ import {
   toSyncedIssue,
   toSyncedIssueLabel,
   toSyncedLabel,
+  toSyncedReaction,
   toSyncedRelation,
   toSyncedState,
   toSyncedTeam,
@@ -107,6 +108,11 @@ export async function bootstrap(
             .from(schema.issueLabel)
             .where(inArray(schema.issueLabel.issueId, issueIds));
           for (const l of links) out.push(line("issue_label", toSyncedIssueLabel(l)));
+          const reactions = await tx
+            .select()
+            .from(schema.issueReaction)
+            .where(inArray(schema.issueReaction.issueId, issueIds));
+          for (const r of reactions) out.push(line("issue_reaction", toSyncedReaction(r)));
           const rels = await tx
             .select()
             .from(schema.issueRelation)
