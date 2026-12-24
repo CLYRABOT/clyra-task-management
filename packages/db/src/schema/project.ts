@@ -4,6 +4,7 @@ import {
   date,
   doublePrecision,
   index,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -193,4 +194,66 @@ export const projectDependency = pgTable(
     index("project_dependency_blocked_by_idx").on(t.blockedById),
     check("project_dependency_not_self", sql`${t.projectId} <> ${t.blockedById}`),
   ],
+);
+
+export const projectHealth = pgEnum("project_health", ["on_track", "at_risk", "off_track"]);
+
+/** A status report on a project: its health and a short write-up. The latest one sets the health. */
+export const projectUpdate = pgTable(
+  "project_update",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: uuid("workspace_id").notNull(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => project.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").notNull(),
+    health: projectHealth("health").notNull(),
+    /** Rich text as Tiptap JSON (the source of truth), checked against the shared schema. */
+    body: jsonb("body").notNull(),
+    bodyMarkdown: text("body_markdown").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+    editedAt: ts("edited_at"),
+  },
+  (t) => [index("project_update_project_idx").on(t.projectId, t.createdAt)],
+);
+
+/** An emoji reaction on a project update: one per person per emoji. */
+export const projectUpdateReaction = pgTable(
+  "project_update_reaction",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: uuid("workspace_id").notNull(),
+    /** Denormalized from the update, so reactions travel with their project in sync. */
+    projectId: uuid("project_id").notNull(),
+    updateId: uuid("update_id")
+      .notNull()
+      .references(() => projectUpdate.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").notNull(),
+    emoji: text("emoji").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("project_update_reaction_uq").on(t.updateId, t.userId, t.emoji),
+    index("project_update_reaction_project_idx").on(t.projectId),
+  ],
+);
+
+/** A project's activity feed: one row per change, with field-level from/to. */
+export const projectHistory = pgTable(
+  "project_history",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: uuid("workspace_id").notNull(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => project.id, { onDelete: "cascade" }),
+    actorId: uuid("actor_id"),
+    kind: text("kind").notNull(),
+    /** { field: { from, to } } */
+    changes: jsonb("changes").notNull().default({}),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("project_history_project_idx").on(t.projectId, t.createdAt)],
 );

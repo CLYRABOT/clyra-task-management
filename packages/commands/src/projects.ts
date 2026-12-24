@@ -6,6 +6,7 @@ import {
   createProjectSchema,
   newId,
   type ProjectDependencyInput,
+  type ProjectHistoryEntry,
   type ProjectLabelInput,
   type ProjectStatus,
   periodEnd,
@@ -33,6 +34,8 @@ import {
   toSyncedProject,
   toSyncedProjectDependency,
   toSyncedProjectLabel,
+  toSyncedProjectUpdate,
+  toSyncedProjectUpdateReaction,
 } from "./models.ts";
 import { emit } from "./outbox.ts";
 import { type Actor, authorize, can, loadActor } from "./policy.ts";
@@ -40,6 +43,8 @@ import { appendSyncActions, groups, type PendingAction } from "./sync.ts";
 import { parse } from "./validate.ts";
 
 type ProjectRow = typeof schema.project.$inferSelect;
+type HistoryKind = ProjectHistoryEntry["kind"];
+type Changes = Record<string, { from: unknown; to: unknown }>;
 type Links = { teamIds: string[]; memberIds: string[]; labelIds: string[] };
 
 const teamGroups = (teamIds: readonly string[]) => teamIds.map(groups.team);
@@ -111,6 +116,47 @@ export async function lockProject(
   if (!can(actor, "project.read", { teamIds: links.teamIds }))
     throw new CommandError("not_found", "Project not found");
   return { project, links };
+}
+
+/** One line in the project's activity feed. */
+async function recordHistory(
+  tx: Tx,
+  workspaceId: string,
+  projectId: string,
+  actorId: string,
+  kind: HistoryKind,
+  changes: Changes = {},
+) {
+  await tx
+    .insert(schema.projectHistory)
+    .values({ id: newId(), workspaceId, projectId, actorId, kind, changes });
+}
+
+const planned = (date: string | null, resolution: string | null) =>
+  date ? { date, resolution: resolution ?? "day" } : null;
+
+/** Field-level from/to between two versions of a project, for its activity feed. */
+function projectChanges(prev: ProjectRow, prevLinks: Links, next: ProjectRow, links: Links) {
+  const changes: Changes = {};
+  const put = (field: string, from: unknown, to: unknown) => {
+    if (JSON.stringify(from) !== JSON.stringify(to)) changes[field] = { from, to };
+  };
+  for (const f of ["name", "summary", "icon", "color", "status", "priority", "leadId"] as const)
+    put(f, prev[f], next[f]);
+  put(
+    "startDate",
+    planned(prev.startDate, prev.startDateResolution),
+    planned(next.startDate, next.startDateResolution),
+  );
+  put(
+    "targetDate",
+    planned(prev.targetDate, prev.targetDateResolution),
+    planned(next.targetDate, next.targetDateResolution),
+  );
+  put("teamIds", prevLinks.teamIds, links.teamIds);
+  put("memberIds", prevLinks.memberIds, links.memberIds);
+  put("labelIds", prevLinks.labelIds, links.labelIds);
+  return changes;
 }
 
 /** Lead and members must belong to the workspace. */
@@ -382,6 +428,11 @@ export async function createProject(
         ],
         ctx.clientTxId ?? null,
       );
+      await recordHistory(tx, workspaceId, project.id, ctx.principalId, "created");
+      for (const blockedById of blockedByIds)
+        await recordHistory(tx, workspaceId, blockedById, ctx.principalId, "dependency_added", {
+          blockingId: { from: null, to: project.id },
+        });
       await emit(tx, workspaceId, ctx.principalId, [
         {
           topic: "project.created",
@@ -579,6 +630,30 @@ export async function updateProject(
               syncGroups: teamGroups(teamIds),
               data: toSyncedMilestone(m),
             });
+          const updates = await tx
+            .select()
+            .from(schema.projectUpdate)
+            .where(eq(schema.projectUpdate.projectId, projectId));
+          for (const u of updates)
+            actions.push({
+              model: MODELS.projectUpdate,
+              modelId: u.id,
+              action: "I",
+              syncGroups: teamGroups(teamIds),
+              data: toSyncedProjectUpdate(u),
+            });
+          const reactions = await tx
+            .select()
+            .from(schema.projectUpdateReaction)
+            .where(eq(schema.projectUpdateReaction.projectId, projectId));
+          for (const r of reactions)
+            actions.push({
+              model: MODELS.projectUpdateReaction,
+              modelId: r.id,
+              action: "I",
+              syncGroups: teamGroups(teamIds),
+              data: toSyncedProjectUpdateReaction(r),
+            });
           const deps = await tx
             .select()
             .from(schema.projectDependency)
@@ -620,6 +695,9 @@ export async function updateProject(
             data,
           });
       }
+      const changes = projectChanges(prev, prevLinks, next, links);
+      if (Object.keys(changes).length)
+        await recordHistory(tx, workspaceId, projectId, ctx.principalId, "updated", changes);
       if (actions.length) {
         await appendSyncActions(tx, workspaceId, ctx.principalId, actions, ctx.clientTxId ?? null);
         await emit(tx, workspaceId, ctx.principalId, [
@@ -650,6 +728,10 @@ export async function deleteProject(ctx: CommandContext, workspaceId: string, pr
       .select({ id: schema.projectMilestone.id })
       .from(schema.projectMilestone)
       .where(eq(schema.projectMilestone.projectId, projectId));
+    const updates = await tx
+      .select({ id: schema.projectUpdate.id })
+      .from(schema.projectUpdate)
+      .where(eq(schema.projectUpdate.projectId, projectId));
     const deps = await tx
       .select()
       .from(schema.projectDependency)
@@ -665,6 +747,7 @@ export async function deleteProject(ctx: CommandContext, workspaceId: string, pr
     );
     // Dependencies go for good: one pointing at a deleted project would come back in bootstraps
     // and block loop checks with nothing visible to explain it.
+    for (const d of deps) await recordDependency(tx, d, ctx.principalId, "dependency_removed");
     if (deps.length)
       await tx.delete(schema.projectDependency).where(
         inArray(
@@ -687,6 +770,13 @@ export async function deleteProject(ctx: CommandContext, workspaceId: string, pr
         ...milestones.map((m) => ({
           model: MODELS.projectMilestone,
           modelId: m.id,
+          action: "D" as const,
+          syncGroups: g,
+        })),
+        // Reactions go with their update on clients (the replica drops them by project).
+        ...updates.map((u) => ({
+          model: MODELS.projectUpdate,
+          modelId: u.id,
           action: "D" as const,
           syncGroups: g,
         })),
@@ -730,6 +820,9 @@ export async function createMilestone(
         })
         .returning();
       if (!m) throw new Error("insert failed");
+      await recordHistory(tx, workspaceId, m.projectId, ctx.principalId, "milestone_created", {
+        milestone: { from: null, to: m.name },
+      });
       await appendSyncActions(
         tx,
         workspaceId,
@@ -801,6 +894,19 @@ export async function updateMilestone(
     const synced = toSyncedMilestone(m);
     const was = toSyncedMilestone(prev) as Record<string, unknown>;
     const data = Object.fromEntries(Object.entries(synced).filter(([k, v]) => v !== was[k]));
+    // Reordering isn't worth a line in the feed; renames and new dates are.
+    const changes: Changes = {};
+    if (m.name !== prev.name) changes.name = { from: prev.name, to: m.name };
+    if (m.targetDate !== prev.targetDate || m.targetDateResolution !== prev.targetDateResolution)
+      changes.targetDate = {
+        from: planned(prev.targetDate, prev.targetDateResolution),
+        to: planned(m.targetDate, m.targetDateResolution),
+      };
+    if (Object.keys(changes).length)
+      await recordHistory(tx, workspaceId, m.projectId, ctx.principalId, "milestone_updated", {
+        milestone: { from: prev.name, to: m.name },
+        ...changes,
+      });
     await appendSyncActions(
       tx,
       workspaceId,
@@ -839,6 +945,16 @@ export async function deleteMilestone(
         updatedAt: schema.issue.updatedAt,
       });
     await tx.delete(schema.projectMilestone).where(eq(schema.projectMilestone.id, milestone.id));
+    await recordHistory(
+      tx,
+      workspaceId,
+      milestone.projectId,
+      ctx.principalId,
+      "milestone_deleted",
+      {
+        milestone: { from: milestone.name, to: null },
+      },
+    );
     await appendSyncActions(
       tx,
       workspaceId,
@@ -884,6 +1000,7 @@ export async function createProjectDependency(
         .values({ ...data, workspaceId })
         .returning();
       if (!d) throw new Error("insert failed");
+      await recordDependency(tx, d, ctx.principalId, "dependency_added");
       const byProject = await dependencyGroups(tx, [d.projectId, d.blockedById]);
       await appendSyncActions(
         tx,
@@ -906,6 +1023,23 @@ export async function createProjectDependency(
     if (isUniqueViolation(e)) throw new CommandError("conflict", "This dependency already exists");
     throw e;
   }
+}
+
+/** A dependency shows in both projects' feeds: "blocked by X" on one, "blocking Y" on the other. */
+async function recordDependency(
+  tx: Tx,
+  d: typeof schema.projectDependency.$inferSelect,
+  actorId: string,
+  kind: "dependency_added" | "dependency_removed",
+) {
+  const edge = (id: string) =>
+    kind === "dependency_added" ? { from: null, to: id } : { from: id, to: null };
+  await recordHistory(tx, d.workspaceId, d.projectId, actorId, kind, {
+    blockedById: edge(d.blockedById),
+  });
+  await recordHistory(tx, d.workspaceId, d.blockedById, actorId, kind, {
+    blockingId: edge(d.projectId),
+  });
 }
 
 /** Either side's editors may remove a dependency. */
@@ -941,6 +1075,7 @@ export async function deleteProjectDependency(
         : new CommandError("not_found", "Dependency not found");
     }
     await tx.delete(schema.projectDependency).where(eq(schema.projectDependency.id, id));
+    await recordDependency(tx, d, ctx.principalId, "dependency_removed");
     await appendSyncActions(
       tx,
       workspaceId,

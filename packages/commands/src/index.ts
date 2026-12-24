@@ -42,6 +42,13 @@ export {
 } from "./policy.ts";
 export { updatePreferences, updateProfile, updateTimeZone } from "./profile.ts";
 export {
+  createProjectUpdate,
+  createProjectUpdateReaction,
+  deleteProjectUpdate,
+  deleteProjectUpdateReaction,
+  updateProjectUpdate,
+} from "./project-updates.ts";
+export {
   applyProjectDescriptionSnapshot,
   createMilestone,
   createProject,

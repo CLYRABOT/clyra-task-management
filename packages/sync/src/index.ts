@@ -70,9 +70,11 @@ export function createSyncService(deps: {
     const lines =
       model === "issue_history"
         ? await batch(db, actor, { model, issueId: uuid.parse(c.req.query("issueId")) })
-        : model === "closed_issues"
-          ? await batch(db, actor, { model, teamId: uuid.parse(c.req.query("teamId")) })
-          : [];
+        : model === "project_history"
+          ? await batch(db, actor, { model, projectId: uuid.parse(c.req.query("projectId")) })
+          : model === "closed_issues"
+            ? await batch(db, actor, { model, teamId: uuid.parse(c.req.query("teamId")) })
+            : [];
     c.header("cache-control", "no-store");
     return c.json({ lines });
   });

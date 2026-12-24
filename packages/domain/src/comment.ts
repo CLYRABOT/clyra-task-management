@@ -26,7 +26,7 @@ export type SyncedCommentReaction = {
 };
 
 /** A rich text document. Its content is checked against the editor schema on the server. */
-const docSchema = z
+export const docBodySchema = z
   .object({ type: z.literal("doc") })
   .catchall(z.unknown())
   .transform((v) => v as Record<string, unknown>);
@@ -35,11 +35,11 @@ export const commentCreateSchema = z.object({
   id: z.uuid(),
   issueId: z.uuid(),
   parentId: z.uuid().nullish(),
-  body: docSchema,
+  body: docBodySchema,
 });
 export type CommentCreateInput = z.input<typeof commentCreateSchema>;
 
-export const commentUpdateSchema = z.object({ body: docSchema });
+export const commentUpdateSchema = z.object({ body: docBodySchema });
 export type CommentUpdateInput = z.input<typeof commentUpdateSchema>;
 
 export const commentReactionSchema = z.object({
