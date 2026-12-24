@@ -5,6 +5,9 @@ import {
   toSyncedComment,
   toSyncedCommentReaction,
   toSyncedCycle,
+  toSyncedInitiative,
+  toSyncedInitiativeParent,
+  toSyncedInitiativeProject,
   toSyncedIssue,
   toSyncedIssueLabel,
   toSyncedLabel,
@@ -80,6 +83,29 @@ export async function bootstrap(
           .from(schema.projectLabel)
           .where(eq(schema.projectLabel.workspaceId, workspaceId));
         for (const l of projectLabels) out.push(line("project_label", toSyncedProjectLabel(l)));
+        // Initiatives are for members; guests don't see them.
+        if (actor.role !== "guest") {
+          const initiatives = await tx
+            .select()
+            .from(schema.initiative)
+            .where(
+              and(
+                eq(schema.initiative.workspaceId, workspaceId),
+                isNull(schema.initiative.deletedAt),
+              ),
+            );
+          for (const i of initiatives) out.push(line("initiative", toSyncedInitiative(i)));
+          const parents = await tx
+            .select()
+            .from(schema.initiativeParent)
+            .where(eq(schema.initiativeParent.workspaceId, workspaceId));
+          for (const p of parents) out.push(line("initiative_parent", toSyncedInitiativeParent(p)));
+          const links = await tx
+            .select()
+            .from(schema.initiativeProject)
+            .where(eq(schema.initiativeProject.workspaceId, workspaceId));
+          for (const l of links) out.push(line("initiative_project", toSyncedInitiativeProject(l)));
+        }
       }
 
       if (teamIds.length) {

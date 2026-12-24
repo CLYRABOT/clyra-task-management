@@ -39,6 +39,22 @@ export {
   useUsers,
   useWorkflowStates,
 } from "./data/hooks.ts";
+export {
+  type InitiativeLinks,
+  useInitiative,
+  useInitiativeLinks,
+  useInitiativeProjectIds,
+  useInitiatives,
+} from "./data/initiative-hooks.ts";
+export {
+  addInitiativeParent,
+  addInitiativeProject,
+  createInitiative,
+  deleteInitiative,
+  removeInitiativeParent,
+  removeInitiativeProject,
+  updateInitiative,
+} from "./data/initiative-mutations.ts";
 export { ensureWorkspaceData, firstTeamKey } from "./data/load.ts";
 export {
   createIssue,
@@ -82,7 +98,10 @@ export {
 } from "./data/project-mutations.ts";
 export { disposeEngines, useSyncStatus } from "./data/sync.ts";
 export { EmojiPanel, EmojiPicker } from "./editor/emoji-picker.tsx";
-export { LazyProjectDescription } from "./editor/lazy-project-description.tsx";
+export {
+  LazyInitiativeDescription,
+  LazyProjectDescription,
+} from "./editor/lazy-project-description.tsx";
 export { LazyRichEditor, type RichEditorHandle } from "./editor/lazy-rich-editor.tsx";
 export { clearLocalDocs } from "./editor/local-docs.ts";
 export { relativeTime, shortDate } from "./lib/format.ts";

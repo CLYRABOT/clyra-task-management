@@ -25,6 +25,7 @@ export async function richDocAccess(
   ref: Pick<RichDocRef, "kind" | "id">,
 ): Promise<RichDocAccess | null> {
   if (ref.kind === "project") return projectDocAccess(db, principalId, ref.id);
+  if (ref.kind === "initiative") return initiativeDocAccess(db, principalId, ref.id);
   const issueId = ref.id;
   const [issue] = await db
     .select({ workspaceId: schema.issue.workspaceId, teamId: schema.issue.teamId })
@@ -62,6 +63,26 @@ async function projectDocAccess(
     const actor = await loadActor(db, project.workspaceId, principalId);
     if (!can(actor, "project.read", { teamIds })) return null;
     return { workspaceId: project.workspaceId, canWrite: can(actor, "project.write", { teamIds }) };
+  } catch {
+    return null;
+  }
+}
+
+/** Initiatives: every member but guests may read and edit. */
+async function initiativeDocAccess(
+  db: Database,
+  principalId: string,
+  initiativeId: string,
+): Promise<RichDocAccess | null> {
+  const [row] = await db
+    .select({ workspaceId: schema.initiative.workspaceId })
+    .from(schema.initiative)
+    .where(and(eq(schema.initiative.id, initiativeId), isNull(schema.initiative.deletedAt)));
+  if (!row) return null;
+  try {
+    const actor = await loadActor(db, row.workspaceId, principalId);
+    if (!can(actor, "initiative.read")) return null;
+    return { workspaceId: row.workspaceId, canWrite: can(actor, "initiative.write") };
   } catch {
     return null;
   }

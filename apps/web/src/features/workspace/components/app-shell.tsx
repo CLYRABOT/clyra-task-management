@@ -2,6 +2,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@clyra/ui/com
 import { Skeleton } from "@clyra/ui/components/skeleton";
 import { cn } from "@clyra/ui/lib/utils";
 import type { ReactNode } from "react";
+import { CreateInitiativeDialog } from "#/features/initiatives/index.ts";
 import { CreateIssueDialog } from "#/features/issues/index.ts";
 import { CreateProjectDialog } from "#/features/projects/index.ts";
 import { HeaderSlotProvider } from "#/shared/lib/header-slot.tsx";
@@ -45,6 +46,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </main>
       <CreateIssueDialog />
       <CreateProjectDialog />
+      <CreateInitiativeDialog />
     </div>
   );
 }

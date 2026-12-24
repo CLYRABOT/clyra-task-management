@@ -93,7 +93,11 @@ export function LeadPicker({
   value,
   onChange,
   children,
+  label = "Set project lead",
+  noneLabel = "No lead",
 }: {
+  label?: string;
+  noneLabel?: string;
   users: SyncedUser[];
   value: string | null;
   onChange: (userId: string | null) => void;
@@ -101,13 +105,13 @@ export function LeadPicker({
 }) {
   return (
     <OptionPicker
-      label="Set project lead"
+      label={label}
       selected={[value ?? "none"]}
       onSelect={(v) => onChange(v === "none" ? null : v)}
       options={[
         {
           value: "none",
-          label: "No lead",
+          label: noneLabel,
           icon: <UserRound className="size-4 text-muted-foreground" aria-hidden="true" />,
         },
         ...users.map((u) => ({

@@ -49,6 +49,8 @@ export async function appendSyncActions(
 
 export const groups = {
   workspace: (id: string) => `ws:${id}`,
+  /** Workspace members other than guests (initiatives). */
+  members: (id: string) => `wsm:${id}`,
   team: (id: string) => `team:${id}`,
   user: (id: string) => `user:${id}`,
 };

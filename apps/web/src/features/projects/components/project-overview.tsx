@@ -134,7 +134,7 @@ export function ProjectOverview({
 }
 
 /** A one-line text that saves on blur or Enter and reverts on Escape or invalid input. */
-function InlineText({
+export function InlineText({
   label,
   value,
   placeholder,

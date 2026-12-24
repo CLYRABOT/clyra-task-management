@@ -1,23 +1,27 @@
-import { richDocName } from "@clyra/richtext";
+import { type RichDocRef, richDocName } from "@clyra/richtext";
 import { RichEditor } from "./rich-editor.tsx";
 import { useCollabDoc } from "./use-collab-doc.ts";
 
 const SURFACE = "min-h-16 text-[14px] leading-relaxed text-foreground/90";
 
-/**
- * A project's description, co-edited live like an issue's. `fallback` is the markdown copy, shown
- * until the document is ready or if access is refused.
- */
-export function ProjectDescriptionEditor({
-  workspaceId,
-  projectId,
-  fallback,
-}: {
+export type DescriptionEditorProps = {
   workspaceId: string;
-  projectId: string;
+  kind: Exclude<RichDocRef["kind"], "issue">;
+  id: string;
+  /** The markdown copy, shown until the document is ready or if access is refused. */
   fallback: string | null;
-}) {
-  const doc = useCollabDoc(richDocName({ kind: "project", id: projectId, field: "description" }));
+  label: string;
+};
+
+/** A project's or initiative's description, co-edited live like an issue's. */
+export function DescriptionEditor({
+  workspaceId,
+  kind,
+  id,
+  fallback,
+  label,
+}: DescriptionEditorProps) {
+  const doc = useCollabDoc(richDocName({ kind, id, field: "description" }));
   if (doc.status !== "ready") {
     return (
       <div className={`${SURFACE} whitespace-pre-wrap`} aria-busy={doc.status === "loading"}>
@@ -32,7 +36,7 @@ export function ProjectDescriptionEditor({
         collab={{ doc: doc.doc, provider: doc.provider }}
         canEdit={doc.canEdit}
         workspaceId={workspaceId}
-        label="Project description"
+        label={label}
         placeholder="Add a description… Type / for blocks, @ to mention"
         className={SURFACE}
       />

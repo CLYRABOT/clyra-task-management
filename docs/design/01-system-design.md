@@ -47,7 +47,7 @@ The research reduced the product to three promises. The architecture serves them
 | --------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Phase 1: MVP**                        | A solid, fast core tracker people can self-host | Workspaces, teams, workflows, issues (sub-issues, relations, labels, priority, estimates), projects + milestones, cycles, triage, inbox/notifications, views + filters, command palette + keyboard, comments + rich text, **custom fields, issue templates**, local-first sync + offline, search, REST API + webhooks, GitHub integration, importers (Linear, Jira CSV, GitHub), OIDC login, Docker Compose install, backups, safe upgrades |
 | **Phase 2: AI + agents**                | Claude built in, governed                       | AI layer (§8.1–8.3), credits ledger, BYOK, duplicate detection, triage suggestions, drafts and summaries, MCP server (§8.5), agents as teammates (§8.4)                                                                                                                                                                                                                                                                                     |
-| **Phase 3: paid launch and enterprise** | Revenue                                         | License keys, cloud multi-tenant, initiatives, dashboards, SAML, SCIM, audit export, Helm, AI Gateway, air-gapped bundle                                                                                                                                                                                                                                                                                                                    |
+| **Phase 3: paid launch and enterprise** | Revenue                                         | License keys, cloud multi-tenant, dashboards, SAML, SCIM, audit export, Helm, AI Gateway, air-gapped bundle                                                                                                                                                                                                                                                                                                                                 |
 
 Phase 1 still keeps the **hooks** that make Phase 2 cheap to add, because they're needed for the core anyway:
 
@@ -186,7 +186,7 @@ erDiagram
   PROJECT ||--o{ PROJECT_MILESTONE : has
   PROJECT ||--o{ PROJECT_UPDATE : posts
   PROJECT ||--o{ DOCUMENT : has
-  INITIATIVE ||--o{ INITIATIVE : "parent_id"
+  INITIATIVE }o--o{ INITIATIVE : "initiative_parent"
   INITIATIVE }o--o{ PROJECT : groups
   MEMBER ||--|| PRINCIPAL : is
   PRINCIPAL ||--o{ AGENT_SESSION : "agent runs"

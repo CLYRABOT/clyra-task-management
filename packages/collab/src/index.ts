@@ -18,7 +18,7 @@ type Logger = {
 type Context = {
   principalId: string;
   workspaceId?: string;
-  docKind?: "issue" | "project";
+  docKind?: "issue" | "project" | "initiative";
   docId?: string;
 };
 
@@ -67,7 +67,12 @@ export function createCollabService(deps: {
       if (!context.docId || !context.workspaceId) throw new Error("Document not authorized");
       // First open: seed from the markdown copy (descriptions written before rich text, or via
       // the API). Projects created with a description already have their document.
-      const owner = context.docKind === "project" ? schema.project : schema.issue;
+      const owner =
+        context.docKind === "project"
+          ? schema.project
+          : context.docKind === "initiative"
+            ? schema.initiative
+            : schema.issue;
       const [row] = await db
         .select({ description: owner.description })
         .from(owner)

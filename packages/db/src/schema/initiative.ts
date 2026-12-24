@@ -1,0 +1,114 @@
+import { sql } from "drizzle-orm";
+import {
+  check,
+  date,
+  doublePrecision,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  smallint,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { dateResolution, project } from "./project.ts";
+import { principal, workspace } from "./workspace.ts";
+
+const ts = (name: string) => timestamp(name, { withTimezone: true });
+
+export const initiativeStatus = pgEnum("initiative_status", [
+  "proposed",
+  "planned",
+  "active",
+  "completed",
+  "canceled",
+]);
+
+/** A company goal that groups projects. Visible to every workspace member except guests. */
+export const initiative = pgTable(
+  "initiative",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspace.id, { onDelete: "cascade" }),
+    /** I-<number>, counted per workspace (workspace.initiative_seq). */
+    number: integer("number").notNull(),
+    name: text("name").notNull(),
+    summary: text("summary"),
+    /** Markdown copy of the description; the rich document (rich_doc) is the source of truth. */
+    description: text("description"),
+    icon: text("icon"),
+    color: text("color"),
+    status: initiativeStatus("status").notNull().default("planned"),
+    priority: smallint("priority").notNull().default(0),
+    ownerId: uuid("owner_id").references(() => principal.id, { onDelete: "set null" }),
+    creatorId: uuid("creator_id").references(() => principal.id, { onDelete: "set null" }),
+    targetDate: date("target_date", { mode: "string" }),
+    targetDateResolution: dateResolution("target_date_resolution"),
+    sortOrder: doublePrecision("sort_order").notNull().default(0),
+    startedAt: ts("started_at"),
+    completedAt: ts("completed_at"),
+    canceledAt: ts("canceled_at"),
+    deletedAt: ts("deleted_at"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("initiative_workspace_number_uq").on(t.workspaceId, t.number),
+    // Names are unique among a workspace's live initiatives, ignoring case.
+    uniqueIndex("initiative_workspace_name_uq")
+      .on(t.workspaceId, sql`lower(${t.name})`)
+      .where(sql`${t.deletedAt} is null`),
+    check(
+      "initiative_target_resolution",
+      sql`(${t.targetDate} is null) = (${t.targetDateResolution} is null)`,
+    ),
+  ],
+);
+
+/**
+ * Nesting: `initiative_id` is a sub-initiative of `parent_id`. An initiative may have several
+ * parents; the command layer keeps the graph free of loops and at most five levels deep.
+ */
+export const initiativeParent = pgTable(
+  "initiative_parent",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: uuid("workspace_id").notNull(),
+    initiativeId: uuid("initiative_id")
+      .notNull()
+      .references(() => initiative.id, { onDelete: "cascade" }),
+    parentId: uuid("parent_id")
+      .notNull()
+      .references(() => initiative.id, { onDelete: "cascade" }),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("initiative_parent_uq").on(t.initiativeId, t.parentId),
+    index("initiative_parent_parent_idx").on(t.parentId),
+    check("initiative_parent_not_self", sql`${t.initiativeId} <> ${t.parentId}`),
+  ],
+);
+
+/** A project contributing to an initiative; a project can serve several initiatives. */
+export const initiativeProject = pgTable(
+  "initiative_project",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: uuid("workspace_id").notNull(),
+    initiativeId: uuid("initiative_id")
+      .notNull()
+      .references(() => initiative.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => project.id, { onDelete: "cascade" }),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("initiative_project_uq").on(t.initiativeId, t.projectId),
+    index("initiative_project_project_idx").on(t.projectId),
+  ],
+);

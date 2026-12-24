@@ -142,6 +142,12 @@ runs alone after the suite); offline edit syncs after reconnect and a guest sees
   - [ ] Description history (view and restore earlier versions)
   - [ ] Team rules: auto-close stale issues, auto-archive closed issues; team archive (G then X)
   - [ ] Server drafts for the issue composer; recurring issues
+- [x] **Initiatives** (ADR-0010, AGPL core): numbered `I-n`, status / owner / target date / priority, rich
+      description; sub-initiatives with several parents (5 levels, no loops); projects linked many-to-many with
+      rollup through sub-initiatives; list with Active / Planned / Completed / All tabs as a tree; hidden from
+      guests (`wsm:` sync group)
+  - [ ] Initiative updates with health and reminders; activity tab; progress graph; labels; resources
+  - [ ] Drop initiatives from a member's replica when they become a guest (with the role-change command)
 - [ ] Inbox and notifications: assigned, mentioned, subscribed, state changes; email digest via SMTP
 - [x] Outbox + pg-boss: `outbox` written by commands, exactly-once relay to jobs, worker role, cron, daily prune · [x] snapshot job · [ ] notification jobs (land with inbox)
 - [ ] Trash and restore (30 days): recently deleted issues and projects, undo with ⌘Z

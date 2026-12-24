@@ -18,6 +18,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as WorkspaceIndexRouteImport } from './routes/$workspace/index'
 import { Route as WorkspaceInboxRouteImport } from './routes/$workspace/inbox'
+import { Route as WorkspaceInitiativesRouteImport } from './routes/$workspace/initiatives'
 import { Route as WorkspaceMembersRouteImport } from './routes/$workspace/members'
 import { Route as WorkspaceMyIssuesRouteImport } from './routes/$workspace/my-issues'
 import { Route as WorkspaceProjectsRouteImport } from './routes/$workspace/projects'
@@ -28,6 +29,7 @@ import { Route as OnboardingInviteRouteImport } from './routes/onboarding/invite
 import { Route as OnboardingProfileRouteImport } from './routes/onboarding/profile'
 import { Route as OnboardingTeamRouteImport } from './routes/onboarding/team'
 import { Route as OnboardingWorkspaceRouteImport } from './routes/onboarding/workspace'
+import { Route as WorkspaceInitiativeInitiativeIdRouteImport } from './routes/$workspace/initiative/$initiativeId'
 import { Route as WorkspaceIssueIdentifierRouteImport } from './routes/$workspace/issue/$identifier'
 import { Route as WorkspaceProjectProjectIdIndexRouteImport } from './routes/$workspace/project/$projectId/index'
 import { Route as WorkspaceProjectProjectIdActivityRouteImport } from './routes/$workspace/project/$projectId/activity'
@@ -83,6 +85,11 @@ const WorkspaceInboxRoute = WorkspaceInboxRouteImport.update({
   path: '/inbox',
   getParentRoute: () => WorkspaceRouteRoute,
 } as any)
+const WorkspaceInitiativesRoute = WorkspaceInitiativesRouteImport.update({
+  id: '/initiatives',
+  path: '/initiatives',
+  getParentRoute: () => WorkspaceRouteRoute,
+} as any)
 const WorkspaceMembersRoute = WorkspaceMembersRouteImport.update({
   id: '/members',
   path: '/members',
@@ -133,6 +140,12 @@ const OnboardingWorkspaceRoute = OnboardingWorkspaceRouteImport.update({
   path: '/workspace',
   getParentRoute: () => OnboardingRouteRoute,
 } as any)
+const WorkspaceInitiativeInitiativeIdRoute =
+  WorkspaceInitiativeInitiativeIdRouteImport.update({
+    id: '/initiative/$initiativeId',
+    path: '/initiative/$initiativeId',
+    getParentRoute: () => WorkspaceRouteRoute,
+  } as any)
 const WorkspaceIssueIdentifierRoute =
   WorkspaceIssueIdentifierRouteImport.update({
     id: '/issue/$identifier',
@@ -197,6 +210,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/$workspace/inbox': typeof WorkspaceInboxRoute
+  '/$workspace/initiatives': typeof WorkspaceInitiativesRoute
   '/$workspace/members': typeof WorkspaceMembersRoute
   '/$workspace/my-issues': typeof WorkspaceMyIssuesRoute
   '/$workspace/projects': typeof WorkspaceProjectsRoute
@@ -208,6 +222,7 @@ export interface FileRoutesByFullPath {
   '/onboarding/workspace': typeof OnboardingWorkspaceRoute
   '/$workspace/': typeof WorkspaceIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
+  '/$workspace/initiative/$initiativeId': typeof WorkspaceInitiativeInitiativeIdRoute
   '/$workspace/issue/$identifier': typeof WorkspaceIssueIdentifierRoute
   '/$workspace/project/$projectId/activity': typeof WorkspaceProjectProjectIdActivityRoute
   '/$workspace/project/$projectId/issues': typeof WorkspaceProjectProjectIdIssuesRoute
@@ -225,6 +240,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/$workspace/inbox': typeof WorkspaceInboxRoute
+  '/$workspace/initiatives': typeof WorkspaceInitiativesRoute
   '/$workspace/members': typeof WorkspaceMembersRoute
   '/$workspace/my-issues': typeof WorkspaceMyIssuesRoute
   '/$workspace/projects': typeof WorkspaceProjectsRoute
@@ -236,6 +252,7 @@ export interface FileRoutesByTo {
   '/onboarding/workspace': typeof OnboardingWorkspaceRoute
   '/$workspace': typeof WorkspaceIndexRoute
   '/onboarding': typeof OnboardingIndexRoute
+  '/$workspace/initiative/$initiativeId': typeof WorkspaceInitiativeInitiativeIdRoute
   '/$workspace/issue/$identifier': typeof WorkspaceIssueIdentifierRoute
   '/$workspace/project/$projectId/activity': typeof WorkspaceProjectProjectIdActivityRoute
   '/$workspace/project/$projectId/issues': typeof WorkspaceProjectProjectIdIssuesRoute
@@ -256,6 +273,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/$workspace/inbox': typeof WorkspaceInboxRoute
+  '/$workspace/initiatives': typeof WorkspaceInitiativesRoute
   '/$workspace/members': typeof WorkspaceMembersRoute
   '/$workspace/my-issues': typeof WorkspaceMyIssuesRoute
   '/$workspace/projects': typeof WorkspaceProjectsRoute
@@ -267,6 +285,7 @@ export interface FileRoutesById {
   '/onboarding/workspace': typeof OnboardingWorkspaceRoute
   '/$workspace/': typeof WorkspaceIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
+  '/$workspace/initiative/$initiativeId': typeof WorkspaceInitiativeInitiativeIdRoute
   '/$workspace/issue/$identifier': typeof WorkspaceIssueIdentifierRoute
   '/$workspace/project/$projectId/activity': typeof WorkspaceProjectProjectIdActivityRoute
   '/$workspace/project/$projectId/issues': typeof WorkspaceProjectProjectIdIssuesRoute
@@ -288,6 +307,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/$workspace/inbox'
+    | '/$workspace/initiatives'
     | '/$workspace/members'
     | '/$workspace/my-issues'
     | '/$workspace/projects'
@@ -299,6 +319,7 @@ export interface FileRouteTypes {
     | '/onboarding/workspace'
     | '/$workspace/'
     | '/onboarding/'
+    | '/$workspace/initiative/$initiativeId'
     | '/$workspace/issue/$identifier'
     | '/$workspace/project/$projectId/activity'
     | '/$workspace/project/$projectId/issues'
@@ -316,6 +337,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/$workspace/inbox'
+    | '/$workspace/initiatives'
     | '/$workspace/members'
     | '/$workspace/my-issues'
     | '/$workspace/projects'
@@ -327,6 +349,7 @@ export interface FileRouteTypes {
     | '/onboarding/workspace'
     | '/$workspace'
     | '/onboarding'
+    | '/$workspace/initiative/$initiativeId'
     | '/$workspace/issue/$identifier'
     | '/$workspace/project/$projectId/activity'
     | '/$workspace/project/$projectId/issues'
@@ -346,6 +369,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/$workspace/inbox'
+    | '/$workspace/initiatives'
     | '/$workspace/members'
     | '/$workspace/my-issues'
     | '/$workspace/projects'
@@ -357,6 +381,7 @@ export interface FileRouteTypes {
     | '/onboarding/workspace'
     | '/$workspace/'
     | '/onboarding/'
+    | '/$workspace/initiative/$initiativeId'
     | '/$workspace/issue/$identifier'
     | '/$workspace/project/$projectId/activity'
     | '/$workspace/project/$projectId/issues'
@@ -444,6 +469,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspaceInboxRouteImport
       parentRoute: typeof WorkspaceRouteRoute
     }
+    '/$workspace/initiatives': {
+      id: '/$workspace/initiatives'
+      path: '/initiatives'
+      fullPath: '/$workspace/initiatives'
+      preLoaderRoute: typeof WorkspaceInitiativesRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
+    }
     '/$workspace/members': {
       id: '/$workspace/members'
       path: '/members'
@@ -514,6 +546,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OnboardingWorkspaceRouteImport
       parentRoute: typeof OnboardingRouteRoute
     }
+    '/$workspace/initiative/$initiativeId': {
+      id: '/$workspace/initiative/$initiativeId'
+      path: '/initiative/$initiativeId'
+      fullPath: '/$workspace/initiative/$initiativeId'
+      preLoaderRoute: typeof WorkspaceInitiativeInitiativeIdRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
+    }
     '/$workspace/issue/$identifier': {
       id: '/$workspace/issue/$identifier'
       path: '/issue/$identifier'
@@ -582,11 +621,13 @@ declare module '@tanstack/react-router' {
 
 interface WorkspaceRouteRouteChildren {
   WorkspaceInboxRoute: typeof WorkspaceInboxRoute
+  WorkspaceInitiativesRoute: typeof WorkspaceInitiativesRoute
   WorkspaceMembersRoute: typeof WorkspaceMembersRoute
   WorkspaceMyIssuesRoute: typeof WorkspaceMyIssuesRoute
   WorkspaceProjectsRoute: typeof WorkspaceProjectsRoute
   WorkspaceSettingsRoute: typeof WorkspaceSettingsRoute
   WorkspaceIndexRoute: typeof WorkspaceIndexRoute
+  WorkspaceInitiativeInitiativeIdRoute: typeof WorkspaceInitiativeInitiativeIdRoute
   WorkspaceIssueIdentifierRoute: typeof WorkspaceIssueIdentifierRoute
   WorkspaceProjectProjectIdActivityRoute: typeof WorkspaceProjectProjectIdActivityRoute
   WorkspaceProjectProjectIdIssuesRoute: typeof WorkspaceProjectProjectIdIssuesRoute
@@ -600,11 +641,13 @@ interface WorkspaceRouteRouteChildren {
 
 const WorkspaceRouteRouteChildren: WorkspaceRouteRouteChildren = {
   WorkspaceInboxRoute: WorkspaceInboxRoute,
+  WorkspaceInitiativesRoute: WorkspaceInitiativesRoute,
   WorkspaceMembersRoute: WorkspaceMembersRoute,
   WorkspaceMyIssuesRoute: WorkspaceMyIssuesRoute,
   WorkspaceProjectsRoute: WorkspaceProjectsRoute,
   WorkspaceSettingsRoute: WorkspaceSettingsRoute,
   WorkspaceIndexRoute: WorkspaceIndexRoute,
+  WorkspaceInitiativeInitiativeIdRoute: WorkspaceInitiativeInitiativeIdRoute,
   WorkspaceIssueIdentifierRoute: WorkspaceIssueIdentifierRoute,
   WorkspaceProjectProjectIdActivityRoute:
     WorkspaceProjectProjectIdActivityRoute,

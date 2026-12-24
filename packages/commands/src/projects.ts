@@ -744,6 +744,11 @@ export async function deleteProject(ctx: CommandContext, workspaceId: string, pr
     );
     // Dependencies go for good: one pointing at a deleted project would come back in bootstraps
     // and block loop checks with nothing visible to explain it.
+    // Initiatives stop counting it (their rows sync to every member, the project's don't).
+    const initiativeLinks = await tx
+      .delete(schema.initiativeProject)
+      .where(eq(schema.initiativeProject.projectId, projectId))
+      .returning({ id: schema.initiativeProject.id });
     for (const d of deps) await recordDependency(tx, d, ctx.principalId, "dependency_removed");
     if (deps.length)
       await tx.delete(schema.projectDependency).where(
@@ -758,6 +763,12 @@ export async function deleteProject(ctx: CommandContext, workspaceId: string, pr
       workspaceId,
       ctx.principalId,
       [
+        ...initiativeLinks.map((l) => ({
+          model: MODELS.initiativeProject,
+          modelId: l.id,
+          action: "D" as const,
+          syncGroups: [groups.members(workspaceId)],
+        })),
         ...deps.map((d) => ({
           model: MODELS.projectDependency,
           modelId: d.id,

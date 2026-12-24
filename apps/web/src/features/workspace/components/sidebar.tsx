@@ -33,6 +33,7 @@ import {
   Search,
   Settings,
   SquarePen,
+  Target,
   UserRound,
   Users,
 } from "lucide-react";
@@ -402,6 +403,14 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
             icon={<Box className="size-4 shrink-0" aria-hidden="true" />}
             label="Projects"
           />
+          {workspace.role !== "guest" && (
+            <NavLink
+              to="/$workspace/initiatives"
+              params={ws}
+              icon={<Target className="size-4 shrink-0" aria-hidden="true" />}
+              label="Initiatives"
+            />
+          )}
           <NavLink
             to="/$workspace/members"
             params={ws}

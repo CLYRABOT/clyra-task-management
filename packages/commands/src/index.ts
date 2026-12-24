@@ -12,6 +12,16 @@ export type { CommandContext } from "./context.ts";
 export { advanceCycles, updateCycle, updateCycleSettings } from "./cycles.ts";
 export { CommandError, type CommandErrorCode } from "./errors.ts";
 export {
+  addInitiativeParent,
+  addInitiativeProject,
+  applyInitiativeDescriptionSnapshot,
+  createInitiative,
+  deleteInitiative,
+  removeInitiativeParent,
+  removeInitiativeProject,
+  updateInitiative,
+} from "./initiatives.ts";
+export {
   acceptInvitation,
   getInvitationByToken,
   type InvitationPreview,
