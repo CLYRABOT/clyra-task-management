@@ -1,4 +1,5 @@
 export type { Role } from "./access.ts";
+export { createAttachment, readableAttachment } from "./attachments.ts";
 export type { CommandContext } from "./context.ts";
 export { CommandError, type CommandErrorCode } from "./errors.ts";
 export {
@@ -33,6 +34,7 @@ export {
   teamRowGroups,
 } from "./policy.ts";
 export { updatePreferences, updateProfile } from "./profile.ts";
+export { createReaction, deleteReaction } from "./reactions.ts";
 export {
   applyDescriptionSnapshot,
   loadRichDoc,

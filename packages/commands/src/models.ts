@@ -7,6 +7,7 @@ import type {
   Priority,
   SyncedIssue,
   SyncedIssueLabel,
+  SyncedIssueReaction,
   SyncedIssueRelation,
   SyncedLabel,
   SyncedTeam,
@@ -27,6 +28,7 @@ export const MODELS = {
   issue: "issue",
   issueLabel: "issue_label",
   issueRelation: "issue_relation",
+  issueReaction: "issue_reaction",
   issueHistory: "issue_history",
 } as const;
 
@@ -87,6 +89,15 @@ export const toSyncedIssue = (i: Row<typeof schema.issue>): SyncedIssue => ({
   canceledAt: iso(i.canceledAt),
   createdAt: i.createdAt.toISOString(),
   updatedAt: i.updatedAt.toISOString(),
+});
+
+export const toSyncedReaction = (r: Row<typeof schema.issueReaction>): SyncedIssueReaction => ({
+  id: r.id,
+  workspaceId: r.workspaceId,
+  issueId: r.issueId,
+  userId: r.userId,
+  emoji: r.emoji,
+  createdAt: r.createdAt.toISOString(),
 });
 
 export const toSyncedIssueLabel = (l: Row<typeof schema.issueLabel>): SyncedIssueLabel => ({

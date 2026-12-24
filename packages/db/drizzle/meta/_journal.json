@@ -57,6 +57,20 @@
       "when": 1798027317761,
       "tag": "0007_sweet_triathlon",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798091779952,
+      "tag": "0008_spicy_menace",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798092689176,
+      "tag": "0009_productive_giant_girl",
+      "breakpoints": true
     }
   ]
 }

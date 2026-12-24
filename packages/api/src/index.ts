@@ -4,6 +4,7 @@ import {
   addTeamMember,
   CommandError,
   checkUrlKey,
+  createAttachment,
   createTeam,
   createWorkspace,
   getInvitationByToken,
@@ -11,22 +12,34 @@ import {
   listInvitations,
   loadActor,
   pendingInvitationsFor,
+  readableAttachment,
   removeTeamMember,
   revokeInvitation,
   updatePreferences,
   updateProfile,
 } from "@clyra/commands";
 import { type Database, schema } from "@clyra/db";
-import { type PreferencesPatch, readPreferences } from "@clyra/domain";
+import {
+  cleanFileName,
+  INLINE_IMAGE_TYPES,
+  MAX_ATTACHMENT_BYTES,
+  newId,
+  type PreferencesPatch,
+  readPreferences,
+} from "@clyra/domain";
 import { invitationEmail, type Mailer } from "@clyra/email";
 import { and, count, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { type FileStore, MAX_IMAGE_BYTES, sniffImageType } from "./files.ts";
 
 export { type FileStore, localFileStore } from "./files.ts";
 
 type Vars = { userId: string };
+
+const attachmentUrl = (id: string, name: string) =>
+  `/api/v1/attachments/${id}/${encodeURIComponent(name)}`;
 
 const STATUS: Record<CommandError["code"], ContentfulStatusCode> = {
   validation: 400,
@@ -279,6 +292,77 @@ export function createApi(deps: {
       );
     const name = await files.put(bytes, type);
     return c.json({ url: `/uploads/${name}` }, 201);
+  });
+
+  api.post(
+    "/api/v1/attachments",
+    // Refuse oversized uploads while they stream in, before they're buffered in memory.
+    bodyLimit({
+      maxSize: MAX_ATTACHMENT_BYTES + 64 * 1024,
+      onError: (c) =>
+        c.json({ error: { code: "validation", message: "Max file size is 25 MB" } }, 413),
+    }),
+    async (c) => {
+      const body = await c.req.parseBody();
+      const file = body.file;
+      const issueId = typeof body.issueId === "string" ? body.issueId : "";
+      if (!(file instanceof File))
+        return c.json({ error: { code: "validation", message: "No file" } }, 400);
+      if (file.size > MAX_ATTACHMENT_BYTES)
+        return c.json({ error: { code: "validation", message: "Max file size is 25 MB" } }, 400);
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const image = sniffImageType(bytes);
+      const id = newId();
+      // A declared image type that the bytes don't back up must not be served inline later.
+      const declared = (file.type || "application/octet-stream").slice(0, 200);
+      const contentType =
+        image ??
+        ((INLINE_IMAGE_TYPES as readonly string[]).includes(declared)
+          ? "application/octet-stream"
+          : declared);
+      let stored = false;
+      const row = await createAttachment(
+        { db, principalId: c.get("userId") },
+        { id, issueId, name: cleanFileName(file.name), contentType, size: bytes.byteLength },
+        async (fileId) => {
+          await files.putPrivate(fileId, bytes);
+          stored = true;
+        },
+      ).catch(async (e) => {
+        if (stored) await files.removePrivate(id);
+        throw e;
+      });
+      return c.json(
+        {
+          attachment: {
+            id: row.id,
+            name: row.name,
+            size: row.size,
+            contentType: row.contentType,
+            isImage: Boolean(image),
+            url: attachmentUrl(row.id, row.name),
+          },
+        },
+        201,
+      );
+    },
+  );
+
+  api.get("/api/v1/attachments/:id/:name?", async (c) => {
+    const row = await readableAttachment(db, c.get("userId"), c.req.param("id"));
+    const bytes = row && (await files.getPrivate(row.id));
+    if (!row || !bytes)
+      return c.json({ error: { code: "not_found", message: "File not found" } }, 404);
+    // Only verified images render inline. Everything else downloads, in a sandbox, so an
+    // uploaded HTML or SVG file can never run script on this origin.
+    const inline = (INLINE_IMAGE_TYPES as readonly string[]).includes(row.contentType);
+    return c.body(bytes as Uint8Array<ArrayBuffer>, 200, {
+      "content-type": inline ? row.contentType : "application/octet-stream",
+      "content-disposition": `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(row.name)}`,
+      "content-security-policy": "default-src 'none'; sandbox",
+      "x-content-type-options": "nosniff",
+      "cache-control": "private, max-age=31536000, immutable",
+    });
   });
 
   api.get("/uploads/:name", async (c) => {

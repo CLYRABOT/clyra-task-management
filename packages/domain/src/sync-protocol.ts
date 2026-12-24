@@ -17,6 +17,7 @@ export type SyncModel =
   | "issue"
   | "issue_label"
   | "issue_relation"
+  | "issue_reaction"
   | "issue_history"
   | "workspace"
   | "group";
@@ -51,7 +52,7 @@ export type BootstrapLine =
 export type MutateOp =
   | {
       op: "create";
-      model: "issue" | "label" | "issue_relation" | "workflow_state";
+      model: "issue" | "label" | "issue_relation" | "issue_reaction" | "workflow_state";
       data: Record<string, unknown>;
     }
   | {
@@ -60,7 +61,7 @@ export type MutateOp =
       id: string;
       data: Record<string, unknown>;
     }
-  | { op: "delete"; model: "issue" | "label" | "issue_relation"; id: string }
+  | { op: "delete"; model: "issue" | "label" | "issue_relation" | "issue_reaction"; id: string }
   | { op: "delete"; model: "workflow_state"; id: string; data: { replacementStateId: string } }
   | { op: "setLabels"; model: "issue"; id: string; data: { labelIds: string[] } };
 

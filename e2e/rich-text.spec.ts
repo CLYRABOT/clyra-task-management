@@ -67,3 +67,111 @@ test("description: two editors type at once, formatting syncs, and it survives a
     "Bold from A",
   );
 });
+
+// A 1×1 PNG: uploads are checked by their bytes, so the test sends a real image.
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+test("description: opens even when the collab server can't be reached", async ({ page }) => {
+  // The socket never connects: the editor must still open (local-first) instead of waiting.
+  await page.routeWebSocket("**/collab", (ws) => ws.close());
+  const urlKey = await onboardOwner(page, unique());
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await expect(page.getByText("No issues yet")).toBeVisible();
+  await page.keyboard.press("c");
+  const dialog = page.getByRole("dialog", { name: "New issue" });
+  await dialog.getByLabel("Issue title", { exact: true }).fill("Offline body");
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await page
+    .getByRole("link", { name: /Offline body/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/${urlKey}/issue/`));
+  const editor = page.getByRole("textbox", { name: "Description" });
+  await expect(editor).toBeVisible({ timeout: 5_000 });
+  await editor.click();
+  await page.keyboard.type("typed while offline");
+  await expect(editor).toHaveText("typed while offline");
+  await expect(page.getByText(/Offline — changes are saved on this device/)).toBeVisible();
+});
+
+test("description: slash menu, tables, emoji, uploads and the activity feed", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  await onboardOwner(page, unique());
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await expect(page.getByText("No issues yet")).toBeVisible();
+  await page.keyboard.press("c");
+  const dialog = page.getByRole("dialog", { name: "New issue" });
+  await dialog.getByLabel("Issue title", { exact: true }).fill("Blocks");
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await page
+    .getByRole("link", { name: /Blocks/ })
+    .first()
+    .click();
+  const editor = page.getByRole("textbox", { name: "Description" });
+  await editor.click();
+
+  // `/` opens the block menu; filtering and Enter turn the line into a checklist.
+  await page.keyboard.type("/");
+  const menu = page.getByRole("listbox", { name: "Insert block" });
+  await expect(menu.getByRole("option", { name: /Heading 1/ })).toBeVisible();
+  await page.keyboard.type("check");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("ship it");
+  await expect(editor.locator('ul[data-type="taskList"] li > div')).toHaveText("ship it");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+
+  // A table, sorted from the column menu (the header row stays on top).
+  await page.keyboard.type("/table");
+  await page.keyboard.press("Enter");
+  for (const cell of ["Name", "", "", "zed", "", "", "amy"]) {
+    if (cell) await page.keyboard.type(cell);
+    await page.keyboard.press("Tab");
+  }
+  await editor.locator("td").filter({ hasText: "zed" }).click();
+  await page.getByRole("button", { name: "Column actions" }).click();
+  await page.getByRole("menuitem", { name: "Sort ascending" }).click();
+  await expect(editor.locator("tr td:first-child")).toHaveText(["amy", "zed"]);
+  await expect(editor.locator("th").first()).toHaveText("Name");
+
+  // The smiley under the description adds a reaction; the pill takes it back.
+  await page.getByRole("button", { name: "Add reaction" }).click();
+  await page.getByLabel("Search emoji").fill("white_check");
+  await page.keyboard.press("Enter");
+  const pill = page.getByRole("list", { name: "Reactions" }).getByRole("button", { name: /^✅ 1/ });
+  await expect(pill).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(pill).toBeVisible();
+  await pill.click();
+  await expect(page.getByRole("list", { name: "Reactions" })).toHaveCount(0);
+
+  // An image upload lands inline and is served only to signed-in members.
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Insert image" }).click();
+  await (await chooser).setFiles({ name: "dot.png", mimeType: "image/png", buffer: PNG });
+  const image = editor.getByRole("img", { name: "dot.png" });
+  await expect(image).toBeVisible({ timeout: 10_000 });
+  await image.hover();
+  await expect(page.getByRole("button", { name: "Open full size" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Resize image from the right" })).toBeAttached();
+  const src = (await image.getAttribute("src")) ?? "";
+  expect((await page.request.get(src)).status()).toBe(200);
+  const anonymous = await playwright.request.newContext({ baseURL });
+  expect((await anonymous.get(src)).status()).toBe(401);
+  await anonymous.dispose();
+
+  // Property changes show up in the activity feed.
+  await page
+    .getByRole("button", { name: /^Priority/ })
+    .first()
+    .click();
+  await page.getByRole("option", { name: "Urgent" }).click();
+  await expect(page.getByText("set priority to")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Activity" }).getByText("Urgent")).toBeVisible();
+});

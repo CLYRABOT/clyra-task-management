@@ -18,6 +18,7 @@ const MODEL_TO_KEY = {
   issue_label: "issueLabels",
   user: "users",
   issue_relation: "relations",
+  issue_reaction: "reactions",
 } as const satisfies Partial<Record<keyof SyncEngine["collections"], StoreKey>>;
 
 const engines = new Map<string, SyncEngine>();

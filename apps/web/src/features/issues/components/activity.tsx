@@ -1,0 +1,272 @@
+import { issueIdentifier, PRIORITIES, type Priority, type SyncedIssue } from "@clyra/domain";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import {
+  ArrowRightLeft,
+  CalendarClock,
+  CircleDot,
+  GitFork,
+  Link2,
+  Pencil,
+  Plus,
+  Tag,
+  Trash2,
+  Triangle,
+  UserRound,
+} from "lucide-react";
+import { Fragment, type ReactNode, useMemo } from "react";
+import { PriorityIcon } from "#/shared/components/status-icon.tsx";
+import { UserAvatar } from "#/shared/components/user-avatar.tsx";
+import { useIssueLabels, useIssues, useLabels } from "../data/hooks.ts";
+import { engineFor } from "../data/sync.ts";
+import { relativeTime, shortDate } from "../lib/format.ts";
+import type { IssueLookups } from "../lib/lookups.ts";
+import { StateIcon } from "./bits.tsx";
+
+type Change<T = unknown> = { from: T; to: T };
+type HistoryEntry = {
+  id: string;
+  actorId: string | null;
+  kind: string;
+  changes: Record<string, Change>;
+  createdAt: string;
+};
+
+/**
+ * Fetches the issue's history (lazy model, design §5.4). It refetches when the issue changes, so a
+ * teammate's edit shows up here as it lands.
+ */
+function useIssueHistory(issue: SyncedIssue, labelKey: string) {
+  return useQuery({
+    queryKey: ["issue-history", issue.workspaceId, issue.id, issue.updatedAt, labelKey],
+    queryFn: async () => {
+      const lines = await engineFor(issue.workspaceId).batch(
+        `model=issue_history&issueId=${issue.id}`,
+      );
+      return lines.flatMap((l) =>
+        "m" in l && l.m === "issue_history" ? [l.d as HistoryEntry] : [],
+      );
+    },
+    placeholderData: keepPreviousData,
+    staleTime: 0,
+  });
+}
+
+const RELATION_TEXT: Record<string, string> = {
+  blocks: "marked as blocking",
+  related: "related this to",
+  duplicate: "marked as a duplicate of",
+};
+
+export function IssueActivity({ issue, lookups }: { issue: SyncedIssue; lookups: IssueLookups }) {
+  const labels = useLabels(issue.workspaceId);
+  const issueLabels = useIssueLabels(issue.id);
+  const issues = useIssues({ workspaceId: issue.workspaceId });
+  const labelKey = issueLabels.map((l) => l.id).join(",");
+  const { data: history = [], isPending } = useIssueHistory(issue, labelKey);
+
+  const labelName = useMemo(() => new Map(labels.map((l) => [l.id, l])), [labels]);
+  const issueById = useMemo(() => new Map(issues.map((i) => [i.id, i])), [issues]);
+  const identifierOf = (id: unknown) => {
+    const other = typeof id === "string" ? issueById.get(id) : undefined;
+    if (!other) return "an issue";
+    return issueIdentifier(lookups.teams.get(other.teamId)?.key ?? "?", other.number);
+  };
+  const userName = (id: unknown) =>
+    typeof id === "string" ? (lookups.users.get(id)?.name ?? "someone") : "nobody";
+  const states = lookups.statesByTeam.get(issue.teamId) ?? [];
+
+  /** One readable line per changed field; several fields changed at once become several lines. */
+  function describe(entry: HistoryEntry): { icon: ReactNode; text: ReactNode }[] {
+    if (entry.kind === "created") return [{ icon: <Plus />, text: "created the issue" }];
+    if (entry.kind === "deleted") return [{ icon: <Trash2 />, text: "deleted the issue" }];
+    if (entry.kind === "restored") return [{ icon: <Plus />, text: "restored the issue" }];
+    if (entry.kind === "labels") {
+      const c = entry.changes.labels as Change<string[]> | undefined;
+      const from = new Set(c?.from ?? []);
+      const to = new Set(c?.to ?? []);
+      const added = [...to].filter((id) => !from.has(id));
+      const removed = [...from].filter((id) => !to.has(id));
+      const names = (ids: string[]) => (
+        <>
+          {ids.map((id, i) => (
+            <Fragment key={id}>
+              {i > 0 && ", "}
+              <Strong>{labelName.get(id)?.name ?? "a label"}</Strong>
+            </Fragment>
+          ))}
+        </>
+      );
+      return [
+        ...(added.length ? [{ icon: <Tag />, text: <>added {names(added)}</> }] : []),
+        ...(removed.length ? [{ icon: <Tag />, text: <>removed {names(removed)}</> }] : []),
+      ];
+    }
+    if (entry.kind === "relation") {
+      const c = entry.changes.relation as Change<{ type: string; issueId: string } | null>;
+      const rel = c?.to ?? c?.from;
+      if (!rel) return [];
+      const verb = c?.to ? (RELATION_TEXT[rel.type] ?? "linked") : "removed the relation to";
+      return [
+        {
+          icon: <Link2 />,
+          text: (
+            <>
+              {verb} <Strong>{identifierOf(rel.issueId)}</Strong>
+            </>
+          ),
+        },
+      ];
+    }
+    const lines: { icon: ReactNode; text: ReactNode }[] = [];
+    for (const [field, change] of Object.entries(entry.changes)) {
+      const { from, to } = change;
+      switch (field) {
+        case "stateId": {
+          const a = states.find((s) => s.id === from);
+          const b = states.find((s) => s.id === to);
+          lines.push({
+            icon: <StateIcon state={b} states={states} />,
+            text: (
+              <>
+                moved from <Strong>{a?.name ?? "another state"}</Strong> to{" "}
+                <Strong>{b?.name ?? "another state"}</Strong>
+              </>
+            ),
+          });
+          break;
+        }
+        case "assigneeId":
+          lines.push({
+            icon: <UserRound />,
+            text: to ? (
+              <>
+                assigned to <Strong>{userName(to)}</Strong>
+              </>
+            ) : (
+              <>
+                removed assignee <Strong>{userName(from)}</Strong>
+              </>
+            ),
+          });
+          break;
+        case "priority":
+          lines.push({
+            icon: <PriorityIcon level={(to as Priority) ?? 0} />,
+            text: to ? (
+              <>
+                set priority to <Strong>{PRIORITIES[to as Priority]?.label}</Strong>
+              </>
+            ) : (
+              "removed priority"
+            ),
+          });
+          break;
+        case "estimate":
+          lines.push({
+            icon: <Triangle />,
+            text:
+              to === null ? (
+                "removed the estimate"
+              ) : (
+                <>
+                  set estimate to <Strong>{String(to)} points</Strong>
+                </>
+              ),
+          });
+          break;
+        case "dueDate":
+          lines.push({
+            icon: <CalendarClock />,
+            text: to ? (
+              <>
+                set due date to <Strong>{shortDate(String(to))}</Strong>
+              </>
+            ) : (
+              "removed the due date"
+            ),
+          });
+          break;
+        case "parentId":
+          lines.push({
+            icon: <GitFork />,
+            text: to ? (
+              <>
+                made this a sub-issue of <Strong>{identifierOf(to)}</Strong>
+              </>
+            ) : (
+              <>
+                removed parent <Strong>{identifierOf(from)}</Strong>
+              </>
+            ),
+          });
+          break;
+        case "title":
+          lines.push({
+            icon: <Pencil />,
+            text: (
+              <>
+                changed the title to <Strong>{String(to)}</Strong>
+              </>
+            ),
+          });
+          break;
+        case "description":
+          lines.push({ icon: <Pencil />, text: "updated the description" });
+          break;
+        case "teamId":
+          lines.push({
+            icon: <ArrowRightLeft />,
+            text: (
+              <>
+                moved to <Strong>{lookups.teams.get(String(to))?.name ?? "another team"}</Strong>
+              </>
+            ),
+          });
+          break;
+        default:
+          break;
+      }
+    }
+    return lines;
+  }
+
+  const rows = history.flatMap((entry) =>
+    describe(entry).map((line, i) => ({ key: `${entry.id}:${i}`, entry, ...line })),
+  );
+
+  return (
+    <ol className="flex flex-col gap-3 text-[13px] text-muted-foreground" aria-busy={isPending}>
+      {rows.map(({ key, entry, icon, text }) => {
+        const actor = entry.actorId ? lookups.users.get(entry.actorId) : undefined;
+        return (
+          <li key={key} className="flex min-w-0 items-start gap-2">
+            <span className="flex size-5 shrink-0 items-center justify-center [&_svg]:size-3.5">
+              {entry.kind === "created" ? (
+                <UserAvatar name={actor?.name ?? "Someone"} image={actor?.image} />
+              ) : (
+                icon
+              )}
+            </span>
+            <span className="min-w-0 leading-5">
+              <Strong>{actor?.name ?? "Someone"}</Strong> {text}
+              <span aria-hidden="true"> · </span>
+              <time dateTime={entry.createdAt} title={new Date(entry.createdAt).toLocaleString()}>
+                {relativeTime(entry.createdAt)}
+              </time>
+            </span>
+          </li>
+        );
+      })}
+      {!isPending && rows.length === 0 && (
+        <li className="flex items-center gap-2">
+          <CircleDot className="size-3.5" aria-hidden="true" />
+          No activity yet
+        </li>
+      )}
+    </ol>
+  );
+}
+
+function Strong({ children }: { children: ReactNode }) {
+  return <span className="font-medium text-foreground">{children}</span>;
+}

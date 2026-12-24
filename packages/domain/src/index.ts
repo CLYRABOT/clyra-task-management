@@ -1,3 +1,4 @@
+export * from "./attachment.ts";
 export { newId } from "./id.ts";
 export * from "./issue.ts";
 export * from "./onboarding.ts";

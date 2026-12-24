@@ -150,6 +150,29 @@ export type SyncedLabel = {
   color: string;
 };
 
+/** An emoji reaction on an issue (one per person per emoji). */
+export type SyncedIssueReaction = {
+  id: string;
+  workspaceId: string;
+  issueId: string;
+  userId: string;
+  emoji: string;
+  createdAt: string;
+};
+
+export const reactionSchema = z.object({
+  id: z.uuid(),
+  issueId: z.uuid(),
+  // Exactly one emoji, which may be several code points (skin tones, ZWJ sequences, flags,
+  // keycaps). A bare pictograph without its variation selector is accepted too.
+  emoji: z
+    .string()
+    .min(1)
+    .max(32)
+    .refine((v) => /^(?:\p{RGI_Emoji}|\p{Extended_Pictographic}\uFE0F?)$/v.test(v), "Use an emoji"),
+});
+export type ReactionInput = z.infer<typeof reactionSchema>;
+
 /** Join row: one per label on an issue. */
 export type SyncedIssueLabel = {
   id: string;
