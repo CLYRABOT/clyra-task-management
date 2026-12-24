@@ -26,6 +26,8 @@ COPY packages/email/package.json packages/email/
 COPY packages/cache/package.json packages/cache/
 COPY packages/sync/package.json packages/sync/
 COPY packages/jobs/package.json packages/jobs/
+COPY packages/richtext/package.json packages/richtext/
+COPY packages/collab/package.json packages/collab/
 RUN pnpm install --frozen-lockfile --prod --filter "@clyra/server..."
 COPY packages packages
 COPY apps/server apps/server

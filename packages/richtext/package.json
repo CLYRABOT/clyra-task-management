@@ -1,0 +1,24 @@
+{
+  "name": "@clyra/richtext",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@tiptap/core": "3.35.3",
+    "@tiptap/markdown": "3.35.3",
+    "@tiptap/pm": "3.35.3",
+    "@tiptap/starter-kit": "3.35.3",
+    "@tiptap/y-tiptap": "^3.3.3",
+    "yjs": "^13.6.33"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}

@@ -13,6 +13,7 @@
   "dependencies": {
     "@clyra/commands": "workspace:*",
     "@clyra/db": "workspace:*",
+    "@clyra/richtext": "workspace:*",
     "pg-boss": "^12.43.0"
   },
   "devDependencies": {

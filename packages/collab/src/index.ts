@@ -1,0 +1,143 @@
+import type { IncomingMessage, Server } from "node:http";
+import type { Duplex } from "node:stream";
+import { loadRichDoc, richDocAccess, saveRichDoc, seedRichDoc } from "@clyra/commands";
+import { type Database, schema } from "@clyra/db";
+import { markdownToYUpdate, parseRichDocName } from "@clyra/richtext";
+import { Hocuspocus } from "@hocuspocus/server";
+import { eq } from "drizzle-orm";
+import { type WebSocket, WebSocketServer } from "ws";
+import * as Y from "yjs";
+
+type Logger = {
+  info: (obj: object, msg?: string) => void;
+  warn: (obj: object, msg?: string) => void;
+  error: (obj: object, msg?: string) => void;
+};
+
+/** Set at the WebSocket upgrade (session cookie), then per document in onAuthenticate. */
+type Context = { principalId: string; workspaceId?: string; issueId?: string };
+
+export const COLLAB_PATH = "/collab";
+
+/**
+ * Real-time rich text (design §5.6): Hocuspocus embedded in the web role, on the same HTTP server
+ * and session as the rest of the app. One WebSocket per browser carries every open document.
+ *
+ * - The upgrade is authenticated with the session cookie (and the Origin checked, as for /sync/ws).
+ * - Each document is authorized when opened: the user must see the issue; without edit rights the
+ *   connection is read-only and Hocuspocus drops its changes.
+ * - Documents load from `rich_doc`, or are seeded once from the issue's markdown description.
+ * - Saves are debounced and go through the command layer, which also queues the markdown snapshot.
+ */
+export function createCollabService(deps: {
+  db: Database;
+  allowedOrigins: string[];
+  authenticate: (headers: Headers) => Promise<string | null>;
+  log: Logger;
+  /** Debounce before persisting a changed document (ms). */
+  debounceMs?: number;
+}) {
+  const { db, log } = deps;
+
+  const hocuspocus = new Hocuspocus<Context>({
+    quiet: true,
+    debounce: deps.debounceMs ?? 2000,
+    maxDebounce: 10_000,
+
+    async onAuthenticate({ context, documentName, connectionConfig }) {
+      const ref = parseRichDocName(documentName);
+      const access = ref ? await richDocAccess(db, context.principalId, ref.id) : null;
+      // Same refusal for "no such document" and "not yours", so names can't be probed.
+      if (!ref || !access) throw new Error("Document not found");
+      connectionConfig.readOnly = !access.canWrite;
+      return { ...context, workspaceId: access.workspaceId, issueId: ref.id };
+    },
+
+    async onLoadDocument({ document, documentName, context }) {
+      const stored = await loadRichDoc(db, documentName);
+      if (stored) {
+        Y.applyUpdate(document, stored);
+        return document;
+      }
+      if (!context.issueId || !context.workspaceId) throw new Error("Document not authorized");
+      const [issue] = await db
+        .select({ description: schema.issue.description })
+        .from(schema.issue)
+        .where(eq(schema.issue.id, context.issueId));
+      const state = await seedRichDoc(db, {
+        name: documentName,
+        workspaceId: context.workspaceId,
+        state: markdownToYUpdate(issue?.description ?? ""),
+      });
+      Y.applyUpdate(document, state);
+      return document;
+    },
+
+    async onStoreDocument({ document, documentName, lastContext }) {
+      const ref = parseRichDocName(documentName);
+      if (!ref || !lastContext?.workspaceId) return;
+      await saveRichDoc(
+        { db, principalId: lastContext.principalId },
+        {
+          name: documentName,
+          workspaceId: lastContext.workspaceId,
+          issueId: ref.id,
+          state: Y.encodeStateAsUpdate(document),
+        },
+      );
+    },
+  });
+
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 10 * 1024 * 1024 });
+  let accepting = true;
+
+  return {
+    hocuspocus,
+
+    attach(server: Server) {
+      server.on("upgrade", async (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+        const url = new URL(req.url ?? "/", "http://local");
+        if (url.pathname !== COLLAB_PATH) return;
+        const reject = (status: number, text: string) =>
+          socket.end(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\n\r\n`);
+        if (!accepting) return reject(503, "Service Unavailable");
+        const origin = req.headers.origin;
+        if (origin && !deps.allowedOrigins.includes(origin)) return reject(403, "Forbidden");
+        try {
+          const headers = new Headers();
+          for (const [k, v] of Object.entries(req.headers))
+            if (typeof v === "string") headers.set(k, v);
+          const principalId = await deps.authenticate(headers);
+          if (!principalId) return reject(401, "Unauthorized");
+          wss.handleUpgrade(req, socket, head, (ws: WebSocket) => {
+            const request = new Request(new URL(req.url ?? "/", "http://local"), { headers });
+            const conn = hocuspocus.handleConnection(ws, request, { principalId });
+            ws.on("message", (data: Buffer | ArrayBuffer | Buffer[]) => {
+              const bytes = Array.isArray(data) ? Buffer.concat(data) : Buffer.from(data as Buffer);
+              conn.handleMessage(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+            });
+            ws.on("pong", () => conn.touch());
+            ws.on("close", (code: number, reason: Buffer) =>
+              conn.handleClose({ code, reason: reason.toString() } as CloseEvent),
+            );
+            ws.on("error", (err: Error) => log.warn({ err }, "collab socket error"));
+          });
+        } catch (err) {
+          log.error({ err }, "collab upgrade failed");
+          reject(500, "Internal Server Error");
+        }
+      });
+    },
+
+    connections: () => hocuspocus.getConnectionsCount(),
+
+    /** Stop accepting, close connections and persist every pending change. */
+    async stop() {
+      accepting = false;
+      await hocuspocus.destroy();
+      wss.close();
+    },
+  };
+}
+
+export type CollabService = ReturnType<typeof createCollabService>;

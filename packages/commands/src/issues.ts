@@ -351,6 +351,9 @@ export async function createIssue(
 
 const TRACKED_FIELDS = [
   "title",
+  // Once the description has a collaborative document (rich_doc), that document is the source
+  // of truth and the next snapshot overwrites a description set here. The web app edits it only
+  // through the collab service; API writes to it are a known gap until the API edits the doc.
   "description",
   "stateId",
   "assigneeId",

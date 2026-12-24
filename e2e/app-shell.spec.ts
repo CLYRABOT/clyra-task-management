@@ -44,7 +44,8 @@ test("app shell: board, list, create and edit an issue", async ({ page }) => {
   await row.click();
   await expect(page).toHaveURL(new RegExp(`/${urlKey}/issue/ENG-\\d+$`));
   await expect(page.getByLabel("Issue title", { exact: true })).toHaveValue(title);
-  await expect(page.getByLabel("Description", { exact: true })).toHaveValue(
+  // The description opens as a live document seeded from the markdown it was created with.
+  await expect(page.getByRole("textbox", { name: "Description" })).toHaveText(
     "It fails about once in twenty runs.",
   );
   await page.getByRole("button", { name: "Priority: High" }).click();

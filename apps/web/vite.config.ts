@@ -25,6 +25,7 @@ export default defineConfig({
     proxy: {
       "/api": api,
       "/sync": { target: api, ws: true },
+      "/collab": { target: api, ws: true },
       "/healthz": api,
       "/uploads": api,
     },

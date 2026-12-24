@@ -21,11 +21,21 @@ module.exports = {
       to: { path: "^packages/(db|config|cache)/|node_modules/(pg|pino|drizzle-orm|ioredis)/" },
     },
     {
+      name: "richtext-is-shared",
+      comment:
+        "Editor schema and converters run in the browser and the worker: no server packages.",
+      severity: "error",
+      from: { path: "^packages/richtext/" },
+      to: { path: "^packages/(?!richtext/)|^apps/|node_modules/(pg|pino|drizzle-orm|ioredis)/" },
+    },
+    {
       name: "web-is-client-only",
       comment: "The browser bundle must not pull in server packages.",
       severity: "error",
       from: { path: "^apps/web/" },
-      to: { path: "^packages/(db|config|cache|email|auth|commands|api|sync|jobs)/|^apps/server/" },
+      to: {
+        path: "^packages/(db|config|cache|email|auth|commands|api|sync|jobs|collab)/|^apps/server/",
+      },
     },
     {
       name: "web-shared-is-leaf",

@@ -1,0 +1,26 @@
+{
+  "name": "@clyra/collab",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@clyra/commands": "workspace:*",
+    "@clyra/db": "workspace:*",
+    "@clyra/richtext": "workspace:*",
+    "@hocuspocus/server": "^4.11.0",
+    "drizzle-orm": "^0.45.4",
+    "ws": "^8.23.4",
+    "yjs": "^13.6.33"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2",
+    "vitest": "^5.1.2"
+  }
+}
