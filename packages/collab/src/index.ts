@@ -15,7 +15,12 @@ type Logger = {
 };
 
 /** Set at the WebSocket upgrade (session cookie), then per document in onAuthenticate. */
-type Context = { principalId: string; workspaceId?: string; issueId?: string };
+type Context = {
+  principalId: string;
+  workspaceId?: string;
+  docKind?: "issue" | "project";
+  docId?: string;
+};
 
 export const COLLAB_PATH = "/collab";
 
@@ -46,11 +51,11 @@ export function createCollabService(deps: {
 
     async onAuthenticate({ context, documentName, connectionConfig }) {
       const ref = parseRichDocName(documentName);
-      const access = ref ? await richDocAccess(db, context.principalId, ref.id) : null;
+      const access = ref ? await richDocAccess(db, context.principalId, ref) : null;
       // Same refusal for "no such document" and "not yours", so names can't be probed.
       if (!ref || !access) throw new Error("Document not found");
       connectionConfig.readOnly = !access.canWrite;
-      return { ...context, workspaceId: access.workspaceId, issueId: ref.id };
+      return { ...context, workspaceId: access.workspaceId, docKind: ref.kind, docId: ref.id };
     },
 
     async onLoadDocument({ document, documentName, context }) {
@@ -59,15 +64,18 @@ export function createCollabService(deps: {
         Y.applyUpdate(document, stored);
         return document;
       }
-      if (!context.issueId || !context.workspaceId) throw new Error("Document not authorized");
-      const [issue] = await db
-        .select({ description: schema.issue.description })
-        .from(schema.issue)
-        .where(eq(schema.issue.id, context.issueId));
+      if (!context.docId || !context.workspaceId) throw new Error("Document not authorized");
+      // First open: seed from the markdown copy (descriptions written before rich text, or via
+      // the API). Projects created with a description already have their document.
+      const owner = context.docKind === "project" ? schema.project : schema.issue;
+      const [row] = await db
+        .select({ description: owner.description })
+        .from(owner)
+        .where(eq(owner.id, context.docId));
       const state = await seedRichDoc(db, {
         name: documentName,
         workspaceId: context.workspaceId,
-        state: markdownToYUpdate(issue?.description ?? ""),
+        state: markdownToYUpdate(row?.description ?? ""),
       });
       Y.applyUpdate(document, state);
       return document;
@@ -81,7 +89,6 @@ export function createCollabService(deps: {
         {
           name: documentName,
           workspaceId: lastContext.workspaceId,
-          issueId: ref.id,
           state: Y.encodeStateAsUpdate(document),
         },
       );

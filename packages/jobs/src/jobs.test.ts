@@ -206,7 +206,6 @@ describe.skipIf(!url)("rich text snapshot", () => {
     await saveRichDoc(ctx, {
       name,
       workspaceId: ws,
-      issueId: issue.id,
       state: markdownToYUpdate(markdown),
     });
 

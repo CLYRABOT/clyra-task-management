@@ -58,6 +58,9 @@ export const createIssueSchema = z.object({
   labelIds: z.array(z.uuid()).max(20),
   parentId: z.uuid().nullable(),
   dueDate: isoDate.nullable(),
+  /** The project must include the issue's team; a milestone must belong to the project. */
+  projectId: z.uuid().nullish(),
+  milestoneId: z.uuid().nullish(),
 });
 export type CreateIssueInput = z.infer<typeof createIssueSchema>;
 
@@ -73,6 +76,8 @@ export const updateIssueSchema = z
     parentId: z.uuid().nullable(),
     dueDate: isoDate.nullable(),
     teamId: z.uuid(),
+    projectId: z.uuid().nullable(),
+    milestoneId: z.uuid().nullable(),
     /** Manual order inside a column/list (fractional index as a float). */
     sortOrder: z.number().finite(),
   })
@@ -114,6 +119,8 @@ export type SyncedIssue = {
   estimate: number | null;
   parentId: string | null;
   dueDate: string | null;
+  projectId: string | null;
+  milestoneId: string | null;
   sortOrder: number;
   startedAt: string | null;
   completedAt: string | null;

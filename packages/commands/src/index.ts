@@ -41,6 +41,18 @@ export {
   teamRowGroups,
 } from "./policy.ts";
 export { updatePreferences, updateProfile, updateTimeZone } from "./profile.ts";
+export {
+  applyProjectDescriptionSnapshot,
+  createMilestone,
+  createProject,
+  createProjectDependency,
+  createProjectLabel,
+  deleteMilestone,
+  deleteProject,
+  deleteProjectDependency,
+  updateMilestone,
+  updateProject,
+} from "./projects.ts";
 export { createReaction, deleteReaction } from "./reactions.ts";
 export {
   applyDescriptionSnapshot,

@@ -26,6 +26,7 @@ import {
 } from "./models.ts";
 import { emit } from "./outbox.ts";
 import { type Actor, authorize, loadActor } from "./policy.ts";
+import { projectHasTeam, requireIssueProject } from "./projects.ts";
 import { appendSyncActions, groups, type PendingAction } from "./sync.ts";
 import { parse } from "./validate.ts";
 
@@ -256,6 +257,10 @@ export async function createIssue(
       if (data.assigneeId) await requireAssignable(tx, actor, data.teamId, data.assigneeId);
       await requireLabels(tx, workspaceId, data.teamId, data.labelIds);
       if (data.parentId) await requireParent(tx, actor, data.id, data.parentId);
+      if (data.projectId)
+        await requireIssueProject(tx, actor, data.teamId, data.projectId, data.milestoneId ?? null);
+      else if (data.milestoneId)
+        throw new CommandError("validation", "Pick a project first", "milestoneId");
 
       // The team row lock serializes numbering, so ENG-123 is never handed out twice.
       const [seq] = await tx
@@ -288,6 +293,8 @@ export async function createIssue(
           estimate: data.estimate,
           parentId: data.parentId,
           dueDate: data.dueDate,
+          projectId: data.projectId ?? null,
+          milestoneId: data.milestoneId ?? null,
           sortOrder: (top?.min ?? 1) - 1,
           ...stateTimestamps(null, state.type, now),
           createdAt: now,
@@ -370,6 +377,8 @@ const TRACKED_FIELDS = [
   "parentId",
   "dueDate",
   "teamId",
+  "projectId",
+  "milestoneId",
 ] as const;
 
 export async function updateIssue(
@@ -405,12 +414,39 @@ export async function updateIssue(
       await requireAssignable(tx, actor, teamId, assigneeId);
     if (patch.parentId) await requireParent(tx, actor, issueId, patch.parentId);
 
+    // Project and milestone: a new project clears the milestone unless one is given with it, and
+    // an issue moving to a team the project isn't shared with leaves the project.
+    let projectId = patch.projectId === undefined ? prev.projectId : patch.projectId;
+    let milestoneId =
+      patch.milestoneId !== undefined
+        ? patch.milestoneId
+        : projectId !== prev.projectId
+          ? null
+          : prev.milestoneId;
+    if (
+      moving &&
+      projectId &&
+      patch.projectId === undefined &&
+      !(await projectHasTeam(tx, projectId, teamId))
+    ) {
+      projectId = null;
+      milestoneId = null;
+    }
+    // A newly chosen project or milestone must be live and fit; a move that keeps the project was
+    // checked (and locked) above, and clearing the milestone needs no check at all.
+    if (projectId && (patch.projectId !== undefined || patch.milestoneId))
+      await requireIssueProject(tx, actor, teamId, projectId, milestoneId);
+    if (!projectId && milestoneId)
+      throw new CommandError("validation", "Pick a project first", "milestoneId");
+
     const now = new Date();
     const set: Partial<typeof schema.issue.$inferInsert> = { updatedAt: now };
     for (const f of [...TRACKED_FIELDS, "sortOrder"] as const) {
       if (patch[f] !== undefined) (set as Record<string, unknown>)[f] = patch[f];
     }
     set.stateId = state.id;
+    set.projectId = projectId;
+    set.milestoneId = milestoneId;
     if (state.id !== prev.stateId) Object.assign(set, stateTimestamps(prev, state.type, now));
 
     const actions: PendingAction[] = [];

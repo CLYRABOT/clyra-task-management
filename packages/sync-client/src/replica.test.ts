@@ -120,4 +120,33 @@ describe("Replica relations", () => {
     expect(ids(r, "issue")).toEqual(["a", "b", "c", "d"]);
     expect(ids(r, "issue_relation")).toEqual(["r-ab", "r-ac"]);
   });
+
+  it("projects span teams: kept while one of their teams is held, milestones go with them", () => {
+    const r = new Replica();
+    r.loadSnapshot([
+      line("team", { id: T1 }),
+      line("team", { id: T2 }),
+      line("project", { id: "p-both", teamIds: [T1, T2] }),
+      line("project", { id: "p-1", teamIds: [T1] }),
+      line("project_milestone", { id: "m-1", projectId: "p-1" }),
+      line("project_milestone", { id: "m-both", projectId: "p-both" }),
+      line("project_dependency", { id: "d", projectId: "p-1", blockedById: "p-both" }),
+      meta,
+    ]);
+    r.dropTeams([T1]);
+    expect(ids(r, "project")).toEqual(["p-both"]);
+    expect(ids(r, "project_milestone")).toEqual(["m-both"]);
+    // p-both is still here, so the dependency stays.
+    expect(ids(r, "project_dependency")).toEqual(["d"]);
+
+    // A team change arrives as D then I in one batch: the project and its milestone stay.
+    r.apply([
+      act("project", "D", "p-both"),
+      act("project", "I", "p-both", { teamIds: [T2], name: "moved" }),
+    ]);
+    expect(ids(r, "project_milestone")).toEqual(["m-both"]);
+    r.apply([act("project", "D", "p-both")]);
+    expect(ids(r, "project_milestone")).toEqual([]);
+    expect(ids(r, "project_dependency")).toEqual([]);
+  });
 });

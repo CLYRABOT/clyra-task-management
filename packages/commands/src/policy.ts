@@ -30,7 +30,10 @@ export type Action =
   | "workflow.manage"
   | "label.manage"
   | "issue.read"
-  | "issue.write";
+  | "issue.write"
+  | "project.create"
+  | "project.read"
+  | "project.write";
 
 /** Loads role and team access. Non-members get `not_found` so a workspace's existence stays private. */
 export async function loadActor(db: Db, workspaceId: string, principalId: string): Promise<Actor> {
@@ -71,7 +74,10 @@ export async function loadActor(db: Db, workspaceId: string, principalId: string
 
 const isAdmin = (a: Actor) => a.role === "owner" || a.role === "admin";
 
-export function can(actor: Actor, action: Action, resource: { teamId?: string | null } = {}) {
+/** What an action is checked against: a team, or (projects) the teams a project belongs to. */
+export type Resource = { teamId?: string | null; teamIds?: readonly string[] };
+
+export function can(actor: Actor, action: Action, resource: Resource = {}) {
   const teamId = resource.teamId ?? null;
   const sees = teamId !== null && actor.teamIds.has(teamId);
   switch (action) {
@@ -94,11 +100,21 @@ export function can(actor: Actor, action: Action, resource: { teamId?: string | 
     case "issue.read":
     case "issue.write":
       return sees;
+    // Projects span teams: visible through any of them; guests only read. Creating one needs
+    // every team it's shared with to be visible, so nobody puts work into a team they can't see.
+    case "project.read":
+      return (resource.teamIds ?? []).some((t) => actor.teamIds.has(t));
+    case "project.write":
+      return actor.role !== "guest" && (resource.teamIds ?? []).some((t) => actor.teamIds.has(t));
+    case "project.create": {
+      const ids = resource.teamIds ?? [];
+      return actor.role !== "guest" && ids.length > 0 && ids.every((t) => actor.teamIds.has(t));
+    }
   }
 }
 
 /** Throws `not_found` when the team is invisible to the actor (don't leak it), else `forbidden`. */
-export function authorize(actor: Actor, action: Action, resource: { teamId?: string | null } = {}) {
+export function authorize(actor: Actor, action: Action, resource: Resource = {}) {
   if (can(actor, action, resource)) return;
   if (resource.teamId && !actor.teamIds.has(resource.teamId))
     throw new CommandError("not_found", "Team not found");

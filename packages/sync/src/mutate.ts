@@ -6,6 +6,10 @@ import {
   createIssue,
   createIssueRelation,
   createLabel,
+  createMilestone,
+  createProject,
+  createProjectDependency,
+  createProjectLabel,
   createReaction,
   createWorkflowState,
   deleteComment,
@@ -13,12 +17,17 @@ import {
   deleteIssue,
   deleteIssueRelation,
   deleteLabel,
+  deleteMilestone,
+  deleteProject,
+  deleteProjectDependency,
   deleteReaction,
   deleteWorkflowState,
   setIssueLabels,
   updateComment,
   updateIssue,
   updateLabel,
+  updateMilestone,
+  updateProject,
   updateTeam,
   updateWorkflowState,
 } from "@clyra/commands";
@@ -66,6 +75,24 @@ async function apply(ctx: CommandContext, workspaceId: string, op: MutateOp) {
       return createCommentReaction(ctx, workspaceId, d);
     case "delete:comment_reaction":
       return deleteCommentReaction(ctx, workspaceId, (op as { id: string }).id);
+    case "create:project":
+      return createProject(ctx, workspaceId, d);
+    case "update:project":
+      return updateProject(ctx, workspaceId, (op as { id: string }).id, d);
+    case "delete:project":
+      return deleteProject(ctx, workspaceId, (op as { id: string }).id);
+    case "create:project_milestone":
+      return createMilestone(ctx, workspaceId, d);
+    case "update:project_milestone":
+      return updateMilestone(ctx, workspaceId, (op as { id: string }).id, d);
+    case "delete:project_milestone":
+      return deleteMilestone(ctx, workspaceId, (op as { id: string }).id);
+    case "create:project_dependency":
+      return createProjectDependency(ctx, workspaceId, d);
+    case "delete:project_dependency":
+      return deleteProjectDependency(ctx, workspaceId, (op as { id: string }).id);
+    case "create:project_label":
+      return createProjectLabel(ctx, workspaceId, d);
     case "create:workflow_state":
       return createWorkflowState(ctx, workspaceId, d);
     case "update:workflow_state":

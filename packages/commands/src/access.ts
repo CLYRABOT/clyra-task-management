@@ -27,7 +27,13 @@ export async function requireRole(
   return m.role;
 }
 
-export function isUniqueViolation(e: unknown): boolean {
-  const err = e as { code?: string; cause?: { code?: string } };
-  return err?.code === "23505" || err?.cause?.code === "23505";
+/** A unique violation, optionally of one named constraint. */
+export function isUniqueViolation(e: unknown, constraint?: string): boolean {
+  const err = e as {
+    code?: string;
+    constraint?: string;
+    cause?: { code?: string; constraint?: string };
+  };
+  const pg = err?.code === "23505" ? err : err?.cause?.code === "23505" ? err.cause : null;
+  return Boolean(pg) && (constraint === undefined || pg?.constraint === constraint);
 }

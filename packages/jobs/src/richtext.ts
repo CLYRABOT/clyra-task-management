@@ -1,9 +1,13 @@
-import { applyDescriptionSnapshot, loadRichDoc } from "@clyra/commands";
-import { yStateToMarkdown } from "@clyra/richtext";
+import {
+  applyDescriptionSnapshot,
+  applyProjectDescriptionSnapshot,
+  loadRichDoc,
+} from "@clyra/commands";
+import { parseRichDocName, yStateToMarkdown } from "@clyra/richtext";
 import { onEvent } from "./definitions.ts";
 
 /**
- * Keeps `issue.description` (markdown) in step with the co-edited Yjs document, so search, the API,
+ * Keeps `issue.description` and `project.description` (markdown) in step with the co-edited Yjs document, so search, the API,
  * exports and clients without the editor see the current text (design §5.6). It always renders
  * the latest stored state, so a retry or an out-of-order job writes the same result.
  */
@@ -18,11 +22,12 @@ export const richTextSnapshotJob = onEvent({
     if (!event.actorId) return;
     const state = await loadRichDoc(db, event.payload.name);
     if (!state) return;
-    await applyDescriptionSnapshot(
-      { db, principalId: event.actorId },
-      event.workspaceId,
-      event.payload.issueId,
-      yStateToMarkdown(state),
-    );
+    const ref = parseRichDocName(event.payload.name);
+    if (!ref) return;
+    const ctx = { db, principalId: event.actorId };
+    const markdown = yStateToMarkdown(state);
+    if (ref.kind === "project")
+      await applyProjectDescriptionSnapshot(ctx, event.workspaceId, ref.id, markdown);
+    else await applyDescriptionSnapshot(ctx, event.workspaceId, ref.id, markdown);
   },
 });
