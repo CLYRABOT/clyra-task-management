@@ -217,6 +217,12 @@ test("passkeys: add, rename, sign in with one, and remove it", async ({ page }) 
   });
 
   await page.goto(`/${urlKey}/settings/account-security`);
+  // The only sign-in provider can't be disconnected.
+  const accounts = page.getByRole("list", { name: "Connected accounts" });
+  await expect(accounts.getByText("Email and password")).toBeVisible();
+  await expect(
+    accounts.getByRole("button", { name: "Disconnect Email and password" }),
+  ).toBeDisabled();
   await page.getByRole("button", { name: "Add passkey" }).click();
   const list = page.getByRole("list", { name: "Passkeys" });
   await expect(list.getByRole("listitem")).toHaveCount(1);

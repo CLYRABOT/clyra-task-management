@@ -125,7 +125,7 @@ Sources: [search](https://linear.app/docs/search) · [profile](https://linear.ap
     whose command writes the change only once both tokens are confirmed. Emails go through the outbox, never sent inline.
   - Refused when the email is managed by SAML/SCIM (E-section flag) or the new address already exists.
   - Audit event `user.email_changed`.
-- [ ] **P5 Connected accounts.** List linked sign-in providers (Better Auth `account` rows: Google, later GitHub/OIDC) and
+- [x] **P5 Connected accounts.** List linked sign-in providers (Better Auth `account` rows: Google, later GitHub/OIDC) and
       integrations (GitHub, from M4), with "Disconnect". Refuse to remove the last way the user can sign in.
 - [x] **P6 Leave workspace.** Command `leaveWorkspace`: sets the user's own membership to `suspended` (F1) and removes team
       memberships from sync. The last active owner can't leave and is told to transfer ownership first. A confirmation dialog
