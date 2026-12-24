@@ -16,11 +16,18 @@ import {
 import { Fragment, type ReactNode, useMemo } from "react";
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
-import { useIssueLabels, useIssues, useLabels } from "../data/hooks.ts";
+import {
+  type CommentThread,
+  useCommentThreads,
+  useIssueLabels,
+  useIssues,
+  useLabels,
+} from "../data/hooks.ts";
 import { engineFor } from "../data/sync.ts";
 import { relativeTime, shortDate } from "../lib/format.ts";
 import type { IssueLookups } from "../lib/lookups.ts";
 import { StateIcon } from "./bits.tsx";
+import { UserHoverCard } from "./user-hover-card.tsx";
 
 type Change<T = unknown> = { from: T; to: T };
 type HistoryEntry = {
@@ -57,7 +64,17 @@ const RELATION_TEXT: Record<string, string> = {
   duplicate: "marked as a duplicate of",
 };
 
-export function IssueActivity({ issue, lookups }: { issue: SyncedIssue; lookups: IssueLookups }) {
+export function IssueActivity({
+  issue,
+  lookups,
+  renderThread,
+}: {
+  issue: SyncedIssue;
+  lookups: IssueLookups;
+  /** Comment threads render through the caller: their editor code loads on demand. */
+  renderThread: (thread: CommentThread) => ReactNode;
+}) {
+  const threads = useCommentThreads(issue.id);
   const labels = useLabels(issue.workspaceId);
   const issueLabels = useIssueLabels(issue.id);
   const issues = useIssues({ workspaceId: issue.workspaceId });
@@ -233,10 +250,23 @@ export function IssueActivity({ issue, lookups }: { issue: SyncedIssue; lookups:
   const rows = history.flatMap((entry) =>
     describe(entry).map((line, i) => ({ key: `${entry.id}:${i}`, entry, ...line })),
   );
+  // Comment threads sit in the feed at the time they were started, like events.
+  const feed = [
+    ...rows.map((r) => ({ at: r.entry.createdAt, row: r, thread: null })),
+    ...threads.map((t) => ({ at: t.root.createdAt, row: null, thread: t })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
 
   return (
     <ol className="flex flex-col gap-3 text-[13px] text-muted-foreground" aria-busy={isPending}>
-      {rows.map(({ key, entry, icon, text }) => {
+      {feed.map(({ row, thread }) => {
+        if (thread)
+          return (
+            <li key={thread.root.id} className="text-foreground">
+              {renderThread(thread)}
+            </li>
+          );
+        if (!row) return null;
+        const { key, entry, icon, text } = row;
         const actor = entry.actorId ? lookups.users.get(entry.actorId) : undefined;
         return (
           <li key={key} className="flex min-w-0 items-start gap-2">
@@ -248,7 +278,16 @@ export function IssueActivity({ issue, lookups }: { issue: SyncedIssue; lookups:
               )}
             </span>
             <span className="min-w-0 leading-5">
-              <Strong>{actor?.name ?? "Someone"}</Strong> {text}
+              {actor ? (
+                <UserHoverCard user={actor}>
+                  <button type="button" className="font-medium text-foreground hover:underline">
+                    {actor.name}
+                  </button>
+                </UserHoverCard>
+              ) : (
+                <Strong>Someone</Strong>
+              )}{" "}
+              {text}
               <span aria-hidden="true"> · </span>
               <time dateTime={entry.createdAt} title={new Date(entry.createdAt).toLocaleString()}>
                 {relativeTime(entry.createdAt)}
@@ -257,7 +296,7 @@ export function IssueActivity({ issue, lookups }: { issue: SyncedIssue; lookups:
           </li>
         );
       })}
-      {!isPending && rows.length === 0 && (
+      {!isPending && feed.length === 0 && (
         <li className="flex items-center gap-2">
           <CircleDot className="size-3.5" aria-hidden="true" />
           No activity yet

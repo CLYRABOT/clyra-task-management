@@ -71,6 +71,20 @@
       "when": 1798092689176,
       "tag": "0009_productive_giant_girl",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798093714758,
+      "tag": "0010_worthless_whiplash",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798094129853,
+      "tag": "0011_low_firedrake",
+      "breakpoints": true
     }
   ]
 }

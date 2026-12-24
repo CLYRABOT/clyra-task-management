@@ -5,6 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   addTeamMember,
   CommandError,
+  createComment,
+  createCommentReaction,
   createIssue,
   createIssueRelation,
   createLabel,
@@ -130,6 +132,15 @@ describe.skipIf(!url)("issues", () => {
     });
     const issue = await createIssue(ctx(), ws, input({ labelIds: [teamLabel.id, wsLabel.id] }));
     await createReaction(ctx(), ws, { id: newId(), issueId: issue.id, emoji: "🎉" });
+    const note = await createComment(ctx(), ws, {
+      id: newId(),
+      issueId: issue.id,
+      body: {
+        type: "doc",
+        content: [{ type: "paragraph", content: [{ type: "text", text: "Hi" }] }],
+      },
+    });
+    await createCommentReaction(ctx(), ws, { id: newId(), commentId: note.id, emoji: "👀" });
     const before = await head();
     const moved = await updateIssue(ctx(), ws, issue.id, { teamId: ops });
     expect(moved.teamId).toBe(ops);
@@ -143,6 +154,8 @@ describe.skipIf(!url)("issues", () => {
     expect(acts).toContain(`issue_label:I:team:${ops}`);
     // Reactions travel with the issue, like its labels.
     expect(acts).toContain(`issue_reaction:I:team:${ops}`);
+    expect(acts).toContain(`comment:I:team:${ops}`);
+    expect(acts).toContain(`comment_reaction:I:team:${ops}`);
 
     const old = await findIssueByIdentifier(ctx(), ws, `ENG-${issue.number}`);
     expect(old.id).toBe(issue.id);

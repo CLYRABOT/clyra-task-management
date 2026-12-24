@@ -29,6 +29,22 @@ export type DomainEvent =
     }
   | { topic: "issue.deleted"; payload: { issueId: string; teamId: string } }
   | {
+      topic: "comment.created";
+      payload: {
+        commentId: string;
+        issueId: string;
+        teamId: string;
+        parentId: string | null;
+        /** Mentioned members who can see the issue, without the author. */
+        mentionedUserIds: string[];
+      };
+    }
+  | {
+      /** A comment's text changed; only members newly mentioned by the edit are listed. */
+      topic: "comment.updated";
+      payload: { commentId: string; issueId: string; teamId: string; mentionedUserIds: string[] };
+    }
+  | {
       /** A collaborative document was persisted; its markdown copy needs refreshing. */
       topic: "richdoc.saved";
       payload: { name: string; issueId: string };

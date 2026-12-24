@@ -5,7 +5,11 @@ import * as Y from "yjs";
 import {
   editorExtensions,
   FRAGMENT,
+  isEmptyDoc,
+  jsonToMarkdown,
   markdownToYUpdate,
+  mentionedUserIds,
+  parseDocJSON,
   parseRichDocName,
   richDocName,
   yStateToMarkdown,
@@ -157,5 +161,43 @@ describe("rich text conversion", () => {
       `issue:${id}:description:extra`,
     ])
       expect(parseRichDocName(bad)).toBeNull();
+  });
+
+  it("comment documents: validated against the schema, mentions extracted, emptiness", () => {
+    const ada = "0198a1b2-0000-7000-8000-000000000001";
+    const doc = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "Ping " },
+            { type: "mention", attrs: { id: ada, label: "Ada" } },
+            { type: "text", text: " and " },
+            { type: "mention", attrs: { id: ada, label: "Ada" } },
+          ],
+        },
+      ],
+    };
+    const parsed = parseDocJSON(doc);
+    expect(mentionedUserIds(parsed)).toEqual([ada]);
+    expect(jsonToMarkdown(parsed)).toBe("Ping @Ada and @Ada");
+    expect(isEmptyDoc(parsed)).toBe(false);
+    expect(isEmptyDoc(parseDocJSON({ type: "doc", content: [{ type: "paragraph" }] }))).toBe(true);
+    expect(
+      isEmptyDoc(
+        parseDocJSON({
+          type: "doc",
+          content: [{ type: "paragraph", content: [{ type: "text", text: "  " }] }],
+        }),
+      ),
+    ).toBe(true);
+    // Unknown nodes, bad nesting and non-documents are refused.
+    expect(() => parseDocJSON({ type: "doc", content: [{ type: "script" }] })).toThrow();
+    expect(() =>
+      parseDocJSON({ type: "doc", content: [{ type: "text", text: "loose text" }] }),
+    ).toThrow();
+    expect(() => parseDocJSON({ type: "paragraph" })).toThrow();
+    expect(() => parseDocJSON("x".repeat(10))).toThrow();
   });
 });

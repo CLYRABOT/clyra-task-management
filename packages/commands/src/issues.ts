@@ -17,6 +17,8 @@ import type { CommandContext, Tx } from "./context.ts";
 import { CommandError } from "./errors.ts";
 import {
   MODELS,
+  toSyncedComment,
+  toSyncedCommentReaction,
   toSyncedIssue,
   toSyncedIssueLabel,
   toSyncedReaction,
@@ -502,6 +504,30 @@ export async function updateIssue(
           action: "I",
           syncGroups: [groups.team(teamId)],
           data: toSyncedReaction(r),
+        });
+      const comments = await tx
+        .select()
+        .from(schema.comment)
+        .where(eq(schema.comment.issueId, issueId));
+      for (const c of comments)
+        actions.push({
+          model: MODELS.comment,
+          modelId: c.id,
+          action: "I",
+          syncGroups: [groups.team(teamId)],
+          data: toSyncedComment(c),
+        });
+      const commentReactions = await tx
+        .select()
+        .from(schema.commentReaction)
+        .where(eq(schema.commentReaction.issueId, issueId));
+      for (const r of commentReactions)
+        actions.push({
+          model: MODELS.commentReaction,
+          modelId: r.id,
+          action: "I",
+          syncGroups: [groups.team(teamId)],
+          data: toSyncedCommentReaction(r),
         });
       const rels = await tx
         .select()

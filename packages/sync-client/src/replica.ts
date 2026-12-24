@@ -19,6 +19,8 @@ export const STORED_MODELS = [
   "issue_label",
   "issue_relation",
   "issue_reaction",
+  "comment",
+  "comment_reaction",
 ] as const satisfies readonly SyncModel[];
 export type StoredModel = (typeof STORED_MODELS)[number];
 
@@ -148,7 +150,8 @@ export class Replica {
 
   /**
    * Remove rows that depended on issues no longer held locally:
-   * - issue_label, issue_reaction: belong to their issue, so they go with it.
+   * - issue_label, issue_reaction, comment, comment_reaction: belong to their issue, so they go
+   *   with it.
    * - issue_relation: the server sends a relation to BOTH issues' teams, so it stays while either
    *   side is still visible here, and goes once neither is.
    */
@@ -157,7 +160,7 @@ export class Replica {
     const issues = this.rows.get("issue") ?? new Map<string, Row>();
     const gone = (id: unknown) => removedIssues.has(String(id)) && !issues.has(String(id));
     const present = (id: unknown) => issues.has(String(id));
-    for (const model of ["issue_label", "issue_reaction"] as const) {
+    for (const model of ["issue_label", "issue_reaction", "comment", "comment_reaction"] as const) {
       const rows = this.rows.get(model);
       for (const row of [...(rows?.values() ?? [])]) {
         if (!gone(row.issueId)) continue;

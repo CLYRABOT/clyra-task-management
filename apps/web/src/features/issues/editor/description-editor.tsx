@@ -44,12 +44,12 @@ export function DescriptionEditor({
       <RichEditor
         ref={editor}
         key={doc.doc.guid}
-        doc={doc.doc}
-        provider={doc.provider}
+        collab={{ doc: doc.doc, provider: doc.provider }}
         canEdit={doc.canEdit}
+        workspaceId={workspaceId}
         issueId={issueId}
         label="Description"
-        placeholder="Add description… Type / for blocks, : for emoji"
+        placeholder="Add description… Type / for blocks, @ to mention"
         className={SURFACE}
       />
       <div className="mt-3 flex flex-wrap items-center gap-1">

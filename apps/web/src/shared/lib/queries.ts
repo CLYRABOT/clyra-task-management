@@ -22,6 +22,8 @@ export type Me = {
     image: string | null;
     productUpdates: boolean;
     preferences: Preferences;
+    /** IANA time zone last reported by a browser, if any. */
+    timeZone: string | null;
   };
   pendingInvitations: InvitationPreview[];
   workspaces: {

@@ -175,3 +175,84 @@ test("description: slash menu, tables, emoji, uploads and the activity feed", as
   await expect(page.getByText("set priority to")).toBeVisible();
   await expect(page.getByRole("region", { name: "Activity" }).getByText("Urgent")).toBeVisible();
 });
+
+test("comments: mentions with hover cards, threads, reactions, edit and delete", async ({
+  page,
+}) => {
+  const id = unique();
+  await onboardOwner(page, id);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await expect(page.getByText("No issues yet")).toBeVisible();
+  await page.keyboard.press("c");
+  const dialog = page.getByRole("dialog", { name: "New issue" });
+  await dialog.getByLabel("Issue title", { exact: true }).fill(`Talk ${id}`);
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await page
+    .getByRole("link", { name: new RegExp(`Talk ${id}`) })
+    .first()
+    .click();
+
+  // A comment that mentions someone, posted with Ctrl+Enter.
+  const box = page.getByRole("textbox", { name: "Leave a comment" });
+  await box.click();
+  await page.keyboard.type("Looks good, cc @Ol");
+  await page.getByRole("listbox", { name: "Mention someone" }).getByRole("option").first().click();
+  await page.keyboard.type("thanks");
+  await page.keyboard.press("ControlOrMeta+Enter");
+  const thread = page.getByRole("region", { name: /Thread started by/ });
+  const first = thread.getByRole("article").first();
+  await expect(first).toContainText("Looks good, cc @");
+  await expect(box).toHaveText("");
+
+  // Hovering the mention shows who it is.
+  await first.locator(".mention").hover();
+  const card = page.getByRole("region", { name: /^About / });
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("Online");
+  await expect(card).toContainText("local time");
+  await page.mouse.move(0, 0);
+
+  // Reply in the thread.
+  await thread.getByRole("button", { name: "Leave a reply…" }).click();
+  await expect(thread.getByRole("textbox", { name: "Reply" })).toBeFocused();
+  await page.keyboard.type("A reply");
+  await thread.getByRole("button", { name: "Reply", exact: true }).click();
+  await expect(thread.getByRole("article")).toHaveCount(2);
+
+  // React to the first comment.
+  await first.hover();
+  await first.getByRole("button", { name: "Add reaction" }).click();
+  await page.getByLabel("Search emoji").fill("tada");
+  await page.keyboard.press("Enter");
+  const pill = first.getByRole("button", { name: /^🎉 1/ });
+  await expect(pill).toHaveAttribute("aria-pressed", "true");
+
+  // Edit: marked as edited.
+  await first.hover();
+  await first.getByRole("button", { name: "Comment actions" }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+  const edit = first.getByRole("textbox", { name: "Edit comment" });
+  await edit.press("ControlOrMeta+End");
+  await page.keyboard.type(" (updated)");
+  await first.getByRole("button", { name: "Save" }).click();
+  await expect(first).toContainText("(updated)");
+  await expect(first.getByText("(edited)")).toBeVisible();
+
+  // Everything survives a reload (synced through the server).
+  await page.reload();
+  await expect(thread.getByRole("article")).toHaveCount(2);
+  await expect(
+    thread.getByRole("article").first().getByRole("button", { name: /^🎉 1/ }),
+  ).toBeVisible();
+
+  // Deleting the thread's first comment asks first, then removes the whole thread.
+  const again = thread.getByRole("article").first();
+  await again.hover();
+  await again.getByRole("button", { name: "Comment actions" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await page
+    .getByRole("dialog", { name: "Delete this thread?" })
+    .getByRole("button", { name: "Delete" })
+    .click();
+  await expect(thread).toHaveCount(0);
+});

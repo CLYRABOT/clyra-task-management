@@ -8,10 +8,12 @@
  */
 import { getSchema, type JSONContent } from "@tiptap/core";
 import { MarkdownManager } from "@tiptap/markdown";
+import { Node as PMNode } from "@tiptap/pm/model";
 import { prosemirrorJSONToYDoc, yDocToProsemirrorJSON } from "@tiptap/y-tiptap";
 import * as Y from "yjs";
 import { editorExtensions } from "./schema.ts";
 
+export type { JSONContent } from "@tiptap/core";
 export {
   CALLOUT_KINDS,
   Callout,
@@ -59,6 +61,49 @@ function collapseBlankLines(markdown: string): string {
   }
   return out.join("\n");
 }
+
+/** Largest stored JSON document (comments), in characters of its JSON text. */
+export const MAX_DOC_JSON_LENGTH = 200_000;
+
+/**
+ * Check a client-sent document against the schema: unknown nodes, marks or attributes and invalid
+ * nesting throw. Returns the normalized JSON, which is what gets stored.
+ */
+export function parseDocJSON(json: unknown): JSONContent {
+  if (JSON.stringify(json ?? null).length > MAX_DOC_JSON_LENGTH) throw new Error("too large");
+  const node = PMNode.fromJSON(tools().schema, json as Record<string, unknown>);
+  if (node.type.name !== "doc") throw new Error("not a document");
+  node.check();
+  return node.toJSON() as JSONContent;
+}
+
+/** Visit every node of a JSON document, depth first. */
+function walk(json: JSONContent, visit: (n: JSONContent) => void) {
+  visit(json);
+  for (const child of json.content ?? []) walk(child, visit);
+}
+
+/** User ids mentioned in a document, each once, in order of appearance. */
+export function mentionedUserIds(json: JSONContent): string[] {
+  const ids = new Set<string>();
+  walk(json, (n) => {
+    if (n.type === "mention" && typeof n.attrs?.id === "string") ids.add(n.attrs.id);
+  });
+  return [...ids];
+}
+
+/** True when a document has nothing worth posting: no text and no atoms (images, files, math). */
+export function isEmptyDoc(json: JSONContent): boolean {
+  let empty = true;
+  walk(json, (n) => {
+    if (!empty) return;
+    if (n.type === "text" ? Boolean(n.text?.trim()) : n.type && !BLOCK_CONTAINERS.has(n.type))
+      empty = false;
+  });
+  return empty;
+}
+// Nodes that only hold other content: a document made of just these is empty.
+const BLOCK_CONTAINERS = new Set(["doc", "paragraph", "hardBreak", "text"]);
 
 /** A Yjs update that creates a document with this markdown's content (seeding a new rich doc). */
 export function markdownToYUpdate(markdown: string): Uint8Array {

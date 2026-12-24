@@ -1,6 +1,6 @@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@clyra/ui/components/tooltip";
 import { cn } from "@clyra/ui/lib/utils";
-import { useIssueReactions, useUsers } from "../data/hooks.ts";
+import { type ReactionGroup, useIssueReactions, useUsers } from "../data/hooks.ts";
 import { toggleReaction } from "../data/mutations.ts";
 
 function names(ids: string[], users: Map<string, string>, viewerId: string): string {
@@ -20,6 +20,30 @@ export function ReactionPills({
   viewerId: string;
 }) {
   const groups = useIssueReactions(issueId, viewerId);
+  return (
+    <ReactionList
+      groups={groups}
+      workspaceId={workspaceId}
+      viewerId={viewerId}
+      onToggle={(emoji) => void toggleReaction(workspaceId, issueId, emoji)}
+    />
+  );
+}
+
+/** Reaction pills for any target (issue, comment). */
+export function ReactionList({
+  groups,
+  workspaceId,
+  viewerId,
+  onToggle,
+  size = "md",
+}: {
+  groups: ReactionGroup[];
+  workspaceId: string;
+  viewerId: string;
+  onToggle: (emoji: string) => void;
+  size?: "sm" | "md";
+}) {
   const users = useUsers(workspaceId);
   const byId = new Map(users.map((u) => [u.id, u.name]));
   if (groups.length === 0) return null;
@@ -33,15 +57,18 @@ export function ReactionPills({
                 type="button"
                 aria-pressed={Boolean(g.mine)}
                 aria-label={`${g.emoji} ${g.count}, reacted by ${names(g.userIds, byId, viewerId)}`}
-                onClick={() => void toggleReaction(workspaceId, issueId, g.emoji)}
+                onClick={() => onToggle(g.emoji)}
                 className={cn(
-                  "flex h-7 items-center gap-1.5 rounded-full border px-2 text-[12px] font-medium tabular-nums transition-colors hover:bg-accent",
+                  "flex items-center gap-1.5 rounded-full border font-medium tabular-nums transition-colors hover:bg-accent",
+                  size === "sm" ? "h-6 px-1.5 text-[11px]" : "h-7 px-2 text-[12px]",
                   g.mine
                     ? "border-primary/40 bg-primary/10 text-foreground"
                     : "bg-background text-muted-foreground",
                 )}
               >
-                <span className="text-[14px] leading-none">{g.emoji}</span>
+                <span className={cn("leading-none", size === "sm" ? "text-[13px]" : "text-[14px]")}>
+                  {g.emoji}
+                </span>
                 {g.count}
               </button>
             </TooltipTrigger>

@@ -2,6 +2,8 @@ import {
   type Actor,
   loadActor,
   syncGroupsFor,
+  toSyncedComment,
+  toSyncedCommentReaction,
   toSyncedIssue,
   toSyncedIssueLabel,
   toSyncedLabel,
@@ -50,7 +52,11 @@ export async function bootstrap(
         const members = await tx
           .select({
             member: schema.member,
-            user: { name: schema.user.name, image: schema.user.image },
+            user: {
+              name: schema.user.name,
+              image: schema.user.image,
+              timeZone: schema.user.timeZone,
+            },
           })
           .from(schema.member)
           .leftJoin(schema.user, eq(schema.user.id, schema.member.principalId))
@@ -113,6 +119,18 @@ export async function bootstrap(
             .from(schema.issueReaction)
             .where(inArray(schema.issueReaction.issueId, issueIds));
           for (const r of reactions) out.push(line("issue_reaction", toSyncedReaction(r)));
+          const comments = await tx
+            .select()
+            .from(schema.comment)
+            .where(inArray(schema.comment.issueId, issueIds))
+            .orderBy(schema.comment.createdAt);
+          for (const c of comments) out.push(line("comment", toSyncedComment(c)));
+          const commentReactions = await tx
+            .select()
+            .from(schema.commentReaction)
+            .where(inArray(schema.commentReaction.issueId, issueIds));
+          for (const r of commentReactions)
+            out.push(line("comment_reaction", toSyncedCommentReaction(r)));
           const rels = await tx
             .select()
             .from(schema.issueRelation)

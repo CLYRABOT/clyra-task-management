@@ -6,6 +6,8 @@ import {
   preferencesPatchSchema,
   profileSchema,
   readPreferences,
+  type TimeZoneInput,
+  timeZoneSchema,
 } from "@clyra/domain";
 import { eq } from "drizzle-orm";
 import type { CommandContext } from "./context.ts";
@@ -53,6 +55,49 @@ export async function updateProfile(ctx: CommandContext, input: ProfileInput) {
       );
     }
     return row;
+  });
+}
+
+/**
+ * Record the time zone the user's browser reports, so teammates can see their local time. Only
+ * a change writes and syncs.
+ */
+export async function updateTimeZone(ctx: CommandContext, input: TimeZoneInput) {
+  const { timeZone } = parse(timeZoneSchema, input);
+  return ctx.db.transaction(async (tx) => {
+    const [current] = await tx
+      .select({ timeZone: schema.user.timeZone })
+      .from(schema.user)
+      .where(eq(schema.user.id, ctx.principalId))
+      .for("update");
+    if (!current) throw new CommandError("not_found", "User not found");
+    if (current.timeZone === timeZone) return { timeZone };
+    await tx
+      .update(schema.user)
+      .set({ timeZone, updatedAt: new Date() })
+      .where(eq(schema.user.id, ctx.principalId));
+    const memberships = await tx
+      .select({ workspaceId: schema.member.workspaceId })
+      .from(schema.member)
+      .where(eq(schema.member.principalId, ctx.principalId))
+      .orderBy(schema.member.workspaceId);
+    for (const m of memberships)
+      await appendSyncActions(
+        tx,
+        m.workspaceId,
+        ctx.principalId,
+        [
+          {
+            model: MODELS.user,
+            modelId: ctx.principalId,
+            action: "U",
+            syncGroups: [groups.workspace(m.workspaceId)],
+            data: { timeZone },
+          },
+        ],
+        ctx.clientTxId ?? null,
+      );
+    return { timeZone };
   });
 }
 

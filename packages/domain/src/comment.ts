@@ -1,0 +1,50 @@
+import { z } from "zod";
+import { emojiSchema } from "./issue.ts";
+
+/** A comment as clients hold it. `body` is a Tiptap JSON document. */
+export type SyncedComment = {
+  id: string;
+  workspaceId: string;
+  issueId: string;
+  /** The thread's first comment, or null for a comment that starts a thread. */
+  parentId: string | null;
+  userId: string;
+  body: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+  editedAt: string | null;
+};
+
+export type SyncedCommentReaction = {
+  id: string;
+  workspaceId: string;
+  issueId: string;
+  commentId: string;
+  userId: string;
+  emoji: string;
+  createdAt: string;
+};
+
+/** A rich text document. Its content is checked against the editor schema on the server. */
+const docSchema = z
+  .object({ type: z.literal("doc") })
+  .catchall(z.unknown())
+  .transform((v) => v as Record<string, unknown>);
+
+export const commentCreateSchema = z.object({
+  id: z.uuid(),
+  issueId: z.uuid(),
+  parentId: z.uuid().nullish(),
+  body: docSchema,
+});
+export type CommentCreateInput = z.input<typeof commentCreateSchema>;
+
+export const commentUpdateSchema = z.object({ body: docSchema });
+export type CommentUpdateInput = z.input<typeof commentUpdateSchema>;
+
+export const commentReactionSchema = z.object({
+  id: z.uuid(),
+  commentId: z.uuid(),
+  emoji: emojiSchema,
+});
+export type CommentReactionInput = z.infer<typeof commentReactionSchema>;
