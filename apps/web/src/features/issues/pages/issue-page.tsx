@@ -55,6 +55,7 @@ import {
   StatusPicker,
 } from "../components/pickers.tsx";
 import { ProjectIcon } from "../components/project-bits.tsx";
+import { IssueRelations } from "../components/relations.tsx";
 import { SubIssueComposer } from "../components/sub-issue-composer.tsx";
 import { useCycle, useTeamCycles } from "../data/cycles.ts";
 import {
@@ -400,6 +401,9 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
             >
               {properties("chips")}
             </section>
+            <div className="mt-3 lg:hidden">
+              <IssueRelations issue={issue} workspaceKey={workspace.urlKey} />
+            </div>
             <LazyDescriptionEditor
               workspaceId={workspace.id}
               issueId={issue.id}
@@ -480,6 +484,9 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
           className="hidden shrink-0 border-l bg-subtle/50 px-4 py-5 lg:block lg:w-72 lg:overflow-y-auto"
         >
           <dl className="flex flex-col gap-1">{properties("list")}</dl>
+          <div className="mt-5 border-t pt-4">
+            <IssueRelations issue={issue} workspaceKey={workspace.urlKey} />
+          </div>
         </aside>
       </div>
     </>

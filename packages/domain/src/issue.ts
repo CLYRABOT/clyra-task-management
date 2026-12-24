@@ -3,6 +3,7 @@
  * validation the create-issue form and the issue commands share.
  */
 import { z } from "zod";
+import { docBodySchema } from "./doc.ts";
 
 /** Linear's scale: 0 none, 1 urgent, 2 high, 3 medium, 4 low. Sorting "by priority" puts 0 last. */
 export const PRIORITIES = [
@@ -63,6 +64,11 @@ export const createIssueSchema = z.object({
   milestoneId: z.uuid().nullish(),
   /** A cycle of the issue's team that hasn't completed. */
   cycleId: z.uuid().nullish(),
+  /**
+   * The description as a rich document (mentions, quotes…). When given it wins over `description`,
+   * which the server derives from it, and it seeds the issue's collaborative document.
+   */
+  descriptionDoc: docBodySchema.nullish(),
 });
 export type CreateIssueInput = z.infer<typeof createIssueSchema>;
 

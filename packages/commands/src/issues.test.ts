@@ -1,5 +1,6 @@
 import { createDb, runMigrations, schema } from "@clyra/db";
 import { type CreateIssueInput, newId } from "@clyra/domain";
+import { yStateToJSON, yStateToMarkdown } from "@clyra/richtext";
 import { and, asc, eq, gt, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -102,6 +103,54 @@ describe.skipIf(!url)("issues", () => {
     expect(insert?.syncGroups).toEqual([`team:${eng}`]);
     expect(insert?.data).toMatchObject({ title: "Fix login redirect" });
     expect(acts.some((x) => x.model === "issue_history" && x.modelId)).toBe(true);
+  });
+
+  it("a rich description seeds the issue's document; its markdown is derived", async () => {
+    const doc = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "mention", attrs: { id: owner, label: "Olly" } },
+            { type: "text", text: " said in ENG-1:" },
+          ],
+        },
+        {
+          type: "blockquote",
+          content: [{ type: "paragraph", content: [{ type: "text", text: "wdwd" }] }],
+        },
+      ],
+    };
+    const issue = await createIssue(
+      ctx(),
+      ws,
+      input({ description: "ignored", descriptionDoc: doc }),
+    );
+    expect(issue.description).toBe("@Olly said in ENG-1:\n\n> wdwd");
+    const [row] = await db
+      .select()
+      .from(schema.richDoc)
+      .where(eq(schema.richDoc.name, `issue:${issue.id}:description`));
+    expect(row && yStateToMarkdown(row.state)).toBe("@Olly said in ENG-1:\n\n> wdwd");
+    // The document keeps the mention as a node, not just its text.
+    expect(JSON.stringify(yStateToJSON(row?.state ?? new Uint8Array()))).toContain(
+      '"type":"mention"',
+    );
+
+    const empty = await createIssue(
+      ctx(),
+      ws,
+      input({ descriptionDoc: { type: "doc", content: [{ type: "paragraph" }] } }),
+    );
+    expect(empty.description).toBeNull();
+    await expect(
+      createIssue(
+        ctx(),
+        ws,
+        input({ descriptionDoc: { type: "doc", content: [{ type: "nope" }] } }),
+      ),
+    ).rejects.toMatchObject({ code: "validation", field: "description" });
   });
 
   it("updates sync only changed fields and stamp completion", async () => {

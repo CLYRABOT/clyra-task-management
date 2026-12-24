@@ -117,11 +117,16 @@ export function jsonToYUpdate(json: JSONContent): Uint8Array {
   return Y.encodeStateAsUpdate(doc);
 }
 
-/** Markdown for a stored Yjs state (the derived copy). */
-export function yStateToMarkdown(state: Uint8Array): string {
+/** The document a stored Yjs state holds. */
+export function yStateToJSON(state: Uint8Array): JSONContent {
   const doc = new Y.Doc();
   Y.applyUpdate(doc, state);
-  return jsonToMarkdown(yDocToProsemirrorJSON(doc, FRAGMENT) as JSONContent);
+  return yDocToProsemirrorJSON(doc, FRAGMENT) as JSONContent;
+}
+
+/** Markdown for a stored Yjs state (the derived copy). */
+export function yStateToMarkdown(state: Uint8Array): string {
+  return jsonToMarkdown(yStateToJSON(state));
 }
 
 /** Document names: `<kind>:<id>:<field>`: issue and project descriptions. */

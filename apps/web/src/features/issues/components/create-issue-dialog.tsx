@@ -7,17 +7,36 @@ import {
   newId,
   PRIORITIES,
 } from "@clyra/domain";
+import type { JSONContent } from "@clyra/richtext";
 import { Button } from "@clyra/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@clyra/ui/components/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@clyra/ui/components/dropdown-menu";
 import { Kbd } from "@clyra/ui/components/kbd";
 import { Label } from "@clyra/ui/components/label";
 import { toast } from "@clyra/ui/components/sonner";
 import { Switch } from "@clyra/ui/components/switch";
+import { cn } from "@clyra/ui/lib/utils";
 import { useStore } from "@tanstack/react-form";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
-import { Box, CalendarClock, ChevronRight, Tag, Triangle, UserRound } from "lucide-react";
-import { useEffect, useState } from "react";
+import {
+  Box,
+  CalendarClock,
+  ChevronRight,
+  Link2,
+  Maximize2,
+  Minimize2,
+  Tag,
+  Triangle,
+  UserRound,
+  X,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { FormAlert, toErrors, useAppForm } from "#/shared/form/index.ts";
@@ -27,9 +46,16 @@ import { useLabels, useTeams, useUsers, useWorkflowStates } from "../data/hooks.
 import { createIssue } from "../data/mutations.ts";
 import { useProjects } from "../data/project-hooks.ts";
 import { issuesStore } from "../data/store.ts";
+import { RichEditor, type RichEditorHandle } from "../editor/rich-editor.tsx";
 import { dueInfo } from "../lib/format.ts";
 import { orderedStates } from "../lib/view.ts";
-import { closeCreateIssue, openCreateIssue, restartCreateIssue, useIssuesUi } from "../ui-store.ts";
+import {
+  type CreateIssueDefaults,
+  closeCreateIssue,
+  openCreateIssue,
+  restartCreateIssue,
+  useIssuesUi,
+} from "../ui-store.ts";
 import { Pill, StateIcon, TeamIcon } from "./bits.tsx";
 import { CycleIcon, CyclePicker } from "./cycle-bits.tsx";
 import {
@@ -79,12 +105,26 @@ export function CreateIssueDialog() {
   }, [routeTeam]);
 
   const teamId = defaults.teamId ?? routeTeam?.id ?? teams[0]?.id;
+  const [expanded, setExpanded] = useState(false);
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && closeCreateIssue()}>
       <DialogContent
         showCloseButton={false}
-        className="top-[12%] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-[640px]"
+        // Start in the title, even when a closing menu (comment actions) still holds focus.
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          const title = (e.currentTarget as HTMLElement).querySelector<HTMLInputElement>(
+            "input[aria-label='Issue title']",
+          );
+          requestAnimationFrame(() => title?.focus());
+        }}
+        className={cn(
+          "translate-y-0 gap-0 overflow-hidden p-0",
+          expanded
+            ? "top-[4vh] flex h-[92vh] flex-col sm:max-w-[min(960px,94vw)]"
+            : "top-[12%] sm:max-w-[640px]",
+        )}
       >
         {teamId && (
           <CreateIssueForm
@@ -92,6 +132,8 @@ export function CreateIssueDialog() {
             workspaceId={workspace.id}
             workspaceKey={workspace.urlKey}
             defaults={{ ...defaults, teamId }}
+            expanded={expanded}
+            onExpandedChange={setExpanded}
           />
         )}
       </DialogContent>
@@ -103,10 +145,14 @@ function CreateIssueForm({
   workspaceId,
   workspaceKey,
   defaults,
+  expanded,
+  onExpandedChange,
 }: {
   workspaceId: string;
   workspaceKey: string;
-  defaults: Partial<CreateIssueInput> & { teamId: string };
+  defaults: CreateIssueDefaults & { teamId: string };
+  expanded: boolean;
+  onExpandedChange: (expanded: boolean) => void;
 }) {
   const navigate = useNavigate();
   const teams = useTeams(workspaceId);
@@ -115,6 +161,8 @@ function CreateIssueForm({
   const projects = useProjects(workspaceId);
   const createMore = useCreateMore();
   const [formError, setFormError] = useState<string | null>(null);
+  const description = useRef<RichEditorHandle>(null);
+  const [related, setRelated] = useState<string[]>(defaults.relatedIssueIds ?? []);
 
   // Computed once per mount: a new defaultValues object on every render would reset the form.
   const [initial] = useState<CreateIssueInput>(() => ({
@@ -140,10 +188,12 @@ function CreateIssueForm({
     onSubmit: async ({ value }) => {
       setFormError(null);
       try {
-        const issue = await createIssue(workspaceId, {
-          ...value,
-          description: value.description?.trim() ? value.description : null,
-        });
+        const doc = description.current?.isEmpty() ? null : description.current?.getJSON();
+        const issue = await createIssue(
+          workspaceId,
+          { ...value, description: null, descriptionDoc: doc ?? null },
+          related,
+        );
         const key = teams.find((t) => t.id === issue.teamId)?.key ?? "?";
         const identifier = issueIdentifier(key, issue.number);
         toast.success(`Created ${identifier}`, {
@@ -194,10 +244,17 @@ function CreateIssueForm({
     v.parentId ? s.issues.find((i) => i.id === v.parentId) : undefined,
   );
   const parentKey = parent && teams.find((t) => t.id === parent.teamId)?.key;
+  const allIssues = useSelector(issuesStore, (s) => s.issues);
+  const relatedIssues = related.flatMap((id) => {
+    const issue = allIssues.find((i) => i.id === id);
+    const key = issue && teams.find((t) => t.id === issue.teamId)?.key;
+    return issue && key ? [{ issue, identifier: issueIdentifier(key, issue.number) }] : [];
+  });
 
   return (
     <form
       noValidate
+      className={cn(expanded && "flex min-h-0 flex-1 flex-col")}
       onSubmit={(e) => {
         e.preventDefault();
         void form.handleSubmit();
@@ -243,9 +300,20 @@ function CreateIssueForm({
         <DialogDescription className="sr-only">
           Give the issue a title, then set its properties.
         </DialogDescription>
+        <div className="ml-auto flex items-center gap-0.5">
+          <HeaderButton
+            label={expanded ? "Collapse dialog" : "Expand dialog"}
+            onClick={() => onExpandedChange(!expanded)}
+          >
+            {expanded ? <Minimize2 /> : <Maximize2 />}
+          </HeaderButton>
+          <HeaderButton label="Close" onClick={closeCreateIssue}>
+            <X />
+          </HeaderButton>
+        </div>
       </div>
 
-      <div className="px-4 pt-3">
+      <div className={cn("px-4 pt-3", expanded && "flex min-h-0 flex-1 flex-col")}>
         <form.Field name="title">
           {(f) => {
             const invalid = f.state.meta.isTouched && !f.state.meta.isValid;
@@ -271,18 +339,22 @@ function CreateIssueForm({
             );
           }}
         </form.Field>
-        <form.Field name="description">
-          {(f) => (
-            <textarea
-              aria-label="Description"
-              placeholder="Add description…"
-              rows={4}
-              value={f.state.value ?? ""}
-              onChange={(e) => f.handleChange(e.target.value)}
-              className="mt-2 w-full resize-none bg-transparent text-[14px] leading-relaxed outline-none placeholder:text-muted-foreground/60"
-            />
+        <div
+          className={cn(
+            "mt-2 overflow-y-auto",
+            expanded ? "min-h-0 flex-1" : "max-h-[40vh] min-h-[88px]",
           )}
-        </form.Field>
+        >
+          <RichEditor
+            ref={description}
+            content={defaults.descriptionDoc as JSONContent | undefined}
+            canEdit
+            workspaceId={workspaceId}
+            label="Description"
+            placeholder="Add description…"
+            className="min-h-[88px] text-[14px] leading-relaxed"
+          />
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5 px-4 pb-3">
@@ -386,6 +458,29 @@ function CreateIssueForm({
             {v.dueDate ? dueInfo(v.dueDate).label : "Due date"}
           </Pill>
         </DueDatePicker>
+        {relatedIssues.length > 0 && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Pill aria-label={`Related issues: ${relatedIssues.length}`}>
+                <Link2 className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                {relatedIssues.length} related
+              </Pill>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-72">
+              {relatedIssues.map(({ issue, identifier }) => (
+                <DropdownMenuItem
+                  key={issue.id}
+                  className="text-[13px]"
+                  onSelect={() => setRelated((r) => r.filter((id) => id !== issue.id))}
+                >
+                  <span className="shrink-0 text-muted-foreground">{identifier}</span>
+                  <span className="min-w-0 truncate">{issue.title}</span>
+                  <X className="ml-auto" aria-label={`Remove ${identifier}`} />
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
 
       {formError && (
@@ -423,6 +518,28 @@ function CreateIssueForm({
         </form.Subscribe>
       </div>
     </form>
+  );
+}
+
+function HeaderButton({
+  label,
+  onClick,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground [&_svg]:size-4"
+    >
+      {children}
+    </button>
   );
 }
 

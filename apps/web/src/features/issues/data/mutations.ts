@@ -5,12 +5,14 @@
 import {
   type CreateIssueInput,
   type IssueRelationInput,
+  type MutateOp,
   newId,
   type SyncedIssue,
   type SyncedTeam,
   todayIn,
   type UpdateIssueInput,
 } from "@clyra/domain";
+import { type JSONContent, jsonToMarkdown } from "@clyra/richtext";
 import { issuesStore } from "./store.ts";
 import { engineFor } from "./sync.ts";
 
@@ -74,9 +76,14 @@ function lifecycle(stateId: string, prev: SyncedIssue | null, now: string) {
   };
 }
 
+/**
+ * Creates an issue. `relatedIssueIds` link it to other issues ("related") in the same server
+ * transaction, so the issue and its links appear together or not at all.
+ */
 export async function createIssue(
   workspaceId: string,
   input: CreateIssueInput,
+  relatedIssueIds: string[] = [],
 ): Promise<SyncedIssue> {
   const s = issuesStore.state;
   const teamIssues = s.issues.filter((i) => i.teamId === input.teamId);
@@ -97,7 +104,9 @@ export async function createIssue(
     teamId: input.teamId,
     number: teamIssues.reduce((max, i) => Math.max(max, i.number), 0) + 1,
     title: input.title.trim(),
-    description: input.description,
+    description: input.descriptionDoc
+      ? jsonToMarkdown(input.descriptionDoc as JSONContent) || null
+      : input.description,
     stateId,
     assigneeId: input.assigneeId,
     creatorId: s.viewerId[workspaceId] ?? null,
@@ -114,8 +123,20 @@ export async function createIssue(
     updatedAt: now,
   };
   const engine = engineFor(workspaceId);
-  const done = engine.mutate([{ op: "create", model: "issue", data: input }], () => {
+  const relations = [...new Set(relatedIssueIds)].map((relatedIssueId) => ({
+    id: newId(),
+    workspaceId,
+    issueId: issue.id,
+    relatedIssueId,
+    type: "related" as const,
+  }));
+  const ops: MutateOp[] = [
+    { op: "create", model: "issue", data: input },
+    ...relations.map((data) => ({ op: "create" as const, model: "issue_relation" as const, data })),
+  ];
+  const done = engine.mutate(ops, () => {
     engine.collections.issue.insert(issue);
+    for (const rel of relations) engine.collections.issue_relation.insert(rel);
     for (const labelId of new Set(input.labelIds))
       engine.collections.issue_label.insert({
         id: newId(),

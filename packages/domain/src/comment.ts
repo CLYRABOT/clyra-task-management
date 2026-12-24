@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { docBodySchema } from "./doc.ts";
 import { emojiSchema } from "./issue.ts";
 
 /** A comment as clients hold it. `body` is a Tiptap JSON document. */
@@ -28,11 +29,7 @@ export type SyncedCommentReaction = {
   createdAt: string;
 };
 
-/** A rich text document. Its content is checked against the editor schema on the server. */
-export const docBodySchema = z
-  .object({ type: z.literal("doc") })
-  .catchall(z.unknown())
-  .transform((v) => v as Record<string, unknown>);
+export { docBodySchema } from "./doc.ts";
 
 export const commentCreateSchema = z.object({
   id: z.uuid(),

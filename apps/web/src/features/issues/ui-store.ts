@@ -13,6 +13,9 @@ export const DISPLAY_PROPERTIES: { value: DisplayProperty; label: string }[] = [
   { value: "created", label: "Created" },
 ];
 
+/** What the create dialog opens with: issue fields, plus issues to link as related. */
+export type CreateIssueDefaults = Partial<CreateIssueInput> & { relatedIssueIds?: string[] };
+
 type IssuesUi = {
   filters: IssueFilters;
   ordering: Ordering;
@@ -20,7 +23,7 @@ type IssuesUi = {
   showEmptyGroups: boolean;
   create: {
     open: boolean;
-    defaults: Partial<CreateIssueInput>;
+    defaults: CreateIssueDefaults;
     /** Bumped on every open so the form remounts with fresh defaults. */
     session: number;
   };
@@ -55,7 +58,7 @@ export function clearFilters() {
 }
 
 /** Opens the create-issue dialog, prefilled (e.g. a column's state or a parent issue). */
-export function openCreateIssue(defaults: Partial<CreateIssueInput> = {}) {
+export function openCreateIssue(defaults: CreateIssueDefaults = {}) {
   issuesUi.setState((s) => ({
     ...s,
     create: { open: true, defaults, session: s.create.session + 1 },

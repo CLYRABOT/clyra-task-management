@@ -10,6 +10,14 @@ import {
   updateIssueSchema,
   type WorkflowStateType,
 } from "@clyra/domain";
+import {
+  isEmptyDoc,
+  type JSONContent,
+  jsonToMarkdown,
+  jsonToYUpdate,
+  parseDocJSON,
+  richDocName,
+} from "@clyra/richtext";
 import { and, asc, eq, inArray, isNull, notInArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isUniqueViolation } from "./access.ts";
@@ -269,12 +277,33 @@ function stateTimestamps(prev: IssueRow | null, type: WorkflowStateType, now: Da
   };
 }
 
+/**
+ * The stored description of a new issue: from its rich document when the client sent one (the
+ * document then seeds the collaborative description, so mentions and formatting survive),
+ * otherwise the markdown as given.
+ */
+function createDescription(data: CreateIssueInput): {
+  description: string | null;
+  docState: Uint8Array | null;
+} {
+  if (!data.descriptionDoc) return { description: data.description, docState: null };
+  let doc: JSONContent;
+  try {
+    doc = parseDocJSON(data.descriptionDoc);
+  } catch {
+    throw new CommandError("validation", "This description can't be saved", "description");
+  }
+  if (isEmptyDoc(doc)) return { description: null, docState: null };
+  return { description: jsonToMarkdown(doc), docState: jsonToYUpdate(doc) };
+}
+
 export async function createIssue(
   ctx: CommandContext,
   workspaceId: string,
   input: CreateIssueInput,
 ) {
   const data = parse(createIssueSchema, input);
+  const { description, docState } = createDescription(data);
   try {
     return await run(ctx, async (tx) => {
       const actor = await loadActor(tx, workspaceId, ctx.principalId);
@@ -336,7 +365,7 @@ export async function createIssue(
           teamId: data.teamId,
           number: seq.n,
           title: data.title,
-          description: data.description,
+          description,
           stateId: state.id,
           assigneeId: data.assigneeId,
           creatorId: ctx.principalId,
@@ -354,6 +383,15 @@ export async function createIssue(
         })
         .returning();
       if (!issue) throw new Error("insert failed");
+      if (docState)
+        await tx
+          .insert(schema.richDoc)
+          .values({
+            name: richDocName({ kind: "issue", id: issue.id, field: "description" }),
+            workspaceId,
+            state: docState,
+          })
+          .onConflictDoNothing();
 
       const labels = [...new Set(data.labelIds)].map((labelId) => ({
         id: newId(),

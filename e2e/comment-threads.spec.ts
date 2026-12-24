@@ -74,17 +74,35 @@ test("comment threads: collapse, resolve from the menu, reopen, reply reopens, i
   await page.reload();
   await expect(thread.getByRole("article")).toHaveCount(2);
 
-  // A sub-issue from a comment: its text becomes the title and description, under this issue.
+  // A sub-issue from a comment: its text becomes the title, and the description quotes it.
   await menu("New sub-issue from comment");
   const dialog2 = page.getByRole("dialog", { name: "New issue" });
   await expect(dialog2).toContainText("Sub-issue of");
   await expect(dialog2.getByLabel("Issue title", { exact: true })).toHaveValue(
     "Should we cache the lookups?",
   );
-  await expect(dialog2.getByLabel("Description")).toHaveValue(/From \[a comment\]\(.+#comment-/);
+  const description = dialog2.getByRole("textbox", { name: "Description" });
+  await expect(description).toContainText("Olly Owner said in");
+  await expect(description.getByRole("link", { name: `ENG-1 Threads ${id}` })).toBeVisible();
+  await expect(description.locator("blockquote")).toContainText("Should we cache the lookups?");
   await dialog2.getByRole("button", { name: "Create issue" }).click();
   await expect(dialog2).toBeHidden();
   await expect(
     page.getByRole("region", { name: "Sub-issues" }).getByText("Should we cache the lookups?"),
+  ).toBeVisible();
+
+  // A new issue from a comment is linked back as related; the link can be dropped before creating.
+  await menu("New issue from comment");
+  await expect(dialog2.getByLabel("Issue title", { exact: true })).toBeFocused();
+  await expect(dialog2.getByRole("button", { name: "Related issues: 1" })).toBeVisible();
+  await dialog2.getByLabel("Issue title", { exact: true }).fill(`Cache lookups ${id}`);
+  await dialog2.getByRole("button", { name: "Create issue" }).click();
+  await expect(dialog2).toBeHidden();
+  const relations = page.getByRole("complementary", { name: "Properties" }).getByRole("region", {
+    name: "Relations",
+  });
+  await expect(relations).toContainText("Related");
+  await expect(
+    relations.getByRole("link", { name: new RegExp(`Cache lookups ${id}`) }),
   ).toBeVisible();
 });

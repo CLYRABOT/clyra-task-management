@@ -336,6 +336,8 @@ function Comment({
   const reactions = useCommentReactions(comment.id, viewerId);
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  // Set when a menu item opens the create dialog: the menu must not take focus back from it.
+  const handingOff = useRef(false);
   const mine = comment.userId === viewerId;
   const name = author?.name ?? "Someone";
   const react = (emoji: string) => void toggleCommentReaction(workspaceId, comment.id, emoji);
@@ -349,16 +351,38 @@ function Comment({
     void navigator.clipboard?.writeText(text);
     toast(`${what} copied`);
   };
-  // The comment becomes the new issue's description, with a link back to where it was said.
+  // Like quoting it: "@author said in KEY-1 Title:" (linking back to the comment), then the
+  // comment itself as a quote, mentions and formatting intact.
   const newIssue = (sub: boolean) => {
     if (!issue) return;
+    handingOff.current = true;
     const body = comment.body as JSONContent;
     const key = issuesStore.state.teams.find((t) => t.id === issue.teamId)?.key ?? "?";
-    const source = `From [a comment](${link()}) by ${name} on ${issueIdentifier(key, issue.number)}`;
+    const source = `${issueIdentifier(key, issue.number)} ${issue.title}`;
+    const descriptionDoc: JSONContent = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "mention", attrs: { id: comment.userId, label: name } },
+            { type: "text", text: " said in " },
+            { type: "text", text: source, marks: [{ type: "link", attrs: { href: link() } }] },
+            { type: "text", text: ":" },
+          ],
+        },
+        {
+          type: "blockquote",
+          content: body.content?.length ? body.content : [{ type: "paragraph" }],
+        },
+      ],
+    };
     openCreateIssue({
-      ...(sub ? { ...subIssueDefaults(issue), parentId: issue.id } : { teamId: issue.teamId }),
+      ...(sub
+        ? { ...subIssueDefaults(issue), parentId: issue.id }
+        : { teamId: issue.teamId, relatedIssueIds: [issue.id] }),
       title: plainText(body, 80, ""),
-      description: `${jsonToMarkdown(body).trim()}\n\n${source}`,
+      descriptionDoc: descriptionDoc as Record<string, unknown>,
     });
   };
   const remove = async () => {
@@ -421,7 +445,14 @@ function Comment({
                 <MoreHorizontal />
               </IconButton>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-64">
+            <DropdownMenuContent
+              align="end"
+              className="w-64"
+              onCloseAutoFocus={(e) => {
+                if (handingOff.current) e.preventDefault();
+                handingOff.current = false;
+              }}
+            >
               {mine && (
                 <>
                   <DropdownMenuItem className="text-[13px]" onSelect={() => setEditing(true)}>
