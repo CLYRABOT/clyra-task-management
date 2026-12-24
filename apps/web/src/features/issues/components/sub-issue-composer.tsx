@@ -56,6 +56,26 @@ type Draft = {
 };
 
 /**
+ * What a new sub-issue of `parent` starts with, matching the server's defaults: its assignee and
+ * priority, its project and milestone when the project is shared with `teamId`, and its cycle
+ * when that's the same team and the cycle is still open.
+ */
+export function subIssueDefaults(parent: SyncedIssue, teamId = parent.teamId) {
+  const s = issuesStore.state;
+  const project = s.projects.find((p) => p.id === parent.projectId);
+  const shared = Boolean(project?.teamIds.includes(teamId));
+  const cycle = s.cycles.find((c) => c.id === parent.cycleId);
+  return {
+    teamId,
+    assigneeId: parent.assigneeId,
+    priority: parent.priority,
+    projectId: shared ? parent.projectId : null,
+    milestoneId: shared ? parent.milestoneId : null,
+    cycleId: cycle && !cycle.completedAt && teamId === parent.teamId ? cycle.id : null,
+  };
+}
+
+/**
  * Inline "add sub-issue" card under the parent's sub-issue list: title, description and
  * properties without leaving the page. It stays open after Create, ready for the next one.
  * New sub-issues start in the parent's team with its assignee and priority, its project (when
@@ -70,28 +90,14 @@ export function SubIssueComposer({
   onClose: () => void;
 }) {
   const workspaceId = parent.workspaceId;
-  const inherited = (teamId: string) => {
-    const s = issuesStore.state;
-    const project = s.projects.find((p) => p.id === parent.projectId);
-    const shared = Boolean(project?.teamIds.includes(teamId));
-    const cycle = s.cycles.find((c) => c.id === parent.cycleId);
-    return {
-      projectId: shared ? parent.projectId : null,
-      milestoneId: shared ? parent.milestoneId : null,
-      cycleId: cycle && !cycle.completedAt && teamId === parent.teamId ? cycle.id : null,
-    };
-  };
   const fresh = (teamId: string): Draft => ({
-    teamId,
     title: "",
     description: "",
     stateId: null,
-    assigneeId: parent.assigneeId,
-    priority: parent.priority,
     estimate: null,
     labelIds: [],
     dueDate: null,
-    ...inherited(teamId),
+    ...subIssueDefaults(parent, teamId),
   });
   const [draft, setDraft] = useState<Draft>(() => fresh(parent.teamId));
   const [extra, setExtra] = useState<{ estimate: boolean; due: boolean }>({

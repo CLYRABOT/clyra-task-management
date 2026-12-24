@@ -15,6 +15,7 @@ import { toast } from "@clyra/ui/components/sonner";
 import { Switch } from "@clyra/ui/components/switch";
 import { useStore } from "@tanstack/react-form";
 import { useNavigate, useParams } from "@tanstack/react-router";
+import { useSelector } from "@tanstack/react-store";
 import { Box, CalendarClock, ChevronRight, Tag, Triangle, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
@@ -25,6 +26,7 @@ import { useCycle, useTeamCycles } from "../data/cycles.ts";
 import { useLabels, useTeams, useUsers, useWorkflowStates } from "../data/hooks.ts";
 import { createIssue } from "../data/mutations.ts";
 import { useProjects } from "../data/project-hooks.ts";
+import { issuesStore } from "../data/store.ts";
 import { dueInfo } from "../lib/format.ts";
 import { orderedStates } from "../lib/view.ts";
 import { closeCreateIssue, openCreateIssue, restartCreateIssue, useIssuesUi } from "../ui-store.ts";
@@ -118,8 +120,8 @@ function CreateIssueForm({
   const [initial] = useState<CreateIssueInput>(() => ({
     id: newId(),
     teamId: defaults.teamId,
-    title: "",
-    description: "" as string | null,
+    title: defaults.title ?? "",
+    description: (defaults.description ?? "") as string | null,
     stateId: defaults.stateId ?? null,
     assigneeId: defaults.assigneeId ?? null,
     priority: defaults.priority ?? 0,
@@ -188,6 +190,10 @@ function CreateIssueForm({
   const project = projects.find((p) => p.id === v.projectId);
   const teamCycles = useTeamCycles(team);
   const cycle = useCycle(v.cycleId);
+  const parent = useSelector(issuesStore, (s) =>
+    v.parentId ? s.issues.find((i) => i.id === v.parentId) : undefined,
+  );
+  const parentKey = parent && teams.find((t) => t.id === parent.teamId)?.key;
 
   return (
     <form
@@ -229,6 +235,11 @@ function CreateIssueForm({
         )}
         <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
         <DialogTitle className="text-[13px] font-medium">New issue</DialogTitle>
+        {parent && parentKey && (
+          <span className="ml-1 truncate rounded-md bg-subtle px-1.5 py-0.5 text-[12px] text-muted-foreground">
+            Sub-issue of {issueIdentifier(parentKey, parent.number)}
+          </span>
+        )}
         <DialogDescription className="sr-only">
           Give the issue a title, then set its properties.
         </DialogDescription>

@@ -1,5 +1,5 @@
-import type { SyncedComment } from "@clyra/domain";
-import type { JSONContent } from "@clyra/richtext";
+import { issueIdentifier, type SyncedComment } from "@clyra/domain";
+import { type JSONContent, jsonToMarkdown } from "@clyra/richtext";
 import { Button } from "@clyra/ui/components/button";
 import {
   Dialog,
@@ -14,24 +14,36 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@clyra/ui/components/dropdown-menu";
 import { toast } from "@clyra/ui/components/sonner";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@clyra/ui/components/tooltip";
 import { cn } from "@clyra/ui/lib/utils";
 import { useSelector } from "@tanstack/react-store";
 import {
-  ChevronRight,
+  Check,
+  ChevronsDownUp,
+  ChevronsUpDown,
   CircleCheck,
+  Copy,
+  FileText,
   Link2,
   MoreHorizontal,
   Paperclip,
   Pencil,
+  RotateCcw,
   SmilePlus,
+  SquarePen,
+  SquarePlus,
   Trash2,
 } from "lucide-react";
 import { type ComponentProps, useRef, useState } from "react";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { ReactionList } from "../components/reactions.tsx";
+import { subIssueDefaults } from "../components/sub-issue-composer.tsx";
 import { UserHoverCard } from "../components/user-hover-card.tsx";
 import { type CommentThread as Thread, useCommentReactions } from "../data/hooks.ts";
 import {
@@ -43,6 +55,7 @@ import {
 } from "../data/mutations.ts";
 import { issuesStore } from "../data/store.ts";
 import { relativeTime } from "../lib/format.ts";
+import { openCreateIssue } from "../ui-store.ts";
 import { EmojiPicker } from "./emoji-picker.tsx";
 import { RichEditor, type RichEditorHandle } from "./rich-editor.tsx";
 
@@ -144,47 +157,63 @@ export function CommentComposer({ workspaceId, issueId }: Omit<Scope, "viewerId"
 }
 
 /**
- * A thread: its first comment, the replies, and a reply box that opens on demand. A resolved
- * thread folds into one line (who resolved it, and how it started) until someone opens it.
+ * A thread: its first comment, the replies, and a reply box that opens on demand. Any thread can
+ * fold into one line; a resolved one folds by itself (who resolved it, and how it started) until
+ * someone opens it, or follows a link to one of its comments.
  */
 export function CommentThread({ thread, ...scope }: Scope & { thread: Thread }) {
   const [replying, setReplying] = useState(false);
   const { root } = thread;
-  // A link to one of its comments (#comment-<id>) opens a folded thread.
-  const [expanded, setExpanded] = useState(() =>
-    [root, ...thread.replies].some((c) => window.location.hash === `#${commentAnchor(c.id)}`),
+  const resolved = Boolean(root.resolvedAt);
+  // null follows the resolved state; a click pins the thread open or folded.
+  const [pinned, setPinned] = useState<"open" | "folded" | null>(() =>
+    [root, ...thread.replies].some((c) => window.location.hash === `#${commentAnchor(c.id)}`)
+      ? "open"
+      : null,
   );
+  const folded = pinned ? pinned === "folded" : resolved;
   const resolver = useSelector(issuesStore, (s) =>
     root.resolvedById ? s.users.find((u) => u.id === root.resolvedById) : undefined,
   );
-  const resolved = Boolean(root.resolvedAt);
   const label = `Thread started by ${userName(root.userId)}`;
-  const toggleResolved = () => {
-    void resolveCommentThread(scope.workspaceId, root.id, !resolved);
-    if (!resolved) setExpanded(false);
+  const controls: ThreadControls = {
+    resolved,
+    toggleResolved: () => {
+      setPinned(null);
+      void resolveCommentThread(scope.workspaceId, root.id, !resolved);
+    },
+    collapse: () => setPinned("folded"),
   };
+  const count = thread.replies.length;
+  const replyCount = count > 0 && (
+    <span className="shrink-0">
+      · {count} {count === 1 ? "reply" : "replies"}
+    </span>
+  );
 
-  if (resolved && !expanded)
+  if (folded)
     return (
       <section aria-label={label} className="rounded-lg border bg-subtle/40">
         <button
           type="button"
           aria-expanded={false}
-          onClick={() => setExpanded(true)}
+          onClick={() => setPinned("open")}
           className="flex w-full min-w-0 items-center gap-2 px-3 py-2 text-left text-[13px] text-muted-foreground hover:text-foreground"
         >
-          <CircleCheck className="size-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
-          <span className="shrink-0">
-            <span className="font-medium text-foreground">{resolver?.name ?? "Someone"}</span>{" "}
-            resolved a thread
-          </span>
-          <span className="min-w-0 truncate">· {plainText(root.body as JSONContent)}</span>
-          {thread.replies.length > 0 && (
-            <span className="shrink-0">
-              · {thread.replies.length} {thread.replies.length === 1 ? "reply" : "replies"}
-            </span>
+          {resolved ? (
+            <>
+              <CircleCheck className="size-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+              <span className="shrink-0">
+                <span className="font-medium text-foreground">{resolver?.name ?? "Someone"}</span>{" "}
+                resolved a thread
+              </span>
+            </>
+          ) : (
+            <span className="shrink-0 font-medium text-foreground">{userName(root.userId)}</span>
           )}
-          <ChevronRight className="ml-auto size-3.5 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 truncate">· {plainText(root.body as JSONContent)}</span>
+          {replyCount}
+          <ChevronsUpDown className="ml-auto size-3.5 shrink-0" aria-hidden="true" />
         </button>
       </section>
     );
@@ -192,71 +221,82 @@ export function CommentThread({ thread, ...scope }: Scope & { thread: Thread }) 
   return (
     <section aria-label={label} className="rounded-lg border bg-card text-card-foreground">
       {resolved && (
-        <div className="flex items-center gap-2 border-b bg-subtle/40 px-3 py-1.5 text-[12px] text-muted-foreground">
+        <div className="flex items-center gap-2 border-b bg-subtle/40 py-1 pr-1.5 pl-3 text-[12px] text-muted-foreground">
           <CircleCheck className="size-3.5 text-emerald-600" aria-hidden="true" />
-          Resolved by {resolver?.name ?? "someone"}
-          {root.resolvedAt && <> · {relativeTime(root.resolvedAt)}</>}
-          <button
+          <span className="min-w-0 truncate">
+            Resolved by {resolver?.name ?? "someone"}
+            {root.resolvedAt && <> · {relativeTime(root.resolvedAt)}</>}
+          </span>
+          <Button
             type="button"
-            aria-expanded
-            onClick={() => setExpanded(false)}
-            className="ml-auto hover:text-foreground"
+            variant="ghost"
+            size="xs"
+            className="ml-auto h-6 text-[12px] text-muted-foreground"
+            onClick={controls.toggleResolved}
           >
-            Collapse
-          </button>
+            Reopen
+          </Button>
+          <CollapseButton onClick={controls.collapse} />
         </div>
       )}
-      <Comment comment={root} {...scope} replies={thread.replies.length} />
+      <Comment
+        comment={root}
+        {...scope}
+        replies={count}
+        thread={controls}
+        canCollapse={!resolved}
+      />
       {thread.replies.map((reply) => (
         <div key={reply.id} className="border-t">
-          <Comment comment={reply} {...scope} replies={0} />
+          <Comment comment={reply} {...scope} replies={0} thread={controls} />
         </div>
       ))}
-      <div className="flex items-start gap-2 border-t px-3 py-2">
+      <div className="border-t px-3 py-2">
         {replying ? (
-          <div className="min-w-0 flex-1">
-            <CommentBox
-              workspaceId={scope.workspaceId}
-              issueId={scope.issueId}
-              label="Reply"
-              placeholder={resolved ? "Reply to reopen the thread…" : "Leave a reply…"}
-              submitLabel="Reply"
-              autofocus
-              onSubmit={async (body) => {
-                setReplying(false);
-                await createComment(scope.workspaceId, scope.issueId, body, root.id);
-              }}
-              onCancel={() => setReplying(false)}
-            />
-          </div>
+          <CommentBox
+            workspaceId={scope.workspaceId}
+            issueId={scope.issueId}
+            label="Reply"
+            placeholder={resolved ? "Reply to reopen the thread…" : "Leave a reply…"}
+            submitLabel="Reply"
+            autofocus
+            onSubmit={async (body) => {
+              setReplying(false);
+              await createComment(scope.workspaceId, scope.issueId, body, root.id);
+            }}
+            onCancel={() => setReplying(false)}
+          />
         ) : (
-          <>
-            <button
-              type="button"
-              onClick={() => setReplying(true)}
-              className="min-w-0 flex-1 rounded-md px-1 py-1 text-left text-[13px] text-muted-foreground hover:text-foreground"
-            >
-              Leave a reply…
-            </button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              className="shrink-0 gap-1.5 text-muted-foreground"
-              onClick={toggleResolved}
-            >
-              <CircleCheck aria-hidden="true" />
-              {resolved ? "Reopen" : "Resolve"}
-            </Button>
-          </>
+          <button
+            type="button"
+            onClick={() => setReplying(true)}
+            className="w-full rounded-md px-1 py-1 text-left text-[13px] text-muted-foreground hover:text-foreground"
+          >
+            Leave a reply…
+          </button>
         )}
       </div>
     </section>
   );
 }
 
+type ThreadControls = { resolved: boolean; toggleResolved: () => void; collapse: () => void };
+
+function CollapseButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <IconButton label="Collapse thread" title={undefined} onClick={onClick}>
+          <ChevronsDownUp />
+        </IconButton>
+      </TooltipTrigger>
+      <TooltipContent>Collapse thread</TooltipContent>
+    </Tooltip>
+  );
+}
+
 /** The first line or so of a comment, as plain text, for the folded thread. */
-function plainText(doc: JSONContent, max = 120): string {
+function plainText(doc: JSONContent, max = 120, empty = "Attachment"): string {
   const parts: string[] = [];
   const walk = (n: JSONContent) => {
     if (parts.join(" ").length > max) return;
@@ -266,7 +306,7 @@ function plainText(doc: JSONContent, max = 120): string {
   };
   walk(doc);
   const text = parts.join(" ").replace(/\s+/g, " ").trim();
-  return text.length > max ? `${text.slice(0, max)}…` : text || "Attachment";
+  return text.length > max ? `${text.slice(0, max)}…` : text || empty;
 }
 
 function userName(id: string): string {
@@ -279,7 +319,15 @@ function Comment({
   issueId,
   viewerId,
   replies,
-}: Scope & { comment: SyncedComment; replies: number }) {
+  thread,
+  canCollapse = false,
+}: Scope & {
+  comment: SyncedComment;
+  replies: number;
+  thread: ThreadControls;
+  /** The first comment of an open thread carries the collapse button. */
+  canCollapse?: boolean;
+}) {
   const author = useSelector(issuesStore, (s) => s.users.find((u) => u.id === comment.userId));
   const isAdmin = useSelector(issuesStore, (s) => {
     const role = s.users.find((u) => u.id === viewerId && u.workspaceId === workspaceId)?.role;
@@ -291,6 +339,28 @@ function Comment({
   const mine = comment.userId === viewerId;
   const name = author?.name ?? "Someone";
   const react = (emoji: string) => void toggleCommentReaction(workspaceId, comment.id, emoji);
+  const issue = useSelector(issuesStore, (s) => s.issues.find((i) => i.id === issueId));
+  const link = () => {
+    const url = new URL(window.location.href);
+    url.hash = commentAnchor(comment.id);
+    return url.toString();
+  };
+  const copy = (text: string, what: string) => {
+    void navigator.clipboard?.writeText(text);
+    toast(`${what} copied`);
+  };
+  // The comment becomes the new issue's description, with a link back to where it was said.
+  const newIssue = (sub: boolean) => {
+    if (!issue) return;
+    const body = comment.body as JSONContent;
+    const key = issuesStore.state.teams.find((t) => t.id === issue.teamId)?.key ?? "?";
+    const source = `From [a comment](${link()}) by ${name} on ${issueIdentifier(key, issue.number)}`;
+    openCreateIssue({
+      ...(sub ? { ...subIssueDefaults(issue), parentId: issue.id } : { teamId: issue.teamId }),
+      title: plainText(body, 80, ""),
+      description: `${jsonToMarkdown(body).trim()}\n\n${source}`,
+    });
+  };
   const remove = async () => {
     setConfirming(false);
     await deleteComment(workspaceId, comment.id);
@@ -339,6 +409,7 @@ function Comment({
             "has-[[data-state=open]]:opacity-100",
           )}
         >
+          {canCollapse && <CollapseButton onClick={thread.collapse} />}
           <EmojiPicker label="Add reaction" onPick={(e) => e.emoji && react(e.emoji)}>
             <IconButton label="Add reaction">
               <SmilePlus />
@@ -350,23 +421,59 @@ function Comment({
                 <MoreHorizontal />
               </IconButton>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44">
+            <DropdownMenuContent align="end" className="w-64">
               {mine && (
-                <DropdownMenuItem className="text-[13px]" onSelect={() => setEditing(true)}>
-                  <Pencil aria-hidden="true" /> Edit
-                </DropdownMenuItem>
+                <>
+                  <DropdownMenuItem className="text-[13px]" onSelect={() => setEditing(true)}>
+                    <Pencil aria-hidden="true" /> Edit…
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </>
               )}
+              <DropdownMenuItem className="text-[13px]" onSelect={thread.toggleResolved}>
+                {thread.resolved ? (
+                  <>
+                    <RotateCcw aria-hidden="true" /> Reopen thread
+                  </>
+                ) : (
+                  <>
+                    <Check aria-hidden="true" /> Resolve thread
+                  </>
+                )}
+              </DropdownMenuItem>
               <DropdownMenuItem
                 className="text-[13px]"
-                onSelect={() => {
-                  const url = new URL(window.location.href);
-                  url.hash = commentAnchor(comment.id);
-                  void navigator.clipboard?.writeText(url.toString());
-                  toast("Link copied");
-                }}
+                disabled={!issue}
+                onSelect={() => newIssue(false)}
               >
-                <Link2 aria-hidden="true" /> Copy link
+                <SquarePen aria-hidden="true" /> New issue from comment…
               </DropdownMenuItem>
+              <DropdownMenuItem
+                className="text-[13px]"
+                disabled={!issue}
+                onSelect={() => newIssue(true)}
+              >
+                <SquarePlus aria-hidden="true" /> New sub-issue from comment…
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger className="text-[13px]">
+                  <Copy aria-hidden="true" /> Copy
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className="w-44">
+                  <DropdownMenuItem className="text-[13px]" onSelect={() => copy(link(), "Link")}>
+                    <Link2 aria-hidden="true" /> Copy link
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="text-[13px]"
+                    onSelect={() =>
+                      copy(jsonToMarkdown(comment.body as JSONContent).trim(), "Comment")
+                    }
+                  >
+                    <FileText aria-hidden="true" /> Copy as Markdown
+                  </DropdownMenuItem>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
               {(mine || isAdmin) && (
                 <>
                   <DropdownMenuSeparator />
