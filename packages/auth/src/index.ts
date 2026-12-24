@@ -1,10 +1,11 @@
+import { passkey } from "@better-auth/passkey";
 import { recordAuthEvent } from "@clyra/commands";
 import { type Database, schema } from "@clyra/db";
 import { generateUsername, loginMethodOf, newId } from "@clyra/domain";
 import { type Mailer, resetPasswordEmail, signInCodeEmail, verifyEmail } from "@clyra/email";
 import { type BetterAuthOptions, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { emailOTP } from "better-auth/plugins";
 import { and, count, eq, gt, like, sql } from "drizzle-orm";
 
@@ -53,6 +54,7 @@ export function createAuth(opts: AuthOptions) {
         session: schema.session,
         account: schema.account,
         verification: schema.verification,
+        passkey: schema.passkey,
       },
     }),
     advanced: {
@@ -89,6 +91,12 @@ export function createAuth(opts: AuthOptions) {
       },
     },
     plugins: [
+      // WebAuthn sign-in (A2). The relying party is the app's own host.
+      passkey({
+        rpID: new URL(opts.baseUrl).hostname,
+        rpName: "Clyra",
+        origin: new URL(opts.baseUrl).origin,
+      }),
       // "Continue with email" without a password: one email holds a code and a link that
       // carries it to /login/code. Hashed at rest, single use, 10 minutes (A3).
       emailOTP({
@@ -105,6 +113,33 @@ export function createAuth(opts: AuthOptions) {
         },
       }),
     ],
+    hooks: {
+      // Passkey changes reach the audit log through the same one command as sign-ins (ADR-0012).
+      after: createAuthMiddleware(async (ctx) => {
+        const type =
+          ctx.path === "/passkey/verify-registration"
+            ? "passkey.added"
+            : ctx.path === "/passkey/delete-passkey"
+              ? "passkey.removed"
+              : null;
+        const returned = ctx.context.returned;
+        const userId = ctx.context.session?.user.id;
+        if (!type || !userId || !returned || returned instanceof APIError) return;
+        const id =
+          type === "passkey.added"
+            ? (returned as { id?: string }).id
+            : (ctx.body as { id?: string })?.id;
+        await recordAuthEvent(db, {
+          userId,
+          type,
+          request: {
+            ip: ctx.headers?.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null,
+            userAgent: ctx.headers?.get("user-agent") ?? null,
+          },
+          metadata: { passkeyId: id ?? null },
+        }).catch((err) => console.error("audit passkey change failed", err));
+      }),
+    },
     // Send OAuth/verification errors to our sign-in page instead of Better Auth's default page.
     onAPIError: { errorURL: new URL("/login", opts.baseUrl).toString() },
     socialProviders: opts.google

@@ -143,7 +143,7 @@ Sources: [search](https://linear.app/docs/search) · [profile](https://linear.ap
   - Confirm that inactive sessions expire after 30 days: today `expiresIn` is 30 d with a daily refresh, which is the same
     thing. Add a test.
   - Audit `session.revoked`.
-- [ ] **A2 Passkeys.** Better Auth passkey plugin (check the license is AGPL-compatible and write it down in the PR). Register
+- [x] **A2 Passkeys.** Better Auth passkey plugin (check the license is AGPL-compatible and write it down in the PR). Register
       several passkeys, name, rename and delete them, and sign in with "Continue with passkey" on `/login`. e2e uses Playwright's
       virtual authenticator. Audit `passkey.added` / `passkey.removed`.
 - [x] **A3 Email link + code sign-in** (the design promises magic link). "Continue with email" sends one email containing

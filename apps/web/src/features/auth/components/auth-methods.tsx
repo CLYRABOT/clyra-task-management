@@ -5,6 +5,7 @@ import { useState } from "react";
 import { configQuery } from "#/shared/lib/queries.ts";
 import { BackToMethods, CredentialsForm } from "./credentials-form.tsx";
 import { GoogleButton } from "./google-button.tsx";
+import { PasskeyButton } from "./passkey-button.tsx";
 
 /**
  * Method picker (Google / email). Choosing email reveals the email form in place.
@@ -41,6 +42,7 @@ export function AuthMethods(props: {
         <Mail />
         Continue with email
       </Button>
+      {props.mode === "signin" && <PasskeyButton redirect={props.redirect} />}
     </div>
   );
 }

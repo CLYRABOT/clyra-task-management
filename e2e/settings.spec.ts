@@ -198,3 +198,51 @@ test("security: restricting sign-in methods sends a password member to the sign-
   await mate.goto(`/${urlKey}`);
   await expect(mate).toHaveURL(new RegExp(`/${urlKey}/team/ENG/all$`));
 });
+
+test("passkeys: add, rename, sign in with one, and remove it", async ({ page }) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  // A platform authenticator that always says yes, so no OS prompt appears.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: {
+      protocol: "ctap2",
+      transport: "internal",
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+
+  await page.goto(`/${urlKey}/settings/account-security`);
+  await page.getByRole("button", { name: "Add passkey" }).click();
+  const list = page.getByRole("list", { name: "Passkeys" });
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await list.getByRole("button", { name: /^Rename/ }).click();
+  await page.getByRole("textbox", { name: "Passkey name" }).fill("Work laptop");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(list.getByText("Work laptop")).toBeVisible();
+
+  // From the page, so the request carries the app origin (Better Auth checks it).
+  await page.evaluate(() =>
+    fetch("/api/auth/sign-out", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+    }),
+  );
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Continue with passkey" }).click();
+  await expect(page).toHaveURL(new RegExp(`/${urlKey}/`));
+
+  await page.goto(`/${urlKey}/settings/account-security`);
+  await list.getByRole("button", { name: "Remove Work laptop" }).click();
+  await expect(page.getByText("No passkeys yet.")).toBeVisible();
+
+  await page.goto(`/${urlKey}/settings/audit-log`);
+  const events = page.getByRole("list", { name: "Audit events" });
+  await expect(events.getByText("removed a passkey")).toBeVisible();
+  await expect(events.getByText("added a passkey")).toBeVisible();
+});

@@ -7,6 +7,7 @@ import { ChevronDown, Monitor, Smartphone } from "lucide-react";
 import { useState } from "react";
 import { SettingsFrame, SettingsSection } from "#/shared/components/settings-frame.tsx";
 import { ApiError } from "#/shared/lib/api.ts";
+import { PasskeysSection } from "../components/passkeys-section.tsx";
 import {
   revokeOtherSessions,
   revokeSession,
@@ -127,6 +128,7 @@ export function AccountSecurityPage() {
           </ul>
         )}
       </SettingsSection>
+      <PasskeysSection />
     </SettingsFrame>
   );
 }

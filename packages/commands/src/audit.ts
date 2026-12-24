@@ -48,7 +48,10 @@ export async function recordAuthEvent(
   db: CommandContext["db"],
   event: {
     userId: string;
-    type: Extract<AuditEventType, "user.login" | "user.logout" | "session.revoked">;
+    type: Extract<
+      AuditEventType,
+      "user.login" | "user.logout" | "session.revoked" | "passkey.added" | "passkey.removed"
+    >;
     request?: RequestInfo | undefined;
     metadata?: Record<string, unknown>;
   },

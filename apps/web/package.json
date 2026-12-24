@@ -11,6 +11,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@better-auth/passkey": "1.7.31",
     "@clyra/domain": "workspace:*",
     "@clyra/richtext": "workspace:*",
     "@clyra/sync-client": "workspace:*",
