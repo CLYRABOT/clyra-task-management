@@ -126,7 +126,11 @@ export {
   seedRichDoc,
 } from "./rich-docs.ts";
 export { searchWorkspace } from "./search.ts";
-export { getSecuritySettings, updateSecuritySettings } from "./security.ts";
+export {
+  getSecuritySettings,
+  updateSecuritySettings,
+  updateWorkspaceFeatures,
+} from "./security.ts";
 export {
   addTeamMember,
   createWorkflowState,

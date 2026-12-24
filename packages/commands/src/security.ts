@@ -3,8 +3,11 @@ import {
   LOGIN_METHODS,
   type LoginMethod,
   loginMethodAllowed,
+  readWorkspaceFeatures,
   readWorkspaceSecurity,
+  updateFeaturesSchema,
   updateSecuritySchema,
+  type WorkspaceFeatures,
   type WorkspaceSecurity,
 } from "@clyra/domain";
 import { eq } from "drizzle-orm";
@@ -88,6 +91,41 @@ export async function updateSecuritySettings(
       ],
       ctx.clientTxId ?? null,
     );
+    return after;
+  });
+}
+
+/**
+ * Turn workspace features on or off (Settings → Initiatives…). Owners and admins; audited.
+ * Members pick the change up with their next /me (the navigation reads it there).
+ */
+export async function updateWorkspaceFeatures(
+  ctx: CommandContext,
+  workspaceId: string,
+  input: unknown,
+): Promise<WorkspaceFeatures> {
+  const patch = parse(updateFeaturesSchema, input);
+  return ctx.db.transaction(async (tx) => {
+    await requireRole(tx, workspaceId, ctx, ["owner", "admin"]);
+    const [ws] = await tx
+      .select({ features: schema.workspace.features })
+      .from(schema.workspace)
+      .where(eq(schema.workspace.id, workspaceId))
+      .for("update");
+    const before = readWorkspaceFeatures(ws?.features);
+    const after: WorkspaceFeatures = { ...before, ...patch };
+    const changed = (Object.keys(after) as (keyof WorkspaceFeatures)[]).filter(
+      (k) => before[k] !== after[k],
+    );
+    if (changed.length === 0) return after;
+    await tx
+      .update(schema.workspace)
+      .set({ features: after, updatedAt: new Date() })
+      .where(eq(schema.workspace.id, workspaceId));
+    await audit(tx, ctx, workspaceId, "workspace.features_changed", {
+      from: Object.fromEntries(changed.map((k) => [k, before[k]])),
+      to: Object.fromEntries(changed.map((k) => [k, after[k]])),
+    });
     return after;
   });
 }

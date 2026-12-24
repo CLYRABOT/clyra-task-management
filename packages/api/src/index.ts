@@ -36,6 +36,7 @@ import {
   updateSecuritySettings,
   updateTimeZone,
   updateUsername,
+  updateWorkspaceFeatures,
 } from "@clyra/commands";
 import { type Database, schema } from "@clyra/db";
 import {
@@ -52,6 +53,7 @@ import {
   newId,
   type PreferencesPatch,
   readPreferences,
+  readWorkspaceFeatures,
   readWorkspaceSecurity,
   type TimeZoneInput,
 } from "@clyra/domain";
@@ -197,6 +199,11 @@ export function createApi(deps: {
     c.json({ security: await getSecuritySettings(cmd(c), c.req.param("id")) }),
   );
 
+  api.patch("/api/v1/workspaces/:id/features", async (c) => {
+    const body = await c.req.json();
+    return c.json({ features: await updateWorkspaceFeatures(cmd(c), c.req.param("id"), body) });
+  });
+
   api.patch("/api/v1/workspaces/:id/security", async (c) => {
     const body = await c.req.json().catch(() => ({}));
     return c.json({ security: await updateSecuritySettings(cmd(c), c.req.param("id"), body) });
@@ -226,6 +233,7 @@ export function createApi(deps: {
         logoUrl: schema.workspace.logoUrl,
         role: schema.member.role,
         security: schema.workspace.security,
+        features: schema.workspace.features,
       })
       .from(schema.member)
       .innerJoin(schema.workspace, eq(schema.workspace.id, schema.member.workspaceId))
@@ -257,6 +265,7 @@ export function createApi(deps: {
       const blocked = !keyWs && !loginMethodAllowed(rules, w.role, loginMethod);
       return {
         ...w,
+        features: readWorkspaceFeatures(w.features),
         teamCount: teamCounts.find((t) => t.workspaceId === w.id)?.n ?? 0,
         loginBlocked: blocked ? { allowedMethods: rules.allowedLoginMethods ?? [] } : null,
       };

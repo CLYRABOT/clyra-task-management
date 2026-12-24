@@ -38,6 +38,8 @@ export const workspace = pgTable("workspace", {
   initiativeSeq: integer("initiative_seq").notNull().default(0),
   /** Security settings (sign-in methods…), validated by `workspaceSecuritySchema` in @clyra/domain. */
   security: jsonb("security").notNull().default({}),
+  /** Feature switches (initiatives…), validated by `workspaceFeaturesSchema` in @clyra/domain. */
+  features: jsonb("features").notNull().default({}),
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });

@@ -31,6 +31,7 @@ export const AUDIT_EVENT_TYPES = {
   "webhook.updated": "Changed a webhook",
   "webhook.deleted": "Deleted a webhook",
   "security.settings_changed": "Changed security settings",
+  "workspace.features_changed": "Turned a workspace feature on or off",
   "export.started": "Started a data export",
   "workspace.deleted": "Deleted the workspace",
   "integration.connected": "Connected an integration",

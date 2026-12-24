@@ -509,3 +509,24 @@ test("project statuses: settings search finds the read-only list", async ({ page
   await expect(list.getByRole("listitem")).toHaveCount(6);
   await expect(list.getByText("Paused")).toBeVisible();
 });
+
+test("features: turning initiatives off hides them from the sidebar; cycles lists teams", async ({
+  page,
+}) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  await page.goto(`/${urlKey}/team/ENG/all`);
+  const main = page.getByRole("navigation", { name: "Main" });
+  await expect(main.getByRole("link", { name: "Initiatives" })).toBeVisible();
+
+  await page.goto(`/${urlKey}/settings/initiatives`);
+  const toggle = page.getByRole("switch", { name: "Enable initiatives" });
+  await expect(toggle).toBeChecked();
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  await page.getByRole("button", { name: "Back to app" }).first().click();
+  await expect(main.getByRole("link", { name: "Initiatives" })).toHaveCount(0);
+
+  await page.goto(`/${urlKey}/settings/cycles`);
+  await expect(page.getByRole("list", { name: "Cycles by team" }).getByText("Off")).toBeVisible();
+});

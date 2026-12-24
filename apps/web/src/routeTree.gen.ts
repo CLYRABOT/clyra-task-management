@@ -36,6 +36,8 @@ import { Route as WorkspaceIssueIdentifierRouteImport } from './routes/$workspac
 import { Route as WorkspaceSettingsIndexRouteImport } from './routes/$workspace/settings/index'
 import { Route as WorkspaceSettingsAccountSecurityRouteImport } from './routes/$workspace/settings/account-security'
 import { Route as WorkspaceSettingsAuditLogRouteImport } from './routes/$workspace/settings/audit-log'
+import { Route as WorkspaceSettingsCyclesRouteImport } from './routes/$workspace/settings/cycles'
+import { Route as WorkspaceSettingsInitiativesRouteImport } from './routes/$workspace/settings/initiatives'
 import { Route as WorkspaceSettingsIssueLabelsRouteImport } from './routes/$workspace/settings/issue-labels'
 import { Route as WorkspaceSettingsMembersRouteImport } from './routes/$workspace/settings/members'
 import { Route as WorkspaceSettingsNewTeamRouteImport } from './routes/$workspace/settings/new-team'
@@ -197,6 +199,17 @@ const WorkspaceSettingsAuditLogRoute =
   WorkspaceSettingsAuditLogRouteImport.update({
     id: '/audit-log',
     path: '/audit-log',
+    getParentRoute: () => WorkspaceSettingsRouteRoute,
+  } as any)
+const WorkspaceSettingsCyclesRoute = WorkspaceSettingsCyclesRouteImport.update({
+  id: '/cycles',
+  path: '/cycles',
+  getParentRoute: () => WorkspaceSettingsRouteRoute,
+} as any)
+const WorkspaceSettingsInitiativesRoute =
+  WorkspaceSettingsInitiativesRouteImport.update({
+    id: '/initiatives',
+    path: '/initiatives',
     getParentRoute: () => WorkspaceSettingsRouteRoute,
   } as any)
 const WorkspaceSettingsIssueLabelsRoute =
@@ -365,6 +378,8 @@ export interface FileRoutesByFullPath {
   '/$workspace/issue/$identifier': typeof WorkspaceIssueIdentifierRoute
   '/$workspace/settings/account-security': typeof WorkspaceSettingsAccountSecurityRoute
   '/$workspace/settings/audit-log': typeof WorkspaceSettingsAuditLogRoute
+  '/$workspace/settings/cycles': typeof WorkspaceSettingsCyclesRoute
+  '/$workspace/settings/initiatives': typeof WorkspaceSettingsInitiativesRoute
   '/$workspace/settings/issue-labels': typeof WorkspaceSettingsIssueLabelsRoute
   '/$workspace/settings/members': typeof WorkspaceSettingsMembersRoute
   '/$workspace/settings/new-team': typeof WorkspaceSettingsNewTeamRoute
@@ -414,6 +429,8 @@ export interface FileRoutesByTo {
   '/$workspace/issue/$identifier': typeof WorkspaceIssueIdentifierRoute
   '/$workspace/settings/account-security': typeof WorkspaceSettingsAccountSecurityRoute
   '/$workspace/settings/audit-log': typeof WorkspaceSettingsAuditLogRoute
+  '/$workspace/settings/cycles': typeof WorkspaceSettingsCyclesRoute
+  '/$workspace/settings/initiatives': typeof WorkspaceSettingsInitiativesRoute
   '/$workspace/settings/issue-labels': typeof WorkspaceSettingsIssueLabelsRoute
   '/$workspace/settings/members': typeof WorkspaceSettingsMembersRoute
   '/$workspace/settings/new-team': typeof WorkspaceSettingsNewTeamRoute
@@ -467,6 +484,8 @@ export interface FileRoutesById {
   '/$workspace/issue/$identifier': typeof WorkspaceIssueIdentifierRoute
   '/$workspace/settings/account-security': typeof WorkspaceSettingsAccountSecurityRoute
   '/$workspace/settings/audit-log': typeof WorkspaceSettingsAuditLogRoute
+  '/$workspace/settings/cycles': typeof WorkspaceSettingsCyclesRoute
+  '/$workspace/settings/initiatives': typeof WorkspaceSettingsInitiativesRoute
   '/$workspace/settings/issue-labels': typeof WorkspaceSettingsIssueLabelsRoute
   '/$workspace/settings/members': typeof WorkspaceSettingsMembersRoute
   '/$workspace/settings/new-team': typeof WorkspaceSettingsNewTeamRoute
@@ -521,6 +540,8 @@ export interface FileRouteTypes {
     | '/$workspace/issue/$identifier'
     | '/$workspace/settings/account-security'
     | '/$workspace/settings/audit-log'
+    | '/$workspace/settings/cycles'
+    | '/$workspace/settings/initiatives'
     | '/$workspace/settings/issue-labels'
     | '/$workspace/settings/members'
     | '/$workspace/settings/new-team'
@@ -570,6 +591,8 @@ export interface FileRouteTypes {
     | '/$workspace/issue/$identifier'
     | '/$workspace/settings/account-security'
     | '/$workspace/settings/audit-log'
+    | '/$workspace/settings/cycles'
+    | '/$workspace/settings/initiatives'
     | '/$workspace/settings/issue-labels'
     | '/$workspace/settings/members'
     | '/$workspace/settings/new-team'
@@ -622,6 +645,8 @@ export interface FileRouteTypes {
     | '/$workspace/issue/$identifier'
     | '/$workspace/settings/account-security'
     | '/$workspace/settings/audit-log'
+    | '/$workspace/settings/cycles'
+    | '/$workspace/settings/initiatives'
     | '/$workspace/settings/issue-labels'
     | '/$workspace/settings/members'
     | '/$workspace/settings/new-team'
@@ -851,6 +876,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspaceSettingsAuditLogRouteImport
       parentRoute: typeof WorkspaceSettingsRouteRoute
     }
+    '/$workspace/settings/cycles': {
+      id: '/$workspace/settings/cycles'
+      path: '/cycles'
+      fullPath: '/$workspace/settings/cycles'
+      preLoaderRoute: typeof WorkspaceSettingsCyclesRouteImport
+      parentRoute: typeof WorkspaceSettingsRouteRoute
+    }
+    '/$workspace/settings/initiatives': {
+      id: '/$workspace/settings/initiatives'
+      path: '/initiatives'
+      fullPath: '/$workspace/settings/initiatives'
+      preLoaderRoute: typeof WorkspaceSettingsInitiativesRouteImport
+      parentRoute: typeof WorkspaceSettingsRouteRoute
+    }
     '/$workspace/settings/issue-labels': {
       id: '/$workspace/settings/issue-labels'
       path: '/issue-labels'
@@ -1018,6 +1057,8 @@ declare module '@tanstack/react-router' {
 interface WorkspaceSettingsRouteRouteChildren {
   WorkspaceSettingsAccountSecurityRoute: typeof WorkspaceSettingsAccountSecurityRoute
   WorkspaceSettingsAuditLogRoute: typeof WorkspaceSettingsAuditLogRoute
+  WorkspaceSettingsCyclesRoute: typeof WorkspaceSettingsCyclesRoute
+  WorkspaceSettingsInitiativesRoute: typeof WorkspaceSettingsInitiativesRoute
   WorkspaceSettingsIssueLabelsRoute: typeof WorkspaceSettingsIssueLabelsRoute
   WorkspaceSettingsMembersRoute: typeof WorkspaceSettingsMembersRoute
   WorkspaceSettingsNewTeamRoute: typeof WorkspaceSettingsNewTeamRoute
@@ -1041,6 +1082,8 @@ const WorkspaceSettingsRouteRouteChildren: WorkspaceSettingsRouteRouteChildren =
     WorkspaceSettingsAccountSecurityRoute:
       WorkspaceSettingsAccountSecurityRoute,
     WorkspaceSettingsAuditLogRoute: WorkspaceSettingsAuditLogRoute,
+    WorkspaceSettingsCyclesRoute: WorkspaceSettingsCyclesRoute,
+    WorkspaceSettingsInitiativesRoute: WorkspaceSettingsInitiativesRoute,
     WorkspaceSettingsIssueLabelsRoute: WorkspaceSettingsIssueLabelsRoute,
     WorkspaceSettingsMembersRoute: WorkspaceSettingsMembersRoute,
     WorkspaceSettingsNewTeamRoute: WorkspaceSettingsNewTeamRoute,

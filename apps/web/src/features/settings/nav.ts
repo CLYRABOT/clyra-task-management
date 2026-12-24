@@ -6,10 +6,12 @@ import {
   LayoutGrid,
   type LucideIcon,
   Palette,
+  RefreshCw,
   ScrollText,
   ShieldCheck,
   Tag,
   Tags,
+  Target,
   UserRound,
   Users,
   UsersRound,
@@ -29,7 +31,9 @@ export type SettingsPath =
   | "/$workspace/settings/audit-log"
   | "/$workspace/settings/issue-labels"
   | "/$workspace/settings/project-labels"
-  | "/$workspace/settings/project-statuses";
+  | "/$workspace/settings/project-statuses"
+  | "/$workspace/settings/initiatives"
+  | "/$workspace/settings/cycles";
 
 type Role = CurrentWorkspace["role"];
 
@@ -70,6 +74,24 @@ export const SETTINGS_NAV: SettingsNavGroup[] = [
         label: "Labels",
         icon: Tag,
         keywords: ["issue labels", "label groups", "tags"],
+      },
+    ],
+  },
+  {
+    title: "Features",
+    items: [
+      {
+        to: "/$workspace/settings/initiatives",
+        label: "Initiatives",
+        icon: Target,
+        keywords: ["initiatives", "turn off", "enable", "disable"],
+        visible: (role) => role !== "guest",
+      },
+      {
+        to: "/$workspace/settings/cycles",
+        label: "Cycles",
+        icon: RefreshCw,
+        keywords: ["cycles", "sprints", "iterations"],
       },
     ],
   },

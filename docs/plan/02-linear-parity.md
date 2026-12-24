@@ -377,7 +377,7 @@ requests, Slack/Teams, Download desktop app. The nav shows **only pages that exi
     (a domain rule checked in the command).
   - Usage counts and "last applied" come from a server endpoint (or sync aggregates) so they don't scan issues on the client.
 - [x] **N6 Project statuses page.** Read-only list of the 6 statuses with icon, colour, and meaning (D12).
-- [ ] **N7 Initiatives and Cycles feature pages.**
+- [x] **N7 Initiatives and Cycles feature pages.**
   - Initiatives: a per-workspace on/off toggle (hides the nav item when off) and the default update reminder cadence, once
     it exists.
   - Cycles: a link list to each team's cycle settings.

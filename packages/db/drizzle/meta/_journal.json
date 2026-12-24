@@ -225,6 +225,13 @@
       "when": 1798144877084,
       "tag": "0031_ambiguous_iron_monger",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798145447407,
+      "tag": "0032_sweet_salo",
+      "breakpoints": true
     }
   ]
 }

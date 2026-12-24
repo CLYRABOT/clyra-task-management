@@ -424,7 +424,7 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
             icon={<Box className="size-4 shrink-0" aria-hidden="true" />}
             label="Projects"
           />
-          {workspace.role !== "guest" && (
+          {workspace.role !== "guest" && workspace.features.initiatives && (
             <NavLink
               to="/$workspace/initiatives"
               params={ws}

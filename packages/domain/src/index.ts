@@ -5,6 +5,7 @@ export * from "./audit.ts";
 export * from "./comment.ts";
 export * from "./cycle.ts";
 export * from "./favorite.ts";
+export * from "./features.ts";
 export { newId } from "./id.ts";
 export * from "./initiative.ts";
 export * from "./issue.ts";

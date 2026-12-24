@@ -11,6 +11,7 @@ import {
   listAuditEntries,
   loadActor,
   updateSecuritySettings,
+  updateWorkspaceFeatures,
 } from "./index.ts";
 
 const url = process.env.DATABASE_URL ?? "";
@@ -115,6 +116,20 @@ describe.skipIf(!url)("workspace security: restrict login methods", () => {
     expect(entries[1]?.metadata).toEqual({
       from: { allowedLoginMethods: null },
       to: { allowedLoginMethods: ["google"] },
+    });
+  });
+
+  it("feature switches: admins turn initiatives off and on, members can't, and it's audited", async () => {
+    expect(await code(updateWorkspaceFeatures(as(people.member), ws, { initiatives: false }))).toBe(
+      "forbidden",
+    );
+    expect(await updateWorkspaceFeatures(as(people.admin), ws, { initiatives: false })).toEqual({
+      initiatives: false,
+    });
+    const entries = await listAuditEntries(as(owner), ws, {});
+    expect(entries.entries.some((e) => e.type === "workspace.features_changed")).toBe(true);
+    expect(await updateWorkspaceFeatures(as(owner), ws, { initiatives: true })).toEqual({
+      initiatives: true,
     });
   });
 });
