@@ -46,7 +46,7 @@ export function InitiativesPage({
       key={session}
       workspaceId={workspace.id}
       defaults={defaults}
-      className="mx-2 my-2 md:mx-3"
+      className="mx-2 my-2 md:mr-4 md:ml-8"
     />
   );
 

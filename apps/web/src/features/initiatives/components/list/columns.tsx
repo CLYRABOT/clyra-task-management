@@ -24,6 +24,8 @@ export type Column = {
   header: string;
   /** Width, shared by the header cell and the row cells. */
   className: string;
+  /** Small enough to keep on phones, where the other columns are hidden. */
+  mobile?: boolean;
   render: (facts: InitiativeFacts, lookups: InitiativeLookups) => ReactNode;
 };
 
@@ -32,12 +34,14 @@ export const COLUMNS: Column[] = [
     id: "priority",
     header: "Priority",
     className: "w-16",
+    mobile: true,
     render: (f, l) => <PriorityCell facts={f} lookups={l} />,
   },
   {
     id: "owner",
     header: "Owner",
     className: "w-16",
+    mobile: true,
     render: (f, l) => <OwnerCell facts={f} lookups={l} />,
   },
   {
@@ -68,6 +72,7 @@ export const COLUMNS: Column[] = [
     id: "health",
     header: "Health",
     className: "w-32",
+    mobile: true,
     render: (f, l) => <HealthCell facts={f} lookups={l} />,
   },
   {

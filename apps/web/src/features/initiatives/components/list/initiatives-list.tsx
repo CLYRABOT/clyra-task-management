@@ -32,7 +32,8 @@ export function InitiativesList({
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div
         aria-hidden="true"
-        className="sticky top-0 z-10 hidden h-9 items-center gap-4 bg-background pr-3 text-[12px] text-muted-foreground md:flex md:pr-4"
+        // Same insets as the rows: the list's px-2 plus the row link's pr-4.
+        className="sticky top-0 z-10 hidden h-9 items-center gap-4 bg-background pr-6 pl-2 text-[12px] text-muted-foreground md:flex"
       >
         <span className="flex-1" style={{ paddingLeft: indentWidth(0) }}>
           Name

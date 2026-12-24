@@ -89,7 +89,7 @@ export function HealthCell({ facts }: CellProps) {
   return (
     <span className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
       <CircleDashed className="size-3.5" aria-hidden="true" />
-      No updates
+      <span className="max-md:sr-only">No updates</span>
     </span>
   );
 }

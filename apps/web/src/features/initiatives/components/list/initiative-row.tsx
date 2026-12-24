@@ -54,7 +54,7 @@ export function InitiativeRow({
       <Link
         to="/$workspace/initiative/$initiativeId"
         params={{ workspace: workspaceKey, initiativeId: initiative.id }}
-        className="flex h-full min-w-0 flex-1 items-center gap-4 rounded-md pr-3 text-[13px] outline-none hover:bg-accent/40 focus-visible:bg-accent/40 md:pr-4"
+        className="flex h-full min-w-0 flex-1 items-center gap-3 rounded-md pr-3 text-[13px] outline-none hover:bg-accent/40 focus-visible:bg-accent/40 md:gap-4 md:pr-4"
       >
         <span className="flex min-w-0 flex-1 items-center gap-2.5">
           {properties.includes("id") && (
@@ -71,7 +71,14 @@ export function InitiativeRow({
           )}
         </span>
         {columns.map((c) => (
-          <span key={c.id} className={cn("hidden shrink-0 items-center md:flex", c.className)}>
+          <span
+            key={c.id}
+            className={cn(
+              "shrink-0 items-center md:flex",
+              c.mobile ? "flex max-md:w-auto" : "hidden",
+              c.className,
+            )}
+          >
             {c.render(row.facts, lookups)}
           </span>
         ))}

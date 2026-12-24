@@ -17,7 +17,7 @@ import { toast } from "@clyra/ui/components/sonner";
 import { cn } from "@clyra/ui/lib/utils";
 import { useStore } from "@tanstack/react-form";
 import { CalendarClock, Tag, UserRound } from "lucide-react";
-import { type KeyboardEvent, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import {
   createInitiative,
   createProjectLabel,
@@ -70,6 +70,11 @@ export function InlineInitiativeComposer({
   const labels = useProjectLabels(workspaceId);
   const [formError, setFormError] = useState<string | null>(null);
   const sub = parentIds.length > 0;
+  const root = useRef<HTMLFormElement>(null);
+  // Opened from a button that may be far up the page (sub-initiatives sit at the bottom).
+  useEffect(() => {
+    root.current?.scrollIntoView({ block: "nearest" });
+  }, []);
 
   // Computed once per mount: a new defaultValues object on every render would reset the form.
   const [initial] = useState<CreateInitiativeInput>(() => ({
@@ -152,6 +157,7 @@ export function InlineInitiativeComposer({
 
   return (
     <form
+      ref={root}
       noValidate
       aria-label={sub ? "New sub-initiative" : "New initiative"}
       onKeyDown={onKeyDown}
@@ -159,7 +165,10 @@ export function InlineInitiativeComposer({
         e.preventDefault();
         submit(false);
       }}
-      className={cn("rounded-lg border bg-background shadow-xs", className)}
+      className={cn(
+        "scroll-my-4 rounded-lg border bg-background shadow-xs transition-shadow focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/20",
+        className,
+      )}
     >
       <div className="flex items-start gap-2.5 px-3 pt-2.5">
         <ProjectIconPicker
@@ -197,13 +206,13 @@ export function InlineInitiativeComposer({
                     value={f.state.value}
                     onChange={(e) => f.handleChange(e.target.value)}
                     onBlur={f.handleBlur}
-                    className="h-7 w-full bg-transparent text-[14px] font-medium outline-none placeholder:text-muted-foreground/60"
+                    className="h-7 w-full bg-transparent text-[14px] font-medium outline-none placeholder:text-muted-foreground/60 aria-invalid:placeholder:text-destructive/60"
                   />
                   {invalid && (
                     <p
                       id="initiative-name-error"
                       role="alert"
-                      className="text-[12px] text-destructive"
+                      className="pb-0.5 text-[12px] text-destructive"
                     >
                       {toErrors(f.state.meta.errors)[0]?.message}
                     </p>

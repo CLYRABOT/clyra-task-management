@@ -162,6 +162,18 @@ test("initiatives: inline composer keys, labels filter, updates set health", asy
     .getByRole("button", { name: "Clear" })
     .click();
 
+  // Title & summary picked with the mouse: typing still goes to the search box.
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  await page.getByRole("option", { name: "Title & summary" }).click();
+  await page.keyboard.type("delta");
+  await page.getByRole("option", { name: "Contains “delta”" }).click();
+  await expect(row(delta)).toBeVisible();
+  await expect(row(gamma)).toHaveCount(0);
+  await page
+    .getByRole("region", { name: "Active filters" })
+    .getByRole("button", { name: "Clear" })
+    .click();
+
   // Post an update with a health; the list shows it.
   await row(gamma).click();
   await expect(page.getByRole("heading", { level: 1, name: gamma })).toBeVisible();

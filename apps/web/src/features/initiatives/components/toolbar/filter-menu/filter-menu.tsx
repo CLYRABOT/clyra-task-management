@@ -16,7 +16,14 @@ import { Kbd } from "@clyra/ui/components/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@clyra/ui/components/popover";
 import { cn } from "@clyra/ui/lib/utils";
 import { Check, ChevronRight, ListTree } from "lucide-react";
-import { type KeyboardEvent, type ReactElement, type ReactNode, useEffect, useState } from "react";
+import {
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type { InitiativeLookups } from "../../../data/use-initiative-list.ts";
 import type { InitiativeFacts } from "../../../model/facts.ts";
 import {
@@ -74,11 +81,14 @@ export function FilterMenu({
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState<Page>(ROOT);
   const [search, setSearch] = useState("");
+  const input = useRef<HTMLInputElement>(null);
   const ctx = { viewerId: lookups.viewerId, now: new Date() };
 
   const go = (next: Page) => {
     setPage(next);
     setSearch("");
+    // Picking a page with the mouse leaves focus on the list; typing should go to the search.
+    requestAnimationFrame(() => input.current?.focus());
   };
   const onOpenChange = (next: boolean) => {
     setOpen(next);
@@ -126,6 +136,7 @@ export function FilterMenu({
         <Command shouldFilter={page.kind !== "text"} onKeyDown={back}>
           <div className="relative">
             <CommandInput
+              ref={input}
               value={search}
               onValueChange={setSearch}
               placeholder={placeholder}
@@ -138,7 +149,7 @@ export function FilterMenu({
               </Kbd>
             )}
           </div>
-          <CommandList className="max-h-80">
+          <CommandList className="max-h-[min(28rem,calc(var(--radix-popover-content-available-height)-3rem))]">
             {page.kind !== "text" && (
               <CommandEmpty className="py-4 text-center text-[13px] text-muted-foreground">
                 No results

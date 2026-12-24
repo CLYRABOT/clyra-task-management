@@ -98,6 +98,9 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
   const [linkRequest, setLinkRequest] = useState(0);
   const editorRef = useRef<ReactEditor | null>(null);
   const container = useRef<HTMLDivElement>(null);
+  // What had focus when the editor was asked for. It loads lazily, so by the time it exists the
+  // user may have moved on (opened a picker beside it); autofocus mustn't steal that focus.
+  const focusAtMount = useRef(typeof document === "undefined" ? null : document.activeElement);
 
   const upload = (files: File[], pos: number | null) => {
     const editor = editorRef.current;
@@ -150,7 +153,11 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
     {
       editable: canEdit,
       shouldRerenderOnTransaction: false,
-      autofocus: autofocus ? "end" : false,
+      onCreate: ({ editor: e }) => {
+        const active = document.activeElement;
+        if (autofocus && (active === document.body || active === focusAtMount.current))
+          e.commands.focus("end");
+      },
       ...(!collab && content && { content }),
       onUpdate: ({ editor: e }) => handlers.current.onEmptyChange?.(isEmptyDoc(e.getJSON())),
       extensions: [
