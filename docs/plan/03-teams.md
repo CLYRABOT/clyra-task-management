@@ -227,8 +227,10 @@ Sources: [teams](https://linear.app/docs/teams) · [private teams](https://linea
       last 30 days, each with Restore (`#` restores the first). "Archive issue" is in the issue `···` menu; archived
       issues refuse edits and comments. The prune job purges deleted items after 30 days. Projects have no archived
       state of their own yet, so only deleted projects are listed.
-- [ ] **T17 Cycle ↔ backlog rule.** A team setting: "Issues moved out of a cycle go to Backlog". Moving an issue into a
+- [x] **T17 Cycle ↔ backlog rule.** A team setting: "Issues moved out of a cycle go to Backlog". Moving an issue into a
       cycle moves a backlog issue to the first unstarted state. Both happen in the cycle commands and are covered by tests.
+      _Done as:_ the cycle settings dialog has the switch (off by default). updateIssue applies both rules when the
+      cycle changes and no status is given; an explicit status wins. Moving into a cycle always leaves Backlog.
 - [x] **T18 Shortcuts** (on K1 from Batch 2): `G` `A` Active, `G` `B` Backlog, `G` `X` Archive, `G` `C` Cycles of the current
       team, `O` `T` team picker. Add palette entries for each.
       _Done as:_ G A, G B, G C and O T (your teams first). G X opens the archive page (T16). There is no

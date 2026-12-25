@@ -56,6 +56,7 @@ export const cycleSettingsSchema = z
       .max(CYCLE_LIMITS.upcomingCount.max, "At most 15"),
     autoAddStarted: z.boolean(),
     autoAddCompleted: z.boolean(),
+    removeToBacklog: z.boolean(),
     timeZone: timeZoneSchema,
   })
   .partial()

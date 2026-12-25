@@ -37,6 +37,7 @@ function fromTeam(team: SyncedTeam): Settings {
     upcomingCount: team.cycleUpcomingCount,
     autoAddStarted: team.cycleAutoAddStarted,
     autoAddCompleted: team.cycleAutoAddCompleted,
+    removeToBacklog: team.cycleRemoveToBacklog,
     // A team that never set one starts in the zone of whoever turns cycles on.
     timeZone: team.cyclesEnabled || team.timeZone !== "UTC" ? team.timeZone : browserZone,
   };
@@ -178,6 +179,15 @@ function SettingsForm({ team, onDone }: { team: SyncedTeam; onDone: () => void }
               id={id}
               checked={v.autoAddCompleted}
               onCheckedChange={(c) => set("autoAddCompleted", c)}
+            />
+          )}
+        </Row>
+        <Row label="Issues moved out of a cycle go to Backlog">
+          {(id) => (
+            <Switch
+              id={id}
+              checked={v.removeToBacklog}
+              onCheckedChange={(c) => set("removeToBacklog", c)}
             />
           )}
         </Row>

@@ -50,6 +50,22 @@ function cycleAfter(prev: SyncedIssue, patch: UpdateIssueInput): { cycleId?: str
   return cycleId === prev.cycleId ? {} : { cycleId };
 }
 
+/** Mirrors updateIssue's T17 rule: into a cycle leaves Backlog, out of one may return to it. */
+function stateAfterCycle(prev: SyncedIssue, cycleId: string | null): string | null {
+  if (cycleId === prev.cycleId) return null;
+  const s = issuesStore.state;
+  const states = s.states
+    .filter((st) => st.teamId === prev.teamId)
+    .sort((a, b) => a.position - b.position);
+  const type = states.find((st) => st.id === prev.stateId)?.type;
+  if (cycleId && type === "backlog")
+    return states.find((st) => st.type === "unstarted")?.id ?? null;
+  const team = s.teams.find((t) => t.id === prev.teamId);
+  if (!cycleId && prev.cycleId && type === "unstarted" && team?.cycleRemoveToBacklog)
+    return states.find((st) => st.type === "backlog")?.id ?? null;
+  return null;
+}
+
 /** Mirrors the server's autoCycle, so the issue lands in the cycle before the server answers. */
 function autoCycleFor(teamId: string, stateId: string): string | null {
   const s = issuesStore.state;
@@ -242,6 +258,10 @@ export async function updateIssue(
       const projectId = patch.projectId === undefined ? prev?.projectId : patch.projectId;
       // Cycles are per team; reaching started/completed may join the running cycle.
       if (patch.cycleId === undefined && prev) Object.assign(draft, cycleAfter(prev, patch));
+      else if (prev && patch.stateId === undefined && !patch.teamId) {
+        const stateId = stateAfterCycle(prev, patch.cycleId ?? null);
+        if (stateId) Object.assign(draft, { stateId }, lifecycle(stateId, prev, now));
+      }
       if (patch.teamId && patch.projectId === undefined && projectId) {
         const project = issuesStore.state.projects.find((p) => p.id === projectId);
         if (project && !project.teamIds.includes(patch.teamId)) {

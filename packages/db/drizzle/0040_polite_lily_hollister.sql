@@ -1,0 +1,1 @@
+ALTER TABLE "team" ADD COLUMN "cycle_remove_to_backlog" boolean DEFAULT false NOT NULL;

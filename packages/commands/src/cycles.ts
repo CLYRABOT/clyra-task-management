@@ -29,6 +29,7 @@ const SETTING_COLUMNS = {
   upcomingCount: "cycleUpcomingCount",
   autoAddStarted: "cycleAutoAddStarted",
   autoAddCompleted: "cycleAutoAddCompleted",
+  removeToBacklog: "cycleRemoveToBacklog",
   timeZone: "timeZone",
 } as const satisfies Record<keyof CycleSettingsInput, keyof TeamRow>;
 

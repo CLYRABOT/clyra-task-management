@@ -153,6 +153,7 @@ export async function createTeam(
             cycleUpcomingCount: source.cycleUpcomingCount,
             cycleAutoAddStarted: source.cycleAutoAddStarted,
             cycleAutoAddCompleted: source.cycleAutoAddCompleted,
+            cycleRemoveToBacklog: source.cycleRemoveToBacklog,
             autoCloseParent: source.autoCloseParent,
             autoCloseChildren: source.autoCloseChildren,
             memberManage: source.memberManage,

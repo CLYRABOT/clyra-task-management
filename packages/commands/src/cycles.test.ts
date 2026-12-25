@@ -237,4 +237,38 @@ describe.skipIf(!url)("cycles", () => {
     expect(open.some((c) => c.startsOn <= today && c.endsOn > today)).toBe(true);
     expect(Math.min(...open.map((c) => c.number))).toBeGreaterThan(3);
   });
+  it("moves status with explicit cycle changes: Backlog in, Backlog out when the team wants it", async () => {
+    const qa = (await createTeam(as(owner), ws, { name: "Quality", key: "QA" })).id;
+    await updateCycleSettings(as(owner), ws, qa, { enabled: true, timeZone: "UTC" });
+    const [current] = await cycles(qa);
+    if (!current) throw new Error("no cycle");
+    const backlog = await stateOf(qa, "backlog");
+    const todo = await stateOf(qa, "unstarted");
+    const started = await stateOf(qa, "started");
+    const stateNow = async (id: string) =>
+      (await db.select().from(schema.issue).where(eq(schema.issue.id, id)))[0]?.stateId;
+
+    // Into a cycle: a backlog issue becomes unstarted; started work keeps its status.
+    const a = await issue({ teamId: qa, stateId: backlog });
+    await updateIssue(as(owner), ws, a.id, { cycleId: current.id });
+    expect(await stateNow(a.id)).toBe(todo);
+    const b = await issue({ teamId: qa, stateId: started });
+    await updateIssue(as(owner), ws, b.id, { cycleId: current.id });
+    expect(await stateNow(b.id)).toBe(started);
+
+    // Out of a cycle: the status stays unless the team turned the rule on.
+    await updateIssue(as(owner), ws, a.id, { cycleId: null });
+    expect(await stateNow(a.id)).toBe(todo);
+    const team = await updateCycleSettings(as(owner), ws, qa, { removeToBacklog: true });
+    expect(team.cycleRemoveToBacklog).toBe(true);
+    await updateIssue(as(owner), ws, a.id, { cycleId: current.id });
+    await updateIssue(as(owner), ws, a.id, { cycleId: null });
+    expect(await stateNow(a.id)).toBe(backlog);
+    await updateIssue(as(owner), ws, b.id, { cycleId: null });
+    expect(await stateNow(b.id)).toBe(started);
+
+    // An explicit status wins over the rule.
+    await updateIssue(as(owner), ws, a.id, { cycleId: current.id, stateId: backlog });
+    expect(await stateNow(a.id)).toBe(backlog);
+  });
 });

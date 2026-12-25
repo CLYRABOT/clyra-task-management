@@ -118,6 +118,32 @@ function defaultState(states: Awaited<ReturnType<typeof teamStates>>) {
   );
 }
 
+/**
+ * T17: an explicit cycle change also moves the status. Putting a backlog issue into a cycle makes
+ * it unstarted (it's planned now); taking an unstarted issue out sends it back to Backlog when the
+ * team turned that on. Started or closed work keeps its status either way.
+ */
+async function cycleShiftedState(
+  tx: Tx,
+  teamId: string,
+  states: Awaited<ReturnType<typeof teamStates>>,
+  state: Awaited<ReturnType<typeof teamStates>>[number],
+  prevCycleId: string | null,
+  cycleId: string | null | undefined,
+) {
+  if (cycleId === undefined || cycleId === prevCycleId) return null;
+  if (cycleId && state.type === "backlog")
+    return states.find((s) => s.type === "unstarted") ?? null;
+  if (!cycleId && prevCycleId && state.type === "unstarted") {
+    const [team] = await tx
+      .select({ on: schema.team.cycleRemoveToBacklog })
+      .from(schema.team)
+      .where(eq(schema.team.id, teamId));
+    if (team?.on) return states.find((s) => s.type === "backlog") ?? null;
+  }
+  return null;
+}
+
 async function requireAssignable(tx: Tx, actor: Actor, teamId: string, assigneeId: string) {
   if (assigneeId === actor.principalId && actor.teamIds.has(teamId)) return;
   const assignee = await loadActor(tx, actor.workspaceId, assigneeId).catch(() => null);
@@ -684,8 +710,19 @@ export async function updateIssue(
       const prevType = (await teamStates(tx, prev.teamId)).find((s) => s.id === prev.stateId)?.type;
       stateId = (states.find((s) => s.type === prevType) ?? defaultState(states))?.id ?? stateId;
     }
-    const state = states.find((s) => s.id === stateId);
+    let state = states.find((s) => s.id === stateId);
     if (!state) throw new CommandError("validation", "Pick a status from this team", "stateId");
+    if (patch.stateId === undefined && !moving) {
+      const shifted = await cycleShiftedState(
+        tx,
+        teamId,
+        states,
+        state,
+        prev.cycleId,
+        patch.cycleId,
+      );
+      if (shifted) state = shifted;
+    }
 
     const assigneeId = patch.assigneeId === undefined ? prev.assigneeId : patch.assigneeId;
     if (assigneeId && (patch.assigneeId !== undefined || moving))

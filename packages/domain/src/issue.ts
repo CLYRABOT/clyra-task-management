@@ -218,6 +218,7 @@ export type SyncedTeam = {
   cycleUpcomingCount: number;
   cycleAutoAddStarted: boolean;
   cycleAutoAddCompleted: boolean;
+  cycleRemoveToBacklog: boolean;
   autoCloseParent: boolean;
   autoCloseChildren: boolean;
   joinPolicy: TeamJoinPolicy;
