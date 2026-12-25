@@ -12,6 +12,7 @@ import { isUniqueViolation, requireRole } from "./access.ts";
 import type { CommandContext } from "./context.ts";
 import { CommandError } from "./errors.ts";
 import { MODELS, toSyncedState, toSyncedTeam, toSyncedUser } from "./models.ts";
+import { refuseTakenKey } from "./states.ts";
 import { appendSyncActions, groups } from "./sync.ts";
 import { parse } from "./validate.ts";
 
@@ -104,6 +105,7 @@ export async function createTeam(ctx: CommandContext, workspaceId: string, input
   try {
     return await ctx.db.transaction(async (tx) => {
       await requireRole(tx, workspaceId, ctx, ["owner", "admin", "member"]);
+      await refuseTakenKey(tx, workspaceId, data.key, null);
       const id = newId();
       const [team] = await tx
         .insert(schema.team)

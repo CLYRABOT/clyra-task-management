@@ -133,7 +133,7 @@ Sources: [teams](https://linear.app/docs/teams) · [private teams](https://linea
   - `member_manage` (`owners` | `members`): who can add or remove team members. Default `members`.
   - `settings_manage` (`owners` | `members`): who can change workflow, labels, and cycles. Default `members`.
   - The policy engine reads these settings. Unit-test the full matrix for workspace role × team role × setting.
-- [ ] **T3 Team general settings.** Edit name, key (D18; Zod `teamKeySchema`, unique per workspace, previous keys
+- [x] **T3 Team general settings.** Edit name, key (D18; Zod `teamKeySchema`, unique per workspace, previous keys
       reserved in a `team_key_alias` table), icon, colour, and timezone. Write an audit entry for each change. Key
       changes rewrite identifiers on future issues only; existing issues get an alias row so old links keep working.
 - [ ] **T4 Join and leave.**

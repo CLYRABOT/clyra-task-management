@@ -6,8 +6,10 @@ import {
   acceptInvitation,
   addTeamMember,
   CommandError,
+  createIssue,
   createTeam,
   createWorkspace,
+  findIssueByIdentifier,
   inviteMembers,
   removeTeamMember,
   setTeamMemberRole,
@@ -124,5 +126,34 @@ describe.skipIf(!url)("team owners and access settings (T1, T2)", () => {
       "validation",
     );
     await db.update(schema.team).set({ private: false }).where(eq(schema.team.id, team));
+  });
+
+  it("changing the key renames issues, keeps old identifiers working and reserves the old key", async () => {
+    const issue = await createIssue(as(owner), ws, {
+      id: newId(),
+      teamId: team,
+      title: "Renamed later",
+      description: null,
+      stateId: null,
+      assigneeId: null,
+      priority: 0,
+      estimate: null,
+      labelIds: [],
+      parentId: null,
+      dueDate: null,
+    });
+    expect(await code(updateTeam(as(people.bob), ws, team, { key: "PLAT" }))).toBe("forbidden");
+    const renamed = await updateTeam(as(people.ada), ws, team, { key: "PLAT" });
+    expect(renamed).toMatchObject({ key: "PLAT", previousKeys: ["ENG"] });
+    expect((await findIssueByIdentifier(as(owner), ws, `PLAT-${issue.number}`)).id).toBe(issue.id);
+    expect((await findIssueByIdentifier(as(owner), ws, `ENG-${issue.number}`)).id).toBe(issue.id);
+    expect(await code(createTeam(as(owner), ws, { name: "Squatter", key: "ENG" }))).toBe(
+      "conflict",
+    );
+    // The team may take its old key back.
+    expect(await updateTeam(as(people.ada), ws, team, { key: "ENG" })).toMatchObject({
+      key: "ENG",
+      previousKeys: ["PLAT"],
+    });
   });
 });

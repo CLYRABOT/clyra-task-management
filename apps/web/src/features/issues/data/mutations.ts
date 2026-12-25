@@ -479,6 +479,7 @@ export type TeamPatch = Partial<
   Pick<
     SyncedTeam,
     | "name"
+    | "key"
     | "icon"
     | "color"
     | "autoCloseParent"
@@ -497,6 +498,11 @@ export async function updateTeam(
   const engine = engineFor(workspaceId);
   await engine.mutate([{ op: "update", model: "team", id: teamId, data: patch }], () => {
     engine.collections.team.update(teamId, (draft: Draft) => {
+      // As the server does: the old key keeps resolving (links stay valid while this syncs).
+      if (patch.key && patch.key !== draft.key)
+        draft.previousKeys = [
+          ...new Set([...(draft.previousKeys as string[]), draft.key as string]),
+        ].filter((k: string) => k !== patch.key);
       Object.assign(draft, patch);
     });
   });

@@ -83,6 +83,7 @@ export const toSyncedTeam = (t: Row<typeof schema.team>): SyncedTeam => ({
   workspaceId: t.workspaceId,
   name: t.name,
   key: t.key,
+  previousKeys: t.previousKeys,
   icon: t.icon,
   color: t.color,
   private: t.private,

@@ -80,6 +80,8 @@ export const team = pgTable(
     name: text("name").notNull(),
     /** Short uppercase key used in issue identifiers, e.g. ENG → ENG-123. */
     key: text("key").notNull(),
+    /** Keys the team had before: old identifiers keep resolving, and nobody else may take them. */
+    previousKeys: text("previous_keys").array().notNull().default(sql`'{}'::text[]`),
     icon: text("icon"),
     color: text("color"),
     private: boolean("private").notNull().default(false),

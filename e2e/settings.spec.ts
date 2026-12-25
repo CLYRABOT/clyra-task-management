@@ -619,3 +619,32 @@ test("team access: the owner limits settings to owners, and a member loses them 
   await owner.getByRole("option", { name: "Team owner" }).click();
   await expect(mate.getByRole("button", { name: "Add started status" })).toBeVisible();
 });
+
+test("team key: renaming the identifier renames issues and old links keep working", async ({
+  page,
+}) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await expect(page.getByText("No issues yet")).toBeVisible();
+  await page.keyboard.press("c");
+  const dialog = page.getByRole("dialog", { name: "New issue" });
+  await dialog.getByLabel("Issue title", { exact: true }).fill("Keep my link");
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(dialog).toBeHidden();
+
+  await page.goto(`/${urlKey}/settings/teams/ENG`);
+  const key = page.getByLabel("Identifier");
+  await key.fill("plat");
+  await key.press("Enter");
+  await expect(page.getByText(/Issues are numbered PLAT-123/)).toBeVisible();
+  await expect(page.getByText(/old links keep working \(ENG\)/)).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/${urlKey}/settings/teams/PLAT`));
+
+  await page.goto(`/${urlKey}/issue/ENG-1`);
+  await expect(page.getByText("PLAT-1").first()).toBeVisible();
+  await expect(page.getByText("Keep my link").first()).toBeVisible();
+
+  await page.goto(`/${urlKey}/team/ENG/all`);
+  await expect(page.getByText("Keep my link")).toBeVisible();
+});

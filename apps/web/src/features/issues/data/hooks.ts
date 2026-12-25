@@ -13,6 +13,7 @@ import type {
   SyncedWorkflowState,
   WorkflowStateType,
 } from "@clyra/domain";
+import { teamForKey } from "@clyra/domain";
 import { useSelector } from "@tanstack/react-store";
 import { useMemo } from "react";
 import { usePreferences } from "#/shared/lib/theme.ts";
@@ -38,9 +39,13 @@ export function useTeams(workspaceId: string): SyncedTeam[] {
 
 export function useTeamByKey(workspaceId: string, key: string): SyncedTeam | undefined {
   const teams = useSelector(issuesStore, (s) => s.teams);
+  // Old keys (from before a rename) keep team links working.
   return useMemo(
     () =>
-      teams.find((t) => t.workspaceId === workspaceId && t.key.toLowerCase() === key.toLowerCase()),
+      teamForKey(
+        teams.filter((t) => t.workspaceId === workspaceId),
+        key,
+      ),
     [teams, workspaceId, key],
   );
 }
@@ -89,8 +94,9 @@ export function useIssueByIdentifier(
   return useMemo(() => {
     const m = identifier.match(/^([A-Za-z0-9]+)-(\d+)$/);
     if (!m) return undefined;
-    const team = teams.find(
-      (t) => t.workspaceId === workspaceId && t.key.toLowerCase() === m[1]?.toLowerCase(),
+    const team = teamForKey(
+      teams.filter((t) => t.workspaceId === workspaceId),
+      m[1] ?? "",
     );
     if (!team) return undefined;
     const number = Number(m[2]);

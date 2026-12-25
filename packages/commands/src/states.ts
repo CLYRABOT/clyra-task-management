@@ -5,6 +5,7 @@ import {
   TEAM_MEMBER_ROLES,
   TEAM_PERMISSIONS,
   type TeamMemberRole,
+  teamKeySchema,
   WORKFLOW_STATE_TYPES,
 } from "@clyra/domain";
 import { and, asc, eq, sql } from "drizzle-orm";
@@ -171,6 +172,7 @@ export async function deleteWorkflowState(
 const updateTeamSchema = z
   .object({
     name: z.string().trim().min(2, "At least 2 characters").max(48, "At most 48 characters"),
+    key: teamKeySchema,
     icon: z.string().max(32).nullable(),
     color: color.nullable(),
     autoCloseParent: z.boolean(),
@@ -203,13 +205,36 @@ export async function updateTeam(
       if (current?.private)
         throw new CommandError("validation", "Private teams are invite-only", "joinPolicy");
     }
+    const [prev] = await tx
+      .select()
+      .from(schema.team)
+      .where(and(eq(schema.team.id, teamId), eq(schema.team.workspaceId, workspaceId)))
+      .for("update");
+    if (!prev) throw new CommandError("not_found", "Team not found");
+    const set: Partial<typeof schema.team.$inferInsert> = { ...patch };
+    if (patch.key !== undefined && patch.key !== prev.key) {
+      await refuseTakenKey(tx, workspaceId, patch.key, teamId);
+      // The old key keeps resolving (old links, mentions); taking a key back drops it from the list.
+      set.previousKeys = [...new Set([...prev.previousKeys, prev.key])].filter(
+        (k) => k !== patch.key,
+      );
+    } else delete set.key;
     const [team] = await tx
       .update(schema.team)
-      .set({ ...patch, updatedAt: new Date() })
-      .where(and(eq(schema.team.id, teamId), eq(schema.team.workspaceId, workspaceId)))
+      .set({ ...set, updatedAt: new Date() })
+      .where(eq(schema.team.id, teamId))
       .returning();
     if (!team) throw new CommandError("not_found", "Team not found");
-    if (Object.keys(patch).length)
+    const changed = (Object.keys(patch) as (keyof typeof patch)[]).filter(
+      (k) => prev[k] !== team[k],
+    );
+    if (changed.length)
+      await audit(tx, ctx, workspaceId, "team.updated", {
+        teamId,
+        from: Object.fromEntries(changed.map((k) => [k, prev[k]])),
+        to: Object.fromEntries(changed.map((k) => [k, team[k]])),
+      });
+    if (changed.length)
       await appendSyncActions(
         tx,
         workspaceId,
@@ -220,7 +245,10 @@ export async function updateTeam(
             modelId: teamId,
             action: "U",
             syncGroups: teamRowGroups(team),
-            data: patch,
+            data: {
+              ...Object.fromEntries(changed.map((k) => [k, team[k]])),
+              ...(set.previousKeys && { previousKeys: team.previousKeys }),
+            },
           },
         ],
         ctx.clientTxId ?? null,
@@ -312,6 +340,26 @@ export async function removeTeamMember(
       ctx.clientTxId ?? null,
     );
   });
+}
+
+/** A key is taken while any other team of the workspace uses it now or used it before. */
+export async function refuseTakenKey(
+  tx: Tx,
+  workspaceId: string,
+  key: string,
+  exceptTeamId: string | null,
+) {
+  const rows = await tx
+    .select({ id: schema.team.id })
+    .from(schema.team)
+    .where(
+      and(
+        eq(schema.team.workspaceId, workspaceId),
+        sql`(${schema.team.key} = ${key} or ${key} = any(${schema.team.previousKeys}))`,
+      ),
+    );
+  if (rows.some((r) => r.id !== exceptTeamId))
+    throw new CommandError("conflict", "Another team uses or used this key", "key");
 }
 
 /** A team always keeps an owner: refuse to remove or demote its last one. */

@@ -195,6 +195,8 @@ export type SyncedTeam = {
   workspaceId: string;
   name: string;
   key: string;
+  /** Keys from before a rename; ENG-12 still opens the issue after ENG became PLAT. */
+  previousKeys: string[];
   icon: string | null;
   color: string | null;
   private: boolean;
@@ -213,6 +215,15 @@ export type SyncedTeam = {
   settingsManage: TeamPermission;
   createdAt: string;
 };
+
+/** The team a key names: its current key, or one it had before a rename. */
+export function teamForKey<T extends Pick<SyncedTeam, "key" | "previousKeys">>(
+  teams: readonly T[],
+  key: string,
+): T | undefined {
+  const k = key.toUpperCase();
+  return teams.find((t) => t.key === k) ?? teams.find((t) => t.previousKeys.includes(k));
+}
 
 export const TEAM_JOIN_POLICIES = ["open", "invite"] as const;
 export type TeamJoinPolicy = (typeof TEAM_JOIN_POLICIES)[number];

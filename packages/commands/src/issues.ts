@@ -1331,7 +1331,8 @@ export async function findIssueByIdentifier(
     .where(
       and(
         eq(schema.issue.workspaceId, workspaceId),
-        eq(schema.team.key, key),
+        // A key from before a rename still names the team (T3).
+        or(eq(schema.team.key, key), sql`${key} = any(${schema.team.previousKeys})`),
         eq(schema.issue.number, number),
         isNull(schema.issue.deletedAt),
       ),
