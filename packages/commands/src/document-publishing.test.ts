@@ -1,0 +1,143 @@
+import { createDb, runMigrations, schema } from "@clyra/db";
+import { type DocumentPlace, newId } from "@clyra/domain";
+import { and, eq } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  createDocument,
+  createTeam,
+  createWorkspace,
+  listPublicDocuments,
+  publishDocument,
+  unpublishDocument,
+  updateDocumentSharing,
+} from "./index.ts";
+
+const url = process.env.DATABASE_URL ?? "";
+
+describe.skipIf(!url)("document publishing", () => {
+  const { db, pool } = createDb(url || "postgres://unused");
+  const tag = `${Date.now()}${Math.floor(Math.random() * 1e4)}`;
+  let owner = "";
+  let member = "";
+  let guest = "";
+  let ws = "";
+  let open = "";
+  let secret = "";
+  const as = (principalId: string) => ({ db, principalId });
+
+  async function makeUser(name: string) {
+    const id = newId();
+    await db
+      .insert(schema.user)
+      .values({ id, name, username: id, email: `${name}.${tag}@example.com` });
+    await db.insert(schema.principal).values({ id, kind: "user" });
+    return id;
+  }
+  const doc = async (who: string, place: DocumentPlace, title = "Doc") =>
+    (await createDocument(as(who), ws, { id: newId(), title, place })).id;
+  const audits = async (type: string, documentId: string) =>
+    (
+      await db
+        .select({ data: schema.auditEntry.metadata })
+        .from(schema.auditEntry)
+        .where(and(eq(schema.auditEntry.workspaceId, ws), eq(schema.auditEntry.type, type)))
+    ).filter((r) => (r.data as { documentId?: string } | null)?.documentId === documentId);
+
+  beforeAll(async () => {
+    await runMigrations(url);
+    owner = await makeUser("owner");
+    member = await makeUser("member");
+    guest = await makeUser("guest");
+    ws =
+      (await createWorkspace(as(owner), { name: "Pub", urlKey: `pub-${tag}`, logoUrl: null }))
+        ?.id ?? "";
+    for (const [p, role] of [
+      [member, "member"],
+      [guest, "guest"],
+    ] as const)
+      await db.insert(schema.member).values({ id: newId(), workspaceId: ws, principalId: p, role });
+    open = (await createTeam(as(member), ws, { name: "Open", key: "OPN" })).id;
+    secret = (await createTeam(as(owner), ws, { name: "Secret", key: "SEC" })).id;
+    await db.update(schema.team).set({ private: true }).where(eq(schema.team.id, secret));
+  });
+  afterAll(async () => {
+    await pool.end();
+  });
+
+  it("editors publish team documents; workspace documents need an admin by default", async () => {
+    const teamDoc = await doc(member, { container: "team", teamId: open }, "Team plan");
+    expect(await publishDocument(as(member), ws, teamDoc)).toMatchObject({ publicAccess: "view" });
+    expect(await audits("document.published", teamDoc)).toHaveLength(1);
+
+    const wsDoc = await doc(member, { container: "workspace" }, "Handbook");
+    await expect(publishDocument(as(member), ws, wsDoc)).rejects.toMatchObject({
+      code: "forbidden",
+    });
+    await publishDocument(as(owner), ws, wsDoc);
+
+    const links = await listPublicDocuments(as(owner), ws);
+    expect(links.map((l) => [l.title, l.publishedBy, l.paused])).toEqual(
+      expect.arrayContaining([
+        ["Team plan", member, null],
+        ["Handbook", owner, null],
+      ]),
+    );
+    await expect(listPublicDocuments(as(member), ws)).rejects.toMatchObject({
+      code: "forbidden",
+    });
+  });
+
+  it("only documents every member can see may be published, and never by guests", async () => {
+    const mine = await doc(member, { container: "personal" });
+    await expect(publishDocument(as(member), ws, mine)).rejects.toMatchObject({
+      code: "forbidden",
+    });
+    const hidden = await doc(owner, { container: "team", teamId: secret });
+    await expect(publishDocument(as(owner), ws, hidden)).rejects.toMatchObject({
+      code: "forbidden",
+    });
+    const guestOwn = await doc(guest, { container: "personal" });
+    await expect(publishDocument(as(guest), ws, guestOwn)).rejects.toMatchObject({
+      code: "forbidden",
+    });
+  });
+
+  it("a 'nobody' policy pauses existing links until it's lifted; admins revoke", async () => {
+    const d = await doc(member, { container: "team", teamId: open }, "Paused one");
+    await publishDocument(as(member), ws, d);
+    await expect(
+      updateDocumentSharing(as(member), ws, { documentPublish: "nobody" }),
+    ).rejects.toMatchObject({ code: "forbidden" });
+    const off = await updateDocumentSharing(as(owner), ws, { documentPublish: "nobody" });
+    expect(off).toMatchObject({ documentPublish: "nobody", workspaceDocumentPublish: "admins" });
+    const paused = (await listPublicDocuments(as(owner), ws)).find((l) => l.id === d);
+    expect(paused?.paused).toBe("Publishing is turned off");
+    const another = await doc(member, { container: "team", teamId: open });
+    await expect(publishDocument(as(member), ws, another)).rejects.toMatchObject({
+      code: "forbidden",
+    });
+
+    await updateDocumentSharing(as(owner), ws, { documentPublish: "editors" });
+    expect((await listPublicDocuments(as(owner), ws)).find((l) => l.id === d)?.paused).toBeNull();
+
+    // A team going private pauses its links too; an admin can still revoke from the list.
+    await db.update(schema.team).set({ private: true }).where(eq(schema.team.id, open));
+    expect((await listPublicDocuments(as(owner), ws)).find((l) => l.id === d)?.paused).toBe(
+      "Not visible to every member",
+    );
+    await unpublishDocument(as(owner), ws, d);
+    await db.update(schema.team).set({ private: false }).where(eq(schema.team.id, open));
+    expect((await listPublicDocuments(as(owner), ws)).some((l) => l.id === d)).toBe(false);
+    expect(await audits("document.unpublished", d)).toHaveLength(1);
+    const [types] = await db
+      .select({ n: schema.auditEntry.id })
+      .from(schema.auditEntry)
+      .where(
+        and(
+          eq(schema.auditEntry.workspaceId, ws),
+          eq(schema.auditEntry.type, "document.sharing_changed"),
+        ),
+      );
+    expect(types).toBeDefined();
+  });
+});

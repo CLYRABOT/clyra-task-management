@@ -382,11 +382,20 @@ document plan limits (D16: no limits), and "Report page" for public documents.
 
 ### F. Publishing and files
 
-- [ ] **DOC20 Document sharing settings** (Settings → Documents):
+- [x] **DOC20 Document sharing settings** (Settings → Documents):
   - "Who can publish": editors / admins / nobody, for team, project and initiative documents.
   - A separate policy for workspace documents (default: admins).
   - A Public links table with document, published by, date and Revoke.
   - Audit: `document.published`, `document.unpublished`, `document.sharing_changed`.
+  - _Done as:_ the two policies (`documentPublish`, default editors; `workspaceDocumentPublish`, default admins) live in
+    `workspace.features`, so every member reads them from /me, but only `updateDocumentSharing`
+    (`PATCH …/document-sharing`, admins) writes them, audited as `document.sharing_changed`. The publish and unpublish
+    commands are here too (`POST`/`DELETE …/documents/:id/publish`), with the policy check (`canPublishUnder`) and
+    the visibility rule (`visibleToEveryone`: workspace and initiative documents, team and issue documents in a team
+    that isn't private, project documents with a team that isn't private; never personal ones). A public link is
+    paused, not revoked, when its policy is Nobody or its tree stops being visible to everyone (`publicLinkPause`,
+    for DOC21's route). Admins can revoke from the list even without access to the document. The Public links
+    table shows Live or Paused with the reason. e2e written, not run.
 - [ ] **DOC21 Public pages.**
   - "Anyone with the link" → View, behind a confirm dialog. It's allowed only when every workspace member can see the
     document, so not for personal or private-team documents.

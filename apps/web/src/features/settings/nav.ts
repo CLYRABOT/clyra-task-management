@@ -3,6 +3,7 @@ import {
   Building2,
   CircleDashed,
   FileText,
+  Globe,
   KeyRound,
   LayoutGrid,
   type LucideIcon,
@@ -35,7 +36,8 @@ export type SettingsPath =
   | "/$workspace/settings/project-statuses"
   | "/$workspace/settings/initiatives"
   | "/$workspace/settings/cycles"
-  | "/$workspace/settings/document-templates";
+  | "/$workspace/settings/document-templates"
+  | "/$workspace/settings/document-sharing";
 
 type Role = CurrentWorkspace["role"];
 
@@ -106,6 +108,13 @@ export const SETTINGS_NAV: SettingsNavGroup[] = [
         icon: FileText,
         keywords: ["document templates", "templates", "documents"],
         visible: (role) => role !== "guest",
+      },
+      {
+        to: "/$workspace/settings/document-sharing",
+        label: "Document sharing",
+        icon: Globe,
+        keywords: ["publish", "public links", "sharing", "documents", "web"],
+        visible: admin,
       },
     ],
   },

@@ -123,13 +123,13 @@ describe.skipIf(!url)("workspace security: restrict login methods", () => {
     expect(await code(updateWorkspaceFeatures(as(people.member), ws, { initiatives: false }))).toBe(
       "forbidden",
     );
-    expect(await updateWorkspaceFeatures(as(people.admin), ws, { initiatives: false })).toEqual({
+    expect(await updateWorkspaceFeatures(as(people.admin), ws, { initiatives: false })).toMatchObject({
       initiatives: false,
       teamCreation: "members",
     });
     const entries = await listAuditEntries(as(owner), ws, {});
     expect(entries.entries.some((e) => e.type === "workspace.features_changed")).toBe(true);
-    expect(await updateWorkspaceFeatures(as(owner), ws, { initiatives: true })).toEqual({
+    expect(await updateWorkspaceFeatures(as(owner), ws, { initiatives: true })).toMatchObject({
       initiatives: true,
       teamCreation: "members",
     });

@@ -39,6 +39,7 @@ import { Route as WorkspaceSettingsIndexRouteImport } from './routes/$workspace/
 import { Route as WorkspaceSettingsAccountSecurityRouteImport } from './routes/$workspace/settings/account-security'
 import { Route as WorkspaceSettingsAuditLogRouteImport } from './routes/$workspace/settings/audit-log'
 import { Route as WorkspaceSettingsCyclesRouteImport } from './routes/$workspace/settings/cycles'
+import { Route as WorkspaceSettingsDocumentSharingRouteImport } from './routes/$workspace/settings/document-sharing'
 import { Route as WorkspaceSettingsDocumentTemplatesRouteImport } from './routes/$workspace/settings/document-templates'
 import { Route as WorkspaceSettingsInitiativesRouteImport } from './routes/$workspace/settings/initiatives'
 import { Route as WorkspaceSettingsIssueLabelsRouteImport } from './routes/$workspace/settings/issue-labels'
@@ -225,6 +226,12 @@ const WorkspaceSettingsCyclesRoute = WorkspaceSettingsCyclesRouteImport.update({
   path: '/cycles',
   getParentRoute: () => WorkspaceSettingsRouteRoute,
 } as any)
+const WorkspaceSettingsDocumentSharingRoute =
+  WorkspaceSettingsDocumentSharingRouteImport.update({
+    id: '/document-sharing',
+    path: '/document-sharing',
+    getParentRoute: () => WorkspaceSettingsRouteRoute,
+  } as any)
 const WorkspaceSettingsDocumentTemplatesRoute =
   WorkspaceSettingsDocumentTemplatesRouteImport.update({
     id: '/document-templates',
@@ -442,6 +449,7 @@ export interface FileRoutesByFullPath {
   '/$workspace/settings/account-security': typeof WorkspaceSettingsAccountSecurityRoute
   '/$workspace/settings/audit-log': typeof WorkspaceSettingsAuditLogRoute
   '/$workspace/settings/cycles': typeof WorkspaceSettingsCyclesRoute
+  '/$workspace/settings/document-sharing': typeof WorkspaceSettingsDocumentSharingRoute
   '/$workspace/settings/document-templates': typeof WorkspaceSettingsDocumentTemplatesRoute
   '/$workspace/settings/initiatives': typeof WorkspaceSettingsInitiativesRoute
   '/$workspace/settings/issue-labels': typeof WorkspaceSettingsIssueLabelsRoute
@@ -502,6 +510,7 @@ export interface FileRoutesByTo {
   '/$workspace/settings/account-security': typeof WorkspaceSettingsAccountSecurityRoute
   '/$workspace/settings/audit-log': typeof WorkspaceSettingsAuditLogRoute
   '/$workspace/settings/cycles': typeof WorkspaceSettingsCyclesRoute
+  '/$workspace/settings/document-sharing': typeof WorkspaceSettingsDocumentSharingRoute
   '/$workspace/settings/document-templates': typeof WorkspaceSettingsDocumentTemplatesRoute
   '/$workspace/settings/initiatives': typeof WorkspaceSettingsInitiativesRoute
   '/$workspace/settings/issue-labels': typeof WorkspaceSettingsIssueLabelsRoute
@@ -566,6 +575,7 @@ export interface FileRoutesById {
   '/$workspace/settings/account-security': typeof WorkspaceSettingsAccountSecurityRoute
   '/$workspace/settings/audit-log': typeof WorkspaceSettingsAuditLogRoute
   '/$workspace/settings/cycles': typeof WorkspaceSettingsCyclesRoute
+  '/$workspace/settings/document-sharing': typeof WorkspaceSettingsDocumentSharingRoute
   '/$workspace/settings/document-templates': typeof WorkspaceSettingsDocumentTemplatesRoute
   '/$workspace/settings/initiatives': typeof WorkspaceSettingsInitiativesRoute
   '/$workspace/settings/issue-labels': typeof WorkspaceSettingsIssueLabelsRoute
@@ -631,6 +641,7 @@ export interface FileRouteTypes {
     | '/$workspace/settings/account-security'
     | '/$workspace/settings/audit-log'
     | '/$workspace/settings/cycles'
+    | '/$workspace/settings/document-sharing'
     | '/$workspace/settings/document-templates'
     | '/$workspace/settings/initiatives'
     | '/$workspace/settings/issue-labels'
@@ -691,6 +702,7 @@ export interface FileRouteTypes {
     | '/$workspace/settings/account-security'
     | '/$workspace/settings/audit-log'
     | '/$workspace/settings/cycles'
+    | '/$workspace/settings/document-sharing'
     | '/$workspace/settings/document-templates'
     | '/$workspace/settings/initiatives'
     | '/$workspace/settings/issue-labels'
@@ -754,6 +766,7 @@ export interface FileRouteTypes {
     | '/$workspace/settings/account-security'
     | '/$workspace/settings/audit-log'
     | '/$workspace/settings/cycles'
+    | '/$workspace/settings/document-sharing'
     | '/$workspace/settings/document-templates'
     | '/$workspace/settings/initiatives'
     | '/$workspace/settings/issue-labels'
@@ -1012,6 +1025,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspaceSettingsCyclesRouteImport
       parentRoute: typeof WorkspaceSettingsRouteRoute
     }
+    '/$workspace/settings/document-sharing': {
+      id: '/$workspace/settings/document-sharing'
+      path: '/document-sharing'
+      fullPath: '/$workspace/settings/document-sharing'
+      preLoaderRoute: typeof WorkspaceSettingsDocumentSharingRouteImport
+      parentRoute: typeof WorkspaceSettingsRouteRoute
+    }
     '/$workspace/settings/document-templates': {
       id: '/$workspace/settings/document-templates'
       path: '/document-templates'
@@ -1236,6 +1256,7 @@ interface WorkspaceSettingsRouteRouteChildren {
   WorkspaceSettingsAccountSecurityRoute: typeof WorkspaceSettingsAccountSecurityRoute
   WorkspaceSettingsAuditLogRoute: typeof WorkspaceSettingsAuditLogRoute
   WorkspaceSettingsCyclesRoute: typeof WorkspaceSettingsCyclesRoute
+  WorkspaceSettingsDocumentSharingRoute: typeof WorkspaceSettingsDocumentSharingRoute
   WorkspaceSettingsDocumentTemplatesRoute: typeof WorkspaceSettingsDocumentTemplatesRoute
   WorkspaceSettingsInitiativesRoute: typeof WorkspaceSettingsInitiativesRoute
   WorkspaceSettingsIssueLabelsRoute: typeof WorkspaceSettingsIssueLabelsRoute
@@ -1266,6 +1287,8 @@ const WorkspaceSettingsRouteRouteChildren: WorkspaceSettingsRouteRouteChildren =
       WorkspaceSettingsAccountSecurityRoute,
     WorkspaceSettingsAuditLogRoute: WorkspaceSettingsAuditLogRoute,
     WorkspaceSettingsCyclesRoute: WorkspaceSettingsCyclesRoute,
+    WorkspaceSettingsDocumentSharingRoute:
+      WorkspaceSettingsDocumentSharingRoute,
     WorkspaceSettingsDocumentTemplatesRoute:
       WorkspaceSettingsDocumentTemplatesRoute,
     WorkspaceSettingsInitiativesRoute: WorkspaceSettingsInitiativesRoute,

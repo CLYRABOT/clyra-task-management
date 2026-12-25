@@ -236,3 +236,20 @@ test("documents: show author names colours your text and lists you", async ({ pa
   await page.getByRole("menuitem", { name: "Hide author names" }).click();
   await expect(page.getByRole("list", { name: "Authors" })).toBeHidden();
 });
+
+test("documents: admins set who can publish in Settings → Document sharing", async ({ page }) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await page.goto(`/${urlKey}/settings/document-sharing`);
+  await expect(page.getByRole("heading", { name: "Document sharing" })).toBeVisible();
+  await expect(page.getByText("No documents are public.")).toBeVisible();
+
+  const workspaceDocs = page.getByRole("combobox", { name: "Workspace documents" });
+  await expect(workspaceDocs).toHaveText("Only admins");
+  await workspaceDocs.click();
+  await page.getByRole("option", { name: "Nobody" }).click();
+  await expect(page.getByText("Document sharing settings saved")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Workspace documents" })).toHaveText("Nobody");
+});

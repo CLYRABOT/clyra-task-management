@@ -24,6 +24,14 @@ export {
 export type { CommandContext, RequestInfo } from "./context.ts";
 export { advanceCycles, updateCycle, updateCycleSettings } from "./cycles.ts";
 export {
+  listPublicDocuments,
+  publicLinkPause,
+  publishDocument,
+  unpublishDocument,
+  updateDocumentSharing,
+  visibleToEveryone,
+} from "./document-publishing.ts";
+export {
   createDocumentTemplate,
   deleteDocumentTemplate,
   listDocumentTemplates,

@@ -1,4 +1,4 @@
-import type { Preferences } from "@clyra/domain";
+import type { Preferences, PublishPolicy } from "@clyra/domain";
 import { queryOptions } from "@tanstack/react-query";
 import { ApiError, api } from "./api.ts";
 
@@ -35,7 +35,13 @@ export type Me = {
     role: string;
     teamCount: number;
     /** Feature switches (Settings → Initiatives…). */
-    features: { initiatives: boolean; teamCreation: "members" | "admins" };
+    features: {
+      initiatives: boolean;
+      teamCreation: "members" | "admins";
+      /** Who may publish documents to the web (DOC20). */
+      documentPublish: PublishPolicy;
+      workspaceDocumentPublish: PublishPolicy;
+    };
     /** Set when this workspace refuses the way the current session signed in. */
     loginBlocked: { allowedMethods: string[] } | null;
   }[];

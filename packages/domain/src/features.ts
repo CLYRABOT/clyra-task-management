@@ -7,10 +7,21 @@ import { z } from "zod";
 export const TEAM_CREATION = ["members", "admins"] as const;
 export type TeamCreation = (typeof TEAM_CREATION)[number];
 
+/**
+ * Who may publish documents to the web (DOC20, D21): anyone who can edit the document, owners and
+ * admins only, or nobody. Workspace documents have their own policy.
+ */
+export const PUBLISH_POLICIES = ["editors", "admins", "nobody"] as const;
+export type PublishPolicy = (typeof PUBLISH_POLICIES)[number];
+
 export const workspaceFeaturesSchema = z.object({
   initiatives: z.boolean().default(true),
   /** Who may create teams (T5). Kept here, not in security settings, because every member reads it. */
   teamCreation: z.enum(TEAM_CREATION).default("members"),
+  /** Publishing team, project, initiative and issue documents (DOC20). */
+  documentPublish: z.enum(PUBLISH_POLICIES).default("editors"),
+  /** Publishing workspace documents: admins unless changed (D21). */
+  workspaceDocumentPublish: z.enum(PUBLISH_POLICIES).default("admins"),
 });
 export type WorkspaceFeatures = z.infer<typeof workspaceFeaturesSchema>;
 
@@ -24,6 +35,28 @@ export const updateFeaturesSchema = z.object({
 export function readWorkspaceFeatures(raw: unknown): WorkspaceFeatures {
   const parsed = workspaceFeaturesSchema.safeParse(raw ?? {});
   return parsed.success ? parsed.data : workspaceFeaturesSchema.parse({});
+}
+
+/** Settings → Documents → Document sharing. A field left out keeps its stored value. */
+export const updateDocumentSharingSchema = z.object({
+  documentPublish: z.enum(PUBLISH_POLICIES).optional(),
+  workspaceDocumentPublish: z.enum(PUBLISH_POLICIES).optional(),
+});
+export type UpdateDocumentSharingInput = z.infer<typeof updateDocumentSharingSchema>;
+
+/** The policy that applies to a document tree with this container. */
+export function publishPolicyFor(
+  features: Pick<WorkspaceFeatures, "documentPublish" | "workspaceDocumentPublish">,
+  container: string,
+): PublishPolicy {
+  return container === "workspace" ? features.workspaceDocumentPublish : features.documentPublish;
+}
+
+/** Whether someone may publish under `policy`, given their role and whether they can edit it. */
+export function canPublishUnder(policy: PublishPolicy, role: string, canEdit: boolean): boolean {
+  if (policy === "nobody" || !canEdit) return false;
+  if (policy === "admins") return role === "owner" || role === "admin";
+  return role !== "guest";
 }
 
 /** Whether someone with this workspace role may create a team. Guests never may. */

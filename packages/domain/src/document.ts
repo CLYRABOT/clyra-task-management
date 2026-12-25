@@ -231,3 +231,15 @@ export type DocumentVersion = {
   authorIds: string[];
   createdAt: string;
 };
+
+/** A published document, for Settings → Documents → Public links (DOC20). */
+export type PublicDocumentLink = {
+  id: string;
+  title: string;
+  icon: string | null;
+  container: DocumentPlace["container"];
+  publishedBy: string | null;
+  publishedAt: string | null;
+  /** Why the link doesn't work right now (policy or visibility), or null when it does. */
+  paused: string | null;
+};

@@ -37,12 +37,14 @@ import {
   listDocumentVersions,
   listInvitations,
   listMembers,
+  listPublicDocuments,
   listWorkspaceTeams,
   loadActor,
   moveDocument,
   pendingInvitationsFor,
   pinTeamResource,
   planSubTeamConversion,
+  publishDocument,
   readableAttachment,
   removeTeamMember,
   resolveApiKey,
@@ -67,9 +69,11 @@ import {
   suspendMember,
   unarchiveIssue,
   unpinTeamResource,
+  unpublishDocument,
   unretireTeam,
   unsuspendMember,
   updateDocument,
+  updateDocumentSharing,
   updateDocumentTemplate,
   updateNotificationPreferences,
   updatePreferences,
@@ -514,6 +518,22 @@ export function createApi(deps: {
     await deleteDocumentTemplate(cmd(c), c.req.param("id"), c.req.param("tid"));
     return c.body(null, 204);
   });
+  // Document sharing (DOC20): the publish policy (read by everyone through /me), the public links
+  // list for admins, and publishing a tree to the web or stopping it.
+  api.patch("/api/v1/workspaces/:id/document-sharing", async (c) =>
+    c.json({
+      features: await updateDocumentSharing(cmd(c), c.req.param("id"), await docBody(c)),
+    }),
+  );
+  api.get("/api/v1/workspaces/:id/public-documents", async (c) =>
+    c.json({ documents: await listPublicDocuments(cmd(c), c.req.param("id")) }),
+  );
+  api.post("/api/v1/workspaces/:id/documents/:docId/publish", async (c) =>
+    c.json(await publishDocument(cmd(c), c.req.param("id"), c.req.param("docId"))),
+  );
+  api.delete("/api/v1/workspaces/:id/documents/:docId/publish", async (c) =>
+    c.json(await unpublishDocument(cmd(c), c.req.param("id"), c.req.param("docId"))),
+  );
   // Version history (DOC18): read-only list and bodies, and a restore that returns the old body
   // for the client to apply through the live editor, so collaborators see it as a normal edit.
   api.get("/api/v1/workspaces/:id/documents/:docId/versions", async (c) =>
