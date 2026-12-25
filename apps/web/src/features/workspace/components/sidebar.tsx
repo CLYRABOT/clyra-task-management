@@ -470,7 +470,10 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
         <Kbd className="ml-auto h-[18px] border bg-subtle px-1 text-[10px]">/</Kbd>
       </Link>
 
-      <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+      <nav
+        aria-label="Main"
+        className="scrollbar-subtle flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto"
+      >
         <div className="flex flex-col gap-px">
           <NavLink
             to="/$workspace/inbox"
@@ -487,6 +490,35 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
             count={mine.length}
           />
         </div>
+
+        <Section title="Workspace">
+          <NavLink
+            to="/$workspace/projects"
+            params={ws}
+            icon={<Box className="size-4 shrink-0" aria-hidden="true" />}
+            label="Projects"
+          />
+          {workspace.role !== "guest" && workspace.features.initiatives && (
+            <NavLink
+              to="/$workspace/initiatives"
+              params={ws}
+              icon={<Target className="size-4 shrink-0" aria-hidden="true" />}
+              label="Initiatives"
+            />
+          )}
+          <NavLink
+            to="/$workspace/settings/members"
+            params={ws}
+            icon={<Users className="size-4 shrink-0" aria-hidden="true" />}
+            label="Members"
+          />
+          <NavLink
+            to="/$workspace/settings"
+            params={ws}
+            icon={<Settings className="size-4 shrink-0" aria-hidden="true" />}
+            label="Settings"
+          />
+        </Section>
 
         <FavoritesNav />
 
@@ -545,35 +577,6 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
         </Section>
 
         <ExploringNav />
-
-        <Section title="Workspace">
-          <NavLink
-            to="/$workspace/projects"
-            params={ws}
-            icon={<Box className="size-4 shrink-0" aria-hidden="true" />}
-            label="Projects"
-          />
-          {workspace.role !== "guest" && workspace.features.initiatives && (
-            <NavLink
-              to="/$workspace/initiatives"
-              params={ws}
-              icon={<Target className="size-4 shrink-0" aria-hidden="true" />}
-              label="Initiatives"
-            />
-          )}
-          <NavLink
-            to="/$workspace/settings/members"
-            params={ws}
-            icon={<Users className="size-4 shrink-0" aria-hidden="true" />}
-            label="Members"
-          />
-          <NavLink
-            to="/$workspace/settings"
-            params={ws}
-            icon={<Settings className="size-4 shrink-0" aria-hidden="true" />}
-            label="Settings"
-          />
-        </Section>
       </nav>
     </div>
   );

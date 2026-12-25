@@ -10,9 +10,15 @@ import { ChevronRight } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { setShell } from "#/shared/lib/shell-store.ts";
 
+// Every row is medium weight, so the active row stands out by background and colour alone and
+// labels don't shift width when they become active. No colour transition: hover reacts instantly.
+// Hover is a lighter tint than active so the two can be told apart; an active link (TanStack sets
+// data-status) keeps its full tint while hovered. The ring is inset because the scrolling nav
+// clips anything drawn outside a row.
 export const navItemClass =
-  "group/nav flex h-7 min-w-0 items-center gap-2 rounded-md px-2 text-[13px] text-sidebar-foreground/80 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring/50";
-export const activeClass = "bg-sidebar-accent font-medium text-sidebar-foreground";
+  "group/nav flex h-7 min-w-0 select-none items-center gap-2 rounded-lg pr-[9px] pl-2 text-[13px] font-medium whitespace-nowrap text-muted-foreground outline-none hover:bg-sidebar-accent/60 hover:text-sidebar-foreground data-[status=active]:hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
+// `hover:` here wins over the lighter hover when merged with cn() (rows marked active by hand).
+export const activeClass = "bg-sidebar-accent text-sidebar-foreground hover:bg-sidebar-accent";
 
 export function NavLink({
   icon,

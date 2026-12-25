@@ -5,15 +5,14 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronLeft, Plus, Search } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { joinTeamLabel, TeamIcon, useMyTeams } from "#/features/issues/index.ts";
+import { activeClass, navItemClass } from "#/shared/components/sidebar-nav.tsx";
 import { setShell, useShell } from "#/shared/lib/shell-store.ts";
 import { useShortcut } from "#/shared/lib/shortcuts.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { matchesSearch, SETTINGS_NAV } from "../nav.ts";
 
-const itemClass =
-  "flex h-7 shrink-0 items-center gap-2 rounded-md px-2 text-[13px] text-sidebar-foreground/80 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring/50";
-const activeClass = "bg-sidebar-accent font-medium text-sidebar-foreground";
+const itemClass = cn(navItemClass, "shrink-0");
 
 /** Where "Back to app" goes: the last page outside settings in this workspace, else its home. */
 export function useBackToApp() {
@@ -93,7 +92,7 @@ export function SettingsSidebar() {
       <button
         type="button"
         onClick={back}
-        className="flex h-8 items-center gap-1.5 self-start rounded-md px-1.5 text-[13px] font-medium text-sidebar-foreground/80 outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="flex h-8 items-center gap-1.5 self-start rounded-lg px-1.5 text-[13px] font-medium text-muted-foreground outline-none hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
         <ChevronLeft className="size-4" aria-hidden="true" />
         Back to app
@@ -109,7 +108,7 @@ export function SettingsSidebar() {
           aria-label="Search settings"
           placeholder="Search…"
           value={query}
-          className="h-8 bg-background pl-7 text-[13px]"
+          className="h-8 rounded-lg bg-background pl-7 text-[13px]"
           onChange={(e) => {
             setQuery(e.target.value);
             setActive(0);
@@ -138,7 +137,10 @@ export function SettingsSidebar() {
         )}
       </div>
 
-      <nav aria-label="Settings" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+      <nav
+        aria-label="Settings"
+        className="scrollbar-subtle flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto"
+      >
         {groups.pages.map((g) => (
           <div key={g.title ?? "top"} className="flex flex-col gap-px">
             {g.title && (
