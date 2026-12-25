@@ -161,12 +161,19 @@ Sources: [dashboards](https://linear.app/docs/dashboards), [insights](https://li
 
 ### A. Foundation
 
-- [ ] **V1 Filter AST, wider.** Add fields so saved views can say what the toolbars can: `team.id`, `project.id`,
+- [x] **V1 Filter AST, wider.** Add fields so saved views can say what the toolbars can: `team.id`, `project.id`,
       `cycle.id`, `milestone.id`, `creator.id`, `parent.id` (and "has none"), `estimate` (ranges), `dueDate`,
       `createdAt`, `updatedAt`, `completedAt` (before / after / within the last N days, plus Today / Yesterday that stay
       relative), and `subscriber.me` / `assignee.me` placeholders resolved at evaluation time. Project and initiative
       filters get their own AST (status, lead, health, dates, team, initiative) sharing the AND/OR shape.
       Property tests for `evaluateFilter`. The toolbar filter menus read and write the AST instead of their own shapes.
+  - _Done as:_ instead of widening the old issue AST, the initiatives filter tree (set / date / text conditions in
+    AND/OR groups, `"me"` and `"none"`) moved to `@clyra/domain` as `view-filter`, with field lists for issues,
+    projects and initiatives, `viewFilterSchema(kind)` (fields per kind, at most four groups deep), `matchesViewFilter`,
+    `issueFilterFacts` / `projectFilterFacts`, the filter bar helpers, and `freezeMe` for dashboards. Dates gained "is on
+    Today / Yesterday" in the view's time zone. The initiatives toolbar now runs on it (and offers Today / Yesterday);
+    the issue toolbar converts its filters with `filtersToViewFilter` until V5 moves it onto the shared filter bar. The
+    old issue AST stays for the team pages' built-in tabs.
 - [ ] **V2 Schema and sync.** Tables `view` (id, workspace, owner, scope: personal | team | workspace, team_id, kind:
       issue | project | initiative, name, icon, color, description, filter jsonb, display jsonb, sort_order, timestamps,
       deleted_at) and `view_subscription` (view, user, on_added, on_done). Sync groups: personal → `user:`, team →

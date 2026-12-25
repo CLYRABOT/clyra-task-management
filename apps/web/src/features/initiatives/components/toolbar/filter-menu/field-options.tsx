@@ -192,6 +192,8 @@ export function describeCondition(
           return { field, op: "in the last", value: plural(c.days, "day") };
         case "inNext":
           return { field, op: "in the next", value: plural(c.days, "day") };
+        case "on":
+          return { field, op: "is", value: c.day === "today" ? "Today" : "Yesterday" };
         case "empty":
           return { field, op: "is", value: "not set" };
         case "notEmpty":

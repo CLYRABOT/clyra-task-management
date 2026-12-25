@@ -48,6 +48,7 @@ const DATE_OPS: { id: DateCondition["op"]; label: string }[] = [
   { id: "after", label: "is after" },
   { id: "inLast", label: "is in the last" },
   { id: "inNext", label: "is in the next" },
+  { id: "on", label: "is on" },
   { id: "notEmpty", label: "is set" },
   { id: "empty", label: "is not set" },
 ];
@@ -57,6 +58,7 @@ function withDateOp(c: DateCondition, op: DateCondition["op"]): DateCondition {
   if (op === "before" || op === "after")
     return { ...base, op, date: "date" in c ? c.date : todayIso() };
   if (op === "inLast" || op === "inNext") return { ...base, op, days: "days" in c ? c.days : 7 };
+  if (op === "on") return { ...base, op, day: "day" in c ? c.day : "today" };
   return { ...base, op };
 }
 
@@ -187,6 +189,26 @@ export function ConditionEditor({
               />
               days
             </span>
+          )}
+          {condition.op === "on" && (
+            <Select
+              value={condition.day}
+              onValueChange={(day) =>
+                onChange({ ...condition, day: day === "yesterday" ? "yesterday" : "today" })
+              }
+            >
+              <SelectTrigger aria-label="Day" className={`${trigger} w-28`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="today" className="text-[13px]">
+                  Today
+                </SelectItem>
+                <SelectItem value="yesterday" className="text-[13px]">
+                  Yesterday
+                </SelectItem>
+              </SelectContent>
+            </Select>
           )}
         </>
       )}

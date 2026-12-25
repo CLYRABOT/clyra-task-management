@@ -31,6 +31,8 @@ function presets(field: DateField): Preset[] {
       ];
     default:
       return [
+        { label: "Today", condition: c({ op: "on", day: "today" }) },
+        { label: "Yesterday", condition: c({ op: "on", day: "yesterday" }) },
         { label: "In the last day", condition: c({ op: "inLast", days: 1 }) },
         { label: "In the last 7 days", condition: c({ op: "inLast", days: 7 }) },
         { label: "In the last 30 days", condition: c({ op: "inLast", days: 30 }) },

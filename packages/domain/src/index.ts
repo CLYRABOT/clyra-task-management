@@ -22,3 +22,4 @@ export * from "./sync-protocol/index.ts";
 export * from "./team-hierarchy/index.ts";
 export * from "./team-resource/index.ts";
 export * from "./user-agent/index.ts";
+export * from "./view-filter/index.ts";

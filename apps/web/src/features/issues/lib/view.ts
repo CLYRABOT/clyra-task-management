@@ -3,6 +3,8 @@ import {
   evaluateFilter,
   type FilterCondition,
   type FilterNode,
+  type ISSUE_SET_FIELDS,
+  type IssueViewFilter,
   type SyncedIssue,
   type SyncedWorkflowState,
   stateTypesOf,
@@ -129,4 +131,21 @@ export function applyFilters(
         labelIds: lookups.labelsByIssue.get(i.id)?.map((l) => l.id) ?? [],
       }),
   );
+}
+
+/**
+ * The toolbar's filters as a view filter (V1), so a filtered list can be saved as a view. The
+ * toolbar's "none" (no assignee, no project) becomes the view filter's "none".
+ */
+export function filtersToViewFilter(f: IssueFilters): IssueViewFilter {
+  const children: IssueViewFilter["children"] = [];
+  const add = (field: (typeof ISSUE_SET_FIELDS)[number], values: string[]) => {
+    if (values.length) children.push({ kind: "set", field, op: "is", values });
+  };
+  add("status", f.stateIds);
+  add("assignee", f.assigneeIds);
+  add("priority", f.priorities.map(String));
+  add("label", f.labelIds);
+  add("project", f.projectIds);
+  return { kind: "group", combinator: "and", children };
 }
