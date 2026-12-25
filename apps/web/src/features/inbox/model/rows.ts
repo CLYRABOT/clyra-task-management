@@ -138,6 +138,10 @@ export function describeNotification(
       return `${actor} shared the document with you`;
     case "document_changed":
       return `${actor} edited the document`;
+    case "issue_sla_high_risk":
+      return "SLA at high risk";
+    case "issue_sla_breached":
+      return "SLA breached";
   }
 }
 

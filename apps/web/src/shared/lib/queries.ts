@@ -1,4 +1,4 @@
-import type { Preferences, PublishPolicy } from "@clyra/domain";
+import type { Preferences, PublishPolicy, WorkWeek } from "@clyra/domain";
 import { queryOptions } from "@tanstack/react-query";
 import { ApiError, api } from "./api.ts";
 
@@ -41,6 +41,9 @@ export type Me = {
       /** Who may publish documents to the web (DOC20). */
       documentPublish: PublishPolicy;
       workspaceDocumentPublish: PublishPolicy;
+      /** SLAs on issues, and which days count as business days. */
+      slas: boolean;
+      slaWorkWeek: WorkWeek;
     };
     /** Set when this workspace refuses the way the current session signed in. */
     loginBlocked: { allowedMethods: string[] } | null;

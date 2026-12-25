@@ -307,7 +307,7 @@ settings Overview page, and the Issue labels page. Builds on F3, which is alread
   name…" box and filter/display buttons, then a table with the columns Name ↓ (colour dot + name), Description, Used in,
   Issues, Last applied, and Created.
 
-**What we leave out** (Phase 1 has no AI, or there's no backing feature): AI & agents, Code, Automations, SLAs, Customer
+**What we leave out** (Phase 1 has no AI, or there's no backing feature): AI & agents, Code, Automations, Customer
 requests, Slack/Teams, Download desktop app. The nav shows **only pages that exist**: no "coming soon" items.
 
 ### 2.2 What Clyra has today (uncommitted work on this branch)

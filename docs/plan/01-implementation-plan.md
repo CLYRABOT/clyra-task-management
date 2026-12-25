@@ -121,6 +121,7 @@ runs alone after the suite); offline edit syncs after reconnect and a guest sees
   - [ ] Cycle filter in issue views; completed issues during a cooldown join the previous cycle
   - [ ] Edit description, move future dates, "Start cycle today" (name editing is done)
 - [ ] Triage: per-team toggle, accept / decline / mark duplicate / snooze
+- [x] SLAs (Settings → Issues → SLAs): workspace switch and work week, ordered rules (priority, label, team, status type, project → add an SLA of a set duration from escalation or creation, or remove it), default rules on first enable, manual SLA on the issue page, SLA chip on rows and cards, high-risk and breach notifications (`slas.notify` job) · [ ] SLA filter and ordering in views
 - [x] Rich text: Tiptap + Yjs via the collab service (Hocuspocus at `/collab`, `rich_doc` table, local-first IndexedDB copy); markdown snapshot job; slash menu, bubble toolbar, checklists, tables with row/column controls, callouts, collapsibles, code highlighting, math, emoji picker · [x] @mentions with member hover cards (online, local time) · [ ] issue links
 - [x] Comments with threads and reactions: `comment` (Tiptap JSON, schema-checked, markdown copy) and `comment_reaction`, synced; one-level threads, edit/delete, `comment.created`/`comment.updated` events carry notifiable mentions for the inbox · [x] issue reactions (`issue_reaction`, synced, emoji picker)
 - [x] Attachments: private upload to local disk (`attachment` table, member-only download), image paste/drop, file cards · [ ] S3 store, attachments list, trash

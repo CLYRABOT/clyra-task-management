@@ -32,6 +32,7 @@ import {
   Ellipsis,
   FilePlus,
   FileQuestion,
+  Flame,
   Link2,
   Plus,
   Tag,
@@ -68,6 +69,7 @@ import {
 } from "../components/pickers.tsx";
 import { ProjectIcon } from "../components/project-bits.tsx";
 import { IssueRelations } from "../components/relations.tsx";
+import { SlaBadge, SlaPicker, useSlaEnabled } from "../components/sla.tsx";
 import { SubIssueComposer } from "../components/sub-issue-composer.tsx";
 import { SubscribeButton } from "../components/subscribe-button.tsx";
 import { archiveIssue } from "../data/archive.ts";
@@ -161,6 +163,7 @@ function useMovedIssue(
 
 function IssueDetail({ issue }: { issue: SyncedIssue }) {
   const workspace = useCurrentWorkspace();
+  const slaOn = useSlaEnabled(issue);
   const me = useMe();
   const navigate = useNavigate();
   const team = useTeam(issue.teamId);
@@ -376,6 +379,22 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
           </FieldButton>
         </DueDatePicker>
       </Field>
+      {slaOn && (
+        <Field variant={variant} label="SLA">
+          <SlaPicker issue={issue}>
+            <FieldButton variant={variant} aria-label="SLA">
+              {issue.slaBreachesAt ? (
+                <SlaBadge issue={issue} className="-ml-0.5" />
+              ) : (
+                <>
+                  <Flame className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                  <span className="text-muted-foreground">Set SLA</span>
+                </>
+              )}
+            </FieldButton>
+          </SlaPicker>
+        </Field>
+      )}
       <Field variant={variant} label="Parent">
         <ParentPicker
           issues={teamIssues.filter((i) => i.id !== issue.id && i.parentId !== issue.id)}

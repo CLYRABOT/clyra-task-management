@@ -104,6 +104,8 @@ export const NOTIFICATION_TYPES = [
   "document_mentioned",
   "document_shared",
   "document_changed",
+  "issue_sla_high_risk",
+  "issue_sla_breached",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -137,6 +139,9 @@ export const NOTIFICATION_CATEGORY: Record<NotificationType, NotificationCategor
   document_mentioned: "mentions",
   document_shared: "assignments",
   document_changed: "changes",
+  // SLA warnings go to whoever owns the issue, like an assignment.
+  issue_sla_high_risk: "assignments",
+  issue_sla_breached: "assignments",
 };
 
 /**
@@ -145,6 +150,8 @@ export const NOTIFICATION_CATEGORY: Record<NotificationType, NotificationCategor
  */
 export const NOTIFICATION_PRECEDENCE: readonly NotificationType[] = [
   "reminder",
+  "issue_sla_breached",
+  "issue_sla_high_risk",
   "issue_mentioned",
   "document_mentioned",
   "issue_assigned",

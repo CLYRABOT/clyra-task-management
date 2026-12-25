@@ -27,6 +27,7 @@ import {
   getNotificationPreferences,
   getPublicDocument,
   getSecuritySettings,
+  getSlaSettings,
   getTeamArchive,
   getTeamIssueMove,
   importDocuments,
@@ -64,6 +65,7 @@ import {
   retireTeam,
   revokeApiKey,
   revokeInvitation,
+  saveSlaRules,
   searchWorkspace,
   setDocumentLinkAccess,
   setTeamInheritance,
@@ -89,6 +91,7 @@ import {
   updatePreferences,
   updateProfile,
   updateSecuritySettings,
+  updateSlaSettings,
   updateTeamDocumentSharing,
   updateTimeZone,
   updateUsername,
@@ -579,6 +582,16 @@ export function createApi(deps: {
     c.json({
       features: await updateDocumentSharing(cmd(c), c.req.param("id"), await docBody(c)),
     }),
+  );
+  // SLAs: the switch and work week (also read through /me), and the ordered rules.
+  api.get("/api/v1/workspaces/:id/slas", async (c) =>
+    c.json(await getSlaSettings(cmd(c), c.req.param("id"))),
+  );
+  api.patch("/api/v1/workspaces/:id/slas", async (c) =>
+    c.json(await updateSlaSettings(cmd(c), c.req.param("id"), await docBody(c))),
+  );
+  api.put("/api/v1/workspaces/:id/slas/rules", async (c) =>
+    c.json(await saveSlaRules(cmd(c), c.req.param("id"), await docBody(c))),
   );
   api.get("/api/v1/workspaces/:id/public-documents", async (c) =>
     c.json({ documents: await listPublicDocuments(cmd(c), c.req.param("id")) }),

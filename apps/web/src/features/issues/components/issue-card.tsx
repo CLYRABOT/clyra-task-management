@@ -19,6 +19,7 @@ import {
   ProjectCell,
   StatusCell,
 } from "./issue-card-pickers.tsx";
+import { SlaCell } from "./sla.tsx";
 
 export const ISSUE_DRAG_TYPE = "application/x-clyra-issue";
 
@@ -77,6 +78,7 @@ function PropertyChips({
         </Chip>
       )}
       {shown("dueDate") && <DueDateCell issue={issue} done={isDone(issue)} />}
+      {shown("sla") && <SlaCell issue={issue} />}
       {shown("estimate") && <EstimateCell issue={issue} />}
     </>
   );

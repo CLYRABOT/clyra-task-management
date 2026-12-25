@@ -103,6 +103,8 @@ export const updateIssueSchema = z
     cycleId: z.uuid().nullable(),
     /** Manual order inside a column/list (fractional index as a float). */
     sortOrder: z.number().finite(),
+    /** An SLA set by hand: when it breaches (it starts now), or null to remove it. */
+    slaBreachesAt: z.iso.datetime({ offset: true }).nullable(),
   })
   .partial()
   .refine((p) => Object.keys(p).length > 0, "Nothing to update");
@@ -195,6 +197,9 @@ export type SyncedIssue = {
   startedAt: string | null;
   completedAt: string | null;
   canceledAt: string | null;
+  /** When the SLA started and when it breaches; both null without one. */
+  slaStartedAt: string | null;
+  slaBreachesAt: string | null;
   createdAt: string;
   updatedAt: string;
 };

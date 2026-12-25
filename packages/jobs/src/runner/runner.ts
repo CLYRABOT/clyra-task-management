@@ -14,6 +14,7 @@ import {
   type JobLogger,
   type JobSettings,
 } from "../shared/definitions.ts";
+import { slaNotifyJob } from "../slas/index.ts";
 import { teamIssueMoveJob } from "../team-move/index.ts";
 
 type Db = ReturnType<typeof createDb>;
@@ -28,6 +29,7 @@ export const JOBS: readonly JobDefinition<any>[] = [
   teamIssueMoveJob,
   documentVersionJob,
   reminderFireJob,
+  slaNotifyJob,
 ];
 
 /**

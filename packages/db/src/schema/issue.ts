@@ -58,6 +58,12 @@ export const issue = pgTable(
     startedAt: ts("started_at"),
     completedAt: ts("completed_at"),
     canceledAt: ts("canceled_at"),
+    /** The SLA rule that last matched (add or remove), from `workspace.sla_rules`; no FK: rules are JSON. */
+    slaRuleId: uuid("sla_rule_id"),
+    slaStartedAt: ts("sla_started_at"),
+    slaBreachesAt: ts("sla_breaches_at"),
+    /** Which SLA notifications went out for the current deadline: 0 none, 1 high risk, 2 breached. */
+    slaNotified: smallint("sla_notified").notNull().default(0),
     archivedAt: ts("archived_at"),
     deletedAt: ts("deleted_at"),
     createdAt: ts("created_at").notNull().defaultNow(),
@@ -77,6 +83,8 @@ export const issue = pgTable(
     index("issue_project_idx").on(t.projectId),
     index("issue_milestone_idx").on(t.milestoneId),
     index("issue_cycle_idx").on(t.cycleId),
+    // The SLA job scans open deadlines every minute.
+    index("issue_sla_breaches_idx").on(t.slaBreachesAt).where(sql`${t.slaBreachesAt} is not null`),
     check("issue_not_own_parent", sql`${t.parentId} is null or ${t.parentId} <> ${t.id}`),
   ],
 );

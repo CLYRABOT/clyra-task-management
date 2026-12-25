@@ -53,6 +53,7 @@ import { Route as WorkspaceSettingsProfileRouteImport } from './routes/$workspac
 import { Route as WorkspaceSettingsProjectLabelsRouteImport } from './routes/$workspace/settings/project-labels'
 import { Route as WorkspaceSettingsProjectStatusesRouteImport } from './routes/$workspace/settings/project-statuses'
 import { Route as WorkspaceSettingsSecurityRouteImport } from './routes/$workspace/settings/security'
+import { Route as WorkspaceSettingsSlasRouteImport } from './routes/$workspace/settings/slas'
 import { Route as WorkspaceSettingsWorkspaceRouteImport } from './routes/$workspace/settings/workspace'
 import { Route as WorkspaceViewViewIdRouteImport } from './routes/$workspace/view/$viewId'
 import { Route as WorkspaceProjectProjectIdIndexRouteImport } from './routes/$workspace/project/$projectId/index'
@@ -313,6 +314,11 @@ const WorkspaceSettingsSecurityRoute =
     path: '/security',
     getParentRoute: () => WorkspaceSettingsRouteRoute,
   } as any)
+const WorkspaceSettingsSlasRoute = WorkspaceSettingsSlasRouteImport.update({
+  id: '/slas',
+  path: '/slas',
+  getParentRoute: () => WorkspaceSettingsRouteRoute,
+} as any)
 const WorkspaceSettingsWorkspaceRoute =
   WorkspaceSettingsWorkspaceRouteImport.update({
     id: '/workspace',
@@ -489,6 +495,7 @@ export interface FileRoutesByFullPath {
   '/$workspace/settings/project-labels': typeof WorkspaceSettingsProjectLabelsRoute
   '/$workspace/settings/project-statuses': typeof WorkspaceSettingsProjectStatusesRoute
   '/$workspace/settings/security': typeof WorkspaceSettingsSecurityRoute
+  '/$workspace/settings/slas': typeof WorkspaceSettingsSlasRoute
   '/$workspace/settings/workspace': typeof WorkspaceSettingsWorkspaceRoute
   '/$workspace/view/$viewId': typeof WorkspaceViewViewIdRoute
   '/$workspace/settings/': typeof WorkspaceSettingsIndexRoute
@@ -554,6 +561,7 @@ export interface FileRoutesByTo {
   '/$workspace/settings/project-labels': typeof WorkspaceSettingsProjectLabelsRoute
   '/$workspace/settings/project-statuses': typeof WorkspaceSettingsProjectStatusesRoute
   '/$workspace/settings/security': typeof WorkspaceSettingsSecurityRoute
+  '/$workspace/settings/slas': typeof WorkspaceSettingsSlasRoute
   '/$workspace/settings/workspace': typeof WorkspaceSettingsWorkspaceRoute
   '/$workspace/view/$viewId': typeof WorkspaceViewViewIdRoute
   '/$workspace/settings': typeof WorkspaceSettingsIndexRoute
@@ -623,6 +631,7 @@ export interface FileRoutesById {
   '/$workspace/settings/project-labels': typeof WorkspaceSettingsProjectLabelsRoute
   '/$workspace/settings/project-statuses': typeof WorkspaceSettingsProjectStatusesRoute
   '/$workspace/settings/security': typeof WorkspaceSettingsSecurityRoute
+  '/$workspace/settings/slas': typeof WorkspaceSettingsSlasRoute
   '/$workspace/settings/workspace': typeof WorkspaceSettingsWorkspaceRoute
   '/$workspace/view/$viewId': typeof WorkspaceViewViewIdRoute
   '/$workspace/settings/': typeof WorkspaceSettingsIndexRoute
@@ -693,6 +702,7 @@ export interface FileRouteTypes {
     | '/$workspace/settings/project-labels'
     | '/$workspace/settings/project-statuses'
     | '/$workspace/settings/security'
+    | '/$workspace/settings/slas'
     | '/$workspace/settings/workspace'
     | '/$workspace/view/$viewId'
     | '/$workspace/settings/'
@@ -758,6 +768,7 @@ export interface FileRouteTypes {
     | '/$workspace/settings/project-labels'
     | '/$workspace/settings/project-statuses'
     | '/$workspace/settings/security'
+    | '/$workspace/settings/slas'
     | '/$workspace/settings/workspace'
     | '/$workspace/view/$viewId'
     | '/$workspace/settings'
@@ -826,6 +837,7 @@ export interface FileRouteTypes {
     | '/$workspace/settings/project-labels'
     | '/$workspace/settings/project-statuses'
     | '/$workspace/settings/security'
+    | '/$workspace/settings/slas'
     | '/$workspace/settings/workspace'
     | '/$workspace/view/$viewId'
     | '/$workspace/settings/'
@@ -1173,6 +1185,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspaceSettingsSecurityRouteImport
       parentRoute: typeof WorkspaceSettingsRouteRoute
     }
+    '/$workspace/settings/slas': {
+      id: '/$workspace/settings/slas'
+      path: '/slas'
+      fullPath: '/$workspace/settings/slas'
+      preLoaderRoute: typeof WorkspaceSettingsSlasRouteImport
+      parentRoute: typeof WorkspaceSettingsRouteRoute
+    }
     '/$workspace/settings/workspace': {
       id: '/$workspace/settings/workspace'
       path: '/workspace'
@@ -1347,6 +1366,7 @@ interface WorkspaceSettingsRouteRouteChildren {
   WorkspaceSettingsProjectLabelsRoute: typeof WorkspaceSettingsProjectLabelsRoute
   WorkspaceSettingsProjectStatusesRoute: typeof WorkspaceSettingsProjectStatusesRoute
   WorkspaceSettingsSecurityRoute: typeof WorkspaceSettingsSecurityRoute
+  WorkspaceSettingsSlasRoute: typeof WorkspaceSettingsSlasRoute
   WorkspaceSettingsWorkspaceRoute: typeof WorkspaceSettingsWorkspaceRoute
   WorkspaceSettingsIndexRoute: typeof WorkspaceSettingsIndexRoute
   WorkspaceSettingsTeamsIndexRoute: typeof WorkspaceSettingsTeamsIndexRoute
@@ -1381,6 +1401,7 @@ const WorkspaceSettingsRouteRouteChildren: WorkspaceSettingsRouteRouteChildren =
     WorkspaceSettingsProjectStatusesRoute:
       WorkspaceSettingsProjectStatusesRoute,
     WorkspaceSettingsSecurityRoute: WorkspaceSettingsSecurityRoute,
+    WorkspaceSettingsSlasRoute: WorkspaceSettingsSlasRoute,
     WorkspaceSettingsWorkspaceRoute: WorkspaceSettingsWorkspaceRoute,
     WorkspaceSettingsIndexRoute: WorkspaceSettingsIndexRoute,
     WorkspaceSettingsTeamsIndexRoute: WorkspaceSettingsTeamsIndexRoute,

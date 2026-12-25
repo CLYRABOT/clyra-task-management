@@ -143,6 +143,9 @@ function optimisticIssue(workspaceId: string, input: CreateIssueInput, offset = 
     cycleId: input.cycleId ?? autoCycleFor(input.teamId, stateId),
     sortOrder: teamIssues.reduce((min, i) => Math.min(min, i.sortOrder), 0) - 1,
     ...lifecycle(stateId, null, now),
+    // SLA rules run on the server; their result arrives with the delta.
+    slaStartedAt: null,
+    slaBreachesAt: null,
     createdAt: now,
     updatedAt: now,
   };
@@ -256,6 +259,8 @@ export async function updateIssue(
   await engine.mutate([{ op: "update", model: "issue", id: issueId, data: patch }], () => {
     engine.collections.issue.update(issueId, (draft: Draft) => {
       Object.assign(draft, patch, { updatedAt: now });
+      // A hand-set SLA starts now, as the server will record it.
+      if (patch.slaBreachesAt !== undefined) draft.slaStartedAt = patch.slaBreachesAt ? now : null;
       if (patch.stateId && patch.stateId !== prev?.stateId)
         Object.assign(draft, lifecycle(patch.stateId, prev, now));
       // Mirrors the server: a new project clears the milestone, and moving to a team the

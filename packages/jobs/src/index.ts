@@ -11,3 +11,4 @@ export {
   type JobLogger,
   onEvent,
 } from "./shared/definitions.ts";
+export { slaNotifyJob } from "./slas/index.ts";

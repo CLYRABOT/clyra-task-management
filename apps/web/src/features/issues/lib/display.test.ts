@@ -34,6 +34,8 @@ function issue(over: Partial<SyncedIssue> = {}): SyncedIssue {
     startedAt: null,
     completedAt: null,
     canceledAt: null,
+    slaStartedAt: null,
+    slaBreachesAt: null,
     createdAt: "2026-12-01T00:00:00.000Z",
     updatedAt: "2026-12-01T00:00:00.000Z",
     ...over,

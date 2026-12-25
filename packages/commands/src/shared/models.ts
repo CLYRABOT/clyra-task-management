@@ -209,6 +209,8 @@ export const toSyncedIssue = (i: Omit<Row<typeof schema.issue>, "searchVector">)
   startedAt: iso(i.startedAt),
   completedAt: iso(i.completedAt),
   canceledAt: iso(i.canceledAt),
+  slaStartedAt: iso(i.slaStartedAt),
+  slaBreachesAt: iso(i.slaBreachesAt),
   createdAt: i.createdAt.toISOString(),
   updatedAt: i.updatedAt.toISOString(),
 });

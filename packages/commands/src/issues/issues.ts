@@ -45,6 +45,7 @@ import { emit } from "../shared/outbox.ts";
 import { type Actor, authorize, can, loadActor } from "../shared/policy.ts";
 import { appendSyncActions, groups, type PendingAction } from "../shared/sync.ts";
 import { parse } from "../shared/validate.ts";
+import { loadSlaConfig, slaChange, writeSlaChange } from "../slas/index.ts";
 import { effectiveCyclesTeam, effectiveStatesTeam, labelTeamIds } from "../team-hierarchy/index.ts";
 
 type IssueRow = typeof schema.issue.$inferSelect;
@@ -434,7 +435,7 @@ export async function createIssue(
         .where(and(eq(schema.issue.teamId, data.teamId), eq(schema.issue.stateId, state.id)));
 
       const now = new Date();
-      const [issue] = await tx
+      const [inserted] = await tx
         .insert(schema.issue)
         .values({
           id: data.id,
@@ -459,12 +460,12 @@ export async function createIssue(
           updatedAt: now,
         })
         .returning();
-      if (!issue) throw new Error("insert failed");
+      if (!inserted) throw new Error("insert failed");
       if (docState)
         await tx
           .insert(schema.richDoc)
           .values({
-            name: richDocName({ kind: "issue", id: issue.id, field: "description" }),
+            name: richDocName({ kind: "issue", id: inserted.id, field: "description" }),
             workspaceId,
             state: docState,
           })
@@ -473,10 +474,14 @@ export async function createIssue(
       const labels = [...new Set(data.labelIds)].map((labelId) => ({
         id: newId(),
         workspaceId,
-        issueId: issue.id,
+        issueId: inserted.id,
         labelId,
       }));
       if (labels.length) await tx.insert(schema.issueLabel).values(labels);
+      // SLA rules see the new issue with its labels; the insert action below carries the result.
+      const slaConfig = await loadSlaConfig(tx, workspaceId);
+      const sla = await slaChange(tx, inserted, state.type, slaConfig, now);
+      const issue = sla ? (await writeSlaChange(tx, inserted, sla, now)).row : inserted;
 
       const history = {
         id: newId(),
@@ -793,6 +798,15 @@ export async function updateIssue(
     set.milestoneId = milestoneId;
     set.cycleId = cycleId;
     if (state.id !== prev.stateId) Object.assign(set, stateTimestamps(prev, state.type, now));
+    // An SLA set by hand starts now; the rules below may still replace it if a new rule matches.
+    const slaConfig = await loadSlaConfig(tx, workspaceId);
+    if (patch.slaBreachesAt !== undefined) {
+      if (!slaConfig.enabled)
+        throw new CommandError("validation", "SLAs are turned off", "slaBreachesAt");
+      set.slaBreachesAt = patch.slaBreachesAt ? new Date(patch.slaBreachesAt) : null;
+      set.slaStartedAt = patch.slaBreachesAt ? now : null;
+      set.slaNotified = 0;
+    }
 
     const actions: PendingAction[] = [];
     let oldIdentifier: string | null = null;
@@ -848,6 +862,10 @@ export async function updateIssue(
             .onConflictDoNothing();
       }
     }
+
+    // Rules run on the issue as it is about to be stored (labels already moved with the team).
+    const sla = await slaChange(tx, { ...prev, ...set }, state.type, slaConfig, now);
+    if (sla) Object.assign(set, sla, sla.slaBreachesAt !== undefined ? { slaNotified: 0 } : {});
 
     const [next] = await tx
       .update(schema.issue)
@@ -1270,6 +1288,16 @@ export async function setIssueLabels(
       changes: { labels: { from: [...have], to: [...wanted] } },
     };
     await tx.insert(schema.issueHistory).values(history);
+    // A label can be what an SLA rule matches on.
+    const [st] = await tx
+      .select({ type: schema.workflowState.type })
+      .from(schema.workflowState)
+      .where(eq(schema.workflowState.id, issue.stateId));
+    const now = new Date();
+    const sla = st
+      ? await slaChange(tx, issue, st.type, await loadSlaConfig(tx, workspaceId), now)
+      : null;
+    const slaAction = sla ? (await writeSlaChange(tx, issue, sla, now)).action : null;
 
     const g = [groups.team(issue.teamId)];
     await appendSyncActions(
@@ -1291,6 +1319,7 @@ export async function setIssueLabels(
           data: toSyncedIssueLabel(l),
         })),
         historyAction(workspaceId, issue.teamId, history),
+        ...(slaAction ? [slaAction] : []),
       ],
       ctx.clientTxId ?? null,
     );

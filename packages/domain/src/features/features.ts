@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { WORK_WEEKS } from "../sla/index.ts";
 
 /**
  * Per-workspace feature switches, stored as `workspace.features`. A switched-off feature drops
@@ -22,6 +23,12 @@ export const workspaceFeaturesSchema = z.object({
   documentPublish: z.enum(PUBLISH_POLICIES).default("editors"),
   /** Publishing workspace documents: admins unless changed (D21). */
   workspaceDocumentPublish: z.enum(PUBLISH_POLICIES).default("admins"),
+  /** SLAs on issues: rules apply and people can set them only while this is on. */
+  slas: z.boolean().default(false),
+  /** Which days count as business days for SLA deadlines. */
+  slaWorkWeek: z.enum(WORK_WEEKS).default("mon-fri"),
+  /** Set once the default rules were added, so deleting them all later doesn't bring them back. */
+  slaDefaultsAdded: z.boolean().default(false),
 });
 export type WorkspaceFeatures = z.infer<typeof workspaceFeaturesSchema>;
 

@@ -187,6 +187,13 @@ export {
 } from "./shared/policy.ts";
 export { appendSyncActions, groups, type PendingAction } from "./shared/sync.ts";
 export {
+  fireSlaNotifications,
+  getSlaSettings,
+  type SlaConfig,
+  saveSlaRules,
+  updateSlaSettings,
+} from "./slas/index.ts";
+export {
   addTeamMember,
   createWorkflowState,
   deleteWorkflowState,

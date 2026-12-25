@@ -379,6 +379,13 @@
       "when": 1798224270640,
       "tag": "0053_chunky_shadow_king",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1798228215984,
+      "tag": "0054_supreme_santa_claus",
+      "breakpoints": true
     }
   ]
 }

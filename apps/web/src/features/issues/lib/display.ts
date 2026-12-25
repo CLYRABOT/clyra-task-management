@@ -59,6 +59,7 @@ export type DisplayProperty =
   | "priority"
   | "project"
   | "dueDate"
+  | "sla"
   | "milestone"
   | "cycle"
   | "labels"
@@ -74,6 +75,7 @@ export const DISPLAY_PROPERTIES: { value: DisplayProperty; label: string }[] = [
   { value: "priority", label: "Priority" },
   { value: "project", label: "Project" },
   { value: "dueDate", label: "Due date" },
+  { value: "sla", label: "SLA" },
   { value: "milestone", label: "Milestone" },
   { value: "cycle", label: "Cycle" },
   { value: "labels", label: "Labels" },
@@ -109,7 +111,17 @@ export const DEFAULT_DISPLAY: IssueDisplay = {
   completed: "all",
   showSubIssues: true,
   showEmptyGroups: false,
-  properties: ["id", "status", "assignee", "priority", "project", "dueDate", "labels", "created"],
+  properties: [
+    "id",
+    "status",
+    "assignee",
+    "priority",
+    "project",
+    "dueDate",
+    "sla",
+    "labels",
+    "created",
+  ],
   hiddenColumns: [],
 };
 

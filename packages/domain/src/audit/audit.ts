@@ -36,6 +36,8 @@ export const AUDIT_EVENT_TYPES = {
   "document.published": "Published a document to the web",
   "document.unpublished": "Stopped publishing a document to the web",
   "document.sharing_changed": "Changed document sharing settings",
+  "sla.settings_changed": "Changed SLA settings",
+  "sla.rules_changed": "Changed SLA rules",
   "view.deleted": "Deleted a shared view",
   "view.restored": "Restored a shared view",
   "view.moved": "Changed who a view is shared with",

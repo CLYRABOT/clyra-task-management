@@ -14,6 +14,7 @@ import {
   Tag,
   Tags,
   Target,
+  Timer,
   UserRound,
   Users,
   UsersRound,
@@ -32,6 +33,7 @@ export type SettingsPath =
   | "/$workspace/settings/security"
   | "/$workspace/settings/audit-log"
   | "/$workspace/settings/issue-labels"
+  | "/$workspace/settings/slas"
   | "/$workspace/settings/project-labels"
   | "/$workspace/settings/project-statuses"
   | "/$workspace/settings/initiatives"
@@ -78,6 +80,13 @@ export const SETTINGS_NAV: SettingsNavGroup[] = [
         label: "Labels",
         icon: Tag,
         keywords: ["issue labels", "label groups", "tags"],
+      },
+      {
+        to: "/$workspace/settings/slas",
+        label: "SLAs",
+        icon: Timer,
+        keywords: ["sla", "service level", "deadline", "breach", "response time"],
+        visible: (role) => role !== "guest",
       },
     ],
   },

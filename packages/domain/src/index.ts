@@ -18,6 +18,7 @@ export * from "./project/index.ts";
 export * from "./reminder/index.ts";
 export * from "./search/index.ts";
 export * from "./security/index.ts";
+export * from "./sla/index.ts";
 export * from "./sync-protocol/index.ts";
 export * from "./team-hierarchy/index.ts";
 export * from "./team-resource/index.ts";

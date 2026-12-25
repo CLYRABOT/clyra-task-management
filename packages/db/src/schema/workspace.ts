@@ -41,6 +41,8 @@ export const workspace = pgTable("workspace", {
   security: jsonb("security").notNull().default({}),
   /** Feature switches (initiatives…), validated by `workspaceFeaturesSchema` in @clyra/domain. */
   features: jsonb("features").notNull().default({}),
+  /** Ordered SLA rules, validated by `slaRulesSchema` in @clyra/domain. */
+  slaRules: jsonb("sla_rules").notNull().default([]),
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });

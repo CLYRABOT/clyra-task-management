@@ -120,6 +120,8 @@ export const notificationType = pgEnum("notification_type", [
   "document_mentioned",
   "document_shared",
   "document_changed",
+  "issue_sla_high_risk",
+  "issue_sla_breached",
 ]);
 
 /**
