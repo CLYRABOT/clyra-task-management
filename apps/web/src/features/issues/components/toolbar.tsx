@@ -2,6 +2,7 @@ import {
   PRIORITIES,
   type Priority,
   type SyncedLabel,
+  type SyncedProject,
   type SyncedUser,
   type SyncedWorkflowState,
 } from "@clyra/domain";
@@ -11,9 +12,6 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
@@ -21,41 +19,33 @@ import {
   DropdownMenuTrigger,
 } from "@clyra/ui/components/dropdown-menu";
 import { Kbd } from "@clyra/ui/components/kbd";
-import { ToggleGroup, ToggleGroupItem } from "@clyra/ui/components/toggle-group";
 import { cn } from "@clyra/ui/lib/utils";
 import {
+  Box,
+  ChartColumn,
   CircleDot,
-  Columns3,
   ListFilter,
+  PanelRight,
   Plus,
-  Rows3,
-  Settings2,
   SignalHigh,
   Tag,
   UserRound,
   X,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
-import {
-  filterCount,
-  type IssueFilters,
-  type IssueLayout,
-  ORDERINGS,
-  type Ordering,
-  orderedStates,
-} from "../lib/view.ts";
+import { useShortcut } from "#/shared/lib/shortcuts.ts";
+import { filterCount, type IssueFilters, orderedStates } from "../lib/view.ts";
 import {
   clearFilters,
-  DISPLAY_PROPERTIES,
-  type DisplayProperty,
   openCreateIssue,
-  setIssuesUi,
   toggleFilter,
+  togglePanel,
   useIssuesUi,
 } from "../ui-store.ts";
 import { StateIcon } from "./bits.tsx";
+import { ProjectIcon } from "./project-bits.tsx";
 
 /** Second header row container: tabs on the left, actions on the right. */
 export function Toolbar({ children, actions }: { children: ReactNode; actions: ReactNode }) {
@@ -74,38 +64,30 @@ export const pillTabClass = (active: boolean) =>
     active && "bg-accent text-foreground shadow-[inset_0_0_0_1px_var(--border)]",
   );
 
-export function LayoutSwitch({
-  value,
-  onChange,
-}: {
-  value: IssueLayout;
-  onChange: (layout: IssueLayout) => void;
-}) {
+/** Round icon button for the toolbar's right side (filter, display, insights, details). */
+export function ToolbarIconButton({
+  label,
+  active,
+  className,
+  children,
+  ...props
+}: ComponentProps<typeof Button> & { label: string; active?: boolean }) {
   return (
-    <ToggleGroup
-      type="single"
-      value={value}
-      onValueChange={(v) => v && onChange(v as IssueLayout)}
-      aria-label="Layout"
-      className="rounded-md bg-muted p-0.5"
+    <Button
+      variant="outline"
+      size="icon"
+      aria-label={label}
+      title={label}
+      className={cn(
+        "relative size-7 rounded-full text-muted-foreground shadow-none hover:text-foreground [&_svg:not([class*='size-'])]:size-3.5",
+        active &&
+          "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary",
+        className,
+      )}
+      {...props}
     >
-      <ToggleGroupItem
-        value="list"
-        aria-label="List"
-        className="h-6 gap-1.5 rounded-[5px]! px-2 text-[12px] text-muted-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs"
-      >
-        <Rows3 className="size-3.5" aria-hidden="true" />
-        <span className="hidden lg:inline">List</span>
-      </ToggleGroupItem>
-      <ToggleGroupItem
-        value="board"
-        aria-label="Board"
-        className="h-6 gap-1.5 rounded-[5px]! px-2 text-[12px] text-muted-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs"
-      >
-        <Columns3 className="size-3.5" aria-hidden="true" />
-        <span className="hidden lg:inline">Board</span>
-      </ToggleGroupItem>
-    </ToggleGroup>
+      {children}
+    </Button>
   );
 }
 
@@ -113,10 +95,12 @@ export function FilterMenu({
   states,
   users,
   labels,
+  projects = [],
 }: {
   states: SyncedWorkflowState[];
   users: SyncedUser[];
   labels: SyncedLabel[];
+  projects?: SyncedProject[];
 }) {
   const filters = useIssuesUi((s) => s.filters);
   const count = filterCount(filters);
@@ -127,18 +111,17 @@ export function FilterMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="sm"
-          className={cn(
-            "h-7 gap-1.5 px-2 text-[13px] text-muted-foreground",
-            count > 0 && "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary",
-          )}
+        <ToolbarIconButton
+          label={count > 0 ? `Filter, ${count} active` : "Filter"}
+          active={count > 0}
         >
-          <ListFilter className="size-3.5" aria-hidden="true" />
-          <span className="hidden sm:inline">Filter</span>
-          {count > 0 && <span className="tabular-nums">{count}</span>}
-        </Button>
+          <ListFilter aria-hidden="true" />
+          {count > 0 && (
+            <span className="absolute -top-1 -right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-0.5 text-[9px] font-semibold text-primary-foreground tabular-nums">
+              {count}
+            </span>
+          )}
+        </ToolbarIconButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
         <DropdownMenuSub>
@@ -233,6 +216,36 @@ export function FilterMenu({
             ))}
           </DropdownMenuSubContent>
         </DropdownMenuSub>
+        {projects.length > 0 && (
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger className="gap-2 text-[13px]">
+              <Box className="size-3.5 text-muted-foreground" aria-hidden="true" />
+              Project
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="w-52">
+              <DropdownMenuCheckboxItem
+                checked={check("projectIds", "none")}
+                onCheckedChange={() => toggleFilter("projectIds", "none")}
+                onSelect={keepOpen}
+                className="text-[13px]"
+              >
+                No project
+              </DropdownMenuCheckboxItem>
+              {projects.map((p) => (
+                <DropdownMenuCheckboxItem
+                  key={p.id}
+                  checked={check("projectIds", p.id)}
+                  onCheckedChange={() => toggleFilter("projectIds", p.id)}
+                  onSelect={keepOpen}
+                  className="gap-2 text-[13px]"
+                >
+                  <ProjectIcon project={p} className="size-3.5" />
+                  {p.name}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        )}
         {count > 0 && (
           <>
             <DropdownMenuSeparator />
@@ -250,98 +263,43 @@ export function FilterMenu({
   );
 }
 
-export function DisplayMenu({
-  showEmptyGroupsOption,
-  showSubTeamsOption,
-}: {
-  showEmptyGroupsOption?: boolean;
-  /** The team has sub-teams, so offer "Show sub-team issues" (T22). */
-  showSubTeamsOption?: boolean;
-}) {
-  const showSubTeams = useIssuesUi((s) => s.showSubTeamIssues);
-  const ordering = useIssuesUi((s) => s.ordering);
-  const properties = useIssuesUi((s) => s.properties);
-  const showEmpty = useIssuesUi((s) => s.showEmptyGroups);
-  const toggleProperty = (p: DisplayProperty) =>
-    setIssuesUi({
-      properties: properties.includes(p) ? properties.filter((x) => x !== p) : [...properties, p],
-    });
-  const keepOpen = (e: Event) => e.preventDefault();
-
+/** Toggles the Insights panel (a chart of the issues in view). */
+export function InsightsButton() {
+  const open = useIssuesUi((s) => s.panel === "insights");
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-7 gap-1.5 px-2 text-[13px] text-muted-foreground"
-        >
-          <Settings2 className="size-3.5" aria-hidden="true" />
-          <span className="hidden sm:inline">Display</span>
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
-          Ordering
-        </DropdownMenuLabel>
-        <DropdownMenuRadioGroup
-          value={ordering}
-          onValueChange={(v) => setIssuesUi({ ordering: v as Ordering })}
-        >
-          {ORDERINGS.map((o) => (
-            <DropdownMenuRadioItem
-              key={o.value}
-              value={o.value}
-              onSelect={keepOpen}
-              className="text-[13px]"
-            >
-              {o.label}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
-          Properties
-        </DropdownMenuLabel>
-        {DISPLAY_PROPERTIES.map((p) => (
-          <DropdownMenuCheckboxItem
-            key={p.value}
-            checked={properties.includes(p.value)}
-            onCheckedChange={() => toggleProperty(p.value)}
-            onSelect={keepOpen}
-            className="text-[13px]"
-          >
-            {p.label}
-          </DropdownMenuCheckboxItem>
-        ))}
-        {showEmptyGroupsOption && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuCheckboxItem
-              checked={showEmpty}
-              onCheckedChange={(v) => setIssuesUi({ showEmptyGroups: v })}
-              onSelect={keepOpen}
-              className="text-[13px]"
-            >
-              Show empty groups
-            </DropdownMenuCheckboxItem>
-          </>
-        )}
-        {showSubTeamsOption && (
-          <>
-            {!showEmptyGroupsOption && <DropdownMenuSeparator />}
-            <DropdownMenuCheckboxItem
-              checked={showSubTeams}
-              onCheckedChange={(v) => setIssuesUi({ showSubTeamIssues: v })}
-              onSelect={keepOpen}
-              className="text-[13px]"
-            >
-              Show sub-team issues
-            </DropdownMenuCheckboxItem>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <ToolbarIconButton
+      label={open ? "Close insights" : "Insights"}
+      aria-pressed={open}
+      active={open}
+      onClick={() => togglePanel("insights")}
+    >
+      <ChartColumn aria-hidden="true" />
+    </ToolbarIconButton>
+  );
+}
+
+/** Toggles the Details panel (counts by assignee, label, priority and project); Ctrl/⌘+I. */
+export function DetailsButton() {
+  const open = useIssuesUi((s) => s.panel === "details");
+  const toggle = () => togglePanel("details");
+  useShortcut(
+    { id: "issues.details", keys: "ctrl+i", label: "Toggle details", group: "Issues" },
+    toggle,
+  );
+  useShortcut(
+    { id: "issues.details.mac", keys: "meta+i", label: "Toggle details", group: "Issues" },
+    toggle,
+  );
+  return (
+    <ToolbarIconButton
+      label={open ? "Close details" : "Open details"}
+      aria-pressed={open}
+      aria-keyshortcuts="Control+I"
+      active={open}
+      onClick={toggle}
+    >
+      <PanelRight aria-hidden="true" />
+    </ToolbarIconButton>
   );
 }
 
@@ -367,10 +325,12 @@ export function ActiveFilters({
   states,
   users,
   labels,
+  projects = [],
 }: {
   states: SyncedWorkflowState[];
   users: SyncedUser[];
   labels: SyncedLabel[];
+  projects?: SyncedProject[];
 }) {
   const filters = useIssuesUi((s) => s.filters);
   if (filterCount(filters) === 0) return null;
@@ -394,6 +354,11 @@ export function ActiveFilters({
       key: `l${id}`,
       label: `Label: ${labels.find((l) => l.id === id)?.name ?? "?"}`,
       onRemove: () => toggleFilter("labelIds", id),
+    })),
+    ...filters.projectIds.map((id) => ({
+      key: `pr${id}`,
+      label: `Project: ${id === "none" ? "None" : (projects.find((p) => p.id === id)?.name ?? "?")}`,
+      onRemove: () => toggleFilter("projectIds", id),
     })),
   ];
   return (

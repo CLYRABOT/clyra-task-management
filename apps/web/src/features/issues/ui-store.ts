@@ -1,28 +1,33 @@
 /** View preferences and dialog state for the issue screens (local UI state, not synced). */
 import type { CreateIssueInput } from "@clyra/domain";
 import { Store, useSelector } from "@tanstack/react-store";
-import { EMPTY_FILTERS, type IssueFilters, type Ordering } from "./lib/view.ts";
+import { type IssueDisplay, parseDisplay } from "./lib/display.ts";
+import { EMPTY_FILTERS, type IssueFilters } from "./lib/view.ts";
 
-export type DisplayProperty = "labels" | "dueDate" | "estimate" | "assignee" | "created";
+export type { DisplayProperty } from "./lib/display.ts";
 
-export const DISPLAY_PROPERTIES: { value: DisplayProperty; label: string }[] = [
-  { value: "labels", label: "Labels" },
-  { value: "dueDate", label: "Due date" },
-  { value: "estimate", label: "Estimate" },
-  { value: "assignee", label: "Assignee" },
-  { value: "created", label: "Created" },
-];
+/** The side panel next to a list or board: Insights (a chart) or Details (counts by property). */
+export type IssuesPanel = "none" | "insights" | "details";
 
 /** What the create dialog opens with: issue fields, plus issues to link as related. */
 export type CreateIssueDefaults = Partial<CreateIssueInput> & { relatedIssueIds?: string[] };
 
+const DISPLAY_KEY = "clyra.issues.display.v1";
+
+function loadDisplay(): IssueDisplay {
+  try {
+    if (typeof localStorage === "undefined") return parseDisplay(null);
+    return parseDisplay(JSON.parse(localStorage.getItem(DISPLAY_KEY) ?? "null"));
+  } catch {
+    return parseDisplay(null);
+  }
+}
+
 type IssuesUi = {
   filters: IssueFilters;
-  ordering: Ordering;
-  properties: DisplayProperty[];
-  showEmptyGroups: boolean;
-  /** Parent team views include their sub-teams' issues (T22). */
-  showSubTeamIssues: boolean;
+  /** Kept in localStorage, so a reload keeps how the lists look. */
+  display: IssueDisplay;
+  panel: IssuesPanel;
   create: {
     open: boolean;
     defaults: CreateIssueDefaults;
@@ -33,10 +38,8 @@ type IssuesUi = {
 
 export const issuesUi = new Store<IssuesUi>({
   filters: EMPTY_FILTERS,
-  ordering: "priority",
-  properties: ["labels", "dueDate", "estimate", "assignee", "created"],
-  showEmptyGroups: true,
-  showSubTeamIssues: true,
+  display: loadDisplay(),
+  panel: "none",
   create: { open: false, defaults: {}, session: 0 },
 });
 
@@ -46,6 +49,24 @@ export function useIssuesUi<T>(select: (s: IssuesUi) => T): T {
 
 export function setIssuesUi(patch: Partial<IssuesUi>) {
   issuesUi.setState((s) => ({ ...s, ...patch }));
+}
+
+export function useDisplay(): IssueDisplay {
+  return useSelector(issuesUi, (s) => s.display);
+}
+
+export function setDisplay(patch: Partial<IssueDisplay>) {
+  issuesUi.setState((s) => ({ ...s, display: { ...s.display, ...patch } }));
+  try {
+    localStorage.setItem(DISPLAY_KEY, JSON.stringify(issuesUi.state.display));
+  } catch {
+    // Private mode or a full quota: the choice still holds until reload.
+  }
+}
+
+/** Opens a side panel, or closes it when it's the one already open. */
+export function togglePanel(panel: Exclude<IssuesPanel, "none">) {
+  issuesUi.setState((s) => ({ ...s, panel: s.panel === panel ? "none" : panel }));
 }
 
 export function toggleFilter<K extends keyof IssueFilters>(key: K, value: IssueFilters[K][number]) {

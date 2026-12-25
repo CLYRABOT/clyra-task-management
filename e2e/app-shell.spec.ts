@@ -30,8 +30,10 @@ test("app shell: board, list, create and edit an issue", async ({ page }) => {
   // The board appears with the new issue; switch to the list layout.
   await expect(page.getByTestId("issue-board")).toBeVisible();
   await expect(page.getByRole("region", { name: "In Progress" })).toBeVisible();
+  await page.getByRole("button", { name: "Display options" }).click();
   await page.getByRole("radio", { name: "List" }).click();
   await expect(page).toHaveURL(/layout=list/);
+  await page.keyboard.press("Escape");
   await expect(page.getByTestId("issue-list")).toBeVisible();
   const row = page.getByRole("link", { name: new RegExp(title) });
   await expect(row).toBeVisible();

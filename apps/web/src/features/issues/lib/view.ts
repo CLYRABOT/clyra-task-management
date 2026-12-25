@@ -63,38 +63,14 @@ export function stateProgress(state: SyncedWorkflowState, states: SyncedWorkflow
   return (i + 1) / (started.length + 1);
 }
 
-export type Ordering = "priority" | "updated" | "created" | "manual";
-
-export const ORDERINGS: { value: Ordering; label: string }[] = [
-  { value: "priority", label: "Priority" },
-  { value: "updated", label: "Last updated" },
-  { value: "created", label: "Created" },
-  { value: "manual", label: "Manual" },
-];
-
-/** Priority sort puts "No priority" (0) last, like Linear. */
-const rank = (p: number) => (p === 0 ? 5 : p);
-
-export function sortIssues(issues: SyncedIssue[], ordering: Ordering): SyncedIssue[] {
-  const xs = [...issues];
-  switch (ordering) {
-    case "priority":
-      return xs.sort((a, b) => rank(a.priority) - rank(b.priority) || b.number - a.number);
-    case "updated":
-      return xs.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-    case "created":
-      return xs.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    case "manual":
-      return xs.sort((a, b) => a.sortOrder - b.sortOrder);
-  }
-}
-
 export type IssueFilters = {
   stateIds: string[];
   /** "none" matches unassigned. */
   assigneeIds: string[];
   priorities: number[];
   labelIds: string[];
+  /** "none" matches issues without a project. Applied here, as the filter AST has no project. */
+  projectIds: string[];
 };
 
 export const EMPTY_FILTERS: IssueFilters = {
@@ -102,10 +78,17 @@ export const EMPTY_FILTERS: IssueFilters = {
   assigneeIds: [],
   priorities: [],
   labelIds: [],
+  projectIds: [],
 };
 
 export function filterCount(f: IssueFilters): number {
-  return f.stateIds.length + f.assigneeIds.length + f.priorities.length + f.labelIds.length;
+  return (
+    f.stateIds.length +
+    f.assigneeIds.length +
+    f.priorities.length +
+    f.labelIds.length +
+    f.projectIds.length
+  );
 }
 
 /** The toolbar's filters as AST conditions (an empty list adds none). */
@@ -134,13 +117,16 @@ export function applyFilters(
   page?: FilterNode,
 ): SyncedIssue[] {
   const filter: FilterNode = { and: [...(page ? [page] : []), filtersToAst(f)] };
-  return issues.filter((i) =>
-    evaluateFilter(filter, {
-      stateType: lookups.states.get(i.stateId)?.type ?? "backlog",
-      stateId: i.stateId,
-      assigneeId: i.assigneeId,
-      priority: i.priority,
-      labelIds: lookups.labelsByIssue.get(i.id)?.map((l) => l.id) ?? [],
-    }),
+  const projects = new Set(f.projectIds);
+  return issues.filter(
+    (i) =>
+      (projects.size === 0 || projects.has(i.projectId ?? "none")) &&
+      evaluateFilter(filter, {
+        stateType: lookups.states.get(i.stateId)?.type ?? "backlog",
+        stateId: i.stateId,
+        assigneeId: i.assigneeId,
+        priority: i.priority,
+        labelIds: lookups.labelsByIssue.get(i.id)?.map((l) => l.id) ?? [],
+      }),
   );
 }

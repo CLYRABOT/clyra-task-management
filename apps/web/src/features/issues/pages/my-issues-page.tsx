@@ -4,14 +4,15 @@ import { PageHeader } from "#/shared/components/page-header.tsx";
 import { FavoriteButton } from "#/shared/lib/favorite-slot.tsx";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
+import { DisplayMenu } from "../components/display-menu.tsx";
 import { EmptyState } from "../components/empty-state.tsx";
-import { CrossTeamIssueList } from "../components/issue-views.tsx";
-import { DisplayMenu, NewIssueButton, pillTabClass, Toolbar } from "../components/toolbar.tsx";
+import { IssueList } from "../components/issue-views.tsx";
+import { NewIssueButton, pillTabClass, Toolbar } from "../components/toolbar.tsx";
 import { useIssues } from "../data/hooks.ts";
 import { useSubscribedIssueIds } from "../data/subscriptions.ts";
+import { applyDisplayFilters, sortIssues } from "../lib/display.ts";
 import { useIssueLookups } from "../lib/lookups.ts";
-import { sortIssues } from "../lib/view.ts";
-import { useIssuesUi } from "../ui-store.ts";
+import { useDisplay } from "../ui-store.ts";
 
 const TABS = [
   { value: "assigned", label: "Assigned" },
@@ -41,7 +42,7 @@ export function MyIssuesPage() {
   const workspace = useCurrentWorkspace();
   const [tab, setTab] = useState<Tab>("assigned");
   const lookups = useIssueLookups(workspace.id);
-  const ordering = useIssuesUi((s) => s.ordering);
+  const display = useDisplay();
   const assigned = useIssues({ workspaceId: workspace.id, assigneeId: me.user.id });
   const created = useIssues({ workspaceId: workspace.id, creatorId: me.user.id });
   const all = useIssues({ workspaceId: workspace.id });
@@ -52,7 +53,10 @@ export function MyIssuesPage() {
   );
   const byTab = { assigned, created, subscribed };
   const current = byTab[tab];
-  const issues = useMemo(() => sortIssues(current, ordering), [current, ordering]);
+  const issues = useMemo(
+    () => sortIssues(applyDisplayFilters(current, display), display, lookups.states),
+    [current, display, lookups.states],
+  );
 
   return (
     <>
@@ -93,7 +97,13 @@ export function MyIssuesPage() {
       {issues.length === 0 ? (
         <EmptyState icon={Inbox} title={EMPTY[tab].title} description={EMPTY[tab].description} />
       ) : (
-        <CrossTeamIssueList issues={issues} lookups={lookups} workspaceKey={workspace.urlKey} />
+        // Spans teams, so no teamStates: a Status grouping falls back to the status type.
+        <IssueList
+          issues={issues}
+          lookups={lookups}
+          workspaceKey={workspace.urlKey}
+          workspaceId={workspace.id}
+        />
       )}
     </>
   );

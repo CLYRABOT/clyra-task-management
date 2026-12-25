@@ -7,42 +7,38 @@ import { PageHeader } from "#/shared/components/page-header.tsx";
 import { FavoriteButton } from "#/shared/lib/favorite-slot.tsx";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { TeamIcon } from "../components/bits.tsx";
+import { DisplayMenu } from "../components/display-menu.tsx";
 import { EmptyState } from "../components/empty-state.tsx";
+import { DetailsPanel, InsightsPanel } from "../components/issue-panels.tsx";
 import { IssueBoard, IssueList } from "../components/issue-views.tsx";
 import { RetiredTeamBanner } from "../components/retired-team-banner.tsx";
 import { JoinTeamButton, useExploreTeam } from "../components/team-membership.tsx";
 import { TeamNotificationsMenu } from "../components/team-notifications-menu.tsx";
 import {
   ActiveFilters,
-  DisplayMenu,
+  DetailsButton,
   FilterMenu,
-  LayoutSwitch,
+  InsightsButton,
   NewIssueButton,
   pillTabClass,
   Toolbar,
 } from "../components/toolbar.tsx";
-import {
-  useAllWorkflowStates,
-  useIssues,
-  useLabels,
-  useSubTeamIds,
-  useTeamByKey,
-  useUsers,
-  useWorkflowStates,
-} from "../data/hooks.ts";
+import { useIssues, useLabels, useTeamByKey, useUsers, useWorkflowStates } from "../data/hooks.ts";
+import { useProjects } from "../data/project-hooks.ts";
+import { applyDisplayFilters, sortIssues } from "../lib/display.ts";
 import { useIssueLookups } from "../lib/lookups.ts";
 import {
   applyFilters,
+  EMPTY_FILTERS,
   filterCount,
   type IssueLayout,
   type IssueView,
   orderedStates,
-  sortIssues,
   VIEW_LABELS,
   VIEW_STATE_TYPES,
   VIEWS,
 } from "../lib/view.ts";
-import { clearFilters, openCreateIssue, useIssuesUi } from "../ui-store.ts";
+import { clearFilters, openCreateIssue, useDisplay, useIssuesUi } from "../ui-store.ts";
 
 export function TeamIssuesPage({
   teamKey,
@@ -59,37 +55,28 @@ export function TeamIssuesPage({
   const teamStates = useWorkflowStates(team?.id);
   const users = useUsers(workspace.id);
   const labels = useLabels(workspace.id);
+  const projects = useProjects(workspace.id);
   const lookups = useIssueLookups(workspace.id);
   const filters = useIssuesUi((s) => s.filters);
-  const ordering = useIssuesUi((s) => s.ordering);
+  const panel = useIssuesUi((s) => s.panel);
+  const display = useDisplay();
   const stateTypes = VIEW_STATE_TYPES[view];
-  const subTeamIds = useSubTeamIds(team?.id);
-  const showSubTeams = useIssuesUi((s) => s.showSubTeamIssues);
-  const all = useIssues({
-    workspaceId: workspace.id,
-    teamId: team?.id ?? "-",
-    alsoTeamIds: showSubTeams ? subTeamIds : undefined,
-    stateTypes,
-  });
-  // Sub-teams with their own workflow add their states as extra columns.
-  const allStates = useAllWorkflowStates(workspace.id);
-  const boardStates = useMemo(() => {
-    const extra = new Set(all.map((i) => i.stateId));
-    const own = new Set(teamStates.map((s) => s.id));
-    return [
-      ...teamStates,
-      ...allStates
-        .filter((s) => extra.has(s.id) && !own.has(s.id))
-        .sort((a, b) => a.position - b.position),
-    ];
-  }, [all, teamStates, allStates]);
+  const all = useIssues({ workspaceId: workspace.id, teamId: team?.id ?? "-", stateTypes });
 
-  const issues = useMemo(
+  // The view's issues before toolbar filters: what the Details panel counts.
+  const scoped = useMemo(
     () =>
-      sortIssues(applyFilters(all, filters, lookups, DEFAULT_TEAM_VIEWS[view].filter), ordering),
-    [all, filters, lookups, ordering, view],
+      applyDisplayFilters(
+        applyFilters(all, EMPTY_FILTERS, lookups, DEFAULT_TEAM_VIEWS[view].filter),
+        display,
+      ),
+    [all, lookups, view, display],
   );
-  const columns = orderedStates(boardStates, stateTypes);
+  const issues = useMemo(
+    () => sortIssues(applyFilters(scoped, filters, lookups), display, lookups.states),
+    [scoped, filters, lookups, display],
+  );
+  const columns = orderedStates(teamStates, stateTypes);
 
   // Filters reference team-specific states, so they don't carry over to another team.
   const teamId = team?.id;
@@ -110,13 +97,18 @@ export function TeamIssuesPage({
 
   const viewProps = {
     issues,
-    states: columns,
-    teamStates,
+    teamStates: columns,
     lookups,
     workspaceKey: workspace.urlKey,
     workspaceId: workspace.id,
     teamId: team.id,
   };
+  const setLayout = (l: IssueLayout) =>
+    void navigate({
+      to: "/$workspace/team/$teamKey/$view",
+      params: { workspace: workspace.urlKey, teamKey: team.key, view },
+      search: { layout: l },
+    });
 
   return (
     <>
@@ -128,6 +120,7 @@ export function TeamIssuesPage({
             </span>
             <JoinTeamButton team={team} />
             <TeamNotificationsMenu teamId={team.id} teamName={team.name} />
+            <NewIssueButton teamId={team.id} />
           </>
         }
       >
@@ -147,12 +140,10 @@ export function TeamIssuesPage({
       <Toolbar
         actions={
           <>
-            <FilterMenu states={teamStates} users={users} labels={labels} />
-            <DisplayMenu
-              showEmptyGroupsOption={layout === "list"}
-              showSubTeamsOption={subTeamIds.length > 0}
-            />
-            <NewIssueButton teamId={team.id} />
+            <FilterMenu states={teamStates} users={users} labels={labels} projects={projects} />
+            <DisplayMenu layout={layout} onLayoutChange={setLayout} />
+            <InsightsButton />
+            <DetailsButton />
           </>
         }
       >
@@ -170,46 +161,45 @@ export function TeamIssuesPage({
             </Link>
           ))}
         </nav>
-        <span className="mx-1 h-4 w-px shrink-0 bg-border" aria-hidden="true" />
-        <LayoutSwitch
-          value={layout}
-          onChange={(l) =>
-            void navigate({
-              to: "/$workspace/team/$teamKey/$view",
-              params: { workspace: workspace.urlKey, teamKey: team.key, view },
-              search: { layout: l },
-            })
-          }
-        />
       </Toolbar>
-      <ActiveFilters states={teamStates} users={users} labels={labels} />
-      {all.length === 0 ? (
-        <EmptyState
-          icon={Layers}
-          title={view === "all" ? "No issues yet" : `No ${VIEW_LABELS[view].toLowerCase()} issues`}
-          description="Issues track the work your team does. Create one to get started."
-          action={
-            <Button size="sm" onClick={() => openCreateIssue({ teamId: team.id })}>
-              New issue
-            </Button>
-          }
-        />
-      ) : issues.length === 0 && filterCount(filters) > 0 ? (
-        <EmptyState
-          icon={FilterX}
-          title="No matching issues"
-          description="No issues match the current filters."
-          action={
-            <Button size="sm" variant="outline" onClick={clearFilters}>
-              Clear filters
-            </Button>
-          }
-        />
-      ) : layout === "board" ? (
-        <IssueBoard {...viewProps} />
-      ) : (
-        <IssueList {...viewProps} />
-      )}
+      <ActiveFilters states={teamStates} users={users} labels={labels} projects={projects} />
+      <div className="flex min-h-0 flex-1">
+        <div className="flex min-w-0 flex-1 flex-col">
+          {all.length === 0 ? (
+            <EmptyState
+              icon={Layers}
+              title={
+                view === "all" ? "No issues yet" : `No ${VIEW_LABELS[view].toLowerCase()} issues`
+              }
+              description="Issues track the work your team does. Create one to get started."
+              action={
+                <Button size="sm" onClick={() => openCreateIssue({ teamId: team.id })}>
+                  New issue
+                </Button>
+              }
+            />
+          ) : issues.length === 0 && filterCount(filters) > 0 ? (
+            <EmptyState
+              icon={FilterX}
+              title="No matching issues"
+              description="No issues match the current filters."
+              action={
+                <Button size="sm" variant="outline" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              }
+            />
+          ) : layout === "board" ? (
+            <IssueBoard {...viewProps} />
+          ) : (
+            <IssueList {...viewProps} />
+          )}
+        </div>
+        {panel === "insights" && (
+          <InsightsPanel issues={issues} lookups={lookups} teamStates={columns} />
+        )}
+        {panel === "details" && <DetailsPanel issues={scoped} lookups={lookups} />}
+      </div>
     </>
   );
 }
