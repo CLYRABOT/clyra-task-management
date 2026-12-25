@@ -70,6 +70,7 @@ export const member = pgTable(
 export const teamJoinPolicy = pgEnum("team_join_policy", ["open", "invite"]);
 export const teamPermission = pgEnum("team_permission", ["owners", "members"]);
 export const teamMemberRole = pgEnum("team_member_role", ["owner", "member"]);
+export const teamSubAccess = pgEnum("team_sub_access", ["restricted", "private"]);
 
 export const team = pgTable(
   "team",
@@ -90,6 +91,11 @@ export const team = pgTable(
     icon: text("icon"),
     color: text("color"),
     private: boolean("private").notNull().default(false),
+    /**
+     * A private sub-team (T21): `restricted` lets its parent's members (not guests) see and join it;
+     * `private` keeps it to its own members. Unused for public or top-level teams.
+     */
+    subAccess: teamSubAccess("sub_access").notNull().default("private"),
     issueSeq: integer("issue_seq").notNull().default(0),
     /** IANA zone the team's calendar runs in: cycles start and end at local midnight. */
     timeZone: text("time_zone").notNull().default("UTC"),

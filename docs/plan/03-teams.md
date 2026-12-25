@@ -252,9 +252,14 @@ Sources: [teams](https://linear.app/docs/teams) · [private teams](https://linea
     `createTeam({ parentId })` needs the creator on the parent; `setTeamParent` (POST `/teams/:id/parent`) needs the
     team's non-guest members on the parent. Invites naming a sub-team also join its parents. A parent with live
     sub-teams can't be deleted or retired. No UI yet (T25).
-- [ ] **T21 Visibility under a private parent.** A sub-team `access` setting (`restricted` | `private`): restricted
+- [x] **T21 Visibility under a private parent.** A sub-team `access` setting (`restricted` | `private`): restricted
       means parent members can see the sub-team and join it. Under a private parent, only these two values are allowed.
       Update `loadActor` and `teamRowGroups` and add policy tests.
+      _Done as:_ `team.sub_access` (default `private`), used only by private sub-teams. `loadActor` adds
+      restricted sub-teams for non-guest parent members, and `joinTeam` lets them join. Joining or leaving the parent
+      regroups those people. `setTeamSubAccess` (POST `/teams/:id/sub-access`) regroups everyone. A sub-team created under a
+      private parent is private, can't be made public or moved under one while public, and a parent with public
+      sub-teams can't go private. `teamRowGroups` needed no change: the team's own group reaches whoever sees it.
 - [ ] **T22 Inheritance.**
   - `inherit_states` and `inherit_estimates` flags. An "effective team" helper decides where states, estimates, and the
     cycle schedule come from.

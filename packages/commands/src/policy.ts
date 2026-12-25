@@ -47,6 +47,14 @@ export type Action =
   | "initiative.write";
 
 /** Loads role and team access. Non-members get `not_found` so a workspace's existence stays private. */
+/** A private sub-team open to its parent's members (T21). */
+export function restrictedFor(
+  t: { private: boolean; parentId: string | null; subAccess: string },
+  memberOf: ReadonlySet<string>,
+) {
+  return t.private && t.subAccess === "restricted" && !!t.parentId && memberOf.has(t.parentId);
+}
+
 export async function loadActor(db: Db, workspaceId: string, who: Who): Promise<Actor> {
   const principalId = typeof who === "string" ? who : who.principalId;
   // Suspended members are treated exactly like outsiders everywhere access is checked.
@@ -55,6 +63,8 @@ export async function loadActor(db: Db, workspaceId: string, who: Who): Promise<
     .select({
       id: schema.team.id,
       private: schema.team.private,
+      parentId: schema.team.parentId,
+      subAccess: schema.team.subAccess,
       retiredAt: schema.team.retiredAt,
       memberManage: schema.team.memberManage,
       settingsManage: schema.team.settingsManage,
@@ -75,9 +85,13 @@ export async function loadActor(db: Db, workspaceId: string, who: Who): Promise<
   const ownerOf = new Set(mine.filter((t) => t.role === "owner").map((t) => t.teamId));
   // An API key limited to some teams sees only those, and only while its owner still can.
   const keyTeams = typeof who === "string" ? null : (who.apiKey?.teamIds ?? null);
-  // Members see every public team; private teams and guests need an explicit team membership.
+  // Members see every public team; private teams and guests need an explicit team membership,
+  // except a restricted sub-team (T21), which its parent's members see too.
   const visible = teams
-    .filter((t) => memberOf.has(t.id) || (!t.private && m.role !== "guest"))
+    .filter(
+      (t) =>
+        memberOf.has(t.id) || (m.role !== "guest" && (!t.private || restrictedFor(t, memberOf))),
+    )
     .filter((t) => !keyTeams || keyTeams.includes(t.id))
     .map((t) => t.id);
   return {

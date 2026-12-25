@@ -221,6 +221,7 @@ export type SyncedTeam = {
   cycleRemoveToBacklog: boolean;
   /** Parent team when this is a sub-team (T20). */
   parentId: string | null;
+  subAccess: TeamSubAccess;
   autoCloseParent: boolean;
   autoCloseChildren: boolean;
   joinPolicy: TeamJoinPolicy;
@@ -252,6 +253,9 @@ export function teamForKey<T extends Pick<SyncedTeam, "key" | "previousKeys">>(
 }
 
 export const TEAM_JOIN_POLICIES = ["open", "invite"] as const;
+/** Who sees a private sub-team besides its members (T21). */
+export const TEAM_SUB_ACCESS = ["restricted", "private"] as const;
+export type TeamSubAccess = (typeof TEAM_SUB_ACCESS)[number];
 export type TeamJoinPolicy = (typeof TEAM_JOIN_POLICIES)[number];
 /** Who, besides team owners and workspace admins, may do something in a team. */
 export const TEAM_PERMISSIONS = ["owners", "members"] as const;

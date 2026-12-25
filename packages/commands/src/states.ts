@@ -15,9 +15,9 @@ import { audit } from "./audit.ts";
 import type { CommandContext, Tx } from "./context.ts";
 import { CommandError } from "./errors.ts";
 import { MODELS, toSyncedState, toSyncedTeam } from "./models.ts";
-import { authorize, can, loadActor, teamRowGroups } from "./policy.ts";
+import { authorize, can, loadActor, restrictedFor, teamRowGroups } from "./policy.ts";
 import { appendSyncActions, groups, type PendingAction } from "./sync.ts";
-import { requireParentMembership, teamNodes } from "./team-hierarchy.ts";
+import { requireParentMembership, restrictedSubTeamIds, teamNodes } from "./team-hierarchy.ts";
 import { parse } from "./validate.ts";
 
 const color = z.string().regex(/^#[0-9a-f]{6}$/i, "Use a hex color like #4f46e5");
@@ -289,11 +289,19 @@ export async function joinTeam(ctx: CommandContext, workspaceId: string, teamId:
   return ctx.db.transaction(async (tx) => {
     const actor = await loadActor(tx, workspaceId, ctx);
     const [team] = await tx
-      .select({ private: schema.team.private, joinPolicy: schema.team.joinPolicy })
+      .select({
+        private: schema.team.private,
+        joinPolicy: schema.team.joinPolicy,
+        parentId: schema.team.parentId,
+        subAccess: schema.team.subAccess,
+      })
       .from(schema.team)
       .where(and(eq(schema.team.id, teamId), eq(schema.team.workspaceId, workspaceId)));
     if (!team) throw new CommandError("not_found", "Team not found");
-    const open = !team.private && team.joinPolicy === "open" && actor.role !== "guest";
+    // A restricted sub-team (T21) is open to its parent's members.
+    const open =
+      actor.role !== "guest" &&
+      ((!team.private && team.joinPolicy === "open") || restrictedFor(team, actor.memberOfTeamIds));
     if (!open && !can(actor, "team.members", { teamId })) {
       // A private team stays hidden from those who can't see it.
       if (!actor.teamIds.has(teamId)) throw new CommandError("not_found", "Team not found");
@@ -334,6 +342,8 @@ async function insertTeamMember(
     ctx.principalId,
     [
       groupChange(principalId, teamId),
+      // Restricted sub-teams (T21) open up to the parent's new member.
+      ...(await restrictedSubTeamIds(tx, teamId)).map((sub) => groupChange(principalId, sub)),
       {
         model: MODELS.teamMember,
         modelId: tm.id,
@@ -372,6 +382,7 @@ export async function removeTeamMember(
     const actions: PendingAction[] = [
       { model: MODELS.teamMember, modelId: tm.id, action: "D", syncGroups: [groups.team(teamId)] },
       groupChange(principalId, teamId),
+      ...(await restrictedSubTeamIds(tx, teamId)).map((sub) => groupChange(principalId, sub)),
     ];
     // Sub-team members are on the parent (T20), so leaving a team leaves the teams below it.
     const nodes = await teamNodes(tx, workspaceId);

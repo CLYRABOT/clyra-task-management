@@ -8,9 +8,13 @@ import {
   createTeam,
   createWorkspace,
   deleteTeam,
+  joinTeam,
+  loadActor,
   removeTeamMember,
   retireTeam,
   setTeamParent,
+  setTeamSubAccess,
+  setTeamVisibility,
 } from "./index.ts";
 
 const url = process.env.DATABASE_URL ?? "";
@@ -129,5 +133,47 @@ describe.skipIf(!url)("sub-teams (T20)", () => {
     expect(
       await err(createTeam(as(owner), ws, { name: "Nested", key: "NST", parentId: solo })),
     ).toMatch(/Join the parent team first|not_found/);
+  });
+  it("under a private parent: restricted sub-teams open to parent members, private ones don't", async () => {
+    const sec = (await createTeam(as(owner), ws, { name: "Security", key: "SEC", private: true }))
+      .id;
+    const red = (await createTeam(as(owner), ws, { name: "Red team", key: "RED", parentId: sec }))
+      .id;
+    const sees = async (who: string, teamId: string) =>
+      (await loadActor(db, ws, who)).teamIds.has(teamId);
+    // Created private under a private parent, and closed by default.
+    expect((await db.select().from(schema.team).where(eq(schema.team.id, red)))[0]).toMatchObject({
+      private: true,
+      subAccess: "private",
+    });
+    expect(await err(setTeamVisibility(as(owner), ws, red, { private: false }))).toMatch(
+      /validation: Its parent team is private/,
+    );
+
+    const outsider = await makeUser("outsider", "member");
+    await addTeamMember(as(owner), ws, sec, { principalId: mate });
+    expect(await sees(mate, red)).toBe(false);
+    expect(await err(joinTeam(as(mate), ws, red))).toMatch(/not_found/);
+
+    await setTeamSubAccess(as(owner), ws, red, { subAccess: "restricted" });
+    expect(await sees(mate, red)).toBe(true);
+    expect(await sees(outsider, red)).toBe(false);
+    expect(await sees(guest, red)).toBe(false);
+    await joinTeam(as(mate), ws, red);
+    expect(await onTeam(red, mate)).toBe(true);
+
+    // Only private sub-teams have the setting; a private parent refuses public sub-teams.
+    expect(await err(setTeamSubAccess(as(owner), ws, sec, { subAccess: "private" }))).toMatch(
+      /Only private sub-teams/,
+    );
+    const pub = (await createTeam(as(owner), ws, { name: "Public", key: "PUB" })).id;
+    expect(await err(setTeamParent(as(owner), ws, pub, { parentId: sec }))).toMatch(
+      /Security is private, so make this team private first/,
+    );
+    const open = (await createTeam(as(owner), ws, { name: "Open", key: "OPN" })).id;
+    await createTeam(as(owner), ws, { name: "Open child", key: "OPC", parentId: open });
+    expect(await err(setTeamVisibility(as(owner), ws, open, { private: true }))).toMatch(
+      /Make its sub-teams private first/,
+    );
   });
 });

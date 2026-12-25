@@ -3,15 +3,21 @@
  * loops, and keeps the membership rule: everyone on a sub-team (guests excepted) is on its parent.
  */
 import { schema } from "@clyra/db";
-import { setTeamParentSchema, teamAncestors, teamParentProblem } from "@clyra/domain";
+import {
+  setTeamParentSchema,
+  TEAM_SUB_ACCESS,
+  teamAncestors,
+  teamParentProblem,
+} from "@clyra/domain";
 import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { z } from "zod";
 import { audit } from "./audit.ts";
 import { capabilities } from "./capabilities.ts";
 import type { CommandContext, Tx } from "./context.ts";
 import { CommandError } from "./errors.ts";
 import { MODELS, toSyncedTeam } from "./models.ts";
 import { authorize, loadActor, teamRowGroups } from "./policy.ts";
-import { appendSyncActions } from "./sync.ts";
+import { appendSyncActions, groups, type PendingAction } from "./sync.ts";
 import { parse } from "./validate.ts";
 
 /** Serializes tree changes in a workspace, so two moves can't build a loop between them. */
@@ -116,6 +122,13 @@ export async function setTeamParent(
     if (prev.parentId === parentId) return toSyncedTeam(prev);
     if (parentId) {
       const { nodes, parent } = await requireTeamParent(tx, workspaceId, teamId, parentId);
+      // T21: nothing under a private parent is visible workspace-wide.
+      if (!prev.private && (await isPrivateTeam(tx, parentId)))
+        throw new CommandError(
+          "validation",
+          `${parent.name} is private, so make this team private first`,
+          "parentId",
+        );
       const chain = [parentId, ...teamAncestors(nodes, parentId)];
       const members = await tx
         .select({ principalId: schema.teamMember.principalId })
@@ -169,21 +182,19 @@ export async function setTeamParent(
       from: { parentId: prev.parentId },
       to: { parentId },
     });
-    await appendSyncActions(
-      tx,
-      workspaceId,
-      ctx.principalId,
-      [
-        {
-          model: MODELS.team,
-          modelId: teamId,
-          action: "U",
-          syncGroups: teamRowGroups(team),
-          data: { parentId },
-        },
-      ],
-      ctx.clientTxId ?? null,
-    );
+    const actions: PendingAction[] = [
+      {
+        model: MODELS.team,
+        modelId: teamId,
+        action: "U",
+        syncGroups: teamRowGroups(team),
+        data: { parentId },
+      },
+    ];
+    // A restricted sub-team follows its parent's members, so who sees it may have changed.
+    if (team.private && team.subAccess === "restricted")
+      actions.push(...(await everyoneRegroups(tx, workspaceId, teamId)));
+    await appendSyncActions(tx, workspaceId, ctx.principalId, actions, ctx.clientTxId ?? null);
     return toSyncedTeam(team);
   });
 }
@@ -204,4 +215,123 @@ export async function refuseWithSubTeams(db: Pick<Tx, "select">, teamId: string,
       "conflict",
       `Move or delete its sub-teams (${subs.map((s) => s.name).join(", ")}) before you ${what} it`,
     );
+}
+
+async function isPrivateTeam(tx: Tx, teamId: string) {
+  const [t] = await tx
+    .select({ private: schema.team.private })
+    .from(schema.team)
+    .where(eq(schema.team.id, teamId));
+  return !!t?.private;
+}
+
+/** Group changes telling every member's sessions to work out access to a team again. */
+async function everyoneRegroups(tx: Tx, workspaceId: string, teamId: string) {
+  const people = await tx
+    .select({ id: schema.member.principalId })
+    .from(schema.member)
+    .where(eq(schema.member.workspaceId, workspaceId));
+  return people.map(
+    (p): PendingAction => ({
+      model: "group",
+      modelId: teamId,
+      action: "G",
+      syncGroups: [groups.user(p.id)],
+      data: { teamId },
+    }),
+  );
+}
+
+/** Restricted private sub-teams right under a team: joining or leaving it changes who sees them. */
+export async function restrictedSubTeamIds(tx: Tx, teamId: string) {
+  const rows = await tx
+    .select({ id: schema.team.id })
+    .from(schema.team)
+    .where(
+      and(
+        eq(schema.team.parentId, teamId),
+        eq(schema.team.private, true),
+        eq(schema.team.subAccess, "restricted"),
+        isNull(schema.team.deletedAt),
+      ),
+    );
+  return rows.map((r) => r.id);
+}
+
+/** Whether any live sub-team of this team is public (a private parent can't have one, T21). */
+export async function hasPublicSubTeam(tx: Tx, teamId: string) {
+  const rows = await tx
+    .select({ id: schema.team.id })
+    .from(schema.team)
+    .where(
+      and(
+        eq(schema.team.parentId, teamId),
+        eq(schema.team.private, false),
+        isNull(schema.team.deletedAt),
+      ),
+    );
+  return rows.length > 0;
+}
+
+/** Whether a team sits under a private parent (then it must stay private, T21). */
+export async function parentIsPrivate(tx: Tx, teamId: string) {
+  const [t] = await tx
+    .select({ parentId: schema.team.parentId })
+    .from(schema.team)
+    .where(eq(schema.team.id, teamId));
+  return t?.parentId ? isPrivateTeam(tx, t.parentId) : false;
+}
+
+/**
+ * Who sees a private sub-team besides its members (T21): `restricted` opens it to the parent's
+ * members, `private` keeps it closed. Team owners and admins.
+ */
+export async function setTeamSubAccess(
+  ctx: CommandContext,
+  workspaceId: string,
+  teamId: string,
+  input: { subAccess: string },
+) {
+  const { subAccess } = parse(z.object({ subAccess: z.enum(TEAM_SUB_ACCESS) }), input);
+  return ctx.db.transaction(async (tx) => {
+    const actor = await loadActor(tx, workspaceId, ctx);
+    authorize(actor, "team.manage", { teamId });
+    const [prev] = await tx
+      .select()
+      .from(schema.team)
+      .where(and(eq(schema.team.id, teamId), eq(schema.team.workspaceId, workspaceId)))
+      .for("update");
+    if (!prev) throw new CommandError("not_found", "Team not found");
+    if (!prev.parentId || !prev.private)
+      throw new CommandError("validation", "Only private sub-teams have this setting", "subAccess");
+    if (prev.subAccess === subAccess) return toSyncedTeam(prev);
+    const [team] = await tx
+      .update(schema.team)
+      .set({ subAccess, updatedAt: new Date() })
+      .where(eq(schema.team.id, teamId))
+      .returning();
+    if (!team) throw new CommandError("not_found", "Team not found");
+    await audit(tx, ctx, workspaceId, "team.updated", {
+      teamId,
+      from: { subAccess: prev.subAccess },
+      to: { subAccess },
+    });
+    await appendSyncActions(
+      tx,
+      workspaceId,
+      ctx.principalId,
+      [
+        {
+          model: MODELS.team,
+          modelId: teamId,
+          action: "U",
+          syncGroups: teamRowGroups(team),
+          data: { subAccess },
+        },
+        ...(await everyoneRegroups(tx, workspaceId, teamId)),
+      ],
+      ctx.clientTxId ?? null,
+    );
+    return toSyncedTeam(team);
+  });
 }

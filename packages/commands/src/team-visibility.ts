@@ -12,6 +12,7 @@ import { emit } from "./outbox.ts";
 import { authorize, loadActor } from "./policy.ts";
 import { groupChange } from "./states.ts";
 import { appendSyncActions, groups, type PendingAction } from "./sync.ts";
+import { hasPublicSubTeam, parentIsPrivate } from "./team-hierarchy.ts";
 import { parse } from "./validate.ts";
 
 /**
@@ -41,6 +42,14 @@ export async function setTeamVisibility(
       .for("update");
     if (!prev) throw new CommandError("not_found", "Team not found");
     if (prev.private === makePrivate) return toSyncedTeam(prev);
+    // T21: a private parent keeps everything under it private.
+    if (!makePrivate && (await parentIsPrivate(tx, teamId)))
+      throw new CommandError(
+        "validation",
+        "Its parent team is private, so this team stays private",
+      );
+    if (makePrivate && (await hasPublicSubTeam(tx, teamId)))
+      throw new CommandError("validation", "Make its sub-teams private first");
 
     const [team] = await tx
       .update(schema.team)

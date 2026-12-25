@@ -143,7 +143,16 @@ export async function createTeam(
             .where(eq(schema.team.id, data.copyFromTeamId));
         if (!source) throw new CommandError("not_found", "Team not found", "copyFromTeamId");
       }
-      const isPrivate = data.private ?? false;
+      // Nothing under a private parent is visible workspace-wide (T21).
+      const isPrivate =
+        (data.private ?? false) ||
+        (!!parentId &&
+          !!(
+            await tx
+              .select({ private: schema.team.private })
+              .from(schema.team)
+              .where(eq(schema.team.id, parentId))
+          )[0]?.private);
       const id = newId();
       const [team] = await tx
         .insert(schema.team)

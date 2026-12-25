@@ -295,6 +295,13 @@
       "when": 1798198641072,
       "tag": "0041_mixed_purple_man",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798198863402,
+      "tag": "0042_groovy_betty_ross",
+      "breakpoints": true
     }
   ]
 }
