@@ -193,16 +193,25 @@ export type CommentThread = { root: SyncedComment; replies: SyncedComment[] };
 
 /** An issue's comment threads, oldest first; replies oldest first within each thread. */
 export function useCommentThreads(issueId: string): CommentThread[] {
+  return useThreads("issueId", issueId);
+}
+
+/** A document's comment threads (DOC17), in the same order. */
+export function useDocumentCommentThreads(documentId: string): CommentThread[] {
+  return useThreads("documentId", documentId);
+}
+
+function useThreads(key: "issueId" | "documentId", id: string): CommentThread[] {
   const comments = useSelector(issuesStore, (s) => s.comments);
   return useMemo(() => {
     const mine = comments
-      .filter((c) => c.issueId === issueId)
+      .filter((c) => c[key] === id)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
     const threads = new Map<string, CommentThread>();
     for (const c of mine) if (!c.parentId) threads.set(c.id, { root: c, replies: [] });
     for (const c of mine) if (c.parentId) threads.get(c.parentId)?.replies.push(c);
     return [...threads.values()];
-  }, [comments, issueId]);
+  }, [comments, key, id]);
 }
 
 /** Reactions on an issue grouped by emoji, in the order each emoji was first used. */

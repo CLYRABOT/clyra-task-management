@@ -1,5 +1,6 @@
 import { createDb, runMigrations, schema } from "@clyra/db";
 import { newId } from "@clyra/domain";
+import { jsonToYUpdate, yStateToMarkdown } from "@clyra/richtext";
 import { and, asc, eq, gt } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { documentGroups, loadDocument } from "./documents-access.ts";
@@ -321,16 +322,23 @@ describe.skipIf(!url)("documents", () => {
 
   it("duplicates a page with its body, and pins per person", async () => {
     const d = await doc(owner, { id: newId(), title: "Spec", place: { container: "workspace" } });
-    await db
-      .insert(schema.richDoc)
-      .values({ name: `document:${d.id}:body`, workspaceId: ws, state: new Uint8Array([1, 2]) });
+    await db.insert(schema.richDoc).values({
+      name: `document:${d.id}:body`,
+      workspaceId: ws,
+      state: Buffer.from(
+        jsonToYUpdate({
+          type: "doc",
+          content: [{ type: "paragraph", content: [{ type: "text", text: "The body" }] }],
+        }),
+      ),
+    });
     const copy = await duplicateDocument(as(member), ws, d.id, { id: newId() });
     expect(copy).toMatchObject({ title: "Spec (copy)", ownerId: member, rootId: copy.id });
     const [body] = await db
       .select()
       .from(schema.richDoc)
       .where(eq(schema.richDoc.name, `document:${copy.id}:body`));
-    expect(body?.state).toEqual(new Uint8Array([1, 2]));
+    expect(yStateToMarkdown(body?.state ?? new Uint8Array()).trim()).toBe("The body");
 
     const pin = await pinDocument(as(member), ws, d.id, { id: newId() });
     expect((await pinDocument(as(member), ws, d.id, { id: newId() })).id).toBe(pin.id);

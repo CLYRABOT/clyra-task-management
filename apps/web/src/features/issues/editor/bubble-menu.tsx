@@ -16,6 +16,7 @@ import {
   List,
   ListChecks,
   ListOrdered,
+  MessageSquarePlus,
   Quote,
   RemoveFormatting,
   Strikethrough,
@@ -39,7 +40,16 @@ export function normalizeLink(input: string): string | null {
 type Menu = "style" | "list" | "more" | null;
 
 /** Formatting toolbar over a text selection. Buttons keep focus in the editor (mousedown). */
-export function EditorBubbleMenu({ editor, linkRequest }: { editor: Editor; linkRequest: number }) {
+export function EditorBubbleMenu({
+  editor,
+  linkRequest,
+  onComment,
+}: {
+  editor: Editor;
+  linkRequest: number;
+  /** Documents (DOC17): start an inline comment thread on the selection. */
+  onComment?: () => void;
+}) {
   const [menu, setMenu] = useState<Menu>(null);
   const [linking, setLinking] = useState(false);
   const s = useEditorState({
@@ -170,6 +180,11 @@ export function EditorBubbleMenu({ editor, linkRequest }: { editor: Editor; link
             >
               <Link2 />
             </MenuButton>
+            {onComment && (
+              <MenuButton label={`Comment (${mod}Alt+M)`} onClick={onComment}>
+                <MessageSquarePlus />
+              </MenuButton>
+            )}
             <MenuButton label="More" onClick={() => setMenu(menu === "more" ? null : "more")}>
               <Ellipsis />
             </MenuButton>

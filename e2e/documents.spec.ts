@@ -139,3 +139,28 @@ test("documents: a team's Documents tab creates a document in that team", async 
   await page.goBack();
   await expect(page.getByRole("list", { name: "Documents" })).toContainText("Team runbook");
 });
+
+test("documents: an inline comment on selected text shows in the comments", async ({ page }) => {
+  const id = unique();
+  await onboardOwner(page, id);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await nav.getByRole("link", { name: "Documents" }).click();
+  await page.getByRole("button", { name: "New document" }).first().click();
+  const title = page.getByRole("textbox", { name: "Document title" });
+  await title.fill("Reviewed spec");
+  await title.press("Enter");
+
+  const body = page.getByRole("textbox", { name: "Document body" });
+  await body.click();
+  await page.keyboard.type("Ship it on Friday");
+  await page.keyboard.press("Shift+Home");
+  await page.keyboard.press("Control+Alt+m");
+  const comments = page.getByRole("region", { name: "Comments" });
+  await comments.getByRole("textbox", { name: "Leave a comment" }).fill("Which Friday?");
+  await comments.getByRole("button", { name: "Comment", exact: true }).click();
+  await expect(comments.getByRole("article", { name: /Comment by/ })).toContainText(
+    "Which Friday?",
+  );
+  await expect(body.locator("[data-comment-thread]")).toHaveText("Ship it on Friday");
+});

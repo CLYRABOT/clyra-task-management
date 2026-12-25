@@ -32,8 +32,10 @@ export type DomainEvent =
       topic: "comment.created";
       payload: {
         commentId: string;
-        issueId: string;
-        teamId: string;
+        /** Exactly one of issueId and documentId is set (DOC17). */
+        issueId: string | null;
+        documentId?: string | null;
+        teamId: string | null;
         parentId: string | null;
         /** Mentioned members who can see the issue, without the author. */
         mentionedUserIds: string[];
@@ -42,7 +44,13 @@ export type DomainEvent =
   | {
       /** A comment's text changed; only members newly mentioned by the edit are listed. */
       topic: "comment.updated";
-      payload: { commentId: string; issueId: string; teamId: string; mentionedUserIds: string[] };
+      payload: {
+        commentId: string;
+        issueId: string | null;
+        documentId?: string | null;
+        teamId: string | null;
+        mentionedUserIds: string[];
+      };
     }
   | {
       topic: "project.created";

@@ -127,4 +127,27 @@ describe("notification rules", () => {
       summary(notificationCandidates(changed, { ...NO_FACTS, subscribers: ["ann", "bob"] })),
     ).toEqual(["ann:document_changed", "bob:document_changed"]);
   });
+
+  it("splits a document comment like an issue one, with document types", () => {
+    const reply = event({
+      topic: "comment.created",
+      payload: {
+        commentId: "c",
+        issueId: null,
+        documentId: "d",
+        teamId: null,
+        parentId: "p",
+        mentionedUserIds: ["dan"],
+      },
+    });
+    expect(
+      summary(
+        notificationCandidates(reply, {
+          ...NO_FACTS,
+          subscribers: ["ann"],
+          threadParticipants: ["bob"],
+        }),
+      ),
+    ).toEqual(["dan:document_mentioned", "bob:document_comment_reply", "ann:document_comment"]);
+  });
 });

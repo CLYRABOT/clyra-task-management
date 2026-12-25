@@ -381,24 +381,39 @@ export async function deleteIssueRelation(workspaceId: string, relationId: strin
 /** A Tiptap document; the server checks it against the editor schema. */
 type CommentBody = Record<string, unknown>;
 
+/** What a comment goes on: an issue id, or a document (DOC17). */
+export type CommentTarget = string | { documentId: string };
+
 export async function createComment(
   workspaceId: string,
-  issueId: string,
+  target: CommentTarget,
   body: CommentBody,
   parentId: string | null = null,
+  opts: { id?: string; anchorText?: string | null } = {},
 ): Promise<void> {
   const engine = engineFor(workspaceId);
   const viewerId = issuesStore.state.viewerId[workspaceId];
   if (!viewerId) return;
-  const id = newId();
+  const id = opts.id ?? newId();
   const now = new Date().toISOString();
+  const issueId = typeof target === "string" ? target : null;
+  const documentId = typeof target === "string" ? null : target.documentId;
+  const anchorText = parentId ? null : (opts.anchorText ?? null);
   await engine.mutate(
-    [{ op: "create", model: "comment", data: { id, issueId, parentId, body } }],
+    [
+      {
+        op: "create",
+        model: "comment",
+        data: { id, issueId, documentId, anchorText, parentId, body },
+      },
+    ],
     () => {
       engine.collections.comment.insert({
         id,
         workspaceId,
         issueId,
+        documentId,
+        anchorText,
         parentId,
         userId: viewerId,
         body,
@@ -493,6 +508,7 @@ export async function toggleCommentReaction(
         id,
         workspaceId,
         issueId: comment.issueId,
+        documentId: comment.documentId,
         commentId,
         userId: viewerId,
         emoji,

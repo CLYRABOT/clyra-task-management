@@ -389,6 +389,22 @@ export async function bootstrap(
           .from(schema.documentMember)
           .where(inArray(schema.documentMember.documentId, roots));
         for (const m of members) out.push(line("document_member", toSyncedDocumentMember(m)));
+        // Their comment threads (DOC17), in batches so a big workspace stays one bounded query each.
+        const pageIds = pages.map((d) => d.id);
+        for (let i = 0; i < pageIds.length; i += 1000) {
+          const ids = pageIds.slice(i, i + 1000);
+          const comments = await tx
+            .select(commentColumns)
+            .from(schema.comment)
+            .where(inArray(schema.comment.documentId, ids))
+            .orderBy(schema.comment.createdAt);
+          for (const c of comments) out.push(line("comment", toSyncedComment(c)));
+          const reactions = await tx
+            .select()
+            .from(schema.commentReaction)
+            .where(inArray(schema.commentReaction.documentId, ids));
+          for (const r of reactions) out.push(line("comment_reaction", toSyncedCommentReaction(r)));
+        }
       }
       if (!partial) {
         const mine = (t: typeof schema.documentView | typeof schema.documentPin) =>

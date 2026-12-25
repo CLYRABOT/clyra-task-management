@@ -1,4 +1,10 @@
-import { type AnyExtension, mergeAttributes, Node, type NodeViewRenderer } from "@tiptap/core";
+import {
+  type AnyExtension,
+  Mark,
+  mergeAttributes,
+  Node,
+  type NodeViewRenderer,
+} from "@tiptap/core";
 import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
 import { Details, DetailsContent, DetailsSummary } from "@tiptap/extension-details";
 import Emoji, { type EmojiOptions, gitHubEmojis, shortcodeToEmoji } from "@tiptap/extension-emoji";
@@ -166,6 +172,32 @@ export const DocumentMention = Node.create({
   },
 });
 
+/**
+ * Where an inline comment thread is anchored (D26): a mark carrying the thread id, so the anchor
+ * moves with edits and collaborators. Threads may overlap. Markdown: just the text.
+ */
+export const CommentThreadMark = Mark.create({
+  name: "commentThread",
+  inclusive: false,
+  excludes: "",
+  addAttributes() {
+    return {
+      threadId: {
+        default: null,
+        parseHTML: (el) => el.getAttribute("data-comment-thread"),
+        renderHTML: (attrs) => ({ "data-comment-thread": attrs.threadId }),
+      },
+    };
+  },
+  parseHTML: () => [{ tag: "span[data-comment-thread]" }],
+  renderHTML: ({ HTMLAttributes }) => [
+    "span",
+    mergeAttributes(HTMLAttributes, { class: "comment-anchor" }),
+    0,
+  ],
+  renderMarkdown: (node, h) => h.renderChildren(node),
+});
+
 export const lowlight = createLowlight(common);
 
 export type EditorUiOptions = {
@@ -226,6 +258,7 @@ export function editorExtensions(ui: EditorUiOptions = {}): AnyExtension[] {
       HTMLAttributes: { class: "mention" },
       ...(ui.mentionSuggestion && { suggestion: ui.mentionSuggestion }),
     }),
+    CommentThreadMark,
     ui.documentMentionView
       ? DocumentMention.extend({ addNodeView: () => ui.documentMentionView ?? null })
       : DocumentMention,

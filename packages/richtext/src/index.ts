@@ -84,6 +84,29 @@ function walk(json: JSONContent, visit: (n: JSONContent) => void) {
 }
 
 /** User ids mentioned in a document, each once, in order of appearance. */
+/** The document without inline comment anchors: a duplicate doesn't carry the threads over. */
+export function stripCommentThreads(json: JSONContent): JSONContent {
+  const marks = json.marks?.filter((m) => m.type !== "commentThread");
+  return {
+    ...json,
+    ...(json.marks && { marks: marks?.length ? marks : undefined }),
+    ...(json.content && { content: json.content.map(stripCommentThreads) }),
+  };
+}
+
+/** Ids of the comment threads anchored in the document, in document order. */
+export function commentThreadIds(json: JSONContent): string[] {
+  const out = new Set<string>();
+  const walk = (n: JSONContent) => {
+    for (const m of n.marks ?? [])
+      if (m.type === "commentThread" && typeof m.attrs?.threadId === "string")
+        out.add(m.attrs.threadId);
+    for (const c of n.content ?? []) walk(c);
+  };
+  walk(json);
+  return [...out];
+}
+
 export function mentionedUserIds(json: JSONContent): string[] {
   const ids = new Set<string>();
   walk(json, (n) => {

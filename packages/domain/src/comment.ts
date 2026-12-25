@@ -2,11 +2,17 @@ import { z } from "zod";
 import { docBodySchema } from "./doc.ts";
 import { emojiSchema } from "./issue.ts";
 
-/** A comment as clients hold it. `body` is a Tiptap JSON document. */
+/**
+ * A comment as clients hold it, on an issue or a document (exactly one is set). `body` is a Tiptap
+ * JSON document.
+ */
 export type SyncedComment = {
   id: string;
   workspaceId: string;
-  issueId: string;
+  issueId: string | null;
+  documentId: string | null;
+  /** An inline thread's first comment: the text it was made on (DOC17). */
+  anchorText: string | null;
   /** The thread's first comment, or null for a comment that starts a thread. */
   parentId: string | null;
   userId: string;
@@ -22,7 +28,8 @@ export type SyncedComment = {
 export type SyncedCommentReaction = {
   id: string;
   workspaceId: string;
-  issueId: string;
+  issueId: string | null;
+  documentId: string | null;
   commentId: string;
   userId: string;
   emoji: string;
@@ -31,12 +38,20 @@ export type SyncedCommentReaction = {
 
 export { docBodySchema } from "./doc.ts";
 
-export const commentCreateSchema = z.object({
-  id: z.uuid(),
-  issueId: z.uuid(),
-  parentId: z.uuid().nullish(),
-  body: docBodySchema,
-});
+export const commentCreateSchema = z
+  .object({
+    id: z.uuid(),
+    issueId: z.uuid().nullish(),
+    documentId: z.uuid().nullish(),
+    parentId: z.uuid().nullish(),
+    /** The selected text an inline document thread starts on. */
+    anchorText: z.string().trim().max(500).nullish(),
+    body: docBodySchema,
+  })
+  .refine((c) => Boolean(c.issueId) !== Boolean(c.documentId), {
+    message: "A comment goes on an issue or a document",
+    path: ["issueId"],
+  });
 export type CommentCreateInput = z.input<typeof commentCreateSchema>;
 
 export const commentUpdateSchema = z.object({ body: docBodySchema });

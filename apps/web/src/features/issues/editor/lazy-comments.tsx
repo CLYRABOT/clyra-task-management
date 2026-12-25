@@ -37,7 +37,8 @@ function useCommentsModule(): CommentsModule | null {
   return mod;
 }
 
-type Scope = { workspaceId: string; issueId: string; viewerId: string };
+/** Comments on an issue, or on a document (DOC17). */
+type Scope = { workspaceId: string; issueId?: string; documentId?: string; viewerId: string };
 
 /** Plain text of a rich text document, for the moment before the editor loads. */
 function plainText(node: unknown): string {
@@ -104,7 +105,7 @@ export function LazyCommentThread(props: Scope & { thread: Thread }) {
   );
 }
 
-export function LazyCommentComposer(props: Omit<Scope, "viewerId">) {
+export function LazyCommentComposer(props: Parameters<CommentsModule["CommentComposer"]>[0]) {
   const mod = useCommentsModule();
   if (mod) return <mod.CommentComposer {...props} />;
   return (

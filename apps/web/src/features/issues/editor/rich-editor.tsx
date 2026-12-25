@@ -64,6 +64,10 @@ type Props = {
   onCancel?: () => void;
   /** Called on every change with whether the document is empty. */
   onEmptyChange?: (empty: boolean) => void;
+  /** Documents (DOC17): comment on the selection, from the bubble menu or Mod-Alt-M. */
+  onComment?: () => void;
+  /** Hands out the editor instance (and null once it's gone), for the comment rail. */
+  onEditor?: (editor: ReactEditor | null) => void;
 };
 
 /**
@@ -85,13 +89,15 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
     onSubmit,
     onCancel,
     onEmptyChange,
+    onComment,
+    onEditor,
   },
   ref,
 ) {
   const me = useMe();
   // Handlers change every render; the editor is built once, so it reads them through a ref.
-  const handlers = useRef({ onSubmit, onCancel, onEmptyChange });
-  handlers.current = { onSubmit, onCancel, onEmptyChange };
+  const handlers = useRef({ onSubmit, onCancel, onEmptyChange, onComment });
+  handlers.current = { onSubmit, onCancel, onEmptyChange, onComment };
   const fileInput = useRef<HTMLInputElement>(null);
   const pickKind = useRef<"image" | "file">("file");
   const [math, setMath] = useState<MathEdit | null>(null);
@@ -207,6 +213,11 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
               handlers.current.onCancel();
               return true;
             },
+            "Mod-Alt-m": ({ editor: e }) => {
+              if (!handlers.current.onComment || e.state.selection.empty) return false;
+              handlers.current.onComment();
+              return true;
+            },
             "Mod-k": ({ editor: e }) => {
               if (e.state.selection.empty) return false;
               setLinkRequest((n) => n + 1);
@@ -235,6 +246,11 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
     [collab?.doc, collab?.provider],
   );
   editorRef.current = editor;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: hand out each new editor once
+  useEffect(() => {
+    onEditor?.(editor);
+    return () => onEditor?.(null);
+  }, [editor]);
 
   // A read-only local editor shows the latest content (someone edited the comment). StrictMode
   // replays effects after useEditor may have destroyed this instance, so check that first.
@@ -271,7 +287,13 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
         <EditorContent editor={editor} />
         {editor && canEdit && <TableControls editor={editor} container={container} />}
       </div>
-      {editor && canEdit && <EditorBubbleMenu editor={editor} linkRequest={linkRequest} />}
+      {editor && canEdit && (
+        <EditorBubbleMenu
+          editor={editor}
+          linkRequest={linkRequest}
+          onComment={onComment ? () => handlers.current.onComment?.() : undefined}
+        />
+      )}
       <input
         ref={fileInput}
         type="file"

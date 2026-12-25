@@ -59,7 +59,11 @@ import { openCreateIssue } from "../ui-store.ts";
 import { EmojiPicker } from "./emoji-picker.tsx";
 import { RichEditor, type RichEditorHandle } from "./rich-editor.tsx";
 
-type Scope = { workspaceId: string; issueId: string; viewerId: string };
+/** Comments on an issue, or on a document (DOC17). */
+type Scope = { workspaceId: string; issueId?: string; documentId?: string; viewerId: string };
+
+const targetOf = (s: { issueId?: string; documentId?: string }) =>
+  s.documentId ? { documentId: s.documentId } : (s.issueId ?? "");
 
 /** The comment's address on the issue page: the issue URL with `#comment-<id>`. */
 export const commentAnchor = (id: string) => `comment-${id}`;
@@ -80,7 +84,7 @@ function CommentBox({
   onCancel,
 }: {
   workspaceId: string;
-  issueId: string;
+  issueId?: string;
   initial?: JSONContent;
   label: string;
   placeholder: string;
@@ -143,7 +147,24 @@ function CommentBox({
 }
 
 /** The box at the end of the activity feed. */
-export function CommentComposer({ workspaceId, issueId }: Omit<Scope, "viewerId">) {
+export function CommentComposer({
+  workspaceId,
+  issueId,
+  documentId,
+  autofocus,
+  onSubmit,
+  onCancel,
+  anchorText,
+  id,
+}: Omit<Scope, "viewerId"> & {
+  autofocus?: boolean;
+  /** Called once the comment is saved locally (an inline thread anchors its text then). */
+  onSubmit?: () => void;
+  onCancel?: () => void;
+  anchorText?: string;
+  /** Fixed id for the new thread, so its anchor can name it before the server confirms. */
+  id?: string;
+}) {
   return (
     <CommentBox
       workspaceId={workspaceId}
@@ -151,7 +172,16 @@ export function CommentComposer({ workspaceId, issueId }: Omit<Scope, "viewerId"
       label="Leave a comment"
       placeholder="Leave a comment… Type @ to mention"
       submitLabel="Comment"
-      onSubmit={(body) => createComment(workspaceId, issueId, body)}
+      autofocus={autofocus}
+      onCancel={onCancel}
+      onSubmit={(body) => {
+        const saved = createComment(workspaceId, targetOf({ issueId, documentId }), body, null, {
+          id,
+          anchorText,
+        });
+        onSubmit?.();
+        return saved;
+      }}
     />
   );
 }
@@ -262,7 +292,7 @@ export function CommentThread({ thread, ...scope }: Scope & { thread: Thread }) 
             autofocus
             onSubmit={async (body) => {
               setReplying(false);
-              await createComment(scope.workspaceId, scope.issueId, body, root.id);
+              await createComment(scope.workspaceId, targetOf(scope), body, root.id);
             }}
             onCancel={() => setReplying(false)}
           />
@@ -472,20 +502,24 @@ function Comment({
                   </>
                 )}
               </DropdownMenuItem>
-              <DropdownMenuItem
-                className="text-[13px]"
-                disabled={!issue}
-                onSelect={() => newIssue(false)}
-              >
-                <SquarePen aria-hidden="true" /> New issue from comment…
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="text-[13px]"
-                disabled={!issue}
-                onSelect={() => newIssue(true)}
-              >
-                <SquarePlus aria-hidden="true" /> New sub-issue from comment…
-              </DropdownMenuItem>
+              {issueId && (
+                <>
+                  <DropdownMenuItem
+                    className="text-[13px]"
+                    disabled={!issue}
+                    onSelect={() => newIssue(false)}
+                  >
+                    <SquarePen aria-hidden="true" /> New issue from comment…
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="text-[13px]"
+                    disabled={!issue}
+                    onSelect={() => newIssue(true)}
+                  >
+                    <SquarePlus aria-hidden="true" /> New sub-issue from comment…
+                  </DropdownMenuItem>
+                </>
+              )}
               <DropdownMenuSeparator />
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger className="text-[13px]">

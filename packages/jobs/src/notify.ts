@@ -74,8 +74,11 @@ async function loadFacts(db: Database, event: OutboxEvent): Promise<NotifyFacts>
       return facts;
     }
     case "comment.created": {
-      const { issueId, parentId } = event.payload;
-      facts.subscribers = await subscribers(db, { issueId });
+      const { issueId, documentId, parentId } = event.payload;
+      facts.subscribers = await subscribers(
+        db,
+        documentId ? { documentId } : { issueId: issueId ?? undefined },
+      );
       if (parentId) {
         const thread = await db
           .select({ userId: schema.comment.userId })

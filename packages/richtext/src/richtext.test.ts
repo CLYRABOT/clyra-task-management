@@ -3,6 +3,7 @@ import { prosemirrorJSONToYDoc } from "@tiptap/y-tiptap";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import {
+  commentThreadIds,
   editorExtensions,
   FRAGMENT,
   isEmptyDoc,
@@ -12,6 +13,7 @@ import {
   parseDocJSON,
   parseRichDocName,
   richDocName,
+  stripCommentThreads,
   yStateToMarkdown,
 } from "./index.ts";
 
@@ -168,6 +170,31 @@ describe("rich text conversion", () => {
       `issue:${id}:description:extra`,
     ])
       expect(parseRichDocName(bad)).toBeNull();
+  });
+
+  it("comment anchors keep only the text in markdown and can be stripped", () => {
+    const t = "0198a1b2-0000-7000-8000-000000000003";
+    const parsed = parseDocJSON({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "Ship " },
+            {
+              type: "text",
+              text: "on Friday",
+              marks: [{ type: "commentThread", attrs: { threadId: t } }, { type: "bold" }],
+            },
+          ],
+        },
+      ],
+    });
+    expect(commentThreadIds(parsed)).toEqual([t]);
+    expect(jsonToMarkdown(parsed)).toBe("Ship **on Friday**");
+    const stripped = stripCommentThreads(parsed);
+    expect(commentThreadIds(stripped)).toEqual([]);
+    expect(jsonToMarkdown(stripped)).toBe("Ship **on Friday**");
   });
 
   it("document mentions keep their link in markdown and aren't user mentions", () => {

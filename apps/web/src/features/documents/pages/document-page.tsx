@@ -3,7 +3,7 @@
  * URL is a title slug plus the id's short tail; a document shared by link that isn't synced yet
  * is resolved on the server, and opening it records the view that brings it into the replica.
  */
-import { type DocumentPlace, documentSlugId, type SyncedDocument } from "@clyra/domain";
+import { type DocumentPlace, documentSlugId, newId, type SyncedDocument } from "@clyra/domain";
 import { Button } from "@clyra/ui/components/button";
 import {
   DropdownMenu,
@@ -17,9 +17,11 @@ import {
   DropdownMenuTrigger,
 } from "@clyra/ui/components/dropdown-menu";
 import { toast } from "@clyra/ui/components/sonner";
+import { cn } from "@clyra/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronRight, Ellipsis, FileText, Link2, Plus } from "lucide-react";
+import type { Editor } from "@tiptap/react";
+import { ChevronRight, Ellipsis, FileText, Link2, MessageSquare, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   createDocument,
@@ -35,6 +37,7 @@ import {
   resolveDocumentLink,
   unpinDocument,
   updateDocument,
+  useDocumentCommentThreads,
   useDocumentMembers,
   useDocumentPins,
   useDocuments,
@@ -48,6 +51,12 @@ import { FavoriteButton } from "#/shared/lib/favorite-slot.tsx";
 import { useShortcut } from "#/shared/lib/shortcuts.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
+import {
+  type CommentDraft,
+  CommentRail,
+  removeAnchor,
+  useWideLayout,
+} from "../components/comment-rail.tsx";
 import { SharePopover } from "../components/share-popover.tsx";
 import { SubscribersMenu } from "../components/subscribers-menu.tsx";
 import { canEditDocument, containerLabel } from "../model/access.ts";
@@ -128,6 +137,40 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
 
   useEffect(() => recordDocumentView(workspace.id, doc.id), [workspace.id, doc.id]);
 
+  // Inline comments (DOC17): the body editor, a thread being started, and whether the rail shows.
+  const threadCount = useDocumentCommentThreads(doc.id).length;
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [draft, setDraft] = useState<CommentDraft | null>(null);
+  const [railPref, setRailPref] = useState<boolean | null>(null);
+  const wide = useWideLayout();
+  const railOpen = draft !== null || (railPref ?? threadCount > 0);
+  const startComment = () => {
+    if (!editor || editor.state.selection.empty) return;
+    const { from, to } = editor.state.selection;
+    const text = editor.state.doc.textBetween(from, to, " ").trim().slice(0, 500);
+    if (!text) return;
+    if (draft) removeAnchor(editor, draft.id);
+    const id = newId();
+    // Anchored now so it moves with edits while the comment is written; cancel takes it out.
+    editor.chain().setMark("commentThread", { threadId: id }).run();
+    setDraft({ id, text });
+  };
+  const draftDone = (saved: boolean) => {
+    if (!saved && editor && draft) removeAnchor(editor, draft.id);
+    setDraft(null);
+  };
+  const rail = (margin: boolean) => (
+    <CommentRail
+      workspaceId={workspace.id}
+      documentId={doc.id}
+      viewerId={me.user.id}
+      editor={editor}
+      draft={draft}
+      onDraftDone={draftDone}
+      margin={margin}
+    />
+  );
+
   const [title, setTitle] = useState(doc.title);
   useEffect(() => setTitle(doc.title), [doc.title]);
   const titleRef = useRef<HTMLTextAreaElement>(null);
@@ -205,6 +248,19 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
               viewerId={me.user.id}
               users={users}
             />
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className={cn(
+                "size-7 text-muted-foreground",
+                railOpen && "bg-accent text-foreground",
+              )}
+              aria-label="Comments"
+              aria-pressed={railOpen}
+              onClick={() => setRailPref(!railOpen)}
+            >
+              <MessageSquare className="size-4" aria-hidden="true" />
+            </Button>
           </div>
         }
       >
@@ -324,81 +380,91 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
       </PageHeader>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <article className="mx-auto w-full max-w-3xl px-6 pt-10 pb-24">
-          {canEdit ? (
-            <EmojiPicker
-              label="Document icon"
-              onPick={(e) => void updateDocument(workspace.id, doc.id, { icon: e.emoji ?? null })}
-            >
-              <button
-                type="button"
-                aria-label={doc.icon ? "Change icon" : "Add icon"}
-                className="mb-2 flex size-10 items-center justify-center rounded-md text-3xl hover:bg-accent"
+        <div className="mx-auto flex w-full justify-center gap-10 px-6">
+          <article className="w-full max-w-3xl min-w-0 pt-10 pb-24">
+            {canEdit ? (
+              <EmojiPicker
+                label="Document icon"
+                onPick={(e) => void updateDocument(workspace.id, doc.id, { icon: e.emoji ?? null })}
               >
-                {doc.icon ?? (
-                  <FileText className="size-7 text-muted-foreground" aria-hidden="true" />
-                )}
-              </button>
-            </EmojiPicker>
-          ) : (
-            <div
-              className="mb-2 flex size-10 items-center justify-center text-3xl"
-              aria-hidden="true"
-            >
-              {doc.icon ?? <FileText className="size-7 text-muted-foreground" />}
-            </div>
-          )}
-          <div className="flex items-start gap-2">
-            <textarea
-              ref={titleRef}
-              aria-label="Document title"
-              rows={1}
-              value={title}
-              readOnly={!canEdit}
-              placeholder="Untitled"
-              onChange={(e) => setTitle(e.target.value.replace(/\n/g, ""))}
-              onBlur={saveTitle}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  e.currentTarget.blur();
-                }
-              }}
-              className="field-sizing-content min-w-0 flex-1 resize-none bg-transparent text-3xl font-semibold outline-none placeholder:text-muted-foreground/50"
-            />
-            {canEdit && doc.depth < 5 && (
-              <Button variant="ghost" size="xs" className="mt-2 gap-1" onClick={addPage}>
-                <Plus className="size-3.5" aria-hidden="true" />
-                Add page
-              </Button>
+                <button
+                  type="button"
+                  aria-label={doc.icon ? "Change icon" : "Add icon"}
+                  className="mb-2 flex size-10 items-center justify-center rounded-md text-3xl hover:bg-accent"
+                >
+                  {doc.icon ?? (
+                    <FileText className="size-7 text-muted-foreground" aria-hidden="true" />
+                  )}
+                </button>
+              </EmojiPicker>
+            ) : (
+              <div
+                className="mb-2 flex size-10 items-center justify-center text-3xl"
+                aria-hidden="true"
+              >
+                {doc.icon ?? <FileText className="size-7 text-muted-foreground" />}
+              </div>
             )}
-          </div>
-          <p className="mt-1 text-[12px] text-muted-foreground">
-            Created {relativeTime(doc.createdAt)} by {userName(doc.creatorId)}
-            {doc.lastEditedAt &&
-              ` · Edited ${relativeTime(doc.lastEditedAt)} by ${userName(doc.lastEditedBy)}`}
-          </p>
-          {children.length > 0 && (
-            <ul aria-label="Pages" className="mt-4 space-y-0.5 border-l pl-3">
-              {children.map((c) => (
-                <li key={c.id}>
-                  <Link
-                    {...documentPath(workspace.urlKey, c)}
-                    className="flex items-center gap-2 rounded px-1 py-0.5 text-[13px] hover:bg-accent"
-                  >
-                    <span className="flex size-4 items-center justify-center" aria-hidden="true">
-                      {c.icon ?? <FileText className="size-3.5 text-muted-foreground" />}
-                    </span>
-                    {c.title || "Untitled"}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="mt-6">
-            <LazyDocumentBody workspaceId={workspace.id} documentId={doc.id} fallback={null} />
-          </div>
-        </article>
+            <div className="flex items-start gap-2">
+              <textarea
+                ref={titleRef}
+                aria-label="Document title"
+                rows={1}
+                value={title}
+                readOnly={!canEdit}
+                placeholder="Untitled"
+                onChange={(e) => setTitle(e.target.value.replace(/\n/g, ""))}
+                onBlur={saveTitle}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    e.currentTarget.blur();
+                  }
+                }}
+                className="field-sizing-content min-w-0 flex-1 resize-none bg-transparent text-3xl font-semibold outline-none placeholder:text-muted-foreground/50"
+              />
+              {canEdit && doc.depth < 5 && (
+                <Button variant="ghost" size="xs" className="mt-2 gap-1" onClick={addPage}>
+                  <Plus className="size-3.5" aria-hidden="true" />
+                  Add page
+                </Button>
+              )}
+            </div>
+            <p className="mt-1 text-[12px] text-muted-foreground">
+              Created {relativeTime(doc.createdAt)} by {userName(doc.creatorId)}
+              {doc.lastEditedAt &&
+                ` · Edited ${relativeTime(doc.lastEditedAt)} by ${userName(doc.lastEditedBy)}`}
+            </p>
+            {children.length > 0 && (
+              <ul aria-label="Pages" className="mt-4 space-y-0.5 border-l pl-3">
+                {children.map((c) => (
+                  <li key={c.id}>
+                    <Link
+                      {...documentPath(workspace.urlKey, c)}
+                      className="flex items-center gap-2 rounded px-1 py-0.5 text-[13px] hover:bg-accent"
+                    >
+                      <span className="flex size-4 items-center justify-center" aria-hidden="true">
+                        {c.icon ?? <FileText className="size-3.5 text-muted-foreground" />}
+                      </span>
+                      {c.title || "Untitled"}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="mt-6">
+              <LazyDocumentBody
+                workspaceId={workspace.id}
+                documentId={doc.id}
+                fallback={null}
+                onComment={startComment}
+                onEditor={setEditor}
+              />
+            </div>
+            {railOpen && !wide && rail(false)}
+          </article>
+          {railOpen && wide && <aside className="w-80 shrink-0 pt-10 pb-24">{rail(true)}</aside>}
+        </div>
       </div>
     </div>
   );

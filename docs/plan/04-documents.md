@@ -327,12 +327,23 @@ document plan limits (D16: no limits), and "Report page" for public documents.
 
 ### E. Collaboration depth
 
-- [ ] **DOC17 Inline comments** (D26).
+- [x] **DOC17 Inline comments** (D26).
   - Generalise comments: add `comment.document_id` (issue_id becomes nullable, with a CHECK that exactly one is set) and
     `anchor_text`.
   - Select text, then use the bubble-menu comment button or `⌘⌥M`. The thread shows in a right rail beside its text.
   - Reply, resolve, "Show resolved comments", reactions, and mentions that notify.
   - Duplicating doesn't copy threads.
+  - _Done as:_ migration 0046 (`comment.document_id`, `anchor_text`, nullable `issue_id` with the CHECK; reactions get
+    `document_id`). The comment commands resolve a scope (issue or document) for access, sync groups and who a mention
+    may notify; anyone who can open a document may comment. Document threads travel with their tree:
+    `treeComments` adds them to `announceTree`, `withdrawTree`, moves and purges, and bootstrap sends them with the
+    documents. The anchor is the `commentThread` mark in `@clyra/richtext` (markdown keeps only the text);
+    `duplicateDocument` strips it. Notify rules give `document_comment`, `document_comment_reply` and
+    `document_mentioned`. The rail is `features/documents/components/comment-rail.tsx`: cards beside their text from
+    1280px up (stacked so they don't overlap), a list under the body below that, threads on deleted text and
+    whole-document comments last, a Comments button in the header, "Show resolved", and the selection's thread
+    highlighted. Starting a thread marks the text at once and a cancel removes it, so the anchor moves with edits
+    while the comment is written. Viewers can comment on the whole document but can't anchor (that needs an edit).
 - [ ] **DOC18 Version history** (D27).
   - `rich_doc_version` table: name, id, state, created_at, author_ids[], and `kind` (auto · restore · import).
   - The collab service takes snapshots.

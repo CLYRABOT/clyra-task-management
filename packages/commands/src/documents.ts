@@ -16,6 +16,7 @@ import {
   type UpdateDocumentInput,
   updateDocumentSchema,
 } from "@clyra/domain";
+import { jsonToYUpdate, stripCommentThreads, yStateToJSON } from "@clyra/richtext";
 import { and, eq, inArray, isNull, lt, max, sql } from "drizzle-orm";
 import { audit } from "./audit.ts";
 import { autoSubscribe } from "./auto-subscribe.ts";
@@ -28,6 +29,7 @@ import {
   documentGroups,
   loadDocument,
   requireDocument,
+  treeComments,
   treeRows,
   visibleDocumentRootIds,
 } from "./documents-access.ts";
@@ -342,11 +344,21 @@ export async function moveDocument(
     const newGroups = await documentGroups(tx, freshRoot);
     const dropped = oldGroups.filter((g) => !newGroups.includes(g));
     const rows = await tx.select().from(schema.document).where(inArray(schema.document.id, ids));
+    actions.push(...(await treeComments(tx, ids, dropped, "D")));
     for (const r of rows) {
       if (dropped.length)
         actions.push({ model: MODELS.document, modelId: r.id, action: "D", syncGroups: dropped });
       actions.push(insertAction(r, newGroups));
     }
+    // Threads follow their pages to the groups that just gained them.
+    actions.push(
+      ...(await treeComments(
+        tx,
+        ids,
+        newGroups.filter((g) => !oldGroups.includes(g)),
+        "I",
+      )),
+    );
     await sync(tx, ctx, workspaceId, actions);
     const moved = rows.find((r) => r.id === doc.id);
     if (!moved) throw new Error("moved document vanished");
@@ -465,7 +477,9 @@ export async function purgeDocument(db: Database, workspaceId: string, id: strin
       (
         await tx.select({ id: t.id, userId: t.userId }).from(t).where(inArray(t.documentId, ids))
       ).map((r) => ({ model, modelId: r.id, action: "D", syncGroups: [groups.user(r.userId)] }));
+    const root = all.find((r) => r.id === doc.rootId);
     const actions = [
+      ...(root ? await treeComments(tx, ids, await documentGroups(tx, root), "D") : []),
       ...(await personal(MODELS.favorite, schema.favorite)),
       ...(await personal(MODELS.documentPin, schema.documentPin)),
       ...(await personal(MODELS.documentView, schema.documentView)),
@@ -547,11 +561,20 @@ export async function duplicateDocument(
       .returning();
     if (!row) throw new Error("insert failed");
     if (isRoot && row.container !== "personal") await requirePlace(tx, actor, copyPlace(row));
-    await tx.execute(sql`
-      insert into ${schema.richDoc} (name, workspace_id, state)
-      select ${`document:${newDocId}:body`}, workspace_id, state from ${schema.richDoc}
-      where name = ${`document:${id}:body`}
-      on conflict (name) do nothing`);
+    // The body is copied without its comment anchors: threads stay with the original (DOC17).
+    const [body] = await tx
+      .select({ state: schema.richDoc.state })
+      .from(schema.richDoc)
+      .where(eq(schema.richDoc.name, `document:${id}:body`));
+    if (body)
+      await tx
+        .insert(schema.richDoc)
+        .values({
+          name: `document:${newDocId}:body`,
+          workspaceId,
+          state: Buffer.from(jsonToYUpdate(stripCommentThreads(yStateToJSON(body.state)))),
+        })
+        .onConflictDoNothing();
     await sync(tx, ctx, workspaceId, [
       insertAction(row, await documentGroups(tx, isRoot ? row : root)),
     ]);

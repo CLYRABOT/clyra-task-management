@@ -9,7 +9,13 @@ import { type DocumentAccess, documentAccess } from "@clyra/domain";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { CommandContext, Tx } from "./context.ts";
 import { CommandError } from "./errors.ts";
-import { MODELS, toSyncedDocument, toSyncedDocumentMember } from "./models.ts";
+import {
+  MODELS,
+  toSyncedComment,
+  toSyncedCommentReaction,
+  toSyncedDocument,
+  toSyncedDocumentMember,
+} from "./models.ts";
 import { type Actor, can } from "./policy.ts";
 import { groups, type PendingAction } from "./sync.ts";
 
@@ -203,6 +209,60 @@ export async function treeRows(db: Db, rootId: string): Promise<DocumentRow[]> {
  * or opened by link). The hub only regroups connections by team, so personal grants travel as
  * plain inserts; later edits reach them because the rows' groups now include `user:{them}`.
  */
+/**
+ * The comment threads and reactions on these pages (DOC17), as inserts or deletes for `to`. They
+ * travel with their tree whenever it reaches or leaves someone.
+ */
+export async function treeComments(
+  db: Db,
+  documentIds: string[],
+  to: string[],
+  action: "I" | "D",
+): Promise<PendingAction[]> {
+  if (documentIds.length === 0 || to.length === 0) return [];
+  const comments = await db
+    .select()
+    .from(schema.comment)
+    .where(inArray(schema.comment.documentId, documentIds));
+  if (comments.length === 0) return [];
+  const reactions = await db
+    .select()
+    .from(schema.commentReaction)
+    .where(inArray(schema.commentReaction.documentId, documentIds));
+  // Roots before replies on insert; reactions go first on delete, like a thread delete.
+  const ordered = [...comments].sort(
+    (a, b) => Number(Boolean(a.parentId)) - Number(Boolean(b.parentId)),
+  );
+  if (action === "D")
+    return [
+      ...reactions.map((r) => ({
+        model: MODELS.commentReaction,
+        modelId: r.id,
+        action,
+        syncGroups: to,
+      })),
+      ...ordered
+        .reverse()
+        .map((c) => ({ model: MODELS.comment, modelId: c.id, action, syncGroups: to })),
+    ];
+  return [
+    ...ordered.map((c) => ({
+      model: MODELS.comment,
+      modelId: c.id,
+      action,
+      syncGroups: to,
+      data: toSyncedComment(c) as unknown as Record<string, unknown>,
+    })),
+    ...reactions.map((r) => ({
+      model: MODELS.commentReaction,
+      modelId: r.id,
+      action,
+      syncGroups: to,
+      data: toSyncedCommentReaction(r) as unknown as Record<string, unknown>,
+    })),
+  ];
+}
+
 export async function announceTree(
   db: Db,
   root: DocumentRow,
@@ -230,6 +290,12 @@ export async function announceTree(
       syncGroups: to,
       data: toSyncedDocumentMember(m) as unknown as Record<string, unknown>,
     })),
+    ...(await treeComments(
+      db,
+      pages.map((d) => d.id),
+      to,
+      "I",
+    )),
   ];
 }
 
@@ -245,12 +311,20 @@ export async function withdrawTree(
   if (gone.length === 0) return [];
   const to = gone.map(groups.user);
   const pages = await treeRows(db, root.id);
-  return pages.map((d) => ({
-    model: MODELS.document,
-    modelId: d.id,
-    action: "D" as const,
-    syncGroups: to,
-  }));
+  return [
+    ...(await treeComments(
+      db,
+      pages.map((d) => d.id),
+      to,
+      "D",
+    )),
+    ...pages.map((d) => ({
+      model: MODELS.document,
+      modelId: d.id,
+      action: "D" as const,
+      syncGroups: to,
+    })),
+  ];
 }
 
 /**

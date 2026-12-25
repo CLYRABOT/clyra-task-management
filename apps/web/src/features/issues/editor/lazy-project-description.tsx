@@ -40,13 +40,17 @@ function LazyDescription(props: DescriptionEditorProps) {
 }
 
 type Props = { workspaceId: string; fallback: string | null };
+type CommentProps = Pick<DescriptionEditorProps, "onComment" | "onEditor">;
 
 export function LazyProjectDescription({ projectId, ...props }: Props & { projectId: string }) {
   return <LazyDescription {...props} kind="project" id={projectId} label="Project description" />;
 }
 
 /** A document page's body (DOC9), co-edited live; view-only access gives a read-only editor. */
-export function LazyDocumentBody({ documentId, ...props }: Props & { documentId: string }) {
+export function LazyDocumentBody({
+  documentId,
+  ...props
+}: Props & CommentProps & { documentId: string }) {
   return <LazyDescription {...props} kind="document" id={documentId} label="Document body" />;
 }
 

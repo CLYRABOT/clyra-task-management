@@ -323,6 +323,13 @@
       "when": 1798203283835,
       "tag": "0045_volatile_sugar_man",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1798209250838,
+      "tag": "0046_useful_hercules",
+      "breakpoints": true
     }
   ]
 }

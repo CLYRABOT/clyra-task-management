@@ -70,11 +70,13 @@ export {
   useFavorites,
 } from "./data/favorites.ts";
 export {
+  type CommentThread,
   type IndexedIssue,
   type IssuesQuery,
   pickableUsers,
   type ReactionGroup,
   useActiveTeams,
+  useDocumentCommentThreads,
   useIssue,
   useIssueByIdentifier,
   useIssueCountsByTeam,
@@ -207,6 +209,7 @@ export {
   unretireTeam,
 } from "./data/team-membership.ts";
 export { EmojiPanel, EmojiPicker } from "./editor/emoji-picker.tsx";
+export { LazyCommentComposer, LazyCommentThread } from "./editor/lazy-comments.tsx";
 export {
   LazyDocumentBody,
   LazyInitiativeDescription,

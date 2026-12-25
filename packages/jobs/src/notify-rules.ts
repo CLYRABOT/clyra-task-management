@@ -74,16 +74,24 @@ export function notificationCandidates(
       break;
     }
     case "comment.created": {
-      const { issueId, commentId, parentId, mentionedUserIds } = event.payload;
-      add(mentionedUserIds, { type: "issue_mentioned", issueId, commentId });
-      if (parentId)
-        add(facts.threadParticipants, { type: "issue_comment_reply", issueId, commentId });
-      add(facts.subscribers, { type: "issue_comment", issueId, commentId });
+      const { issueId, documentId, commentId, parentId, mentionedUserIds } = event.payload;
+      if (documentId) {
+        add(mentionedUserIds, { type: "document_mentioned", documentId, commentId });
+        if (parentId)
+          add(facts.threadParticipants, { type: "document_comment_reply", documentId, commentId });
+        add(facts.subscribers, { type: "document_comment", documentId, commentId });
+      } else if (issueId) {
+        add(mentionedUserIds, { type: "issue_mentioned", issueId, commentId });
+        if (parentId)
+          add(facts.threadParticipants, { type: "issue_comment_reply", issueId, commentId });
+        add(facts.subscribers, { type: "issue_comment", issueId, commentId });
+      }
       break;
     }
     case "comment.updated": {
-      const { issueId, commentId, mentionedUserIds } = event.payload;
-      add(mentionedUserIds, { type: "issue_mentioned", issueId, commentId });
+      const { issueId, documentId, commentId, mentionedUserIds } = event.payload;
+      if (documentId) add(mentionedUserIds, { type: "document_mentioned", documentId, commentId });
+      else if (issueId) add(mentionedUserIds, { type: "issue_mentioned", issueId, commentId });
       break;
     }
     case "richdoc.saved": {
