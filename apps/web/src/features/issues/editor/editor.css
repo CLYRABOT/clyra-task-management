@@ -396,3 +396,9 @@
   cursor: default;
   box-decoration-break: clone;
 }
+
+/* Show author names (DOC19): text tinted with its author's colour. */
+.rich-text .author-text {
+  background-color: color-mix(in oklab, var(--author-color) 16%, transparent);
+  border-bottom: 2px solid color-mix(in oklab, var(--author-color) 65%, transparent);
+}

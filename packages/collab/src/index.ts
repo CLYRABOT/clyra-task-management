@@ -7,6 +7,7 @@ import { Hocuspocus } from "@hocuspocus/server";
 import { eq } from "drizzle-orm";
 import { type WebSocket, WebSocketServer } from "ws";
 import * as Y from "yjs";
+import { recordAuthors } from "./authors.ts";
 
 type Logger = {
   info: (obj: object, msg?: string) => void;
@@ -113,6 +114,13 @@ export function createCollabService(deps: {
       });
       Y.applyUpdate(document, state);
       return document;
+    },
+
+    // Author names (DOC19): the server, not the browser, says whose client wrote a change.
+    async onChange({ document, update, connection }) {
+      const context = connection?.context as Context | undefined;
+      if (context?.docKind !== "document" || !context.principalId) return;
+      recordAuthors(document, update, context.principalId);
     },
 
     async onStoreDocument({ document, documentName, lastContext }) {

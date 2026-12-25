@@ -368,8 +368,17 @@ document plan limits (D16: no limits), and "Report page" for public documents.
     applies through the live editor, so it syncs to collaborators and Undo reverts it. The diff is block level (LCS
     over blocks, comment anchors ignored): changed blocks are highlighted in the preview, with a count of blocks
     added since. Opened from the document's `···` menu, "Version history". e2e written, not run.
-- [ ] **DOC19 Author names.** Collab records `Y.PermanentUserData`, mapping Yjs client ids to users. "Show author names"
+- [x] **DOC19 Author names.** Collab records `Y.PermanentUserData`, mapping Yjs client ids to users. "Show author names"
       (`⇧A`) colours text by author, with a legend. It's off by default and remembered per user.
+  - _Done as:_ the collab server fills the `users` map (the `Y.PermanentUserData` layout) from Hocuspocus
+    `onChange`: each new Yjs client id in an update is mapped to the authenticated user of the connection it came
+    on, so browsers never claim an identity (`packages/collab/src/authors.ts`). Deletions aren't tracked (`ds`
+    stays empty). The browser walks the Yjs fragment beside the ProseMirror document to get author ranges
+    (`authorRanges` in `@clyra/richtext`) and draws them as decorations, recomputed shortly after changes. Text
+    seeded from markdown or written before DOC19 has no author and stays uncoloured. The toggle is the
+    `documentAuthors` preference (`···` menu and `⇧A`); the legend lists the authors shown, under the byline.
+    Limitation: an editor could still write the `users` map directly from a modified client and misattribute
+    text; it's advisory. e2e written, not run.
 
 ### F. Publishing and files
 

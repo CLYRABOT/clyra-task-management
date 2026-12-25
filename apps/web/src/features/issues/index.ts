@@ -216,6 +216,7 @@ export {
   setTeamSubAccess,
   unretireTeam,
 } from "./data/team-membership.ts";
+export { authorColor, setShowAuthors, shownAuthors } from "./editor/author-highlight.ts";
 export { EmojiPanel, EmojiPicker } from "./editor/emoji-picker.tsx";
 export { LazyCommentComposer, LazyCommentThread } from "./editor/lazy-comments.tsx";
 export {

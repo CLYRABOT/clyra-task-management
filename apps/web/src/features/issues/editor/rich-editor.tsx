@@ -17,6 +17,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "re
 import type * as Y from "yjs";
 import { userHexColor } from "#/shared/components/user-avatar.tsx";
 import { useMe } from "#/shared/lib/use-me.ts";
+import { AuthorHighlight } from "./author-highlight.ts";
 import { EditorBubbleMenu } from "./bubble-menu.tsx";
 import { emojiSuggestion } from "./emoji-suggestion.ts";
 import { FileCard } from "./file-card.tsx";
@@ -152,6 +153,7 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
           provider: collab.provider,
           user: { name: me.user.name, color: userHexColor(me.user.name) },
         }),
+        AuthorHighlight.configure({ doc: collab.doc }),
       ]
     : [UndoRedo];
 

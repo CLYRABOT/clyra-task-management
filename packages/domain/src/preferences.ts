@@ -42,6 +42,8 @@ export const preferencesSchema = z.object({
   fullNames: z.boolean(),
   /** Your order of "Your teams" in the sidebar (T13), by team id; teams not listed follow by name. */
   teamOrder: z.array(z.uuid()).max(1000),
+  /** Documents (DOC19): colour document text by who wrote it. */
+  documentAuthors: z.boolean(),
 });
 export type Preferences = z.infer<typeof preferencesSchema>;
 
@@ -53,6 +55,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   font: "inter",
   fullNames: true,
   teamOrder: [],
+  documentAuthors: false,
 };
 
 export const preferencesPatchSchema = preferencesSchema.partial();

@@ -24,6 +24,7 @@ import type { Editor } from "@tiptap/react";
 import { ChevronRight, Ellipsis, FileText, Link2, MessageSquare, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  authorColor,
   createDocument,
   deleteDocument,
   duplicateDocument,
@@ -35,6 +36,8 @@ import {
   recordDocumentView,
   relativeTime,
   resolveDocumentLink,
+  setShowAuthors,
+  shownAuthors,
   unpinDocument,
   updateDocument,
   useDocumentCommentThreads,
@@ -50,6 +53,7 @@ import {
 import { PageHeader } from "#/shared/components/page-header.tsx";
 import { FavoriteButton } from "#/shared/lib/favorite-slot.tsx";
 import { useShortcut } from "#/shared/lib/shortcuts.ts";
+import { setPreferences, usePreferences } from "#/shared/lib/theme.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import {
@@ -143,6 +147,24 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
   const threadCount = useDocumentCommentThreads(doc.id).length;
   const [editor, setEditor] = useState<Editor | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  // Author names (DOC19): a personal preference, so it stays on across documents and devices.
+  const showAuthors = usePreferences().documentAuthors;
+  const toggleAuthors = () => setPreferences({ documentAuthors: !showAuthors });
+  const [authors, setAuthors] = useState<string[]>([]);
+  useEffect(() => {
+    if (!editor) return;
+    setShowAuthors(editor, showAuthors);
+    const read = () =>
+      setAuthors((was) => {
+        const now = shownAuthors(editor);
+        return now.join() === was.join() ? was : now;
+      });
+    read();
+    editor.on("transaction", read);
+    return () => {
+      editor.off("transaction", read);
+    };
+  }, [editor, showAuthors]);
   const [draft, setDraft] = useState<CommentDraft | null>(null);
   const [railPref, setRailPref] = useState<boolean | null>(null);
   const wide = useWideLayout();
@@ -231,6 +253,10 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
     );
   };
 
+  useShortcut(
+    { id: "document.authors", keys: "Shift+A", label: "Show author names", group: "Document" },
+    toggleAuthors,
+  );
   useShortcut(
     { id: "document.rename", keys: "Shift+R", label: "Rename", group: "Document" },
     () => titleRef.current?.focus(),
@@ -365,6 +391,10 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
             <DropdownMenuItem onSelect={() => setHistoryOpen(true)}>
               Version history
             </DropdownMenuItem>
+            <DropdownMenuItem onSelect={toggleAuthors}>
+              {showAuthors ? "Hide author names" : "Show author names"}
+              <DropdownMenuShortcut>⇧A</DropdownMenuShortcut>
+            </DropdownMenuItem>
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>Copy</DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
@@ -487,6 +517,23 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
               </ul>
             )}
             <div className="mt-6">
+              {showAuthors && authors.length > 0 && (
+                <ul
+                  aria-label="Authors"
+                  className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
+                >
+                  {authors.map((id) => (
+                    <li key={id} className="flex items-center gap-1.5">
+                      <span
+                        aria-hidden="true"
+                        className="size-2.5 rounded-full"
+                        style={{ backgroundColor: authorColor(id) }}
+                      />
+                      {userName(id)}
+                    </li>
+                  ))}
+                </ul>
+              )}
               <LazyDocumentBody
                 workspaceId={workspace.id}
                 documentId={doc.id}

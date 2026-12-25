@@ -208,3 +208,31 @@ test("documents: version history opens from the actions menu", async ({ page }) 
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 });
+
+test("documents: show author names colours your text and lists you", async ({ page }) => {
+  const id = unique();
+  await onboardOwner(page, id);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Documents" })
+    .click();
+  await page.getByRole("button", { name: "New document" }).first().click();
+  const title = page.getByRole("textbox", { name: "Document title" });
+  await title.fill("Authored");
+  await title.press("Enter");
+  await page.getByRole("textbox", { name: "Document body" }).click();
+  await page.keyboard.type("Written by me");
+
+  await page.getByRole("button", { name: "Document actions" }).click();
+  await page.getByRole("menuitem", { name: "Show author names" }).click();
+  await expect(page.getByRole("list", { name: "Authors" })).toBeVisible();
+  await expect(page.locator(".rich-text .author-text").first()).toContainText("Written");
+
+  // Remembered: still on after a reload, and the menu offers to hide it.
+  await page.reload();
+  await expect(page.getByRole("list", { name: "Authors" })).toBeVisible();
+  await page.getByRole("button", { name: "Document actions" }).click();
+  await page.getByRole("menuitem", { name: "Hide author names" }).click();
+  await expect(page.getByRole("list", { name: "Authors" })).toBeHidden();
+});
