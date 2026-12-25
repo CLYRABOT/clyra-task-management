@@ -1,7 +1,7 @@
-import { issueIdentifier, PRIORITIES, type SyncedIssue } from "@clyra/domain";
+import { issueIdentifier, type SyncedIssue } from "@clyra/domain";
 import { cn } from "@clyra/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
-import { Diamond, UserRound } from "lucide-react";
+import { Diamond } from "lucide-react";
 import type { ReactNode } from "react";
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
@@ -9,9 +9,16 @@ import type { DisplayProperty } from "../lib/display.ts";
 import { relativeTime, shortDate } from "../lib/format.ts";
 import type { IssueLookups } from "../lib/lookups.ts";
 import { useDisplay } from "../ui-store.ts";
-import { DueDate, Estimate, LabelChip, StateIcon } from "./bits.tsx";
 import { CycleIcon } from "./cycle-bits.tsx";
-import { ProjectIcon } from "./project-bits.tsx";
+import {
+  AssigneeCell,
+  DueDateCell,
+  EstimateCell,
+  LabelsCell,
+  PriorityCell,
+  ProjectCell,
+  StatusCell,
+} from "./issue-card-pickers.tsx";
 
 export const ISSUE_DRAG_TYPE = "application/x-clyra-issue";
 
@@ -41,25 +48,22 @@ function Chip({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** The chips both layouts show after the title, in Linear's order. */
+/**
+ * The chips both layouts show after the title, in Linear's order. Labels, project, due date and
+ * estimate open their pickers in place; milestone and cycle are read-only here.
+ */
 function PropertyChips({
   issue,
   lookups,
   shown,
 }: Props & { shown: (p: DisplayProperty) => boolean }) {
   const labels = lookups.labelsByIssue.get(issue.id) ?? [];
-  const project = issue.projectId ? lookups.projects.get(issue.projectId) : undefined;
   const milestone = issue.milestoneId ? lookups.milestones.get(issue.milestoneId) : undefined;
   const cycle = issue.cycleId ? lookups.cycles.get(issue.cycleId) : undefined;
   return (
     <>
-      {shown("labels") && labels.map((l) => <LabelChip key={l.id} label={l} />)}
-      {shown("project") && project && (
-        <Chip title={`Project: ${project.name}`}>
-          <ProjectIcon project={project} className="size-3 text-[11px]" />
-          <span className="truncate">{project.name}</span>
-        </Chip>
-      )}
+      {shown("labels") && <LabelsCell issue={issue} labels={labels} />}
+      {shown("project") && <ProjectCell issue={issue} chipClassName={chipClass} />}
       {shown("milestone") && milestone && (
         <Chip title={`Milestone: ${milestone.name}`}>
           <Diamond className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -72,25 +76,21 @@ function PropertyChips({
           <span className="truncate">{cycle.name ?? `Cycle ${cycle.number}`}</span>
         </Chip>
       )}
-      {shown("dueDate") && issue.dueDate && (
-        <DueDate dueDate={issue.dueDate} done={isDone(issue)} />
-      )}
-      {shown("estimate") && issue.estimate !== null && <Estimate value={issue.estimate} />}
+      {shown("dueDate") && <DueDateCell issue={issue} done={isDone(issue)} />}
+      {shown("estimate") && <EstimateCell issue={issue} />}
     </>
   );
 }
 
-function priorityLabel(issue: SyncedIssue) {
-  return `Priority: ${PRIORITIES[issue.priority]?.label ?? "No priority"}`;
-}
-
-/** Board card. Draggable between columns (native HTML5 drag and drop). */
+/**
+ * Board card. Draggable between columns (native HTML5 drag and drop). The link covers the whole
+ * card underneath; the content lets the pointer through to it, except the property triggers,
+ * which open their pickers in place (status, priority, assignee, labels, project…).
+ */
 export function IssueCard({ issue, lookups, workspaceKey }: Props) {
   const shown = useShown();
   const team = lookups.teams.get(issue.teamId);
   const identifier = issueIdentifier(team?.key ?? "?", issue.number);
-  const state = lookups.states.get(issue.stateId);
-  const states = lookups.statesByTeam.get(issue.teamId) ?? [];
   const assignee = issue.assigneeId ? lookups.users.get(issue.assigneeId) : undefined;
   const chips = (
     <PropertyChips issue={issue} lookups={lookups} workspaceKey={workspaceKey} shown={shown} />
@@ -99,47 +99,38 @@ export function IssueCard({ issue, lookups, workspaceKey }: Props) {
   const dated = shown("created") || shown("updated");
 
   return (
-    <Link
-      to="/$workspace/issue/$identifier"
-      params={{ workspace: workspaceKey, identifier }}
+    // biome-ignore lint/a11y/noStaticElementInteractions: dragging is a pointer shortcut; the status picker on the card moves it by keyboard
+    <div
       draggable
       onDragStart={(e) => {
         e.dataTransfer.setData(ISSUE_DRAG_TYPE, issue.id);
         e.dataTransfer.effectAllowed = "move";
       }}
-      aria-label={`${identifier} ${issue.title}`}
       data-testid="issue-card"
       // Lighter than its column in both themes, so the card reads as lifted off the board.
-      className="group/card flex flex-col gap-1.5 rounded-lg border border-border/70 bg-background px-3 pt-2.5 pb-3 shadow-xs transition-[background-color,border-color,box-shadow] outline-none hover:border-border hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring/50 active:cursor-grabbing dark:bg-accent/45 dark:hover:bg-accent/60"
+      className="group/card relative flex flex-col gap-1.5 rounded-lg border border-border/70 bg-background px-3 pt-2.5 pb-3 shadow-xs transition-[background-color,border-color,box-shadow] hover:border-border hover:shadow-sm has-[>a:focus-visible]:ring-2 has-[>a:focus-visible]:ring-ring/50 active:cursor-grabbing dark:bg-accent/45 dark:hover:bg-accent/60"
     >
+      <Link
+        to="/$workspace/issue/$identifier"
+        params={{ workspace: workspaceKey, identifier }}
+        draggable={false}
+        aria-label={`${identifier} ${issue.title}`}
+        className="absolute inset-0 rounded-lg outline-none"
+      />
       {(shown("id") || shown("assignee")) && (
-        <div className="flex h-5 items-center gap-2">
+        <div className="pointer-events-none flex h-5 items-center gap-2">
           {shown("id") && (
             <span className="text-[12px] text-muted-foreground tabular-nums">{identifier}</span>
           )}
           {shown("assignee") && (
             <span className="ml-auto flex shrink-0">
-              {assignee ? (
-                <UserAvatar
-                  id={assignee.id}
-                  name={assignee.name}
-                  image={assignee.image}
-                  className="size-5"
-                />
-              ) : (
-                <span
-                  title="No assignee"
-                  className="flex size-5 items-center justify-center rounded-full border border-dashed border-muted-foreground/50 text-muted-foreground"
-                >
-                  <UserRound className="size-3" aria-hidden="true" />
-                </span>
-              )}
+              <AssigneeCell issue={issue} assignee={assignee} />
             </span>
           )}
         </div>
       )}
-      <div className="flex items-start gap-2">
-        {shown("status") && <StateIcon state={state} states={states} className="mt-[3px]" />}
+      <div className="pointer-events-none flex items-start gap-2">
+        {shown("status") && <StatusCell issue={issue} className="-m-0.5 mt-[1px]" />}
         <p
           className={cn(
             "line-clamp-2 text-[13px] leading-5 font-medium text-foreground",
@@ -149,25 +140,23 @@ export function IssueCard({ issue, lookups, workspaceKey }: Props) {
           {issue.title}
         </p>
       </div>
-      <div className="mt-1 flex flex-wrap items-center gap-1 empty:hidden">
+      <div className="pointer-events-none mt-1 flex flex-wrap items-center gap-1 empty:hidden">
         {shown("priority") && (
-          <span
-            title={priorityLabel(issue)}
-            className="inline-flex h-5 w-6 shrink-0 items-center justify-center rounded-md border bg-background/60"
-          >
-            <PriorityIcon level={issue.priority} className="size-3 text-muted-foreground" />
-          </span>
+          <PriorityCell
+            issue={issue}
+            className="h-5 w-6 justify-center border bg-background/60 hover:border-foreground/30"
+          />
         )}
         {chips}
       </div>
       {dated && (
-        <p className="mt-0.5 text-[12px] text-muted-foreground">
+        <p className="pointer-events-none mt-0.5 text-[12px] text-muted-foreground">
           {shown("created") && <span>Created {shortDate(issue.createdAt)}</span>}
           {shown("created") && shown("updated") && " · "}
           {shown("updated") && <span>Updated {relativeTime(issue.updatedAt)}</span>}
         </p>
       )}
-    </Link>
+    </div>
   );
 }
 
@@ -183,46 +172,51 @@ export function IssueRow({
   const shown = useShown();
   const team = lookups.teams.get(issue.teamId);
   const identifier = issueIdentifier(team?.key ?? "?", issue.number);
-  const state = lookups.states.get(issue.stateId);
-  const states = lookups.statesByTeam.get(issue.teamId) ?? [];
   const assignee = issue.assigneeId ? lookups.users.get(issue.assigneeId) : undefined;
   const creator = issue.creatorId ? lookups.users.get(issue.creatorId) : undefined;
 
+  // The link covers the row underneath; the cells let the pointer through, except the triggers.
   return (
-    <Link
-      to="/$workspace/issue/$identifier"
-      params={{ workspace: workspaceKey, identifier }}
-      aria-label={`${identifier} ${issue.title}`}
+    <div
       data-testid="issue-row"
       className={cn(
-        "group flex h-10 items-center gap-2.5 px-4 text-[13px] outline-none hover:bg-subtle focus-visible:bg-subtle md:px-5",
+        "group relative flex h-10 items-center gap-2.5 px-4 text-[13px] hover:bg-subtle has-[>a:focus-visible]:bg-subtle md:px-5",
         indent && "md:pl-8",
       )}
     >
+      <Link
+        to="/$workspace/issue/$identifier"
+        params={{ workspace: workspaceKey, identifier }}
+        aria-label={`${identifier} ${issue.title}`}
+        className="absolute inset-0 outline-none"
+      />
       {shown("priority") && (
-        <span title={priorityLabel(issue)} className="flex shrink-0">
+        <PriorityCell issue={issue} className="size-6 justify-center">
           <PriorityIcon level={issue.priority} className="text-muted-foreground" />
-        </span>
+        </PriorityCell>
       )}
       {shown("id") && (
-        <span className="w-14 shrink-0 text-[12px] text-muted-foreground tabular-nums">
+        <span className="pointer-events-none w-14 shrink-0 text-[12px] text-muted-foreground tabular-nums">
           {identifier}
         </span>
       )}
-      {shown("status") && <StateIcon state={state} states={states} />}
+      {shown("status") && <StatusCell issue={issue} className="-mx-0.5" />}
       <span
         className={cn(
-          "min-w-0 flex-1 truncate font-medium",
+          "pointer-events-none min-w-0 flex-1 truncate font-medium",
           issue.canceledAt && "text-muted-foreground line-through",
         )}
       >
         {issue.title}
       </span>
-      <span className="hidden min-w-0 shrink items-center justify-end gap-1 overflow-hidden lg:flex">
+      <span className="pointer-events-none hidden min-w-0 shrink items-center justify-end gap-1 overflow-hidden lg:flex">
         <PropertyChips issue={issue} lookups={lookups} workspaceKey={workspaceKey} shown={shown} />
       </span>
       {shown("creator") && creator && (
-        <span title={`Created by ${creator.name}`} className="hidden shrink-0 sm:flex">
+        <span
+          title={`Created by ${creator.name}`}
+          className="pointer-events-none hidden shrink-0 sm:flex"
+        >
           <UserAvatar
             id={creator.id}
             name={creator.name}
@@ -232,20 +226,13 @@ export function IssueRow({
         </span>
       )}
       {shown("assignee") && (
-        <span className="flex w-5 shrink-0 justify-end">
-          {assignee ? (
-            <UserAvatar id={assignee.id} name={assignee.name} image={assignee.image} />
-          ) : (
-            <span
-              aria-hidden="true"
-              className="size-5 rounded-full border border-dashed border-muted-foreground/40"
-            />
-          )}
+        <span className="pointer-events-none flex w-5 shrink-0 justify-end">
+          <AssigneeCell issue={issue} assignee={assignee} />
         </span>
       )}
       {shown("created") && (
         <span
-          className="hidden w-14 shrink-0 text-right text-[12px] text-muted-foreground md:inline"
+          className="pointer-events-none hidden w-14 shrink-0 text-right text-[12px] text-muted-foreground md:inline"
           title={`Created ${relativeTime(issue.createdAt)}`}
         >
           {shortDate(issue.createdAt)}
@@ -253,12 +240,12 @@ export function IssueRow({
       )}
       {shown("updated") && (
         <span
-          className="hidden w-14 shrink-0 text-right text-[12px] text-muted-foreground md:inline"
+          className="pointer-events-none hidden w-14 shrink-0 text-right text-[12px] text-muted-foreground md:inline"
           title={`Updated ${relativeTime(issue.updatedAt)}`}
         >
           {relativeTime(issue.updatedAt)}
         </span>
       )}
-    </Link>
+    </div>
   );
 }
