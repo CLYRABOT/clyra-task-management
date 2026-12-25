@@ -13,6 +13,7 @@ export { ProfilePage } from "./pages/profile-page.tsx";
 export { ProjectStatusesPage } from "./pages/project-statuses-page.tsx";
 export { SecurityPage } from "./pages/security-page.tsx";
 export { SettingsLayout } from "./pages/settings-layout.tsx";
+export { TeamAccessPage } from "./pages/team-access-page.tsx";
 export { TeamGeneralPage } from "./pages/team-general-page.tsx";
 export { TeamMembersPage } from "./pages/team-members-page.tsx";
 export { TeamWorkflowPage } from "./pages/team-workflow-page.tsx";

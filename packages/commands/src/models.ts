@@ -96,6 +96,9 @@ export const toSyncedTeam = (t: Row<typeof schema.team>): SyncedTeam => ({
   cycleAutoAddCompleted: t.cycleAutoAddCompleted,
   autoCloseParent: t.autoCloseParent,
   autoCloseChildren: t.autoCloseChildren,
+  joinPolicy: t.joinPolicy,
+  memberManage: t.memberManage,
+  settingsManage: t.settingsManage,
   createdAt: t.createdAt.toISOString(),
 });
 
@@ -119,6 +122,7 @@ export const toSyncedTeamMember = (m: Row<typeof schema.teamMember>): SyncedTeam
   workspaceId: m.workspaceId,
   teamId: m.teamId,
   principalId: m.principalId,
+  role: m.role,
 });
 
 export const toSyncedState = (s: Row<typeof schema.workflowState>): SyncedWorkflowState => ({

@@ -3,6 +3,7 @@
  * the same data, so the sync stream and the API can never disagree about visibility.
  */
 import { schema } from "@clyra/db";
+import type { TeamPermission } from "@clyra/domain";
 import { and, eq } from "drizzle-orm";
 import { activeRole, type Role, type Who } from "./access.ts";
 import type { CommandContext, Tx } from "./context.ts";
@@ -19,14 +20,21 @@ export type Actor = {
   teamIds: ReadonlySet<string>;
   /** Teams the actor explicitly belongs to (team_member rows). */
   memberOfTeamIds: ReadonlySet<string>;
+  /** Teams the actor owns (team_member.role = owner). */
+  ownerOfTeamIds: ReadonlySet<string>;
+  /** Per-team permission settings (T2), for every team of the workspace. */
+  teamRules: ReadonlyMap<string, TeamRules>;
   /** Every team in this workspace, visible or not. Ids from other workspaces are never in it. */
   workspaceTeamIds: ReadonlySet<string>;
 };
+
+export type TeamRules = { memberManage: TeamPermission; settingsManage: TeamPermission };
 
 export type Action =
   | "workspace.manage"
   | "team.create"
   | "team.manage"
+  | "team.members"
   | "workflow.manage"
   | "label.manage"
   | "issue.read"
@@ -43,11 +51,16 @@ export async function loadActor(db: Db, workspaceId: string, who: Who): Promise<
   // Suspended members are treated exactly like outsiders everywhere access is checked.
   const m = { role: await activeRole(db, workspaceId, who) };
   const teams = await db
-    .select({ id: schema.team.id, private: schema.team.private })
+    .select({
+      id: schema.team.id,
+      private: schema.team.private,
+      memberManage: schema.team.memberManage,
+      settingsManage: schema.team.settingsManage,
+    })
     .from(schema.team)
     .where(eq(schema.team.workspaceId, workspaceId));
   const mine = await db
-    .select({ teamId: schema.teamMember.teamId })
+    .select({ teamId: schema.teamMember.teamId, role: schema.teamMember.role })
     .from(schema.teamMember)
     .where(
       and(
@@ -56,6 +69,7 @@ export async function loadActor(db: Db, workspaceId: string, who: Who): Promise<
       ),
     );
   const memberOf = new Set(mine.map((t) => t.teamId));
+  const ownerOf = new Set(mine.filter((t) => t.role === "owner").map((t) => t.teamId));
   // An API key limited to some teams sees only those, and only while its owner still can.
   const keyTeams = typeof who === "string" ? null : (who.apiKey?.teamIds ?? null);
   // Members see every public team; private teams and guests need an explicit team membership.
@@ -69,6 +83,10 @@ export async function loadActor(db: Db, workspaceId: string, who: Who): Promise<
     role: m.role,
     teamIds: new Set(visible),
     memberOfTeamIds: memberOf,
+    ownerOfTeamIds: ownerOf,
+    teamRules: new Map(
+      teams.map((t) => [t.id, { memberManage: t.memberManage, settingsManage: t.settingsManage }]),
+    ),
     workspaceTeamIds: new Set(teams.map((t) => t.id)),
   };
 }
@@ -78,7 +96,7 @@ const isAdmin = (a: Actor) => a.role === "owner" || a.role === "admin";
 /** What an action is checked against: a team, or (projects) the teams a project belongs to. */
 export type Resource = { teamId?: string | null; teamIds?: readonly string[] };
 
-export function can(actor: Actor, action: Action, resource: Resource = {}) {
+export function can(actor: Actor, action: Action, resource: Resource = {}): boolean {
   const teamId = resource.teamId ?? null;
   const sees = teamId !== null && actor.teamIds.has(teamId);
   switch (action) {
@@ -87,17 +105,24 @@ export function can(actor: Actor, action: Action, resource: Resource = {}) {
     case "team.create":
       return actor.role !== "guest";
     case "team.manage":
-    case "workflow.manage":
+    case "team.members":
+    case "workflow.manage": {
       // Admins may manage any team of *this* workspace (private ones too); a team id from
       // another workspace must never pass, or a command would write into that workspace.
       if (teamId === null || !actor.workspaceTeamIds.has(teamId)) return false;
-      // Team members manage their own team; guests never do (they could widen their own access).
-      return (
-        isAdmin(actor) || (sees && actor.memberOfTeamIds.has(teamId) && actor.role !== "guest")
-      );
+      if (isAdmin(actor)) return true;
+      // Guests never manage a team: they could widen their own access.
+      if (!sees || actor.role === "guest") return false;
+      if (actor.ownerOfTeamIds.has(teamId)) return true;
+      if (action === "team.manage" || !actor.memberOfTeamIds.has(teamId)) return false;
+      // Plain members get what the team's settings (T2) hand to members.
+      const rules = actor.teamRules.get(teamId);
+      const setting = action === "team.members" ? rules?.memberManage : rules?.settingsManage;
+      return setting === "members";
+    }
     case "label.manage":
-      // Workspace labels: admins. Team labels: anyone but guests who can see the team.
-      return teamId === null ? isAdmin(actor) : sees && actor.role !== "guest";
+      // Workspace labels: admins. Team labels follow the team's settings permission.
+      return teamId === null ? isAdmin(actor) : can(actor, "workflow.manage", resource);
     case "issue.read":
     case "issue.write":
       return sees;

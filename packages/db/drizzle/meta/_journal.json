@@ -232,6 +232,13 @@
       "when": 1798145447407,
       "tag": "0032_sweet_salo",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798184390705,
+      "tag": "0033_opposite_gravity",
+      "breakpoints": true
     }
   ]
 }

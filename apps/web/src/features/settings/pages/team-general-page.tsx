@@ -7,7 +7,7 @@ import { toast } from "@clyra/ui/components/sonner";
 import { Switch } from "@clyra/ui/components/switch";
 import { useId, useState } from "react";
 import { CycleSettingsDialog } from "#/features/cycles/index.ts";
-import { type TeamPatch, updateTeam } from "#/features/issues/index.ts";
+import { type TeamPatch, type TeamPermissions, updateTeam } from "#/features/issues/index.ts";
 import { SettingsSection } from "#/shared/components/settings-frame.tsx";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { TeamSettingsFrame } from "../components/team-settings-frame.tsx";
@@ -15,12 +15,12 @@ import { TeamSettingsFrame } from "../components/team-settings-frame.tsx";
 export function TeamGeneralPage({ teamKey }: { teamKey: string }) {
   return (
     <TeamSettingsFrame teamKey={teamKey}>
-      {(team, canManage) => <General key={team.id} team={team} canManage={canManage} />}
+      {(team, can) => <General key={team.id} team={team} can={can} />}
     </TeamSettingsFrame>
   );
 }
 
-function General({ team, canManage }: { team: SyncedTeam; canManage: boolean }) {
+function General({ team, can }: { team: SyncedTeam; can: TeamPermissions }) {
   const workspace = useCurrentWorkspace();
   const [cyclesOpen, setCyclesOpen] = useState(false);
   const [name, setName] = useState(team.name);
@@ -45,7 +45,7 @@ function General({ team, canManage }: { team: SyncedTeam; canManage: boolean }) 
           <Input
             id={nameId}
             value={name}
-            disabled={!canManage}
+            disabled={!can.manage}
             maxLength={48}
             className="h-8 max-w-64 text-[13px]"
             onChange={(e) => setName(e.target.value)}
@@ -67,7 +67,7 @@ function General({ team, canManage }: { team: SyncedTeam; canManage: boolean }) 
           <Button
             size="xs"
             variant="outline"
-            disabled={!canManage}
+            disabled={!can.settings}
             onClick={() => setCyclesOpen(true)}
           >
             {team.cyclesEnabled ? "Edit cycles" : "Enable cycles"}
@@ -83,14 +83,14 @@ function General({ team, canManage }: { team: SyncedTeam; canManage: boolean }) 
             label="Close the parent when all its sub-issues are done"
             hint="Once every sub-issue is completed or canceled, and at least one is completed, the parent is marked done."
             checked={team.autoCloseParent}
-            disabled={!canManage}
+            disabled={!can.settings}
             onChange={(v) => save({ autoCloseParent: v })}
           />
           <Toggle
             label="Close sub-issues when the parent closes"
             hint="Completing or canceling a parent does the same to its open sub-issues."
             checked={team.autoCloseChildren}
-            disabled={!canManage}
+            disabled={!can.settings}
             onChange={(v) => save({ autoCloseChildren: v })}
           />
         </div>

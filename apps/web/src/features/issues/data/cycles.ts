@@ -99,14 +99,65 @@ export function updateCycle(
   });
 }
 
-/** Mirrors the server's team.manage: admins, or members of the team who aren't guests. */
+export type TeamPermissions = {
+  /** Identity, access settings and member roles (team owners and workspace admins). */
+  manage: boolean;
+  /** Add and remove members. */
+  members: boolean;
+  /** Workflow, team labels, cycles and sub-issue rules. */
+  settings: boolean;
+  /** The viewer's own role in the team, if they're on it. */
+  role: "owner" | "member" | null;
+};
+
+/** Mirrors the server's team.manage / team.members / workflow.manage checks (Batch 3 T1, T2). */
+export function useTeamPermissions(team: SyncedTeam | undefined, role: string): TeamPermissions {
+  const mine = useSelector(issuesStore, (s) =>
+    team
+      ? s.teamMembers.find(
+          (m) => m.teamId === team.id && m.principalId === s.viewerId[team.workspaceId],
+        )
+      : undefined,
+  );
+  return useMemo(() => {
+    const myRole = mine?.role ?? null;
+    if (!team) return { manage: false, members: false, settings: false, role: myRole };
+    if (role === "owner" || role === "admin")
+      return { manage: true, members: true, settings: true, role: myRole };
+    if (role === "guest" || !myRole)
+      return { manage: false, members: false, settings: false, role: myRole };
+    const owner = myRole === "owner";
+    return {
+      manage: owner,
+      members: owner || team.memberManage === "members",
+      settings: owner || team.settingsManage === "members",
+      role: myRole,
+    };
+  }, [team, role, mine]);
+}
+
+/** Whether the viewer may change the team's workflow settings (cycles, statuses, labels). */
 export function useCanManageTeam(team: SyncedTeam | undefined, role: string): boolean {
-  return useSelector(issuesStore, (s) => {
-    if (!team) return false;
-    if (role === "owner" || role === "admin") return true;
-    const me = s.viewerId[team.workspaceId];
-    return (
-      role !== "guest" && s.teamMembers.some((m) => m.teamId === team.id && m.principalId === me)
-    );
-  });
+  return useTeamPermissions(team, role).settings;
+}
+
+/** Teams whose workflow and labels the viewer may change (workflow.manage), by id. */
+export function useConfigurableTeamIds(workspaceId: string, role: string): ReadonlySet<string> {
+  const teams = useSelector(issuesStore, (s) => s.teams);
+  const members = useSelector(issuesStore, (s) => s.teamMembers);
+  const me = useSelector(issuesStore, (s) => s.viewerId[workspaceId]);
+  return useMemo(() => {
+    const ids = new Set<string>();
+    const admin = role === "owner" || role === "admin";
+    for (const t of teams) {
+      if (t.workspaceId !== workspaceId) continue;
+      const mine = members.find((m) => m.teamId === t.id && m.principalId === me);
+      if (
+        admin ||
+        (role !== "guest" && mine && (mine.role === "owner" || t.settingsManage === "members"))
+      )
+        ids.add(t.id);
+    }
+    return ids;
+  }, [teams, members, me, workspaceId, role]);
 }

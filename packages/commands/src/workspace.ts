@@ -117,9 +117,13 @@ export async function createTeam(ctx: CommandContext, workspaceId: string, input
         })
         .returning();
       const teamMemberId = newId();
-      await tx
-        .insert(schema.teamMember)
-        .values({ id: teamMemberId, teamId: id, principalId: ctx.principalId, workspaceId });
+      await tx.insert(schema.teamMember).values({
+        id: teamMemberId,
+        teamId: id,
+        principalId: ctx.principalId,
+        workspaceId,
+        role: "owner",
+      });
       const states = DEFAULT_STATES.map((s, position) => ({
         id: newId(),
         workspaceId,
@@ -156,7 +160,13 @@ export async function createTeam(ctx: CommandContext, workspaceId: string, input
             modelId: teamMemberId,
             action: "I",
             syncGroups: g,
-            data: { id: teamMemberId, workspaceId, teamId: id, principalId: ctx.principalId },
+            data: {
+              id: teamMemberId,
+              workspaceId,
+              teamId: id,
+              principalId: ctx.principalId,
+              role: "owner",
+            },
           },
           ...states.map((s) => ({
             model: MODELS.workflowState,

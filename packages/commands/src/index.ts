@@ -137,6 +137,7 @@ export {
   deleteWorkflowState,
   groupChange,
   removeTeamMember,
+  setTeamMemberRole,
   updateTeam,
   updateWorkflowState,
 } from "./states.ts";

@@ -121,13 +121,13 @@ Sources: [teams](https://linear.app/docs/teams) · [private teams](https://linea
 
 ### A. Membership, owners, and permissions
 
-- [ ] **T1 Team owner role.**
+- [x] **T1 Team owner role.**
   - Add `team_member.role` enum (`owner`, `member`) with default `member`, via the `db-migration` skill. Backfill the
     creator of each team as owner. If the creator is unknown, the earliest member becomes owner.
   - Policy: `team.manage` = workspace admin **or** team owner. Plain team members keep only day-to-day actions (labels,
     states), controlled by T2.
   - Commands: `setTeamMemberRole`. A team must always keep at least one owner. `toSyncedTeamMember` carries the role.
-- [ ] **T2 Team access and permissions settings.** New team columns:
+- [x] **T2 Team access and permissions settings.** New team columns:
   - `join_policy` (`open` | `invite`): can workspace members self-join? Default `open` for public teams; private teams
     are always `invite`.
   - `member_manage` (`owners` | `members`): who can add or remove team members. Default `members`.

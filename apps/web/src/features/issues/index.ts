@@ -20,12 +20,15 @@ export { ReactionList } from "./components/reactions.tsx";
 export { SubscribeButton } from "./components/subscribe-button.tsx";
 export {
   type TeamCycles,
+  type TeamPermissions,
   updateCycle,
   updateCycleSettings,
   useCanManageTeam,
+  useConfigurableTeamIds,
   useCycle,
   useCycleIssues,
   useTeamCycles,
+  useTeamPermissions,
 } from "./data/cycles.ts";
 export {
   addFavorite,

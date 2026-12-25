@@ -8,8 +8,11 @@ import {
   deleteProjectLabel,
   updateLabel,
   updateProjectLabel,
+  useConfigurableTeamIds,
   useLabels,
   useProjectLabels,
+  useTeamByKey,
+  useTeamPermissions,
   useTeams,
 } from "#/features/issues/index.ts";
 import { SettingsFrame } from "#/shared/components/settings-frame.tsx";
@@ -45,11 +48,9 @@ export function IssueLabelsPage() {
   const teams = useTeams(workspace.id);
   const usage = useUsage(workspace.id);
   const admin = workspace.role === "owner" || workspace.role === "admin";
-  const teamNames = useMemo(() => new Map(teams.map((t) => [t.id, t.name])), [teams]);
+  const configurable = useConfigurableTeamIds(workspace.id, workspace.role);
   const may = (l: LabelRow | null) =>
-    l === null || !l.teamId
-      ? admin
-      : admin || (workspace.role !== "guest" && teamNames.has(l.teamId));
+    l === null || !l.teamId ? admin : configurable.has(l.teamId);
   const map = useMemo(() => usageMap(usage.data?.issueLabels), [usage.data]);
   const [creating, setCreating] = useState<Creating>(null);
   return (
@@ -145,7 +146,8 @@ export function TeamLabelsPage({ teamKey }: { teamKey: string }) {
   const usage = useUsage(workspace.id);
   const map = useMemo(() => usageMap(usage.data?.issueLabels), [usage.data]);
   const [creating, setCreating] = useState<Creating>(null);
-  const may = workspace.role !== "guest";
+  const team = useTeamByKey(workspace.id, teamKey);
+  const may = useTeamPermissions(team, workspace.role).settings;
   return (
     <TeamSettingsFrame
       teamKey={teamKey}

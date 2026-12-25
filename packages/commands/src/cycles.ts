@@ -317,7 +317,7 @@ export async function updateCycleSettings(
   const patch = parse(cycleSettingsSchema, input);
   return ctx.db.transaction(async (tx) => {
     const actor = await loadActor(tx, workspaceId, ctx);
-    authorize(actor, "team.manage", { teamId });
+    authorize(actor, "workflow.manage", { teamId });
     const prev = await lockTeam(tx, workspaceId, teamId);
     const set: Partial<TeamRow> = {};
     for (const [k, v] of Object.entries(patch)) {

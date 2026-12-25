@@ -208,8 +208,19 @@ export type SyncedTeam = {
   cycleAutoAddCompleted: boolean;
   autoCloseParent: boolean;
   autoCloseChildren: boolean;
+  joinPolicy: TeamJoinPolicy;
+  memberManage: TeamPermission;
+  settingsManage: TeamPermission;
   createdAt: string;
 };
+
+export const TEAM_JOIN_POLICIES = ["open", "invite"] as const;
+export type TeamJoinPolicy = (typeof TEAM_JOIN_POLICIES)[number];
+/** Who, besides team owners and workspace admins, may do something in a team. */
+export const TEAM_PERMISSIONS = ["owners", "members"] as const;
+export type TeamPermission = (typeof TEAM_PERMISSIONS)[number];
+export const TEAM_MEMBER_ROLES = ["owner", "member"] as const;
+export type TeamMemberRole = (typeof TEAM_MEMBER_ROLES)[number];
 
 export type SyncedWorkflowState = {
   id: string;
@@ -295,6 +306,7 @@ export type SyncedTeamMember = {
   workspaceId: string;
   teamId: string;
   principalId: string;
+  role: TeamMemberRole;
 };
 
 /** ENG + 123 → "ENG-123". */

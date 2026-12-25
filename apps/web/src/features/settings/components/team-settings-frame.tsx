@@ -2,7 +2,12 @@ import type { SyncedTeam } from "@clyra/domain";
 import { cn } from "@clyra/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { TeamIcon, useCanManageTeam, useTeamByKey } from "#/features/issues/index.ts";
+import {
+  TeamIcon,
+  type TeamPermissions,
+  useTeamByKey,
+  useTeamPermissions,
+} from "#/features/issues/index.ts";
 import { SettingsFrame } from "#/shared/components/settings-frame.tsx";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 
@@ -11,11 +16,12 @@ const TABS = [
   { label: "Members", to: "/$workspace/settings/teams/$teamKey/members" },
   { label: "Workflow", to: "/$workspace/settings/teams/$teamKey/workflow" },
   { label: "Labels", to: "/$workspace/settings/teams/$teamKey/labels" },
+  { label: "Access", to: "/$workspace/settings/teams/$teamKey/access" },
 ] as const;
 
 /**
  * The frame of a team's settings pages: the team as the title and the General, Members,
- * Workflow and Labels tabs. `children` gets the team and whether the viewer may manage it.
+ * Workflow, Labels and Access tabs. `children` gets the team and what the viewer may change.
  */
 export function TeamSettingsFrame({
   teamKey,
@@ -25,12 +31,12 @@ export function TeamSettingsFrame({
 }: {
   teamKey: string;
   wide?: boolean;
-  actions?: (team: SyncedTeam, canManage: boolean) => ReactNode;
-  children: (team: SyncedTeam, canManage: boolean) => ReactNode;
+  actions?: (team: SyncedTeam, can: TeamPermissions) => ReactNode;
+  children: (team: SyncedTeam, can: TeamPermissions) => ReactNode;
 }) {
   const workspace = useCurrentWorkspace();
   const team = useTeamByKey(workspace.id, teamKey);
-  const canManage = useCanManageTeam(team, workspace.role);
+  const can = useTeamPermissions(team, workspace.role);
   if (!team)
     return (
       <SettingsFrame title="Team not found">
@@ -44,7 +50,7 @@ export function TeamSettingsFrame({
     <SettingsFrame
       title={team.name}
       wide={wide}
-      actions={actions?.(team, canManage)}
+      actions={actions?.(team, can)}
       description={
         <span className="inline-flex items-center gap-1.5">
           <TeamIcon team={team} />
@@ -73,12 +79,14 @@ export function TeamSettingsFrame({
             </Link>
           ))}
         </nav>
-        {!canManage && (
+        {!can.settings && (
           <p className="rounded-lg border bg-subtle px-4 py-3 text-[13px] text-muted-foreground">
-            Only admins and members of {team.name} can change these settings.
+            {can.role
+              ? `Only owners of ${team.name} and workspace admins can change these settings.`
+              : `Only admins and members of ${team.name} can change these settings.`}
           </p>
         )}
-        {children(team, canManage)}
+        {children(team, can)}
       </div>
     </SettingsFrame>
   );

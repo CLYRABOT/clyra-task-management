@@ -292,7 +292,13 @@ export async function acceptInvitation(
         modelId: tm.id,
         action: "I" as const,
         syncGroups: [groups.team(tm.teamId)],
-        data: { id: tm.id, workspaceId: ws.id, teamId: tm.teamId, principalId: ctx.principalId },
+        data: {
+          id: tm.id,
+          workspaceId: ws.id,
+          teamId: tm.teamId,
+          principalId: ctx.principalId,
+          role: "member",
+        },
       })),
     ]);
     return { workspace: ws, joined: true };

@@ -1,5 +1,12 @@
 import { schema } from "@clyra/db";
-import { newId, WORKFLOW_STATE_TYPES } from "@clyra/domain";
+import {
+  newId,
+  TEAM_JOIN_POLICIES,
+  TEAM_MEMBER_ROLES,
+  TEAM_PERMISSIONS,
+  type TeamMemberRole,
+  WORKFLOW_STATE_TYPES,
+} from "@clyra/domain";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { audit } from "./audit.ts";
@@ -168,8 +175,14 @@ const updateTeamSchema = z
     color: color.nullable(),
     autoCloseParent: z.boolean(),
     autoCloseChildren: z.boolean(),
+    joinPolicy: z.enum(TEAM_JOIN_POLICIES),
+    memberManage: z.enum(TEAM_PERMISSIONS),
+    settingsManage: z.enum(TEAM_PERMISSIONS),
   })
   .partial();
+
+/** Day-to-day settings follow the team's settings permission; the rest is owners' and admins'. */
+const WORKFLOW_FIELDS = new Set(["autoCloseParent", "autoCloseChildren"]);
 
 export async function updateTeam(
   ctx: CommandContext,
@@ -180,7 +193,16 @@ export async function updateTeam(
   const patch = parse(updateTeamSchema, input);
   return ctx.db.transaction(async (tx) => {
     const actor = await loadActor(tx, workspaceId, ctx);
-    authorize(actor, "team.manage", { teamId });
+    const onlyWorkflow = Object.keys(patch).every((k) => WORKFLOW_FIELDS.has(k));
+    authorize(actor, onlyWorkflow ? "workflow.manage" : "team.manage", { teamId });
+    if (patch.joinPolicy === "open") {
+      const [current] = await tx
+        .select({ private: schema.team.private })
+        .from(schema.team)
+        .where(and(eq(schema.team.id, teamId), eq(schema.team.workspaceId, workspaceId)));
+      if (current?.private)
+        throw new CommandError("validation", "Private teams are invite-only", "joinPolicy");
+    }
     const [team] = await tx
       .update(schema.team)
       .set({ ...patch, updatedAt: new Date() })
@@ -217,7 +239,7 @@ export async function addTeamMember(
   const { principalId } = parse(z.object({ principalId: z.uuid() }), input);
   return ctx.db.transaction(async (tx) => {
     const actor = await loadActor(tx, workspaceId, ctx);
-    authorize(actor, "team.manage", { teamId });
+    authorize(actor, "team.members", { teamId });
     await loadActor(tx, workspaceId, principalId); // must be a workspace member
     const [existing] = await tx
       .select({ id: schema.teamMember.id })
@@ -243,7 +265,7 @@ export async function addTeamMember(
           modelId: tm.id,
           action: "I",
           syncGroups: [groups.team(teamId)],
-          data: { id: tm.id, workspaceId, teamId, principalId },
+          data: { id: tm.id, workspaceId, teamId, principalId, role: tm.role },
         },
       ],
       ctx.clientTxId ?? null,
@@ -260,7 +282,8 @@ export async function removeTeamMember(
   const { principalId } = parse(z.object({ principalId: z.uuid() }), input);
   return ctx.db.transaction(async (tx) => {
     const actor = await loadActor(tx, workspaceId, ctx);
-    if (principalId !== ctx.principalId) authorize(actor, "team.manage", { teamId });
+    if (principalId !== ctx.principalId) authorize(actor, "team.members", { teamId });
+    await refuseLastOwner(tx, teamId, principalId, "Make someone else an owner before leaving");
     const [tm] = await tx
       .delete(schema.teamMember)
       .where(
@@ -285,6 +308,69 @@ export async function removeTeamMember(
           syncGroups: [groups.team(teamId)],
         },
         groupChange(principalId, teamId),
+      ],
+      ctx.clientTxId ?? null,
+    );
+  });
+}
+
+/** A team always keeps an owner: refuse to remove or demote its last one. */
+async function refuseLastOwner(tx: Tx, teamId: string, principalId: string, message: string) {
+  const owners = await tx
+    .select({ principalId: schema.teamMember.principalId })
+    .from(schema.teamMember)
+    .where(and(eq(schema.teamMember.teamId, teamId), eq(schema.teamMember.role, "owner")))
+    .for("update");
+  if (owners.length === 1 && owners[0]?.principalId === principalId)
+    throw new CommandError("conflict", message);
+}
+
+/** Make a team member an owner, or a plain member again (team owners and workspace admins). */
+export async function setTeamMemberRole(
+  ctx: CommandContext,
+  workspaceId: string,
+  teamId: string,
+  input: { principalId: string; role: TeamMemberRole },
+) {
+  const { principalId, role } = parse(
+    z.object({ principalId: z.uuid(), role: z.enum(TEAM_MEMBER_ROLES) }),
+    input,
+  );
+  return ctx.db.transaction(async (tx) => {
+    const actor = await loadActor(tx, workspaceId, ctx);
+    authorize(actor, "team.manage", { teamId });
+    if (role === "member")
+      await refuseLastOwner(tx, teamId, principalId, "A team needs at least one owner");
+    const [target] = await tx
+      .select({ role: schema.member.role })
+      .from(schema.member)
+      .where(
+        and(eq(schema.member.workspaceId, workspaceId), eq(schema.member.principalId, principalId)),
+      );
+    if (!target) throw new CommandError("not_found", "Not a member of this workspace");
+    if (target.role === "guest" && role === "owner")
+      throw new CommandError("validation", "Guests can't own a team", "role");
+    const [tm] = await tx
+      .update(schema.teamMember)
+      .set({ role })
+      .where(
+        and(eq(schema.teamMember.teamId, teamId), eq(schema.teamMember.principalId, principalId)),
+      )
+      .returning();
+    if (!tm) throw new CommandError("not_found", "Not a member of this team");
+    await audit(tx, ctx, workspaceId, "team.member_role_changed", { teamId, principalId, role });
+    await appendSyncActions(
+      tx,
+      workspaceId,
+      ctx.principalId,
+      [
+        {
+          model: MODELS.teamMember,
+          modelId: tm.id,
+          action: "U",
+          syncGroups: [groups.team(teamId)],
+          data: { role },
+        },
       ],
       ctx.clientTxId ?? null,
     );

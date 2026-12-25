@@ -66,6 +66,10 @@ export const member = pgTable(
   (t) => [uniqueIndex("member_workspace_principal_uq").on(t.workspaceId, t.principalId)],
 );
 
+export const teamJoinPolicy = pgEnum("team_join_policy", ["open", "invite"]);
+export const teamPermission = pgEnum("team_permission", ["owners", "members"]);
+export const teamMemberRole = pgEnum("team_member_role", ["owner", "member"]);
+
 export const team = pgTable(
   "team",
   {
@@ -96,6 +100,12 @@ export const team = pgTable(
     autoCloseChildren: boolean("auto_close_children").notNull().default(false),
     /** Last cycle number handed out, so numbers (and /cycle/N links) are never reused. */
     cycleSeq: integer("cycle_seq").notNull().default(0),
+    /** Who may join without being added: `open` (any member, public teams only) or `invite`. */
+    joinPolicy: teamJoinPolicy("join_policy").notNull().default("open"),
+    /** Who may add and remove team members besides team owners and workspace admins. */
+    memberManage: teamPermission("member_manage").notNull().default("members"),
+    /** Who may change workflow, labels and cycles besides team owners and workspace admins. */
+    settingsManage: teamPermission("settings_manage").notNull().default("members"),
     createdAt: ts("created_at").notNull().defaultNow(),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
@@ -114,6 +124,8 @@ export const teamMember = pgTable(
       .notNull()
       .references(() => principal.id, { onDelete: "cascade" }),
     workspaceId: uuid("workspace_id").notNull(),
+    /** Team owners manage the team's identity, access and members (Batch 3 T1). */
+    role: teamMemberRole("role").notNull().default("member"),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("team_member_team_principal_uq").on(t.teamId, t.principalId)],

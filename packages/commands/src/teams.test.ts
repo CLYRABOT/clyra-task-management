@@ -1,0 +1,128 @@
+import { createDb, runMigrations, schema } from "@clyra/db";
+import { newId } from "@clyra/domain";
+import { and, eq } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  acceptInvitation,
+  addTeamMember,
+  CommandError,
+  createTeam,
+  createWorkspace,
+  inviteMembers,
+  removeTeamMember,
+  setTeamMemberRole,
+  updateTeam,
+} from "./index.ts";
+
+const url = process.env.DATABASE_URL ?? "";
+
+describe.skipIf(!url)("team owners and access settings (T1, T2)", () => {
+  const { db, pool } = createDb(url || "postgres://unused");
+  const tag = `${Date.now()}${Math.floor(Math.random() * 1e4)}`;
+  const as = (principalId: string) => ({ db, principalId });
+  const code = (p: Promise<unknown>) =>
+    p.then(
+      () => "ok",
+      (e: unknown) => (e instanceof CommandError ? e.code : String(e)),
+    );
+  let owner = "";
+  let ws = "";
+  let team = "";
+  const people: Record<"ada" | "bob" | "guest", string> = { ada: "", bob: "", guest: "" };
+
+  async function makeUser(name: string) {
+    const id = newId();
+    const email = `${name}.${tag}@example.com`;
+    await db.insert(schema.user).values({ id, name, username: id, email, emailVerified: true });
+    await db.insert(schema.principal).values({ id, kind: "user" });
+    return { id, email };
+  }
+
+  const roleOf = async (principalId: string) =>
+    (
+      await db
+        .select({ role: schema.teamMember.role })
+        .from(schema.teamMember)
+        .where(
+          and(eq(schema.teamMember.teamId, team), eq(schema.teamMember.principalId, principalId)),
+        )
+    )[0]?.role;
+
+  beforeAll(async () => {
+    await runMigrations(url);
+    owner = (await makeUser("owner")).id;
+    ws =
+      (await createWorkspace(as(owner), { name: "Teams", urlKey: `tm-${tag}`, logoUrl: null }))
+        ?.id ?? "";
+    team = (await createTeam(as(owner), ws, { name: "Eng", key: "ENG" }))?.id ?? "";
+    for (const [name, role] of [
+      ["ada", "member"],
+      ["bob", "member"],
+      ["guest", "guest"],
+    ] as const) {
+      const u = await makeUser(name);
+      const res = await inviteMembers(as(owner), ws, { invites: [{ email: u.email, role }] });
+      await acceptInvitation(as(u.id), { token: res.tokens[0]?.token ?? "" });
+      people[name] = u.id;
+    }
+  });
+
+  afterAll(async () => {
+    await pool.end();
+  });
+
+  it("the creator owns a new team; members who join are plain members", async () => {
+    expect(await roleOf(owner)).toBe("owner");
+    expect(await roleOf(people.ada)).toBe("member");
+  });
+
+  it("plain members change workflow but not identity or roles", async () => {
+    expect(await code(updateTeam(as(people.ada), ws, team, { autoCloseParent: true }))).toBe("ok");
+    expect(await code(updateTeam(as(people.ada), ws, team, { name: "Renamed" }))).toBe("forbidden");
+    expect(
+      await code(
+        setTeamMemberRole(as(people.ada), ws, team, { principalId: people.bob, role: "owner" }),
+      ),
+    ).toBe("forbidden");
+  });
+
+  it("settings set to owners take workflow and members away from plain members", async () => {
+    await updateTeam(as(owner), ws, team, { settingsManage: "owners", memberManage: "owners" });
+    expect(await code(updateTeam(as(people.ada), ws, team, { autoCloseParent: false }))).toBe(
+      "forbidden",
+    );
+    expect(
+      await code(removeTeamMember(as(people.ada), ws, team, { principalId: people.bob })),
+    ).toBe("forbidden");
+    await updateTeam(as(owner), ws, team, { settingsManage: "members", memberManage: "members" });
+  });
+
+  it("a team keeps at least one owner; guests can't own one", async () => {
+    expect(
+      await code(setTeamMemberRole(as(owner), ws, team, { principalId: owner, role: "member" })),
+    ).toBe("conflict");
+    expect(await code(removeTeamMember(as(owner), ws, team, { principalId: owner }))).toBe(
+      "conflict",
+    );
+    await addTeamMember(as(owner), ws, team, { principalId: people.guest });
+    expect(
+      await code(
+        setTeamMemberRole(as(owner), ws, team, { principalId: people.guest, role: "owner" }),
+      ),
+    ).toBe("validation");
+
+    await setTeamMemberRole(as(owner), ws, team, { principalId: people.ada, role: "owner" });
+    expect(await roleOf(people.ada)).toBe("owner");
+    // With a second owner, the first may step down.
+    await setTeamMemberRole(as(people.ada), ws, team, { principalId: owner, role: "member" });
+    expect(await roleOf(owner)).toBe("member");
+  });
+
+  it("a private team can't be opened to self-joining", async () => {
+    await db.update(schema.team).set({ private: true }).where(eq(schema.team.id, team));
+    expect(await code(updateTeam(as(people.ada), ws, team, { joinPolicy: "open" }))).toBe(
+      "validation",
+    );
+    await db.update(schema.team).set({ private: false }).where(eq(schema.team.id, team));
+  });
+});

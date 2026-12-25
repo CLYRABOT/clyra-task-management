@@ -53,7 +53,7 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something w
 export function TeamWorkflowPage({ teamKey }: { teamKey: string }) {
   return (
     <TeamSettingsFrame teamKey={teamKey}>
-      {(team, canManage) => <Workflow team={team} canManage={canManage} />}
+      {(team, can) => <Workflow team={team} canManage={can.settings} />}
     </TeamSettingsFrame>
   );
 }

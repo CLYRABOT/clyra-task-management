@@ -28,6 +28,7 @@ import {
   revokeApiKey,
   revokeInvitation,
   searchWorkspace,
+  setTeamMemberRole,
   suspendMember,
   unsuspendMember,
   updateNotificationPreferences,
@@ -375,6 +376,15 @@ export function createApi(deps: {
 
   api.post("/api/v1/workspaces/:id/teams/:teamId/members", async (c) => {
     await addTeamMember(cmd(c), c.req.param("id"), c.req.param("teamId"), await c.req.json());
+    return c.body(null, 204);
+  });
+
+  api.patch("/api/v1/workspaces/:id/teams/:teamId/members/:principalId", async (c) => {
+    const body = (await c.req.json()) as { role: "owner" | "member" };
+    await setTeamMemberRole(cmd(c), c.req.param("id"), c.req.param("teamId"), {
+      principalId: c.req.param("principalId"),
+      role: body.role,
+    });
     return c.body(null, 204);
   });
 

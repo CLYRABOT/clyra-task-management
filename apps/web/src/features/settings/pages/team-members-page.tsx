@@ -10,13 +10,18 @@ import {
 } from "@clyra/ui/components/select";
 import { toast } from "@clyra/ui/components/sonner";
 import { useMemo, useState } from "react";
-import { pickableUsers, useTeamMembers, useUsers } from "#/features/issues/index.ts";
+import {
+  pickableUsers,
+  type TeamPermissions,
+  useTeamMembers,
+  useUsers,
+} from "#/features/issues/index.ts";
 import { SettingsSection } from "#/shared/components/settings-frame.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { TeamSettingsFrame } from "../components/team-settings-frame.tsx";
-import { addTeamMember, removeTeamMember } from "../data/team-members.ts";
+import { addTeamMember, removeTeamMember, setTeamMemberRole } from "../data/team-members.ts";
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
 const ROLE: Record<string, string> = {
@@ -29,12 +34,12 @@ const ROLE: Record<string, string> = {
 export function TeamMembersPage({ teamKey }: { teamKey: string }) {
   return (
     <TeamSettingsFrame teamKey={teamKey}>
-      {(team, canManage) => <Members team={team} canManage={canManage} />}
+      {(team, can) => <Members team={team} can={can} />}
     </TeamSettingsFrame>
   );
 }
 
-function Members({ team, canManage }: { team: SyncedTeam; canManage: boolean }) {
+function Members({ team, can }: { team: SyncedTeam; can: TeamPermissions }) {
   const workspace = useCurrentWorkspace();
   const me = useMe();
   const users = useUsers(workspace.id);
@@ -43,6 +48,7 @@ function Members({ team, canManage }: { team: SyncedTeam; canManage: boolean }) 
   const [busy, setBusy] = useState(false);
 
   const memberIds = useMemo(() => new Set(rows.map((r) => r.principalId)), [rows]);
+  const roleOf = (id: string) => rows.find((r) => r.principalId === id)?.role ?? "member";
   const members = users
     .filter((u) => memberIds.has(u.id))
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -63,8 +69,15 @@ function Members({ team, canManage }: { team: SyncedTeam; canManage: boolean }) 
 
   return (
     <>
-      {canManage && (
-        <SettingsSection title="Add a member" description="Anyone in the workspace can join.">
+      {can.members && (
+        <SettingsSection
+          title="Add a member"
+          description={
+            team.joinPolicy === "open"
+              ? "Workspace members can also join this team themselves."
+              : "People join this team only when someone adds them."
+          }
+        >
           <div className="flex items-center gap-2">
             <Select value={pick} onValueChange={setPick} disabled={candidates.length === 0}>
               <SelectTrigger aria-label="Workspace member to add" className="w-64 text-[13px]">
@@ -108,7 +121,38 @@ function Members({ team, canManage }: { team: SyncedTeam; canManage: boolean }) 
                 <span className="text-[12px] text-muted-foreground">
                   {u.status === "suspended" ? "Suspended" : ROLE[u.role]}
                 </span>
-                {(canManage || self) && (
+                {can.manage && u.role !== "guest" ? (
+                  <Select
+                    value={roleOf(u.id)}
+                    onValueChange={(r) =>
+                      void setTeamMemberRole(
+                        workspace.id,
+                        team.id,
+                        u.id,
+                        r as "owner" | "member",
+                      ).catch((e) => toast.error(errorText(e)))
+                    }
+                  >
+                    <SelectTrigger
+                      size="sm"
+                      aria-label={`Team role of ${u.name}`}
+                      className="w-28 text-[12px]"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="owner">Team owner</SelectItem>
+                      <SelectItem value="member">Member</SelectItem>
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  roleOf(u.id) === "owner" && (
+                    <span className="rounded-md bg-primary/15 px-2 py-0.5 text-[12px] font-medium text-primary">
+                      Team owner
+                    </span>
+                  )
+                )}
+                {(can.members || self) && (
                   <Button
                     size="xs"
                     variant="ghost"

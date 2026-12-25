@@ -589,3 +589,33 @@ test.describe("on a phone", () => {
     }
   });
 });
+
+test("team access: the owner limits settings to owners, and a member loses them live", async ({
+  browser,
+}) => {
+  const id = unique();
+  const { owner, mate, urlKey } = await ownerAndMate(browser, id);
+
+  await mate.goto(`/${urlKey}/settings/teams/ENG/workflow`);
+  await expect(mate.getByRole("button", { name: "Add started status" })).toBeVisible();
+
+  await owner.goto(`/${urlKey}/settings/teams/ENG/members`);
+  const ownerRole = owner.getByRole("combobox", { name: "Team role of Olly Owner" });
+  await expect(ownerRole).toHaveText("Team owner");
+  await owner
+    .getByRole("navigation", { name: "Team settings" })
+    .getByRole("link", { name: "Access" })
+    .click();
+  await owner.getByRole("combobox", { name: "Who can change team settings" }).click();
+  await owner.getByRole("option", { name: "Team owners and admins" }).click();
+
+  // The member's open page follows through sync: the controls go, a notice explains why.
+  await expect(mate.getByRole("button", { name: "Add started status" })).toHaveCount(0);
+  await expect(mate.getByText(/Only owners of .* and workspace admins/)).toBeVisible();
+
+  // Promoting the member to team owner gives the controls back.
+  await owner.goto(`/${urlKey}/settings/teams/ENG/members`);
+  await owner.getByRole("combobox", { name: "Team role of Mia Mate" }).click();
+  await owner.getByRole("option", { name: "Team owner" }).click();
+  await expect(mate.getByRole("button", { name: "Add started status" })).toBeVisible();
+});

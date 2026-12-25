@@ -476,7 +476,17 @@ export async function toggleCommentReaction(
 }
 
 export type TeamPatch = Partial<
-  Pick<SyncedTeam, "name" | "icon" | "color" | "autoCloseParent" | "autoCloseChildren">
+  Pick<
+    SyncedTeam,
+    | "name"
+    | "icon"
+    | "color"
+    | "autoCloseParent"
+    | "autoCloseChildren"
+    | "joinPolicy"
+    | "memberManage"
+    | "settingsManage"
+  >
 >;
 
 export async function updateTeam(
