@@ -20,9 +20,11 @@ import { cn } from "@clyra/ui/lib/utils";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { Ellipsis, FileText, ListFilter, Plus, SlidersHorizontal } from "lucide-react";
-import { useMemo, useState } from "react";
+import { type DragEvent, useMemo, useState } from "react";
+import { dropIndex, orderAt } from "#/features/favorites/index.ts";
 import {
   createDocument,
+  moveDocumentPin,
   useDocumentMembers,
   useDocumentPins,
   useDocuments,
@@ -128,6 +130,31 @@ export function DocumentsPage({ tab }: { tab: DocumentTab }) {
     return { rows: flattenTrees(trees, view.expanded), pinned: pinnedDocs, total: roots.length };
   }, [tab, ctx, docs, pins, view]);
   const pinnedIds = new Set(pins.map((p) => p.documentId));
+  const [dragged, setDragged] = useState<string | null>(null);
+  // Pins reorder by dragging; the dropped pin takes an order between its new neighbours.
+  const pinDrag = (documentId: string) => {
+    const pin = pins.find((p) => p.documentId === documentId);
+    if (!pin) return undefined;
+    return {
+      onDragStart: (e: DragEvent) => {
+        e.dataTransfer.effectAllowed = "move";
+        setDragged(pin.id);
+      },
+      onDragOver: (e: DragEvent) => {
+        if (dragged) e.preventDefault();
+      },
+      onDrop: (e: DragEvent) => {
+        e.preventDefault();
+        if (!dragged || dragged === pin.id) return;
+        const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+        const after = e.clientY > box.top + box.height / 2;
+        const rest = pins.filter((p) => p.id !== dragged);
+        const sortOrder = orderAt(rest, dropIndex(pins, dragged, pin.id, after));
+        setDragged(null);
+        void moveDocumentPin(workspace.id, dragged, sortOrder);
+      },
+    };
+  };
 
   const create = () => {
     const place =
@@ -338,6 +365,7 @@ export function DocumentsPage({ tab }: { tab: DocumentTab }) {
                     owner={usersById.get(doc.ownerId)}
                     workspaceKey={workspace.urlKey}
                     pinned
+                    drag={pinDrag(doc.id)}
                   />
                 ))}
               </ul>

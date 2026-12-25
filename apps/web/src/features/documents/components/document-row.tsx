@@ -3,6 +3,7 @@ import type { SyncedDocument, SyncedUser } from "@clyra/domain";
 import { cn } from "@clyra/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, FileText, Pin } from "lucide-react";
+import type { DragEvent } from "react";
 import { relativeTime } from "#/features/issues/index.ts";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { documentPath } from "../model/link.ts";
@@ -18,6 +19,7 @@ export function DocumentRow({
   expanded = false,
   dimmed = false,
   onToggle,
+  drag,
 }: {
   doc: SyncedDocument;
   depth?: number;
@@ -29,6 +31,12 @@ export function DocumentRow({
   expanded?: boolean;
   dimmed?: boolean;
   onToggle?: () => void;
+  /** Pinned rows can be dragged to reorder. */
+  drag?: {
+    onDragStart: (e: DragEvent) => void;
+    onDragOver: (e: DragEvent) => void;
+    onDrop: (e: DragEvent) => void;
+  };
 }) {
   const title = doc.title || "Untitled";
   return (
@@ -38,6 +46,8 @@ export function DocumentRow({
         dimmed && "opacity-60",
       )}
       style={{ paddingLeft: `${12 + depth * 20}px` }}
+      draggable={drag ? true : undefined}
+      {...drag}
     >
       {hasChildren ? (
         <button

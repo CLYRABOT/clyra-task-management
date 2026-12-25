@@ -2,11 +2,12 @@
  * Resolves a stored favorite to what the sidebar draws: label, muted detail, icon and link.
  * Null when its target isn't in the replica (deleted, or no longer visible), so it's hidden.
  */
-import { issueIdentifier, type SyncedFavorite } from "@clyra/domain";
+import { documentSlug, issueIdentifier, type SyncedFavorite } from "@clyra/domain";
 import type { LinkProps } from "@tanstack/react-router";
 import { useMemo } from "react";
 import {
   useCycle,
+  useDocument,
   useInitiative,
   useIssue,
   useProject,
@@ -20,7 +21,8 @@ export type FavoriteIconSpec =
   | { kind: "initiative"; icon: string | null; color: string | null }
   | { kind: "cycle" }
   | { kind: "team_issues"; view: string }
-  | { kind: "page"; view: string };
+  | { kind: "page"; view: string }
+  | { kind: "document"; icon: string | null };
 
 export type FavoriteEntry = {
   favorite: SyncedFavorite;
@@ -49,6 +51,7 @@ export function useFavoriteEntry(favorite: SyncedFavorite): FavoriteEntry | null
   const project = useProject(favorite.projectId);
   const initiative = useInitiative(favorite.initiativeId);
   const cycle = useCycle(favorite.cycleId);
+  const document = useDocument(workspace.id, favorite.documentId);
   const ws = workspace.urlKey;
 
   return useMemo((): FavoriteEntry | null => {
@@ -119,7 +122,16 @@ export function useFavoriteEntry(favorite: SyncedFavorite): FavoriteEntry | null
       }
       // Documents show up here once they sync (Batch 4 DOC10).
       case "document":
-        return null;
+        if (!document) return null;
+        return {
+          favorite,
+          label: document.title || "Untitled",
+          icon: { kind: "document", icon: document.icon },
+          link: {
+            to: "/$workspace/document/$slugId",
+            params: { workspace: ws, slugId: documentSlug(document) },
+          },
+        };
       case "page": {
         const view = favorite.view ?? "my_issues";
         if (view === "initiatives" && workspace.role === "guest") return null;
@@ -137,5 +149,5 @@ export function useFavoriteEntry(favorite: SyncedFavorite): FavoriteEntry | null
         };
       }
     }
-  }, [favorite, issue, project, initiative, cycle, teams, ws, workspace.role]);
+  }, [favorite, issue, project, initiative, cycle, document, teams, ws, workspace.role]);
 }

@@ -123,6 +123,7 @@ export type MutateOp =
         | "team_notification_setting"
         | "notification"
         | "document"
+        | "document_pin"
         | "cycle";
       id: string;
       data: Record<string, unknown>;

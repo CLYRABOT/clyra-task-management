@@ -197,6 +197,16 @@ export function unpinDocument(workspaceId: string, documentId: string): Promise<
   });
 }
 
+/** Reorder a pin in the viewer's Pinned list. */
+export function moveDocumentPin(workspaceId: string, id: string, sortOrder: number): Promise<void> {
+  const engine = engineFor(workspaceId);
+  return engine.mutate([{ op: "update", model: "document_pin", id, data: { sortOrder } }], () => {
+    engine.collections.document_pin.update(id, (d: Draft) => {
+      d.sortOrder = sortOrder;
+    });
+  });
+}
+
 const lastViewSent = new Map<string, number>();
 const VIEW_EVERY_MS = 60_000;
 

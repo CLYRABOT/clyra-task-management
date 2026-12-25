@@ -716,3 +716,38 @@ export async function resolveDocumentLink(
   }
   throw new CommandError("not_found", "Document not found");
 }
+
+/** Move one of the actor's pins to a new place in their Pinned list. */
+export async function updateDocumentPin(
+  ctx: CommandContext,
+  workspaceId: string,
+  id: string,
+  input: { sortOrder: number },
+) {
+  const { sortOrder } = parse(updateDocumentSchema.pick({ sortOrder: true }).required(), input);
+  return ctx.db.transaction(async (tx) => {
+    await loadActor(tx, workspaceId, ctx);
+    const [row] = await tx
+      .update(schema.documentPin)
+      .set({ sortOrder })
+      .where(
+        and(
+          eq(schema.documentPin.id, id),
+          eq(schema.documentPin.workspaceId, workspaceId),
+          eq(schema.documentPin.userId, ctx.principalId),
+        ),
+      )
+      .returning();
+    if (!row) throw new CommandError("not_found", "Pin not found");
+    await sync(tx, ctx, workspaceId, [
+      {
+        model: MODELS.documentPin,
+        modelId: id,
+        action: "U",
+        syncGroups: [groups.user(ctx.principalId)],
+        data: { sortOrder },
+      },
+    ]);
+    return toSyncedDocumentPin(row);
+  });
+}

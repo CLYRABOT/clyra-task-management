@@ -3,6 +3,7 @@ import { schema } from "@clyra/db";
 import type { FavoriteTarget, SubscriptionTarget } from "@clyra/domain";
 import { and, eq, isNull } from "drizzle-orm";
 import type { Tx } from "./context.ts";
+import { requireDocument } from "./documents-access.ts";
 import { CommandError } from "./errors.ts";
 import { lockInitiative } from "./initiatives.ts";
 import { type Actor, authorize, can } from "./policy.ts";
@@ -52,6 +53,9 @@ export async function assertVisible(
       return;
     case "page":
       if (target.view === "initiatives") authorize(actor, "initiative.read");
+      return;
+    case "document":
+      await requireDocument(tx, actor, target.documentId, "view");
       return;
   }
 }

@@ -19,6 +19,10 @@ test("documents: create, rename, add a page, pin, delete and restore", async ({ 
   await title.press("Enter");
   await expect(page.getByRole("navigation", { name: "Breadcrumbs" })).toContainText("Launch plan");
 
+  // Starred, it shows in the sidebar's Favorites.
+  await page.getByRole("button", { name: "Add to favorites" }).click();
+  await expect(nav.getByRole("list", { name: "Favorites" })).toContainText("Launch plan");
+
   // A sub-page shows under its parent and in the breadcrumbs.
   await page.getByRole("button", { name: "Add page" }).click();
   await title.fill("Checklist");

@@ -44,6 +44,7 @@ import {
   useUsers,
 } from "#/features/issues/index.ts";
 import { PageHeader } from "#/shared/components/page-header.tsx";
+import { FavoriteButton } from "#/shared/lib/favorite-slot.tsx";
 import { useShortcut } from "#/shared/lib/shortcuts.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
@@ -107,6 +108,10 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
     docs,
   });
   const isOwner = root.ownerId === me.user.id;
+  const favoriteTarget = useMemo(
+    () => ({ kind: "document" as const, documentId: doc.id }),
+    [doc.id],
+  );
   const pinned = pins.some((p) => p.documentId === doc.id);
   const children = docs
     .filter((d) => d.parentId === doc.id)
@@ -202,6 +207,7 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
           <ChevronRight className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
           <h1 className="truncate font-medium">{doc.title || "Untitled"}</h1>
         </nav>
+        <FavoriteButton target={favoriteTarget} />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button

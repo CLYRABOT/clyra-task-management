@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { documentGroups, loadDocument } from "./documents-access.ts";
 import {
   createDocument,
+  createFavorite,
   createTeam,
   createWorkspace,
   deleteDocument,
@@ -19,6 +20,7 @@ import {
   richDocAccess,
   unpinDocument,
   updateDocument,
+  updateDocumentPin,
   visibleDocumentRootIds,
 } from "./index.ts";
 
@@ -286,5 +288,27 @@ describe.skipIf(!url)("documents", () => {
       .from(schema.documentPin)
       .where(eq(schema.documentPin.userId, member));
     expect(pins).toEqual([]);
+  });
+
+  it("favorites documents the viewer can open, and reorders pins", async () => {
+    const mine = await doc(owner, { id: newId(), title: "Fav" });
+    const fav = await createFavorite(as(owner), ws, {
+      id: newId(),
+      target: { kind: "document", documentId: mine.id },
+    });
+    expect(fav).toMatchObject({ kind: "document", documentId: mine.id });
+    await expect(
+      createFavorite(as(member), ws, {
+        id: newId(),
+        target: { kind: "document", documentId: mine.id },
+      }),
+    ).rejects.toMatchObject({ code: "not_found" });
+
+    const a = await pinDocument(as(owner), ws, mine.id, { id: newId() });
+    const moved = await updateDocumentPin(as(owner), ws, a.id, { sortOrder: -5 });
+    expect(moved.sortOrder).toBe(-5);
+    await expect(updateDocumentPin(as(member), ws, a.id, { sortOrder: 3 })).rejects.toMatchObject({
+      code: "not_found",
+    });
   });
 });

@@ -37,6 +37,7 @@ export {
   restoreDocument,
   unpinDocument,
   updateDocument,
+  updateDocumentPin,
 } from "./documents.ts";
 export {
   type DocumentRow,

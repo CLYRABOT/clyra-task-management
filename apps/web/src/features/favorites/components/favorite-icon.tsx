@@ -1,5 +1,5 @@
 /** The icon for a favorite: the entity's own icon, or the one its page uses in the sidebar. */
-import { Box, CircleDot, Layers, RefreshCw, Target, UserRound } from "lucide-react";
+import { Box, CircleDot, FileText, Layers, RefreshCw, Target, UserRound } from "lucide-react";
 import { ProjectIcon } from "#/features/issues/index.ts";
 import type { FavoriteIconSpec } from "../data/use-favorite-entry.ts";
 
@@ -33,6 +33,17 @@ export function FavoriteIcon({ spec }: { spec: FavoriteIconSpec }) {
           />
         );
       return <Layers className={cls} aria-hidden="true" />;
+    case "document":
+      return spec.icon ? (
+        <span
+          aria-hidden="true"
+          className="flex size-3.5 shrink-0 items-center justify-center text-[12px]"
+        >
+          {spec.icon}
+        </span>
+      ) : (
+        <FileText className={cls} aria-hidden="true" />
+      );
     case "page":
       if (spec.view === "projects") return <Box className={cls} aria-hidden="true" />;
       if (spec.view === "initiatives") return <Target className={cls} aria-hidden="true" />;

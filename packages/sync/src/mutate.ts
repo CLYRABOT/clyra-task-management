@@ -64,6 +64,7 @@ import {
   updateCycle,
   updateCycleSettings,
   updateDocument,
+  updateDocumentPin,
   updateFavoriteFolder,
   updateInitiative,
   updateInitiativeUpdate,
@@ -188,6 +189,8 @@ async function apply(ctx: CommandContext, workspaceId: string, op: MutateOp) {
       return createDocument(ctx, workspaceId, d);
     case "update:document":
       return updateDocument(ctx, workspaceId, (op as { id: string }).id, d);
+    case "update:document_pin":
+      return updateDocumentPin(ctx, workspaceId, (op as { id: string }).id, d);
     case "delete:document":
       return deleteDocument(ctx, workspaceId, (op as { id: string }).id);
     case "move:document":

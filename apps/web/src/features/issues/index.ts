@@ -39,6 +39,7 @@ export {
   fetchDeletedDocuments,
   fetchDocumentMarkdown,
   moveDocument,
+  moveDocumentPin,
   pinDocument,
   recordDocumentView,
   resolveDocumentLink,

@@ -249,8 +249,10 @@ document plan limits (D16: no limits), and "Report page" for public documents.
     opened by link when that's the way in. Not yet: Share (DOC11), the bell, the favorite star (DOC10), Move to inside
     another document (only My documents, Workspace and teams for now), `/page` and `/date`, heading links, history,
     author names and download (later tasks).
-- [ ] **DOC10 Favorites, pins and Recent.** The favorites sidebar shows documents. Opening a document records a view,
+- [x] **DOC10 Favorites, pins and Recent.** The favorites sidebar shows documents. Opening a document records a view,
       debounced to once a minute per document. Pins are reorderable.
+  - _Done as:_ a `document` favorite target (checked with `requireDocument`), the star on the document page (Alt+F),
+    and pins reordered by dragging in the Pinned section (`updateDocumentPin`, sync op `update:document_pin`).
 
 ### C. Sharing and notifications
 
