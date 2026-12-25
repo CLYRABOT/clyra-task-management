@@ -4,7 +4,7 @@
  */
 import { schema } from "@clyra/db";
 import type { TeamPermission } from "@clyra/domain";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { activeRole, type Role, type Who } from "./access.ts";
 import type { CommandContext, Tx } from "./context.ts";
 import { CommandError } from "./errors.ts";
@@ -57,7 +57,8 @@ export async function loadActor(db: Db, workspaceId: string, who: Who): Promise<
       settingsManage: schema.team.settingsManage,
     })
     .from(schema.team)
-    .where(eq(schema.team.workspaceId, workspaceId));
+    // A deleted team (T10) is gone for everyone until it's restored.
+    .where(and(eq(schema.team.workspaceId, workspaceId), isNull(schema.team.deletedAt)));
   const mine = await db
     .select({ teamId: schema.teamMember.teamId, role: schema.teamMember.role })
     .from(schema.teamMember)

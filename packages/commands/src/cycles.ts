@@ -412,6 +412,7 @@ export async function advanceCycles(
     .where(
       and(
         eq(schema.team.cyclesEnabled, true),
+        isNull(schema.team.deletedAt),
         opts.teamIds ? inArray(schema.team.id, opts.teamIds) : undefined,
       ),
     );

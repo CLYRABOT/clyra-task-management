@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { schema } from "@clyra/db";
 import { type InvitesInput, invitesSchema, newId } from "@clyra/domain";
-import { and, eq, gt, inArray, or, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { requireRole } from "./access.ts";
 import { audit } from "./audit.ts";
 import type { CommandContext, Tx } from "./context.ts";
@@ -36,7 +36,13 @@ export async function inviteMembers(ctx: CommandContext, workspaceId: string, in
       const found = await tx
         .select({ id: schema.team.id })
         .from(schema.team)
-        .where(and(eq(schema.team.workspaceId, workspaceId), inArray(schema.team.id, teamIds)));
+        .where(
+          and(
+            eq(schema.team.workspaceId, workspaceId),
+            inArray(schema.team.id, teamIds),
+            isNull(schema.team.deletedAt),
+          ),
+        );
       if (found.length !== teamIds.length)
         throw new CommandError("validation", "Pick teams from this workspace", "teamIds");
     }
@@ -251,7 +257,7 @@ export async function acceptInvitation(
       ? await tx
           .select({ id: schema.team.id })
           .from(schema.team)
-          .where(and(eq(schema.team.workspaceId, ws.id), which))
+          .where(and(eq(schema.team.workspaceId, ws.id), which, isNull(schema.team.deletedAt)))
       : [];
     const teamMembers = joinTeams.length
       ? await tx

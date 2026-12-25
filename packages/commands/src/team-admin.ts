@@ -7,7 +7,7 @@ import type { CommandContext } from "./context.ts";
 import { toSyncedTeam } from "./models.ts";
 
 /**
- * Every team with member and issue counts and its owners. Admins see private teams here but not
+ * Every team with member and issue counts and its owners, deleted ones included (Recently deleted). Admins see private teams here but not
  * their issues (D17): reading those means adding themselves, which is audited.
  */
 export async function listWorkspaceTeams(
@@ -41,6 +41,7 @@ export async function listWorkspaceTeams(
       issueCount: issueCount.get(t.id) ?? 0,
       ownerIds: mine.filter((m) => m.role === "owner").map((m) => m.principalId),
       joined: mine.some((m) => m.principalId === ctx.principalId),
+      deletedAt: t.deletedAt?.toISOString() ?? null,
     };
   });
 }

@@ -110,6 +110,9 @@ export const team = pgTable(
     memberManage: teamPermission("member_manage").notNull().default("members"),
     /** Who may change workflow, labels and cycles besides team owners and workspace admins. */
     settingsManage: teamPermission("settings_manage").notNull().default("members"),
+    /** Soft delete (T10): hidden everywhere, restorable for 30 days, then purged. */
+    deletedAt: ts("deleted_at"),
+    deletedBy: uuid("deleted_by"),
     createdAt: ts("created_at").notNull().defaultNow(),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },

@@ -35,6 +35,7 @@ import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { AddMeDialog } from "../components/add-me-dialog.tsx";
 import { AdminOnly } from "../components/admin-only.tsx";
+import { RecentlyDeletedTeams } from "../components/recently-deleted-teams.tsx";
 import { adminTeamsQuery } from "../data/admin-teams.ts";
 import { downloadCsv } from "../lib/csv.ts";
 
@@ -90,7 +91,7 @@ function TeamsTable() {
     void queryClient.invalidateQueries({ queryKey: adminTeamsQuery(workspace.id).queryKey });
   }, [visibleKey, queryClient, workspace.id]);
   const all = useMemo(() => {
-    const byId = new Map((server ?? []).map((t) => [t.id, t]));
+    const byId = new Map((server ?? []).filter((t) => !t.deletedAt).map((t) => [t.id, t]));
     for (const t of teams) {
       const s = byId.get(t.id);
       byId.set(t.id, {
@@ -99,10 +100,12 @@ function TeamsTable() {
         issueCount: issues.get(t.id) ?? s?.issueCount ?? 0,
         ownerIds: owners.get(t.id) ?? s?.ownerIds ?? [],
         joined: mineIds.has(t.id),
+        deletedAt: null,
       });
     }
     return [...byId.values()];
   }, [server, teams, sizes, issues, owners, mineIds]);
+  const deleted = useMemo(() => (server ?? []).filter((t) => t.deletedAt), [server]);
   const name = (id: string) => users.find((u) => u.id === id)?.name ?? "Unknown";
   const ownerText = (t: AdminTeamRow) =>
     t.ownerIds.length === 0
@@ -355,6 +358,7 @@ function TeamsTable() {
             </table>
           </div>
         </div>
+        <RecentlyDeletedTeams teams={deleted} />
       </SettingsFrame>
       {addMe && <AddMeDialog team={addMe} onClose={() => setAddMe(null)} />}
     </>

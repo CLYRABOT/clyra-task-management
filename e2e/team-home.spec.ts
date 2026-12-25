@@ -61,3 +61,30 @@ test("team home: description, pinned link and issue, members tab", async ({ page
   await page.getByRole("link", { name: "Team overview" }).click();
   await expect(page).toHaveURL(new RegExp(`/${urlKey}/team/ENG$`));
 });
+
+test("delete a team by typing its key, then restore it from Recently deleted", async ({ page }) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  await page.goto(`/${urlKey}/settings/new-team`);
+  await page.getByLabel("Icon & Name").fill("Scratch");
+  await page.getByLabel("Identifier").fill("SCR");
+  await page.getByRole("button", { name: "Create team" }).click();
+  await expect(page).toHaveURL(new RegExp(`/${urlKey}/settings/teams/SCR$`));
+
+  await page.getByRole("button", { name: /Delete team/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete Scratch?" });
+  const confirm = dialog.getByRole("button", { name: "Delete team" });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByLabel(/to confirm/).fill("scr");
+  await confirm.click();
+  await expect(page).toHaveURL(new RegExp(`/${urlKey}/settings/teams$`));
+  await expect(page.getByRole("button", { name: "Scratch team", exact: true })).toHaveCount(0);
+
+  const deleted = page.getByRole("list", { name: "Recently deleted teams" });
+  await expect(deleted.getByText("Scratch")).toBeVisible();
+  await expect(page.getByRole("table", { name: "Teams" }).getByText("Scratch")).toHaveCount(0);
+  await deleted.getByRole("button", { name: "Restore Scratch" }).click();
+  await expect(page.getByText("Restored Scratch")).toBeVisible();
+  await expect(page.getByRole("table", { name: "Teams" }).getByText("Scratch")).toBeVisible();
+  await expect(deleted).toHaveCount(0);
+});

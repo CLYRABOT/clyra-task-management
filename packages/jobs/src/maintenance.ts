@@ -1,4 +1,4 @@
-import { pruneAuditEntries, pruneNotifications } from "@clyra/commands";
+import { pruneAuditEntries, pruneNotifications, purgeDeletedTeams } from "@clyra/commands";
 import type { JobDefinition } from "./definitions.ts";
 
 /** How long rows that only matter briefly are kept before the daily prune removes them. */
@@ -39,8 +39,10 @@ export const pruneJob: JobDefinition = {
     const notifications = await pruneNotifications(db);
     // Batched: the audit log is the one table here that can hold millions of rows.
     const audit = await pruneAuditEntries(db, { days: settings.auditRetentionDays });
+    // Teams deleted longer ago than the restore window (D19), with everything in them.
+    const teams = await purgeDeletedTeams(db);
     log.info(
-      { outbox, clientTransactions, verifications, notifications, audit },
+      { outbox, clientTransactions, verifications, notifications, audit, teams },
       "pruned old rows",
     );
   },

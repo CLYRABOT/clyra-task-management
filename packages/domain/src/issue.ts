@@ -224,6 +224,8 @@ export type AdminTeamRow = SyncedTeam & {
   ownerIds: string[];
   /** Whether the viewing admin is on the team (else a private team isn't in their replica). */
   joined: boolean;
+  /** Set on a deleted team, listed under Recently deleted until it's purged (T10). */
+  deletedAt: string | null;
 };
 
 /** The team a key names: its current key, or one it had before a rename. */

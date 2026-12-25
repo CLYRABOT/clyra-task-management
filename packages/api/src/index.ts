@@ -10,6 +10,7 @@ import {
   createAttachment,
   createTeam,
   createWorkspace,
+  deleteTeam,
   getInvitationByToken,
   getNotificationPreferences,
   getSecuritySettings,
@@ -28,6 +29,7 @@ import {
   readableAttachment,
   removeTeamMember,
   resolveApiKey,
+  restoreTeam,
   revokeApiKey,
   revokeInvitation,
   searchWorkspace,
@@ -64,7 +66,7 @@ import {
   type TimeZoneInput,
 } from "@clyra/domain";
 import { invitationEmail, type Mailer } from "@clyra/email";
-import { and, count, eq, inArray } from "drizzle-orm";
+import { and, count, eq, inArray, isNull } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
@@ -257,9 +259,12 @@ export function createApi(deps: {
           .select({ workspaceId: schema.team.workspaceId, n: count() })
           .from(schema.team)
           .where(
-            inArray(
-              schema.team.workspaceId,
-              workspaces.map((w) => w.id),
+            and(
+              inArray(
+                schema.team.workspaceId,
+                workspaces.map((w) => w.id),
+              ),
+              isNull(schema.team.deletedAt),
             ),
           )
           .groupBy(schema.team.workspaceId)
@@ -395,6 +400,16 @@ export function createApi(deps: {
       c.req.param("teamId"),
       await c.req.json(),
     );
+    return c.json({ team });
+  });
+
+  api.post("/api/v1/workspaces/:id/teams/:teamId/delete", async (c) => {
+    await deleteTeam(cmd(c), c.req.param("id"), c.req.param("teamId"), await c.req.json());
+    return c.body(null, 204);
+  });
+
+  api.post("/api/v1/workspaces/:id/teams/:teamId/restore", async (c) => {
+    const team = await restoreTeam(cmd(c), c.req.param("id"), c.req.param("teamId"));
     return c.json({ team });
   });
 

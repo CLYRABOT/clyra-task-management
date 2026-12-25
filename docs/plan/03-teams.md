@@ -183,12 +183,13 @@ Sources: [teams](https://linear.app/docs/teams) · [private teams](https://linea
 
 ### C. Lifecycle: retire, delete, restore
 
-- [ ] **T10 Delete and restore a team.**
+- [x] **T10 Delete and restore a team.**
   - Add `team.deleted_at`. `deleteTeam` (workspace admins or team owners) soft-deletes it, which hides the team, its
     issues, cycles, and team labels from every surface and sync. Confirmation requires typing the team key.
   - `restoreTeam` works within 30 days, from Administration → Teams → Recently deleted.
   - The prune job purges after 30 days (D19).
   - A workspace must always keep one active team.
+  - Done: access (`loadActor`) ignores deleted teams, so every surface and the sync replicas drop them through group changes; Delete lives in the team settings Danger zone and Restore under Administration → Teams → Recently deleted. A project shared only with a purged team is left with no teams and stays hidden.
 - [ ] **T11 Retire and restore a team.**
   - Add `team.retired_at`. The retire wizard: choose what happens to active and backlog issues (move them to another team,
     which reassigns identifiers via aliases, or cancel them), and re-parent or retire any sub-teams.

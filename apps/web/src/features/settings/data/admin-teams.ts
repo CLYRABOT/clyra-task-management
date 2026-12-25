@@ -11,3 +11,10 @@ export const adminTeamsQuery = (workspaceId: string) =>
         (r) => r.teams,
       ),
   });
+
+/** Soft-deletes the team (T10); access changes, so it goes over REST and sync follows. */
+export const deleteTeam = (workspaceId: string, teamId: string, confirmKey: string) =>
+  api(`/api/v1/workspaces/${workspaceId}/teams/${teamId}/delete`, { body: { confirmKey } });
+
+export const restoreTeam = (workspaceId: string, teamId: string) =>
+  api(`/api/v1/workspaces/${workspaceId}/teams/${teamId}/restore`, { method: "POST" });

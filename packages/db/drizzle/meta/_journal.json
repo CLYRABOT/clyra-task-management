@@ -253,6 +253,13 @@
       "when": 1798193017853,
       "tag": "0035_smart_rocket_racer",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798193924593,
+      "tag": "0036_dashing_zodiak",
+      "breakpoints": true
     }
   ]
 }

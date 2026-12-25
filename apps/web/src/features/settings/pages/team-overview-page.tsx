@@ -13,6 +13,7 @@ import {
   Settings2,
   ShieldCheck,
   Tag,
+  Trash2,
   Users,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -22,11 +23,13 @@ import {
   useLabels,
   useTeamByKey,
   useTeamMembers,
+  useTeamPermissions,
   useWorkflowStates,
 } from "#/features/issues/index.ts";
 import { SettingsFrame } from "#/shared/components/settings-frame.tsx";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
+import { DeleteTeamDialog } from "../components/delete-team-dialog.tsx";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -50,7 +53,9 @@ function Overview({ team }: { team: SyncedTeam }) {
   const members = useTeamMembers(team.id);
   const states = useWorkflowStates(team.id);
   const labels = useLabels(workspace.id).filter((l) => l.teamId === team.id && !l.isGroup);
+  const can = useTeamPermissions(team, workspace.role);
   const [leaving, setLeaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const params = { workspace: workspace.urlKey, teamKey: team.key };
   const onTeam = members.some((m) => m.principalId === me.user.id);
   return (
@@ -139,28 +144,48 @@ function Overview({ team }: { team: SyncedTeam }) {
               value={team.cyclesEnabled ? "On" : "Off"}
             />
           </Group>
-          {onTeam && (
+          {(onTeam || can.manage) && (
             <Group title="Danger zone">
-              <button
-                type="button"
-                onClick={() => setLeaving(true)}
-                className="flex w-full items-center gap-3 px-4 py-3 text-left outline-none hover:bg-subtle focus-visible:bg-subtle"
-              >
-                <span className="text-muted-foreground [&_svg]:size-4" aria-hidden>
-                  <LogOut />
-                </span>
-                <span className="flex-1">
-                  <span className="block text-[13px] font-medium">Leave team</span>
-                  <span className="block text-xs text-muted-foreground">
-                    Stop seeing the team in your sidebar
+              {onTeam && (
+                <button
+                  type="button"
+                  onClick={() => setLeaving(true)}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left outline-none hover:bg-subtle focus-visible:bg-subtle"
+                >
+                  <span className="text-muted-foreground [&_svg]:size-4" aria-hidden>
+                    <LogOut />
                   </span>
-                </span>
-              </button>
+                  <span className="flex-1">
+                    <span className="block text-[13px] font-medium">Leave team</span>
+                    <span className="block text-xs text-muted-foreground">
+                      Stop seeing the team in your sidebar
+                    </span>
+                  </span>
+                </button>
+              )}
+              {can.manage && (
+                <button
+                  type="button"
+                  onClick={() => setDeleting(true)}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left text-destructive outline-none hover:bg-subtle focus-visible:bg-subtle"
+                >
+                  <span className="[&_svg]:size-4" aria-hidden>
+                    <Trash2 />
+                  </span>
+                  <span className="flex-1">
+                    <span className="block text-[13px] font-medium">Delete team…</span>
+                    <span className="block text-xs text-muted-foreground">
+                      Remove the team and its issues; restorable for 30 days
+                    </span>
+                  </span>
+                </button>
+              )}
             </Group>
           )}
         </div>
       </div>
       <LeaveTeamDialog team={team} open={leaving} onOpenChange={setLeaving} />
+      <DeleteTeamDialog team={team} open={deleting} onOpenChange={setDeleting} />
     </div>
   );
 }
