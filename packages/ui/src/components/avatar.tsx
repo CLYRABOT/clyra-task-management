@@ -26,7 +26,8 @@ function AvatarImage({ className, ...props }: React.ComponentProps<typeof Avatar
   return (
     <AvatarPrimitive.Image
       data-slot="avatar-image"
-      className={cn("aspect-square size-full", className)}
+      // object-cover crops a non-square photo to the circle instead of stretching it.
+      className={cn("aspect-square size-full object-cover", className)}
       {...props}
     />
   );

@@ -221,8 +221,10 @@ Sources: [teams](https://linear.app/docs/teams) · [private teams](https://linea
       with the M2 "Trash and restore" item.
 - [ ] **T17 Cycle ↔ backlog rule.** A team setting: "Issues moved out of a cycle go to Backlog". Moving an issue into a
       cycle moves a backlog issue to the first unstarted state. Both happen in the cycle commands and are covered by tests.
-- [ ] **T18 Shortcuts** (on K1 from Batch 2): `G` `A` Active, `G` `B` Backlog, `G` `X` Archive, `G` `C` Cycles of the current
+- [x] **T18 Shortcuts** (on K1 from Batch 2): `G` `A` Active, `G` `B` Backlog, `G` `X` Archive, `G` `C` Cycles of the current
       team, `O` `T` team picker. Add palette entries for each.
+      _Done as:_ G A, G B, G C and O T (your teams first). G X comes with the archive page (T16). There is no
+      command palette yet; the shortcuts are in the registry, so a palette or help sheet lists them when added.
 - [ ] **T19 Copy settings at creation.** "Copy settings from…" in the create-team dialog copies states, team labels,
       cycle settings, estimate settings, and templates (once they exist).
 

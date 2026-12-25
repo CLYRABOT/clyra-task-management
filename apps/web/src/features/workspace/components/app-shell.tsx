@@ -16,6 +16,7 @@ import { useShortcut } from "#/shared/lib/shortcuts.ts";
 import { useReportTimeZone } from "../time-zone.ts";
 import { LiveBar } from "./live-bar.tsx";
 import { Sidebar, WorkspaceShortcuts } from "./sidebar.tsx";
+import { TeamShortcuts } from "./team-shortcuts.tsx";
 
 /**
  * Settings mode: a route with `staticData.shell = "settings"` swaps the sidebar. The last page
@@ -95,6 +96,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <CreateIssueDialog />
       <CreateProjectDialog />
       <FavoritesPicker />
+      <TeamShortcuts />
       <InboxShortcuts />
       <RecentIssuesPicker />
       <SearchShortcut />

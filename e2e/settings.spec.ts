@@ -801,3 +801,30 @@ test("sidebar: your own team order, and teams you open show under Exploring", as
   await expect(exploring).toHaveCount(0);
   await expect(mate.getByRole("button", { name: "Alpha Ops team", exact: true })).toBeVisible();
 });
+
+test("team shortcuts: G A, G B, G C go to the current team's pages; O T opens a team", async ({
+  page,
+}) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await expect(page.getByText("No issues yet")).toBeVisible();
+  const keys = async (a: string, b: string) => {
+    await page.locator("h1").first().click();
+    await page.keyboard.press(a);
+    await page.keyboard.press(b);
+  };
+  await keys("g", "a");
+  await expect(page).toHaveURL(new RegExp(`/${urlKey}/team/ENG/active$`));
+  await keys("g", "b");
+  await expect(page).toHaveURL(new RegExp(`/${urlKey}/team/ENG/backlog$`));
+  await keys("g", "c");
+  await expect(page).toHaveURL(new RegExp(`/${urlKey}/team/ENG/cycles$`));
+
+  await page.goto(`/${urlKey}/my-issues`);
+  await keys("o", "t");
+  const picker = page.getByRole("dialog", { name: "Open team" });
+  await picker.getByRole("combobox", { name: "Search teams" }).fill("eng");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/${urlKey}/team/ENG/all$`));
+});

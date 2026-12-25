@@ -176,7 +176,7 @@ export function InviteDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {workspace.logoUrl ? (
-              <img src={workspace.logoUrl} alt="" className="size-5 rounded" />
+              <img src={workspace.logoUrl} alt="" className="size-5 rounded object-cover" />
             ) : (
               <span className="flex size-5 items-center justify-center rounded bg-primary text-[10px] font-semibold text-primary-foreground">
                 {initials(workspace.name).slice(0, 2)}

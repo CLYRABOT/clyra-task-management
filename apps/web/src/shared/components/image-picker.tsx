@@ -6,6 +6,7 @@ import { cn } from "@clyra/ui/lib/utils";
 import { ImageUp } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { uploadImage } from "#/shared/lib/api.ts";
+import { squareImage } from "#/shared/lib/square-image.ts";
 
 type Props = {
   value: string | null;
@@ -17,7 +18,7 @@ type Props = {
   hint?: string;
 };
 
-/** Uploads an image and reports its URL. */
+/** Crops an image to a centered square, uploads it and reports its URL. */
 export function ImagePicker({
   value,
   onChange,
@@ -34,7 +35,7 @@ export function ImagePicker({
     if (!file) return;
     setBusy(true);
     try {
-      onChange(await uploadImage(file));
+      onChange(await uploadImage(await squareImage(file)));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Upload failed");
     } finally {
@@ -48,7 +49,7 @@ export function ImagePicker({
   return (
     <div className="flex items-center gap-4">
       <Avatar className={cn("size-14 border", radius)}>
-        {value && <AvatarImage src={value} alt="" className="object-cover" />}
+        {value && <AvatarImage src={value} alt="" />}
         <AvatarFallback className={cn("bg-subtle text-base font-medium", radius)}>
           {busy ? <Spinner /> : fallback}
         </AvatarFallback>
