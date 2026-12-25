@@ -166,7 +166,7 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
           onMathClick: (kind, latex, pos) => setMath({ kind, latex, pos }),
           fileAttachmentView: ReactNodeViewRenderer(FileCard),
           imageView: ReactNodeViewRenderer(ImageView),
-          mentionSuggestion: mentionSuggestion(workspaceId),
+          mentionSuggestion: mentionSuggestion(workspaceId, issueId),
           mentionView: ReactNodeViewRenderer(MentionView),
         }),
         ...sync,

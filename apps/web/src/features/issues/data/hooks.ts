@@ -17,6 +17,7 @@ import { teamForKey } from "@clyra/domain";
 import { useSelector } from "@tanstack/react-store";
 import { useMemo } from "react";
 import { usePreferences } from "#/shared/lib/theme.ts";
+import { assignableUsers } from "../lib/assignable.ts";
 import { issuesStore } from "./store.ts";
 
 export type IssuesQuery = {
@@ -332,6 +333,14 @@ export function useTeamMemberCounts(workspaceId: string): Map<string, number> {
         counts.set(m.principalId, (counts.get(m.principalId) ?? 0) + 1);
     return counts;
   }, [members, workspaceId]);
+}
+
+/** Who can be assigned on a team's issues (T9): see `assignableUsers`. */
+export function useAssignableUsers(workspaceId: string, teamId: string | undefined): SyncedUser[] {
+  const users = useUsers(workspaceId);
+  const team = useSelector(issuesStore, (s) => s.teams.find((t) => t.id === teamId));
+  const members = useSelector(issuesStore, (s) => s.teamMembers);
+  return useMemo(() => assignableUsers(users, team, members), [users, team, members]);
 }
 
 /** Owner ids per team, for the teams the viewer syncs. */

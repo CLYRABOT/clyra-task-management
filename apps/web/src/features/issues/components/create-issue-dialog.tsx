@@ -42,7 +42,13 @@ import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { FormAlert, toErrors, useAppForm } from "#/shared/form/index.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { useCycle, useTeamCycles } from "../data/cycles.ts";
-import { useLabels, useTeams, useUsers, useWorkflowStates } from "../data/hooks.ts";
+import {
+  useAssignableUsers,
+  useLabels,
+  useTeams,
+  useUsers,
+  useWorkflowStates,
+} from "../data/hooks.ts";
 import { createIssue } from "../data/mutations.ts";
 import { useProjects } from "../data/project-hooks.ts";
 import { issuesStore } from "../data/store.ts";
@@ -229,6 +235,7 @@ function CreateIssueForm({
   }, [form]);
 
   const v = useStore(form.store, (s) => s.values);
+  const assignable = useAssignableUsers(workspaceId, v.teamId);
   const states = useWorkflowStates(v.teamId);
   const team = teams.find((t) => t.id === v.teamId);
   const state =
@@ -375,7 +382,7 @@ function CreateIssueForm({
           </Pill>
         </PriorityPicker>
         <AssigneePicker
-          users={users}
+          users={assignable}
           value={v.assigneeId}
           onChange={(id) => form.setFieldValue("assigneeId", id)}
         >

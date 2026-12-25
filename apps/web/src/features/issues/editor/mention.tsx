@@ -5,6 +5,7 @@ import { NodeViewWrapper, type ReactNodeViewProps } from "@tiptap/react";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { UserHoverCard } from "../components/user-hover-card.tsx";
 import { issuesStore } from "../data/store.ts";
+import { assignableUsers } from "../lib/assignable.ts";
 import { type ListItem, listRenderer } from "./suggestion-list.tsx";
 
 type MemberChoice = ListItem & { label: string };
@@ -27,13 +28,25 @@ export function searchMembers(users: SyncedUser[], query: string, limit = LIMIT)
   return [...starts.sort(byName), ...contains.sort(byName)].slice(0, limit);
 }
 
-/** `@ada` → picker of workspace members; Enter inserts a mention. */
-export function mentionSuggestion(workspaceId: string): MentionOptions["suggestion"] {
+/**
+ * `@ada` → picker of workspace members; Enter inserts a mention. On an issue it offers only people
+ * who can see the issue's team, so nobody is pinged about a private team they can't open.
+ */
+export function mentionSuggestion(
+  workspaceId: string,
+  issueId?: string,
+): MentionOptions["suggestion"] {
   return {
     char: "@",
     allowSpaces: true,
     items: ({ query }) => {
-      const users = issuesStore.state.users.filter((u) => u.workspaceId === workspaceId);
+      const state = issuesStore.state;
+      const teamId = issueId ? state.issues.find((i) => i.id === issueId)?.teamId : undefined;
+      const users = assignableUsers(
+        state.users.filter((u) => u.workspaceId === workspaceId),
+        state.teams.find((t) => t.id === teamId),
+        state.teamMembers,
+      );
       return searchMembers(users, query).map(
         (u): MemberChoice => ({
           id: u.id,

@@ -121,10 +121,14 @@ function defaultState(states: Awaited<ReturnType<typeof teamStates>>) {
 async function requireAssignable(tx: Tx, actor: Actor, teamId: string, assigneeId: string) {
   if (assigneeId === actor.principalId && actor.teamIds.has(teamId)) return;
   const assignee = await loadActor(tx, actor.workspaceId, assigneeId).catch(() => null);
-  if (!assignee?.teamIds.has(teamId))
+  // Not an (active) member of the workspace: bad input. A member who can't see the team (a
+  // private team they aren't on, T9): refused, since assigning would hand them its issues.
+  if (!assignee)
+    throw new CommandError("validation", "That person isn't in this workspace", "assigneeId");
+  if (!assignee.teamIds.has(teamId))
     throw new CommandError(
-      "validation",
-      "That person can't be assigned in this team",
+      "forbidden",
+      "Only members of this team can be assigned its issues",
       "assigneeId",
     );
 }

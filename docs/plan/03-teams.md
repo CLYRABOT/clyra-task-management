@@ -175,7 +175,7 @@ Sources: [teams](https://linear.app/docs/teams) · [private teams](https://linea
     counts are computed per viewer.
   - Removing the last public team from a project leaves it visible only to the private team's members. The policy already
     gives this (`project.read` = any visible team); add an integration test that proves it.
-- [ ] **T9 Mentions and pickers.** Assignee and mention pickers on a private team's issues only offer team members, and
+- [x] **T9 Mentions and pickers.** Assignee and mention pickers on a private team's issues only offer team members, and
       the command rejects assigning a non-member with `CommandError("forbidden", …, "assigneeId")`.
       Rule for public teams: anyone in the workspace can be assigned (no change).
 

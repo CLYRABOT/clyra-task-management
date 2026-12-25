@@ -282,4 +282,26 @@ describe.skipIf(!url)("team owners and access settings (T1, T2)", () => {
     await setTeamVisibility(as(people.ada), ws, vis, { private: false });
     expect(await code(findIssueByIdentifier(as(people.bob), ws, `VIS-${issue.number}`))).toBe("ok");
   });
+
+  it("only members of a private team can be assigned its issues", async () => {
+    const priv = (await createTeam(as(people.ada), ws, { name: "Hidden", key: "HID" }))?.id ?? "";
+    await setTeamVisibility(as(people.ada), ws, priv, { private: true });
+    const input = (assigneeId: string) => ({
+      id: newId(),
+      teamId: priv,
+      title: "Private work",
+      description: null,
+      stateId: null,
+      assigneeId,
+      priority: 0,
+      estimate: null,
+      labelIds: [],
+      parentId: null,
+      dueDate: null,
+    });
+    const err = await createIssue(as(people.ada), ws, input(people.bob)).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(CommandError);
+    expect(err).toMatchObject({ code: "forbidden", field: "assigneeId" });
+    expect(await code(createIssue(as(people.ada), ws, input(people.ada)))).toBe("ok");
+  });
 });

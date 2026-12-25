@@ -63,6 +63,7 @@ import { SubIssueComposer } from "../components/sub-issue-composer.tsx";
 import { SubscribeButton } from "../components/subscribe-button.tsx";
 import { useCycle, useTeamCycles } from "../data/cycles.ts";
 import {
+  useAssignableUsers,
   useIssue,
   useIssueByIdentifier,
   useIssueLabels,
@@ -129,6 +130,7 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
   const identifier = issueIdentifier(key, issue.number);
   const state = states.find((s) => s.id === issue.stateId);
   const assignee = users.find((u) => u.id === issue.assigneeId);
+  const assignable = useAssignableUsers(workspace.id, issue.teamId);
   const update = (patch: Parameters<typeof updateIssue>[2]) =>
     void updateIssue(workspace.id, issue.id, patch);
 
@@ -175,7 +177,7 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
       </Field>
       <Field variant={variant} label="Assignee">
         <AssigneePicker
-          users={users}
+          users={assignable}
           value={issue.assigneeId}
           onChange={(assigneeId) => update({ assigneeId })}
         >

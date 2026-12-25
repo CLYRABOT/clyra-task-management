@@ -20,7 +20,13 @@ import { type ComponentProps, type KeyboardEvent, useRef, useState } from "react
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { useCycle, useTeamCycles } from "../data/cycles.ts";
-import { useLabels, useTeams, useUsers, useWorkflowStates } from "../data/hooks.ts";
+import {
+  useAssignableUsers,
+  useLabels,
+  useTeams,
+  useUsers,
+  useWorkflowStates,
+} from "../data/hooks.ts";
 import { createIssue } from "../data/mutations.ts";
 import { useProjects } from "../data/project-hooks.ts";
 import { issuesStore } from "../data/store.ts";
@@ -119,6 +125,7 @@ export function SubIssueComposer({
     states.find((s) => s.id === draft.stateId) ??
     orderedStates(states).find((s) => s.type === "unstarted" || s.type === "backlog");
   const assignee = users.find((u) => u.id === draft.assigneeId);
+  const assignable = useAssignableUsers(workspaceId, draft.teamId);
   const chosenLabels = labels.filter((l) => draft.labelIds.includes(l.id));
   const projects = useProjects(workspaceId);
   const project = projects.find((p) => p.id === draft.projectId);
@@ -271,7 +278,7 @@ export function SubIssueComposer({
           </Chip>
         </PriorityPicker>
         <AssigneePicker
-          users={users}
+          users={assignable}
           value={draft.assigneeId}
           onChange={(id) => set({ assigneeId: id })}
         >
