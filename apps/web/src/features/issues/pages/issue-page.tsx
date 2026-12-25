@@ -1,6 +1,7 @@
 import {
   cycleName,
   cyclePhase,
+  documentSlug,
   issueIdentifier,
   issueTitleSchema,
   PRIORITIES,
@@ -26,6 +27,7 @@ import {
   CopyPlus,
   Diamond,
   Ellipsis,
+  FilePlus,
   FileQuestion,
   Link2,
   Plus,
@@ -45,6 +47,7 @@ import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { IssueActivity } from "../components/activity.tsx";
 import { DueDate, LabelChip, StateIcon, TeamIcon } from "../components/bits.tsx";
+import { ContainerDocuments } from "../components/container-documents.tsx";
 import { CycleIcon, CyclePicker, cycleElapsed } from "../components/cycle-bits.tsx";
 import { EmptyState } from "../components/empty-state.tsx";
 import { IssueRow } from "../components/issue-card.tsx";
@@ -65,6 +68,7 @@ import { SubIssueComposer } from "../components/sub-issue-composer.tsx";
 import { SubscribeButton } from "../components/subscribe-button.tsx";
 import { archiveIssue } from "../data/archive.ts";
 import { useCycle, useTeamCycles } from "../data/cycles.ts";
+import { createDocument } from "../data/documents.ts";
 import {
   useAssignableUsers,
   useIssue,
@@ -409,6 +413,23 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
                     <CopyPlus aria-hidden="true" /> Duplicate with sub-issues
                   </DropdownMenuItem>
                 )}
+                <DropdownMenuItem
+                  className="text-[13px]"
+                  onSelect={() => {
+                    const { id } = createDocument(workspace.id, {
+                      place: { container: "issue", issueId: issue.id },
+                    });
+                    void navigate({
+                      to: "/$workspace/document/$slugId",
+                      params: {
+                        workspace: workspace.urlKey,
+                        slugId: documentSlug({ id, title: "" }),
+                      },
+                    });
+                  }}
+                >
+                  <FilePlus aria-hidden="true" /> Create document
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   className="text-[13px]"
@@ -559,6 +580,15 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
                 </div>
               )}
             </section>
+
+            <ContainerDocuments
+              workspaceId={workspace.id}
+              workspaceKey={workspace.urlKey}
+              place={{ container: "issue", issueId: issue.id }}
+              canCreate
+              hideWhenEmpty
+              className="mt-10"
+            />
 
             <section aria-labelledby="activity" className="mt-10 border-t pt-6">
               <h2 id="activity" className="mb-4 text-[13px] font-semibold">

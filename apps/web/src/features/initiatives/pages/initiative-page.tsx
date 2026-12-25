@@ -45,6 +45,7 @@ import { type ReactNode, useMemo, useState } from "react";
 import {
   addInitiativeParent,
   addInitiativeProject,
+  ContainerDocuments,
   deleteInitiative,
   type InitiativeLinks,
   LazyInitiativeDescription,
@@ -351,6 +352,13 @@ function InitiativeDetail({ initiative }: { initiative: SyncedInitiative }) {
             initiatives={initiatives}
             links={links}
             canEdit={canEdit}
+          />
+          <ContainerDocuments
+            workspaceId={ws}
+            workspaceKey={workspace.urlKey}
+            place={{ container: "initiative", initiativeId: initiative.id }}
+            canCreate={canEdit}
+            className="mt-10"
           />
         </div>
       </div>

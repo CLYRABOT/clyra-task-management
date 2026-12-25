@@ -4,12 +4,14 @@ import { cn } from "@clyra/ui/lib/utils";
 import { PenLine, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
+  ContainerDocuments,
   LazyProjectDescription,
   type ProgressCounts,
   ProjectIcon,
   updateProject,
   useProjectUpdates,
 } from "#/features/issues/index.ts";
+import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { ProjectIconPicker } from "./icon-picker.tsx";
 import { MilestoneList } from "./milestones.tsx";
 import { ProjectProperties } from "./project-properties.tsx";
@@ -32,6 +34,7 @@ export function ProjectOverview({
   progress: ProgressCounts & { byMilestone: Map<string, ProgressCounts> };
 }) {
   const ws = project.workspaceId;
+  const workspaceKey = useCurrentWorkspace().urlKey;
   const updates = useProjectUpdates(project.id);
   const latest = updates[0];
   const [composing, setComposing] = useState(false);
@@ -129,6 +132,14 @@ export function ProjectOverview({
       </section>
 
       <MilestoneList project={project} canEdit={canEdit} byMilestone={progress.byMilestone} />
+
+      <ContainerDocuments
+        workspaceId={ws}
+        workspaceKey={workspaceKey}
+        place={{ container: "project", projectId: project.id }}
+        canCreate={canEdit}
+        className="mt-10"
+      />
     </div>
   );
 }

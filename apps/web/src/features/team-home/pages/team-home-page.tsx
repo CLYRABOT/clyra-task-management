@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
+  ContainerDocuments,
   JoinTeamButton,
   ProjectIcon,
   RetiredTeamBanner,
@@ -41,7 +42,7 @@ import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { AddResourceDialog } from "../components/add-resource-dialog.tsx";
 import { unpinTeamResource } from "../data/resources.ts";
 
-export type TeamHomeTab = "overview" | "members";
+export type TeamHomeTab = "overview" | "members" | "documents";
 const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
 const ROLE = { owner: "Owner", member: "Member" } as const;
 
@@ -93,11 +94,31 @@ export function TeamHomePage({ teamKey, tab }: { teamKey: string; tab: TeamHomeT
           >
             Members
           </Link>
+          <Link
+            to="/$workspace/team/$teamKey"
+            params={params}
+            search={{ tab: "documents" }}
+            aria-current={tab === "documents" ? "page" : undefined}
+            className={tabClass(tab === "documents")}
+          >
+            Documents
+          </Link>
         </nav>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-3xl px-5 py-8 md:px-10">
-          {tab === "members" ? <Members team={team} /> : <Overview team={team} />}
+          {tab === "members" ? (
+            <Members team={team} />
+          ) : tab === "documents" ? (
+            <ContainerDocuments
+              workspaceId={workspace.id}
+              workspaceKey={workspace.urlKey}
+              place={{ container: "team", teamId: team.id }}
+              canCreate={workspace.role !== "guest"}
+            />
+          ) : (
+            <Overview team={team} />
+          )}
         </div>
       </div>
     </>

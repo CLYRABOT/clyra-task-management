@@ -307,11 +307,18 @@ document plan limits (D16: no limits), and "Report page" for public documents.
 
 ### D. Documents attached to work
 
-- [ ] **DOC15 Entry points.**
+- [x] **DOC15 Entry points.**
   - Project and initiative Overview: a Documents section with `+`.
   - Team home: a Documents tab (T14).
   - Issue `···` menu: "Create document", and the issue page lists its documents.
   - Each new document is created in that container.
+  - _Done as:_ `ContainerDocuments` (`features/issues/components/container-documents.tsx`, in the issues feature so
+    projects, initiatives and team home use it without an import cycle): the container's top-level documents, latest
+    edit first, and a `+` ("New document here") that creates one there and opens it. It sits under milestones on the
+    project Overview, under sub-initiatives on the initiative page, as the team home Documents tab
+    (`?tab=documents`), and on the issue page above Activity once the issue has documents; the issue `···` menu has
+    "Create document". The server already placed and scoped these containers (DOC4); a DB test now covers issue and
+    initiative documents.
 - [ ] **DOC16 Templates.**
   - `document_template` table: workspace or team, name, and the body as Tiptap JSON.
   - Settings → Documents → Templates, and Team settings → Templates: create, edit (the same editor, without collab),

@@ -6,6 +6,8 @@ import { documentGroups, loadDocument } from "./documents-access.ts";
 import {
   createDocument,
   createFavorite,
+  createInitiative,
+  createIssue,
   createTeam,
   createWorkspace,
   deleteDocument,
@@ -125,6 +127,51 @@ describe.skipIf(!url)("documents", () => {
     ).rejects.toMatchObject({ code: "not_found" });
     // Workspace documents are editable by every member.
     await updateDocument(as(owner), ws, wide.id, { title: "Team handbook" });
+  });
+
+  it("documents of an issue follow its team, of an initiative the workspace members", async () => {
+    const issueId = newId();
+    await createIssue(as(owner), ws, {
+      id: issueId,
+      teamId: secret,
+      title: "Hidden work",
+      description: null,
+      stateId: null,
+      assigneeId: null,
+      priority: 0,
+      estimate: null,
+      labelIds: [],
+      parentId: null,
+      dueDate: null,
+    } as Parameters<typeof createIssue>[2]);
+    const since = await head();
+    const spec = await doc(owner, {
+      id: newId(),
+      title: "Spec",
+      place: { container: "issue", issueId },
+    });
+    expect(spec).toMatchObject({ container: "issue", issueId });
+    expect((await actionsSince(since)).find((a) => a.startsWith("document:I:"))).toContain(
+      `team:${secret}`,
+    );
+    expect((await visible(owner)).has(spec.id)).toBe(true);
+    expect((await visible(member)).has(spec.id)).toBe(false);
+
+    const goal = await createInitiative(as(owner), ws, { id: newId(), name: `Goal ${tag}` });
+    const brief = await doc(member, {
+      id: newId(),
+      title: "Brief",
+      place: { container: "initiative", initiativeId: goal.id },
+    });
+    expect((await visible(owner)).has(brief.id)).toBe(true);
+    expect((await visible(guest)).has(brief.id)).toBe(false);
+    await expect(
+      doc(guest, {
+        id: newId(),
+        title: "x",
+        place: { container: "initiative", initiativeId: goal.id },
+      }),
+    ).rejects.toMatchObject({ code: expect.stringMatching(/forbidden|not_found/) });
   });
 
   it("nests pages up to five levels and resolves them through the root", async () => {

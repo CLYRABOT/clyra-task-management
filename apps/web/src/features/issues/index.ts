@@ -1,5 +1,6 @@
 /** Public surface of the issues feature: screens, the create dialog and the data seam. */
 export { Pill, TeamIcon } from "./components/bits.tsx";
+export { ContainerDocuments } from "./components/container-documents.tsx";
 export { CreateIssueDialog } from "./components/create-issue-dialog.tsx";
 export { CycleIcon, cycleElapsed, cycleRange } from "./components/cycle-bits.tsx";
 export { CrossTeamIssueList } from "./components/issue-views.tsx";

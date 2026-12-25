@@ -126,3 +126,16 @@ test("documents: the d prefix searches documents", async ({ page }) => {
     "Quarterly zebra plan",
   );
 });
+
+test("documents: a team's Documents tab creates a document in that team", async ({ page }) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await page.goto(`/${urlKey}/team/ENG?tab=documents`);
+  await page.getByRole("button", { name: "New document here" }).click();
+  const title = page.getByRole("textbox", { name: "Document title" });
+  await title.fill("Team runbook");
+  await title.press("Enter");
+  await page.goBack();
+  await expect(page.getByRole("list", { name: "Documents" })).toContainText("Team runbook");
+});
