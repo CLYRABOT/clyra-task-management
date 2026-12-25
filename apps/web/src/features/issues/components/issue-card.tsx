@@ -196,7 +196,7 @@ export function IssueRow({
         </PriorityCell>
       )}
       {shown("id") && (
-        <span className="pointer-events-none w-14 shrink-0 text-[12px] text-muted-foreground tabular-nums">
+        <span className="pointer-events-none min-w-[4.5rem] shrink-0 whitespace-nowrap text-[12px] text-muted-foreground tabular-nums">
           {identifier}
         </span>
       )}

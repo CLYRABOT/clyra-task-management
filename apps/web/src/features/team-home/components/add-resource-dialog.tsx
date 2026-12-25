@@ -28,6 +28,7 @@ import {
   useIssues,
   useProjects,
 } from "#/features/issues/index.ts";
+import { topMatches } from "#/shared/lib/top-matches.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { pinTeamResource } from "../data/resources.ts";
 
@@ -57,9 +58,17 @@ export function AddResourceDialog({
     () => allProjects.filter((p) => p.teamIds.includes(team.id) && !pinnedIds.has(p.id)),
     [allProjects, team.id, pinnedIds],
   );
+  const [search, setSearch] = useState("");
+  // Search first, then cap: slicing first would hide every issue past the cap from the search.
   const pickable = useMemo(
-    () => issues.filter((i) => !pinnedIds.has(i.id)).slice(0, 200),
-    [issues, pinnedIds],
+    () =>
+      topMatches(
+        issues.filter((i) => !pinnedIds.has(i.id)),
+        (i) => `${issueIdentifier(team.key, i.number)} ${i.title}`,
+        search,
+        50,
+      ),
+    [issues, pinnedIds, search, team.key],
   );
 
   const close = (next: boolean) => {
@@ -67,6 +76,7 @@ export function AddResourceDialog({
     if (!next) {
       setUrl("");
       setTitle("");
+      setSearch("");
       setKind("link");
     }
   };
@@ -96,7 +106,11 @@ export function AddResourceDialog({
           variant="outline"
           size="sm"
           value={kind}
-          onValueChange={(v) => v && setKind(v as Kind)}
+          onValueChange={(v) => {
+            if (!v) return;
+            setKind(v as Kind);
+            setSearch("");
+          }}
           aria-label="Resource type"
         >
           <ToggleGroupItem value="link">Link</ToggleGroupItem>
@@ -136,6 +150,8 @@ export function AddResourceDialog({
         ) : (
           <Command className="rounded-md border">
             <CommandInput
+              value={search}
+              onValueChange={setSearch}
               placeholder={kind === "issue" ? "Search the team's issues…" : "Search projects…"}
               aria-label={kind === "issue" ? "Search issues" : "Search projects"}
             />
@@ -144,7 +160,7 @@ export function AddResourceDialog({
                 {kind === "issue" ? "No issues to pin." : "No projects to pin."}
               </CommandEmpty>
               {kind === "issue"
-                ? pickable.map((i) => {
+                ? pickable.shown.map((i) => {
                     const id = issueIdentifier(team.key, i.number);
                     const value = `${id} ${i.title}`.trim();
                     return (
@@ -186,6 +202,11 @@ export function AddResourceDialog({
                       </CommandItem>
                     </RowPreview>
                   ))}
+              {kind === "issue" && pickable.total > pickable.shown.length && (
+                <p className="px-2 py-1.5 text-[12px] text-muted-foreground">
+                  Showing {pickable.shown.length} of {pickable.total}. Type to narrow down.
+                </p>
+              )}
             </CommandList>
           </Command>
         )}

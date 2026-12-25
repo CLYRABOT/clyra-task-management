@@ -8,6 +8,7 @@ import { issueIdentifier } from "@clyra/domain";
 import { Button } from "@clyra/ui/components/button";
 import { cn } from "@clyra/ui/lib/utils";
 import { useNavigate } from "@tanstack/react-router";
+import { defaultRangeExtractor, type Range, useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowLeft, BellOff, MailOpen, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -109,10 +110,33 @@ export function InboxPage({ selected }: { selected?: string | undefined }) {
     if (current.unread) void markNotificationsRead(workspace.id, current.ids).catch(() => {});
   }, [current, workspace.id]);
 
-  const rowRefs = useRef(new Map<string, HTMLDivElement>());
+  // Only the rows near the viewport are mounted; the open row always is, so the listbox's
+  // aria-activedescendant points at a real element.
+  const listRef = useRef<HTMLDivElement>(null);
+  const currentIndex = current ? rows.indexOf(current) : -1;
+  const rangeExtractor = useCallback(
+    (range: Range) => {
+      const indexes = defaultRangeExtractor(range);
+      return currentIndex >= 0 && !indexes.includes(currentIndex)
+        ? [...indexes, currentIndex].sort((a, b) => a - b)
+        : indexes;
+    },
+    [currentIndex],
+  );
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => listRef.current,
+    estimateSize: () => 62,
+    getItemKey: (i) => rows[i]?.key ?? i,
+    overscan: 10,
+    rangeExtractor,
+  });
   useEffect(() => {
-    if (current) rowRefs.current.get(current.key)?.scrollIntoView({ block: "nearest" });
-  }, [current]);
+    if (currentIndex >= 0) virtualizer.scrollToIndex(currentIndex, { align: "auto" });
+  }, [currentIndex, virtualizer]);
+  const visible = virtualizer.getVirtualItems();
+  const before = visible[0]?.start ?? 0;
+  const after = virtualizer.getTotalSize() - (visible.at(-1)?.end ?? 0);
 
   const userName = (id: string | null) => (id && lookups.users.get(id)?.name) || "Someone";
   const text = (row: Row) => {
@@ -290,18 +314,20 @@ export function InboxPage({ selected }: { selected?: string | undefined }) {
             aria-label="Inbox"
             aria-activedescendant={current ? `inbox-row-${current.key}` : undefined}
             tabIndex={0}
+            ref={listRef}
             className="min-h-0 flex-1 overflow-y-auto outline-none"
           >
-            {rows.map((row) => {
+            {before > 0 && <div style={{ height: before }} />}
+            {visible.map((v) => {
+              const row = rows[v.index];
+              if (!row) return null;
               const { title, detail } = text(row);
               const actor = row.latest.actorId ? lookups.users.get(row.latest.actorId) : undefined;
               return (
                 <InboxRow
-                  key={row.key}
-                  ref={(el) => {
-                    if (el) rowRefs.current.set(row.key, el);
-                    else rowRefs.current.delete(row.key);
-                  }}
+                  key={v.key}
+                  ref={virtualizer.measureElement}
+                  index={v.index}
                   row={row}
                   title={title}
                   detail={detail}
@@ -314,6 +340,7 @@ export function InboxPage({ selected }: { selected?: string | undefined }) {
                 />
               );
             })}
+            {after > 0 && <div style={{ height: after }} />}
           </div>
         )}
       </section>

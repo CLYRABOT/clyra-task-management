@@ -28,6 +28,7 @@ import {
   PickerSearch,
   PickerTrigger,
   type Shortcut,
+  usePicker,
 } from "@clyra/ui/composition/picker";
 import { cn } from "@clyra/ui/lib/utils";
 import { Box, ChevronDown, CircleDashed, Diamond, Triangle, UserRound } from "lucide-react";
@@ -35,6 +36,7 @@ import { type ReactElement, type ReactNode, useState } from "react";
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { useShortcut } from "#/shared/lib/shortcuts.ts";
+import { topMatches } from "#/shared/lib/top-matches.ts";
 import { pickableUsers } from "../data/hooks.ts";
 import { toIsoDate } from "../lib/format.ts";
 import { orderedStates } from "../lib/view.ts";
@@ -83,6 +85,7 @@ export function OptionPicker({
   onSelect,
   multiple,
   align = "start",
+  limit,
 }: {
   children: ReactElement;
   /** The list's accessible name, and the search placeholder unless `placeholder` is given. */
@@ -98,6 +101,8 @@ export function OptionPicker({
   onSelect: (value: string) => void;
   multiple?: boolean;
   align?: "start" | "end" | "center";
+  /** Show at most this many matches for the search (for lists of thousands, like issues). */
+  limit?: number;
 }) {
   const groups: { heading: string | undefined; options: Option[] }[] = [];
   for (const o of options) {
@@ -132,14 +137,18 @@ export function OptionPicker({
         <PickerSearch placeholder={placeholder ?? `${label}…`} shortcut={shortcut} />
         <PickerList>
           <PickerEmpty>{emptyText}</PickerEmpty>
-          {groups.map((g) =>
-            g.heading ? (
-              <PickerGroup key={g.heading} heading={g.heading}>
-                {rows(g.options)}
-              </PickerGroup>
-            ) : (
-              rows(g.options)
-            ),
+          {limit ? (
+            <CappedRows options={options} limit={limit} selected={selected} rows={rows} />
+          ) : (
+            groups.map((g) =>
+              g.heading ? (
+                <PickerGroup key={g.heading} heading={g.heading}>
+                  {rows(g.options)}
+                </PickerGroup>
+              ) : (
+                rows(g.options)
+              ),
+            )
           )}
         </PickerList>
       </PickerContent>
@@ -151,6 +160,41 @@ export function OptionPicker({
     </Picker>
   ) : (
     <Picker value={selected[0] ?? null}>{content}</Picker>
+  );
+}
+
+/**
+ * The first `limit` options that match the search, plus the selected ones, so a picker over
+ * thousands of issues renders a few dozen rows. cmdk still filters and ranks what is rendered.
+ */
+function CappedRows({
+  options,
+  limit,
+  selected,
+  rows,
+}: {
+  options: Option[];
+  limit: number;
+  selected: string[];
+  rows: (list: Option[]) => ReactNode;
+}) {
+  const { query } = usePicker("CappedRows");
+  const { shown, total } = topMatches(
+    options,
+    (o) => `${o.label} ${(o.keywords ?? []).join(" ")}`,
+    query,
+    limit,
+    (o) => selected.includes(o.value),
+  );
+  return (
+    <>
+      {rows(shown)}
+      {total > shown.length && (
+        <p className="px-2 py-1.5 text-[12px] text-muted-foreground">
+          Showing {shown.length} of {total}. Type to narrow down.
+        </p>
+      )}
+    </>
   );
 }
 
@@ -491,6 +535,7 @@ export function ParentPicker({
     <OptionPicker
       label="Set parent issue"
       tooltip="Set parent issue"
+      limit={50}
       selected={[value ?? "none"]}
       onSelect={(v) => onChange(v === "none" ? null : v)}
       options={[

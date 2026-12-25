@@ -13,6 +13,7 @@ import { Link } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { Plus, X } from "lucide-react";
 import { useMemo, useState } from "react";
+import { topMatches } from "#/shared/lib/top-matches.ts";
 import { createIssueRelation, deleteIssueRelation } from "../data/mutations.ts";
 import { issuesStore } from "../data/store.ts";
 import { StateIcon } from "./bits.tsx";
@@ -189,8 +190,12 @@ function RelationSteps({
   identifierOf: (i: SyncedIssue) => string;
   onIssue: (id: string) => void;
 }) {
-  const { setQuery } = usePicker("RelationSteps");
+  const { query, setQuery } = usePicker("RelationSteps");
   const kind = KINDS.find((k) => k.kind === adding);
+  // A workspace can hold thousands of issues: render the first matches only.
+  const capped = kind
+    ? topMatches(candidates, (i) => `${identifierOf(i)} ${i.title}`, query, 50)
+    : { shown: [], total: 0 };
   return (
     <>
       <PickerSearch
@@ -200,7 +205,7 @@ function RelationSteps({
       <PickerList>
         <PickerEmpty>{kind ? "No issues" : "No matching relations"}</PickerEmpty>
         {kind
-          ? candidates.map((i) => {
+          ? capped.shown.map((i) => {
               const identifier = identifierOf(i);
               return (
                 <PickerItem
@@ -229,6 +234,11 @@ function RelationSteps({
                 {add}
               </PickerItem>
             ))}
+        {capped.total > capped.shown.length && (
+          <p className="px-2 py-1.5 text-[12px] text-muted-foreground">
+            Showing {capped.shown.length} of {capped.total}. Type to narrow down.
+          </p>
+        )}
       </PickerList>
     </>
   );

@@ -10,7 +10,7 @@ import { toast } from "@clyra/ui/components/sonner";
 import { cn } from "@clyra/ui/lib/utils";
 import { Box, ChevronRight, Ellipsis, EyeOff, Plus } from "lucide-react";
 import type React from "react";
-import { Fragment, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { PriorityIcon, WorkflowStateIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { updateIssue } from "../data/mutations.ts";
@@ -33,6 +33,8 @@ import { CycleIcon } from "./cycle-bits.tsx";
 import { FindBar, useFindFiltered } from "./find-in-view.tsx";
 import { ISSUE_DRAG_TYPE, IssueCard, IssueRow } from "./issue-card.tsx";
 import { ProjectIcon } from "./project-bits.tsx";
+import { VirtualCards, VirtualLanes } from "./virtual-cards.tsx";
+import { VirtualGroupedList, type VirtualListItem } from "./virtual-grouped-list.tsx";
 
 type ViewProps = {
   /** Already filtered and sorted. */
@@ -174,13 +176,16 @@ export function GroupIcon({
 
 function useCollapsed() {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
-  const toggle = (key: string) =>
-    setCollapsed((s) => {
-      const next = new Set(s);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+  const toggle = useCallback(
+    (key: string) =>
+      setCollapsed((s) => {
+        const next = new Set(s);
+        if (next.has(key)) next.delete(key);
+        else next.add(key);
+        return next;
+      }),
+    [],
+  );
   return [collapsed, toggle] as const;
 }
 
@@ -369,6 +374,7 @@ function IssueBoardView({
   const byId = useMemo(() => new Map(issues.map((i) => [i.id, i])), [issues]);
   const bind = useDropTarget(workspaceId, lookups, byId);
   const [collapsed, toggle] = useCollapsed();
+  const boardRef = useRef<HTMLDivElement>(null);
 
   const hiddenSet = new Set(hiddenColumns);
   const visible = columns.filter((c) => !hiddenSet.has(c.key));
@@ -380,6 +386,9 @@ function IssueBoardView({
   const create = (target: IssueGroup[]) =>
     teamId ? () => openCreateIssue(defaultsFor(target, teamId)) : undefined;
 
+  const card = (issue: SyncedIssue) => (
+    <IssueCard issue={issue} lookups={lookups} workspaceKey={workspaceKey} />
+  );
   const cards = (items: SyncedIssue[]) =>
     items.map((issue) => (
       <IssueCard key={issue.id} issue={issue} lookups={lookups} workspaceKey={workspaceKey} />
@@ -431,10 +440,11 @@ function IssueBoardView({
                 onCreate={onCreate}
                 onHide={() => hide(col.key)}
               />
-              <div className="flex min-h-16 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
-                {cards(col.issues)}
-                {addButton(col.label, onCreate)}
-              </div>
+              <VirtualCards
+                issues={col.issues}
+                renderCard={card}
+                footer={addButton(col.label, onCreate)}
+              />
             </section>
           );
         })}
@@ -444,7 +454,11 @@ function IssueBoardView({
 
   // Swimlanes: sticky column headers on top, one row of columns per sub-group.
   return (
-    <div className="min-h-0 flex-1 overflow-auto p-3 md:px-5" data-testid="issue-board">
+    <div
+      ref={boardRef}
+      className="min-h-0 flex-1 overflow-auto p-3 md:px-5"
+      data-testid="issue-board"
+    >
       <div className="sticky top-0 z-10 flex w-max items-start gap-3 bg-background pb-2">
         {visible.map((col) => (
           <div key={col.key} className={cn(columnClass, "bg-transparent dark:bg-transparent")}>
@@ -460,58 +474,62 @@ function IssueBoardView({
         ))}
         {hiddenList}
       </div>
-      {lanes.map((lane) => {
-        const ids = new Set(lane.issues.map((i) => i.id));
-        const open = !collapsed.has(lane.key);
-        return (
-          <section key={lane.key} aria-label={lane.label} className="mb-3 w-max">
-            <button
-              type="button"
-              aria-expanded={open}
-              onClick={() => toggle(lane.key)}
-              className="sticky left-0 flex h-8 items-center gap-2 rounded-md px-2 text-[13px] font-medium outline-none hover:bg-subtle focus-visible:ring-2 focus-visible:ring-ring/50"
-            >
-              <ChevronRight
-                className={cn(
-                  "size-3 text-muted-foreground transition-transform",
-                  open && "rotate-90",
-                )}
-                aria-hidden="true"
-              />
-              <GroupIcon group={lane} lookups={lookups} teamStates={teamStates} />
-              {lane.label}
-              <span className="text-[12px] font-normal text-muted-foreground tabular-nums">
-                {lane.issues.length}
-              </span>
-            </button>
-            {open && (
-              <div className="flex gap-3">
-                {visible.map((col) => {
-                  const target = [col, lane];
-                  const key = `${lane.key}|${col.key}`;
-                  const drop = bind(key, target);
-                  const onCreate = create(target);
-                  return (
-                    <section
-                      key={key}
-                      aria-label={`${col.label}, ${lane.label}`}
-                      className={cn(
-                        columnClass,
-                        "min-h-16 gap-2 p-2",
-                        drop.isOver && "bg-primary/5 ring-2 ring-primary/25",
-                      )}
-                      {...drop.handlers}
-                    >
-                      {cards(col.issues.filter((i) => ids.has(i.id)))}
-                      {addButton(`${col.label}, ${lane.label}`, onCreate)}
-                    </section>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-        );
-      })}
+      <VirtualLanes
+        scrollRef={boardRef}
+        lanes={lanes}
+        renderLane={(lane) => {
+          const ids = new Set(lane.issues.map((i) => i.id));
+          const open = !collapsed.has(lane.key);
+          return (
+            <section aria-label={lane.label} className="w-max">
+              <button
+                type="button"
+                aria-expanded={open}
+                onClick={() => toggle(lane.key)}
+                className="sticky left-0 flex h-8 items-center gap-2 rounded-md px-2 text-[13px] font-medium outline-none hover:bg-subtle focus-visible:ring-2 focus-visible:ring-ring/50"
+              >
+                <ChevronRight
+                  className={cn(
+                    "size-3 text-muted-foreground transition-transform",
+                    open && "rotate-90",
+                  )}
+                  aria-hidden="true"
+                />
+                <GroupIcon group={lane} lookups={lookups} teamStates={teamStates} />
+                {lane.label}
+                <span className="text-[12px] font-normal text-muted-foreground tabular-nums">
+                  {lane.issues.length}
+                </span>
+              </button>
+              {open && (
+                <div className="flex gap-3">
+                  {visible.map((col) => {
+                    const target = [col, lane];
+                    const key = `${lane.key}|${col.key}`;
+                    const drop = bind(key, target);
+                    const onCreate = create(target);
+                    return (
+                      <section
+                        key={key}
+                        aria-label={`${col.label}, ${lane.label}`}
+                        className={cn(
+                          columnClass,
+                          "min-h-16 gap-2 p-2",
+                          drop.isOver && "bg-primary/5 ring-2 ring-primary/25",
+                        )}
+                        {...drop.handlers}
+                      >
+                        {cards(col.issues.filter((i) => ids.has(i.id)))}
+                        {addButton(`${col.label}, ${lane.label}`, onCreate)}
+                      </section>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          );
+        }}
+      />
     </div>
   );
 }
@@ -581,6 +599,11 @@ function GroupHeader({
   );
 }
 
+// Fixed heights (px) of the list's lines; the virtualizer lays them out without measuring.
+const ROW_H = 40;
+const HEADER_H = 40; // h-9 plus mt-1
+const SUB_HEADER_H = 32;
+
 function IssueListView({ issues, teamStates, lookups, workspaceKey, teamId }: ViewProps) {
   const display = useDisplay();
   const ctx = useMemo(() => contextOf(lookups, teamStates), [lookups, teamStates]);
@@ -596,60 +619,96 @@ function IssueListView({ issues, teamStates, lookups, workspaceKey, teamId }: Vi
   );
   const [collapsed, toggle] = useCollapsed();
   const nested = subGrouping !== "none" && subGrouping !== grouping;
-  const rows = (items: SyncedIssue[], indent = false) =>
-    items.map((issue) => (
-      <IssueRow
-        key={issue.id}
-        issue={issue}
-        lookups={lookups}
-        workspaceKey={workspaceKey}
-        indent={indent}
-      />
-    ));
 
-  return (
-    <div className="min-h-0 flex-1 overflow-y-auto pb-6" data-testid="issue-list">
-      {groups.map((group) => {
-        if (grouping === "none") return <Fragment key={group.key}>{rows(group.issues)}</Fragment>;
-        const open = !collapsed.has(group.key);
-        return (
-          <section key={group.key} aria-label={group.label}>
+  // One flat list of headers and rows; only the lines near the viewport are mounted.
+  const items = useMemo(() => {
+    const out: VirtualListItem[] = [];
+    const row = (issue: SyncedIssue, section?: VirtualListItem["section"], indent = false) =>
+      out.push({
+        key: `${section?.key ?? ""}:${issue.id}`,
+        size: ROW_H,
+        section,
+        render: () => (
+          <IssueRow issue={issue} lookups={lookups} workspaceKey={workspaceKey} indent={indent} />
+        ),
+      });
+    for (const group of groups) {
+      if (grouping === "none") {
+        for (const issue of group.issues) row(issue);
+        continue;
+      }
+      const section = { key: group.key, label: group.label };
+      const open = !collapsed.has(group.key);
+      out.push({
+        key: `h:${group.key}`,
+        size: HEADER_H,
+        section,
+        sticky: true,
+        render: () => (
+          <GroupHeader
+            group={group}
+            count={group.issues.length}
+            open={open}
+            onToggle={() => toggle(group.key)}
+            lookups={lookups}
+            teamStates={teamStates}
+            onCreate={teamId ? () => openCreateIssue(defaultsFor([group], teamId)) : undefined}
+          />
+        ),
+      });
+      if (!open) continue;
+      if (!nested) {
+        for (const issue of group.issues) row(issue, section);
+        continue;
+      }
+      for (const sub of groupIssues(group.issues, subGrouping, ctx, {
+        reversed: display.groupsReversed,
+      })) {
+        const key = `${group.key}/${sub.key}`;
+        const subOpen = !collapsed.has(key);
+        out.push({
+          key: `h:${key}`,
+          size: SUB_HEADER_H,
+          section,
+          render: () => (
             <GroupHeader
-              group={group}
-              count={group.issues.length}
-              open={open}
-              onToggle={() => toggle(group.key)}
+              sub
+              group={sub}
+              count={sub.issues.length}
+              open={subOpen}
+              onToggle={() => toggle(key)}
               lookups={lookups}
               teamStates={teamStates}
-              onCreate={teamId ? () => openCreateIssue(defaultsFor([group], teamId)) : undefined}
             />
-            {open &&
-              (nested
-                ? groupIssues(group.issues, subGrouping, ctx, {
-                    reversed: display.groupsReversed,
-                  }).map((sub) => {
-                    const key = `${group.key}/${sub.key}`;
-                    const subOpen = !collapsed.has(key);
-                    return (
-                      <section key={key} aria-label={`${group.label}, ${sub.label}`}>
-                        <GroupHeader
-                          sub
-                          group={sub}
-                          count={sub.issues.length}
-                          open={subOpen}
-                          onToggle={() => toggle(key)}
-                          lookups={lookups}
-                          teamStates={teamStates}
-                        />
-                        {subOpen && rows(sub.issues, true)}
-                      </section>
-                    );
-                  })
-                : rows(group.issues))}
-          </section>
-        );
-      })}
-    </div>
+          ),
+        });
+        if (subOpen)
+          for (const issue of sub.issues)
+            row(issue, { key: section.key, label: section.label }, true);
+      }
+    }
+    return out;
+  }, [
+    groups,
+    grouping,
+    nested,
+    subGrouping,
+    collapsed,
+    toggle,
+    ctx,
+    display.groupsReversed,
+    lookups,
+    teamStates,
+    teamId,
+    workspaceKey,
+  ]);
+
+  return (
+    <VirtualGroupedList
+      items={items}
+      className="min-h-0 flex-1 overflow-y-auto pb-6"
+      testId="issue-list"
+    />
   );
 }
 
@@ -666,32 +725,43 @@ function CrossTeamIssueListView({
   const ctx = useMemo(() => contextOf(lookups), [lookups]);
   const groups = useMemo(() => groupIssues(issues, "statusType", ctx), [issues, ctx]);
   const [collapsed, toggle] = useCollapsed();
+  const items = useMemo(() => {
+    const out: VirtualListItem[] = [];
+    for (const group of groups) {
+      const section = { key: group.key, label: group.label };
+      const open = !collapsed.has(group.key);
+      out.push({
+        key: `h:${group.key}`,
+        size: HEADER_H,
+        section,
+        sticky: true,
+        render: () => (
+          <GroupHeader
+            group={group}
+            count={group.issues.length}
+            open={open}
+            onToggle={() => toggle(group.key)}
+            lookups={lookups}
+          />
+        ),
+      });
+      if (!open) continue;
+      for (const issue of group.issues)
+        out.push({
+          key: `${group.key}:${issue.id}`,
+          size: ROW_H,
+          section,
+          render: () => <IssueRow issue={issue} lookups={lookups} workspaceKey={workspaceKey} />,
+        });
+    }
+    return out;
+  }, [groups, collapsed, toggle, lookups, workspaceKey]);
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto pb-6" data-testid="issue-list">
-      {groups.map((group) => {
-        const open = !collapsed.has(group.key);
-        return (
-          <section key={group.key} aria-label={group.label}>
-            <GroupHeader
-              group={group}
-              count={group.issues.length}
-              open={open}
-              onToggle={() => toggle(group.key)}
-              lookups={lookups}
-            />
-            {open &&
-              group.issues.map((issue) => (
-                <IssueRow
-                  key={issue.id}
-                  issue={issue}
-                  lookups={lookups}
-                  workspaceKey={workspaceKey}
-                />
-              ))}
-          </section>
-        );
-      })}
-    </div>
+    <VirtualGroupedList
+      items={items}
+      className="min-h-0 flex-1 overflow-y-auto pb-6"
+      testId="issue-list"
+    />
   );
 }
 

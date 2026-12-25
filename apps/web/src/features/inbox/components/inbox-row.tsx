@@ -7,6 +7,7 @@ import type { InboxRow as Row } from "../model/rows.ts";
 
 export function InboxRow({
   ref,
+  index,
   row,
   title,
   detail,
@@ -18,6 +19,8 @@ export function InboxRow({
   onSelect,
 }: {
   ref?: Ref<HTMLDivElement>;
+  /** Position in the virtualized list, read back when the row is measured. */
+  index?: number;
   row: Row;
   title: string;
   detail: string;
@@ -31,6 +34,7 @@ export function InboxRow({
   return (
     <div
       ref={ref}
+      data-index={index}
       role="option"
       id={`inbox-row-${row.key}`}
       aria-selected={selected}

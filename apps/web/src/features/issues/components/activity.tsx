@@ -22,7 +22,7 @@ import {
   Triangle,
   UserRound,
 } from "lucide-react";
-import { Fragment, type ReactNode, useMemo } from "react";
+import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import {
@@ -69,6 +69,9 @@ function useIssueHistory(issue: SyncedIssue, labelKey: string) {
   });
 }
 
+// A long-lived issue can gather thousands of events: show the newest page, older ones on request.
+const FEED_PAGE = 50;
+
 const RELATION_TEXT: Record<string, string> = {
   blocks: "marked as blocking",
   related: "related this to",
@@ -91,6 +94,9 @@ export function IssueActivity({
   const issues = useIssues({ workspaceId: issue.workspaceId });
   const labelKey = issueLabels.map((l) => l.id).join(",");
   const { data: history = [], isPending } = useIssueHistory(issue, labelKey);
+  // Keyed by issue, so opening another issue starts from one page again.
+  const [paging, setPaging] = useState({ issueId: issue.id, limit: FEED_PAGE });
+  const limit = paging.issueId === issue.id ? paging.limit : FEED_PAGE;
 
   const labelName = useMemo(() => new Map(labels.map((l) => [l.id, l])), [labels]);
   const projects = useSelector(issuesStore, (st) => st.projects);
@@ -325,10 +331,23 @@ export function IssueActivity({
     ...rows.map((r) => ({ at: r.entry.createdAt, row: r, thread: null })),
     ...threads.map((t) => ({ at: t.root.createdAt, row: null, thread: t })),
   ].sort((a, b) => a.at.localeCompare(b.at));
+  const hiddenCount = Math.max(0, feed.length - limit);
+  const shown = hiddenCount > 0 ? feed.slice(hiddenCount) : feed;
 
   return (
     <ol className="flex flex-col gap-3 text-[13px] text-muted-foreground" aria-busy={isPending}>
-      {feed.map(({ row, thread }) => {
+      {hiddenCount > 0 && (
+        <li>
+          <button
+            type="button"
+            onClick={() => setPaging({ issueId: issue.id, limit: limit + FEED_PAGE })}
+            className="rounded-md px-1.5 py-0.5 font-medium text-foreground outline-none hover:bg-subtle focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            Show older activity ({hiddenCount})
+          </button>
+        </li>
+      )}
+      {shown.map(({ row, thread }) => {
         if (thread)
           return (
             <li key={thread.root.id} className="text-foreground">
