@@ -1,5 +1,4 @@
-export { activeRole, type Role, requireRole, type Who } from "./access.ts";
-export { createApiKey, listApiKeys, resolveApiKey, revokeApiKey } from "./api-keys.ts";
+export { createApiKey, listApiKeys, resolveApiKey, revokeApiKey } from "./api-keys/index.ts";
 export {
   archiveIssue,
   getTeamArchive,
@@ -9,10 +8,9 @@ export {
   type TeamArchive,
   TRASH_DAYS,
   unarchiveIssue,
-} from "./archive.ts";
-export { createAttachment, readableAttachment } from "./attachments.ts";
-export { audit, listAuditEntries, pruneAuditEntries, recordAuthEvent } from "./audit.ts";
-export { type Capabilities, capabilities, setCapabilities } from "./capabilities.ts";
+} from "./archive/index.ts";
+export { createAttachment, readableAttachment } from "./attachments/index.ts";
+export { audit, listAuditEntries, pruneAuditEntries, recordAuthEvent } from "./audit/index.ts";
 export {
   createComment,
   createCommentReaction,
@@ -20,24 +18,16 @@ export {
   deleteCommentReaction,
   resolveCommentThread,
   updateComment,
-} from "./comments.ts";
-export type { CommandContext, RequestInfo } from "./context.ts";
-export { advanceCycles, updateCycle, updateCycleSettings } from "./cycles.ts";
+} from "./comments/index.ts";
+export { advanceCycles, updateCycle, updateCycleSettings } from "./cycles/index.ts";
 export {
-  getPublicDocument,
-  listPublicDocuments,
-  publicLinkPause,
-  publishDocument,
-  unpublishDocument,
-  updateDocumentSharing,
-  visibleToEveryone,
-} from "./document-publishing.ts";
-export {
-  createDocumentTemplate,
-  deleteDocumentTemplate,
-  listDocumentTemplates,
-  updateDocumentTemplate,
-} from "./document-templates.ts";
+  type DocumentRow,
+  documentAccessOf,
+  documentGroups,
+  loadDocument,
+  requireDocument,
+  visibleDocumentRootIds,
+} from "./document-access/index.ts";
 export {
   getDocumentVersion,
   listDocumentVersions,
@@ -46,41 +36,42 @@ export {
   restoreDocumentVersion,
   snapshotDocumentVersion,
   snapshotIdleDocuments,
-} from "./document-versions.ts";
+} from "./document-versions/index.ts";
 export {
   createDocument,
+  createDocumentTemplate,
   DOCUMENT_TRASH_DAYS,
   deleteDocument,
+  deleteDocumentTemplate,
   duplicateDocument,
   getDocument,
+  getPublicDocument,
   importDocuments,
+  listDocumentSubscribers,
   listDocuments,
+  listDocumentTemplates,
+  listPublicDocuments,
   moveDocument,
   pinDocument,
+  publicLinkPause,
+  publishDocument,
   purgeDeletedDocuments,
   purgeDocument,
   recordDocumentView,
   resolveDocumentLink,
   restoreDocument,
+  setDocumentLinkAccess,
+  setDocumentSubscriber,
+  shareDocument,
   unpinDocument,
+  unpublishDocument,
   updateDocument,
   updateDocumentPin,
-} from "./documents.ts";
-export {
-  type DocumentRow,
-  documentAccessOf,
-  documentGroups,
-  loadDocument,
-  requireDocument,
-  visibleDocumentRootIds,
-} from "./documents-access.ts";
-export {
-  setDocumentLinkAccess,
-  shareDocument,
+  updateDocumentSharing,
+  updateDocumentTemplate,
   updateTeamDocumentSharing,
-} from "./documents-sharing.ts";
-export { listDocumentSubscribers, setDocumentSubscriber } from "./documents-subscribers.ts";
-export { CommandError, type CommandErrorCode } from "./errors.ts";
+  visibleToEveryone,
+} from "./documents/index.ts";
 export {
   createFavorite,
   createFavoriteFolder,
@@ -88,34 +79,22 @@ export {
   deleteFavoriteFolder,
   moveFavorite,
   updateFavoriteFolder,
-} from "./favorites.ts";
-export {
-  createInitiativeUpdate,
-  createInitiativeUpdateReaction,
-  deleteInitiativeUpdate,
-  deleteInitiativeUpdateReaction,
-  updateInitiativeUpdate,
-} from "./initiative-updates.ts";
+} from "./favorites/index.ts";
 export {
   addInitiativeParent,
   addInitiativeProject,
   applyInitiativeDescriptionSnapshot,
   createInitiative,
+  createInitiativeUpdate,
+  createInitiativeUpdateReaction,
   deleteInitiative,
+  deleteInitiativeUpdate,
+  deleteInitiativeUpdateReaction,
   removeInitiativeParent,
   removeInitiativeProject,
   updateInitiative,
-} from "./initiatives.ts";
-export {
-  acceptInvitation,
-  getInvitationByToken,
-  type InvitationPreview,
-  type InvitationStatus,
-  inviteMembers,
-  listInvitations,
-  pendingInvitationsFor,
-  revokeInvitation,
-} from "./invitations.ts";
+  updateInitiativeUpdate,
+} from "./initiatives/index.ts";
 export {
   createIssue,
   createIssueRelation,
@@ -125,7 +104,7 @@ export {
   findIssueByIdentifier,
   setIssueLabels,
   updateIssue,
-} from "./issues.ts";
+} from "./issues/index.ts";
 export {
   archiveLabel,
   convertLabelToGroup,
@@ -135,15 +114,7 @@ export {
   labelUsage,
   mergeLabels,
   updateLabel,
-} from "./labels.ts";
-export {
-  changeMemberRole,
-  leaveWorkspace,
-  listMembers,
-  suspendMember,
-  unsuspendMember,
-} from "./members.ts";
-export * from "./models.ts";
+} from "./labels/index.ts";
 export {
   bulkNotifications,
   createNotifications,
@@ -154,53 +125,41 @@ export {
   pruneNotifications,
   updateNotification,
   updateNotificationPreferences,
-} from "./notifications.ts";
-export { type DomainEvent, type EventTopic, emit, type OutboxEvent } from "./outbox.ts";
-export {
-  type Action,
-  type Actor,
-  authorize,
-  can,
-  loadActor,
-  syncGroupsFor,
-  teamRowGroups,
-} from "./policy.ts";
+} from "./notifications/index.ts";
 export {
   checkUsername,
   updatePreferences,
   updateProfile,
   updateTimeZone,
   updateUsername,
-} from "./profile.ts";
-export {
-  createProjectUpdate,
-  createProjectUpdateReaction,
-  deleteProjectUpdate,
-  deleteProjectUpdateReaction,
-  updateProjectUpdate,
-} from "./project-updates.ts";
+} from "./profile/index.ts";
 export {
   applyProjectDescriptionSnapshot,
   createMilestone,
   createProject,
   createProjectDependency,
   createProjectLabel,
+  createProjectUpdate,
+  createProjectUpdateReaction,
   deleteMilestone,
   deleteProject,
   deleteProjectDependency,
   deleteProjectLabel,
+  deleteProjectUpdate,
+  deleteProjectUpdateReaction,
   updateMilestone,
   updateProject,
   updateProjectLabel,
-} from "./projects.ts";
-export { createReaction, deleteReaction } from "./reactions.ts";
+  updateProjectUpdate,
+} from "./projects/index.ts";
+export { createReaction, deleteReaction } from "./reactions/index.ts";
 export {
   cancelReminder,
   fireDueReminders,
   reminderEventId,
   setReminder,
   updateReminder,
-} from "./reminders.ts";
+} from "./reminders/index.ts";
 export {
   applyDescriptionSnapshot,
   applyDocumentSnapshot,
@@ -209,13 +168,24 @@ export {
   richDocAccess,
   saveRichDoc,
   seedRichDoc,
-} from "./rich-docs.ts";
-export { searchWorkspace } from "./search.ts";
+} from "./rich-docs/index.ts";
+export { searchWorkspace } from "./search/index.ts";
+export { activeRole, type Role, requireRole, type Who } from "./shared/access.ts";
+export { type Capabilities, capabilities, setCapabilities } from "./shared/capabilities.ts";
+export type { CommandContext, RequestInfo } from "./shared/context.ts";
+export { CommandError, type CommandErrorCode } from "./shared/errors.ts";
+export * from "./shared/models.ts";
+export { type DomainEvent, type EventTopic, emit, type OutboxEvent } from "./shared/outbox.ts";
 export {
-  getSecuritySettings,
-  updateSecuritySettings,
-  updateWorkspaceFeatures,
-} from "./security.ts";
+  type Action,
+  type Actor,
+  authorize,
+  can,
+  loadActor,
+  syncGroupsFor,
+  teamRowGroups,
+} from "./shared/policy.ts";
+export { appendSyncActions, groups, type PendingAction } from "./shared/sync.ts";
 export {
   addTeamMember,
   createWorkflowState,
@@ -226,30 +196,51 @@ export {
   setTeamMemberRole,
   updateTeam,
   updateWorkflowState,
-} from "./states.ts";
+} from "./states/index.ts";
 export {
   createSubscription,
   createTeamNotificationSetting,
   updateSubscription,
   updateTeamNotificationSetting,
-} from "./subscriptions.ts";
-export { appendSyncActions, groups, type PendingAction } from "./sync.ts";
-export { listWorkspaceTeams } from "./team-admin.ts";
-export { convertToSubTeam, planSubTeamConversion } from "./team-convert.ts";
+} from "./subscriptions/index.ts";
+export { setTeamInheritance, setTeamParent, setTeamSubAccess } from "./team-hierarchy/index.ts";
 export {
+  convertToSubTeam,
   deleteTeam,
+  getTeamIssueMove,
+  listWorkspaceTeams,
+  MAX_TEAM_RESOURCES,
+  pinTeamResource,
+  planSubTeamConversion,
   purgeDeletedTeams,
   restoreTeam,
-  TEAM_RESTORE_DAYS,
-} from "./team-delete.ts";
-export { setTeamInheritance, setTeamParent, setTeamSubAccess } from "./team-hierarchy.ts";
-export {
-  getTeamIssueMove,
+  retireTeam,
   runTeamIssueMove,
+  setTeamVisibility,
   startTeamIssueMove,
+  TEAM_RESTORE_DAYS,
   type TeamIssueMove,
-} from "./team-issue-move.ts";
-export { MAX_TEAM_RESOURCES, pinTeamResource, unpinTeamResource } from "./team-resources.ts";
-export { retireTeam, unretireTeam } from "./team-retire.ts";
-export { setTeamVisibility } from "./team-visibility.ts";
-export { checkUrlKey, createTeam, createWorkspace } from "./workspace.ts";
+  unpinTeamResource,
+  unretireTeam,
+} from "./teams/index.ts";
+export {
+  acceptInvitation,
+  changeMemberRole,
+  checkUrlKey,
+  createTeam,
+  createWorkspace,
+  getInvitationByToken,
+  getSecuritySettings,
+  type InvitationPreview,
+  type InvitationStatus,
+  inviteMembers,
+  leaveWorkspace,
+  listInvitations,
+  listMembers,
+  pendingInvitationsFor,
+  revokeInvitation,
+  suspendMember,
+  unsuspendMember,
+  updateSecuritySettings,
+  updateWorkspaceFeatures,
+} from "./workspace/index.ts";

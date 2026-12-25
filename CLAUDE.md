@@ -102,9 +102,9 @@ packages/<pkg>/src/
   dependency-cruiser enforces this (`package-module-public-api`).
 - Tests import the module through `../index.ts` (or `../<module>.ts` for internals under test).
 - `shared/` must not import module folders, only `types/` and other `shared/` files.
-- Migrated so far: `auth`, `cache`, `collab`, `config`, `email`, `richtext`, `sync`, `sync-client`. Move the
-  others (`api`, `commands`, `db`, `domain`, `jobs`) one package at a time, with no behavior change,
-  and keep their package `index.ts` exports identical.
+- Every package follows this layout. A move between folders must keep the package `index.ts` exports
+  identical. In `commands`, `shared/` holds the command plumbing (context, errors, validate, models,
+  sync, access, policy, outbox, auto-subscribe, issue-history) that every module builds on.
 
 ## Git
 

@@ -1,4 +1,4 @@
-import type { WorkflowStateType } from "../issue.ts";
+import type { WorkflowStateType } from "../issue/index.ts";
 import type { ParsedSearch } from "./parse.ts";
 
 /** What instant search needs to know about an issue (S2). */
