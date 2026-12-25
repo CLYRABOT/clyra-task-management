@@ -211,9 +211,11 @@ Sources: [teams](https://linear.app/docs/teams) · [private teams](https://linea
     table synced to `team:`.
   - **Members:** list with roles, plus Add and Remove when allowed.
   - **Documents:** added when documents exist (a later batch).
-- [ ] **T15 Default pages and their filters.** Write each default page as a filter AST constant in `@clyra/domain`, so
+- [x] **T15 Default pages and their filters.** Write each default page as a filter AST constant in `@clyra/domain`, so
       the M3 views engine reuses it: Issues (not archived or deleted, all state types), Active (unstarted + started),
       Backlog (backlog type). Add a "Backlog" state group setting so teams can have more than one backlog state ("Icebox").
+      _Done as:_ `filter.ts` in the domain: the AST (Zod), `evaluateFilter`, `DEFAULT_TEAM_VIEWS`; the team pages and
+      the filter bar run through it. Several backlog-type statuses already worked (Workflow → "Add backlog status").
 - [ ] **T16 Archive page** (team `···` → "Open archives…", `G` `X`). Lists archived issues, cycles, and projects, plus
       recently deleted issues and projects, with Restore (`#`). Archived items are read-only until restored. Merge this
       with the M2 "Trash and restore" item.

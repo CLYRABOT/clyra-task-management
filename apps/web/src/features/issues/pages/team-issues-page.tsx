@@ -1,3 +1,4 @@
+import { DEFAULT_TEAM_VIEWS } from "@clyra/domain";
 import { Button } from "@clyra/ui/components/button";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronRight, FilterX, Layers } from "lucide-react";
@@ -56,8 +57,9 @@ export function TeamIssuesPage({
   const all = useIssues({ workspaceId: workspace.id, teamId: team?.id ?? "-", stateTypes });
 
   const issues = useMemo(
-    () => sortIssues(applyFilters(all, filters, lookups.labelsByIssue), ordering),
-    [all, filters, lookups.labelsByIssue, ordering],
+    () =>
+      sortIssues(applyFilters(all, filters, lookups, DEFAULT_TEAM_VIEWS[view].filter), ordering),
+    [all, filters, lookups, ordering, view],
   );
   const columns = orderedStates(teamStates, stateTypes);
 

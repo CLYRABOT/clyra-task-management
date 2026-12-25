@@ -1,19 +1,31 @@
-import type { SyncedIssue, SyncedWorkflowState, WorkflowStateType } from "@clyra/domain";
+import {
+  DEFAULT_TEAM_VIEWS,
+  evaluateFilter,
+  type FilterCondition,
+  type FilterNode,
+  type SyncedIssue,
+  type SyncedWorkflowState,
+  stateTypesOf,
+  TEAM_VIEWS,
+  type TeamView,
+  type WorkflowStateType,
+} from "@clyra/domain";
 
-export const VIEWS = ["all", "active", "backlog"] as const;
-export type IssueView = (typeof VIEWS)[number];
+/** The team pages; their filters live in @clyra/domain (T15) so saved views can reuse them. */
+export const VIEWS = TEAM_VIEWS;
+export type IssueView = TeamView;
 export type IssueLayout = "list" | "board";
 
 export const VIEW_LABELS: Record<IssueView, string> = {
-  all: "All issues",
-  active: "Active",
-  backlog: "Backlog",
+  all: DEFAULT_TEAM_VIEWS.all.label,
+  active: DEFAULT_TEAM_VIEWS.active.label,
+  backlog: DEFAULT_TEAM_VIEWS.backlog.label,
 };
 
 export const VIEW_STATE_TYPES: Record<IssueView, WorkflowStateType[] | undefined> = {
-  all: undefined,
-  active: ["unstarted", "started"],
-  backlog: ["backlog"],
+  all: stateTypesOf(DEFAULT_TEAM_VIEWS.all.filter),
+  active: stateTypesOf(DEFAULT_TEAM_VIEWS.active.filter),
+  backlog: stateTypesOf(DEFAULT_TEAM_VIEWS.backlog.filter),
 };
 
 export function isIssueView(v: string): v is IssueView {
@@ -96,17 +108,39 @@ export function filterCount(f: IssueFilters): number {
   return f.stateIds.length + f.assigneeIds.length + f.priorities.length + f.labelIds.length;
 }
 
+/** The toolbar's filters as AST conditions (an empty list adds none). */
+export function filtersToAst(f: IssueFilters): FilterNode {
+  const and: FilterCondition[] = [];
+  if (f.stateIds.length) and.push({ field: "state.id", op: "in", value: f.stateIds });
+  if (f.assigneeIds.length)
+    and.push({
+      field: "assignee.id",
+      op: "in",
+      value: f.assigneeIds.map((id) => (id === "none" ? null : id)),
+    });
+  if (f.priorities.length) and.push({ field: "priority", op: "in", value: f.priorities });
+  if (f.labelIds.length) and.push({ field: "label.id", op: "in", value: f.labelIds });
+  return { and };
+}
+
+/** Issues matching the toolbar filters, and the page's own filter when given. */
 export function applyFilters(
   issues: SyncedIssue[],
   f: IssueFilters,
-  labelsByIssue: Map<string, { id: string }[]>,
+  lookups: {
+    states: Map<string, SyncedWorkflowState>;
+    labelsByIssue: Map<string, { id: string }[]>;
+  },
+  page?: FilterNode,
 ): SyncedIssue[] {
-  return issues.filter(
-    (i) =>
-      (f.stateIds.length === 0 || f.stateIds.includes(i.stateId)) &&
-      (f.assigneeIds.length === 0 || f.assigneeIds.includes(i.assigneeId ?? "none")) &&
-      (f.priorities.length === 0 || f.priorities.includes(i.priority)) &&
-      (f.labelIds.length === 0 ||
-        f.labelIds.some((l) => labelsByIssue.get(i.id)?.some((x) => x.id === l))),
+  const filter: FilterNode = { and: [...(page ? [page] : []), filtersToAst(f)] };
+  return issues.filter((i) =>
+    evaluateFilter(filter, {
+      stateType: lookups.states.get(i.stateId)?.type ?? "backlog",
+      stateId: i.stateId,
+      assigneeId: i.assigneeId,
+      priority: i.priority,
+      labelIds: lookups.labelsByIssue.get(i.id)?.map((l) => l.id) ?? [],
+    }),
   );
 }
