@@ -467,6 +467,7 @@ export const toSyncedFavorite = (f: Row<typeof schema.favorite>): SyncedFavorite
   cycleId: f.cycleId,
   teamId: f.teamId,
   documentId: f.documentId,
+  viewId: f.viewId,
   view: f.view,
   createdAt: f.createdAt.toISOString(),
 });

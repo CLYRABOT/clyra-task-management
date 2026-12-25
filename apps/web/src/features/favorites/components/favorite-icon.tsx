@@ -1,6 +1,7 @@
 /** The icon for a favorite: the entity's own icon, or the one its page uses in the sidebar. */
 import { Box, CircleDot, FileText, Layers, RefreshCw, Target, UserRound } from "lucide-react";
 import { ProjectIcon } from "#/features/issues/index.ts";
+import { ViewIcon } from "#/features/views/index.ts";
 import type { FavoriteIconSpec } from "../data/use-favorite-entry.ts";
 
 const cls = "size-3.5 shrink-0";
@@ -43,6 +44,13 @@ export function FavoriteIcon({ spec }: { spec: FavoriteIconSpec }) {
         </span>
       ) : (
         <FileText className={cls} aria-hidden="true" />
+      );
+    case "view":
+      return (
+        <ViewIcon
+          view={{ kind: spec.viewKind, icon: spec.icon, color: spec.color }}
+          className="size-3.5"
+        />
       );
     case "page":
       if (spec.view === "projects") return <Box className={cls} aria-hidden="true" />;

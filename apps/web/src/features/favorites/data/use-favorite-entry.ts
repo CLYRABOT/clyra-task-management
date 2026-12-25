@@ -2,7 +2,7 @@
  * Resolves a stored favorite to what the sidebar draws: label, muted detail, icon and link.
  * Null when its target isn't in the replica (deleted, or no longer visible), so it's hidden.
  */
-import { documentSlug, issueIdentifier, type SyncedFavorite } from "@clyra/domain";
+import { documentSlug, issueIdentifier, type SyncedFavorite, type ViewKind } from "@clyra/domain";
 import type { LinkProps } from "@tanstack/react-router";
 import { useMemo } from "react";
 import {
@@ -12,6 +12,7 @@ import {
   useIssue,
   useProject,
   useTeams,
+  useView,
 } from "#/features/issues/index.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 
@@ -22,7 +23,8 @@ export type FavoriteIconSpec =
   | { kind: "cycle" }
   | { kind: "team_issues"; view: string }
   | { kind: "page"; view: string }
-  | { kind: "document"; icon: string | null };
+  | { kind: "document"; icon: string | null }
+  | { kind: "view"; viewKind: ViewKind; icon: string | null; color: string | null };
 
 export type FavoriteEntry = {
   favorite: SyncedFavorite;
@@ -52,6 +54,7 @@ export function useFavoriteEntry(favorite: SyncedFavorite): FavoriteEntry | null
   const initiative = useInitiative(favorite.initiativeId);
   const cycle = useCycle(favorite.cycleId);
   const document = useDocument(workspace.id, favorite.documentId);
+  const view = useView(workspace.id, favorite.viewId ?? "");
   const ws = workspace.urlKey;
 
   return useMemo((): FavoriteEntry | null => {
@@ -132,6 +135,17 @@ export function useFavoriteEntry(favorite: SyncedFavorite): FavoriteEntry | null
             params: { workspace: ws, slugId: documentSlug(document) },
           },
         };
+      case "view": {
+        if (!view) return null;
+        const team = view.scope === "team" ? teamOf(view.teamId) : undefined;
+        return {
+          favorite,
+          label: view.name,
+          ...(team && { detail: team.name }),
+          icon: { kind: "view", viewKind: view.kind, icon: view.icon, color: view.color },
+          link: { to: "/$workspace/view/$viewId", params: { workspace: ws, viewId: view.id } },
+        };
+      }
       case "page": {
         const view = favorite.view ?? "my_issues";
         if (view === "initiatives" && workspace.role === "guest") return null;
@@ -149,5 +163,5 @@ export function useFavoriteEntry(favorite: SyncedFavorite): FavoriteEntry | null
         };
       }
     }
-  }, [favorite, issue, project, initiative, cycle, document, teams, ws, workspace.role]);
+  }, [favorite, issue, project, initiative, cycle, document, view, teams, ws, workspace.role]);
 }

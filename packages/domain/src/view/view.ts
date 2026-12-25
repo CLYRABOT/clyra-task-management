@@ -54,6 +54,12 @@ function checkFilter(kind: ViewKind, filter: unknown, ctx: z.RefinementCtx) {
 
 const filterShape = z.record(z.string(), z.unknown());
 
+/** The name and description a view form edits (the web save and new-view dialogs). */
+export const viewDetailsSchema = z.object({
+  name,
+  description: z.string().trim().max(500, "At most 500 characters"),
+});
+
 export const createViewSchema = z
   .object({
     id: z.uuid(),

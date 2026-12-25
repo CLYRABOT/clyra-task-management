@@ -187,9 +187,13 @@ Sources: [dashboards](https://linear.app/docs/dashboards), [insights](https://li
 
 ### B. Views in the app
 
-- [ ] **V4 Views page.** Sidebar "Views" → `/$workspace/views` with tabs Issues · Projects · Initiatives · Dashboards;
+- [x] **V4 Views page.** Sidebar "Views" → `/$workspace/views` with tabs Issues · Projects · Initiatives · Dashboards;
       sections "Workspace views", "Team views" (grouped by team) and "Personal"; rows show icon, name, owner, scope and a
       star. "New view" per tab; a team's own Views page under the team.
+      Done as: `features/views` (`/$workspace/views?tab=`, `/$workspace/team/$teamKey/views`, sidebar "Views" in
+      Workspace and under each team). Favorites gained `kind = view` here (migration 0052) for the row stars. "New view"
+      asks name, description and who can see it, then opens `/$workspace/view/$viewId`, a header-only page until V6.
+      Dashboards tab is a placeholder until V12. e2e `e2e/views.spec.ts` written, not run.
 - [ ] **V5 Save and edit a view.** "Save view" icon (and `Alt+V`) beside Display options once a filter is set, on team
       issue lists, My issues, Projects and Initiatives. The save dialog: name, icon/colour, description, scope (Personal /
       a team / Workspace). In a view: the name opens a menu with Edit view…, Duplicate view…, Move to…, Change owner…,

@@ -8,6 +8,7 @@ import { lockProject } from "../projects/index.ts";
 import type { Tx } from "../shared/context.ts";
 import { CommandError } from "../shared/errors.ts";
 import { type Actor, authorize, can } from "../shared/policy.ts";
+import { canSeeView } from "../views/index.ts";
 
 const notFound = () => new CommandError("not_found", "Not found");
 
@@ -57,5 +58,19 @@ export async function assertVisible(
     case "document":
       await requireDocument(tx, actor, target.documentId, "view");
       return;
+    case "view": {
+      const [row] = await tx
+        .select()
+        .from(schema.view)
+        .where(
+          and(
+            eq(schema.view.id, target.viewId),
+            eq(schema.view.workspaceId, ws),
+            isNull(schema.view.deletedAt),
+          ),
+        );
+      if (!row || !canSeeView(actor, row)) throw notFound();
+      return;
+    }
   }
 }

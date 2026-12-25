@@ -20,6 +20,7 @@ export const favoriteTargetSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("team_issues"), teamId: z.uuid(), view: z.enum(TEAM_ISSUE_VIEWS) }),
   z.object({ kind: z.literal("page"), view: z.enum(FAVORITE_PAGES) }),
   z.object({ kind: z.literal("document"), documentId: z.uuid() }),
+  z.object({ kind: z.literal("view"), viewId: z.uuid() }),
 ]);
 export type FavoriteTarget = z.infer<typeof favoriteTargetSchema>;
 export type FavoriteKind = FavoriteTarget["kind"];
@@ -72,6 +73,7 @@ export type SyncedFavorite = {
   cycleId: string | null;
   teamId: string | null;
   documentId: string | null;
+  viewId: string | null;
   view: string | null;
   createdAt: string;
 };
@@ -103,5 +105,7 @@ export function favoriteMatches(f: SyncedFavorite, target: FavoriteTarget): bool
       return f.view === target.view;
     case "document":
       return f.documentId === target.documentId;
+    case "view":
+      return f.viewId === target.viewId;
   }
 }

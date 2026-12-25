@@ -25,6 +25,7 @@ import { Route as WorkspaceMyIssuesRouteImport } from './routes/$workspace/my-is
 import { Route as WorkspaceProjectsRouteImport } from './routes/$workspace/projects'
 import { Route as WorkspaceSearchRouteImport } from './routes/$workspace/search'
 import { Route as WorkspaceSettingsRouteRouteImport } from './routes/$workspace/settings/route'
+import { Route as WorkspaceViewsRouteImport } from './routes/$workspace/views'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as LoginCodeRouteImport } from './routes/login_.code'
 import { Route as OnboardingIndexRouteImport } from './routes/onboarding/index'
@@ -53,6 +54,7 @@ import { Route as WorkspaceSettingsProjectLabelsRouteImport } from './routes/$wo
 import { Route as WorkspaceSettingsProjectStatusesRouteImport } from './routes/$workspace/settings/project-statuses'
 import { Route as WorkspaceSettingsSecurityRouteImport } from './routes/$workspace/settings/security'
 import { Route as WorkspaceSettingsWorkspaceRouteImport } from './routes/$workspace/settings/workspace'
+import { Route as WorkspaceViewViewIdRouteImport } from './routes/$workspace/view/$viewId'
 import { Route as WorkspaceProjectProjectIdIndexRouteImport } from './routes/$workspace/project/$projectId/index'
 import { Route as WorkspaceProjectProjectIdActivityRouteImport } from './routes/$workspace/project/$projectId/activity'
 import { Route as WorkspaceProjectProjectIdIssuesRouteImport } from './routes/$workspace/project/$projectId/issues'
@@ -63,6 +65,7 @@ import { Route as WorkspaceTeamTeamKeyArchiveRouteImport } from './routes/$works
 import { Route as WorkspaceTeamTeamKeyCyclesRouteImport } from './routes/$workspace/team/$teamKey/cycles'
 import { Route as WorkspaceTeamTeamKeyProjectsRouteImport } from './routes/$workspace/team/$teamKey/projects'
 import { Route as WorkspaceTeamTeamKeySettingsRouteImport } from './routes/$workspace/team/$teamKey/settings'
+import { Route as WorkspaceTeamTeamKeyViewsRouteImport } from './routes/$workspace/team/$teamKey/views'
 import { Route as WorkspaceSettingsTeamsTeamKeyIndexRouteImport } from './routes/$workspace/settings/teams/$teamKey/index'
 import { Route as WorkspaceSettingsTeamsTeamKeyAccessRouteImport } from './routes/$workspace/settings/teams/$teamKey/access'
 import { Route as WorkspaceSettingsTeamsTeamKeyGeneralRouteImport } from './routes/$workspace/settings/teams/$teamKey/general'
@@ -150,6 +153,11 @@ const WorkspaceSearchRoute = WorkspaceSearchRouteImport.update({
 const WorkspaceSettingsRouteRoute = WorkspaceSettingsRouteRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => WorkspaceRouteRoute,
+} as any)
+const WorkspaceViewsRoute = WorkspaceViewsRouteImport.update({
+  id: '/views',
+  path: '/views',
   getParentRoute: () => WorkspaceRouteRoute,
 } as any)
 const InviteTokenRoute = InviteTokenRouteImport.update({
@@ -310,6 +318,11 @@ const WorkspaceSettingsWorkspaceRoute =
     path: '/workspace',
     getParentRoute: () => WorkspaceSettingsRouteRoute,
   } as any)
+const WorkspaceViewViewIdRoute = WorkspaceViewViewIdRouteImport.update({
+  id: '/view/$viewId',
+  path: '/view/$viewId',
+  getParentRoute: () => WorkspaceRouteRoute,
+} as any)
 const WorkspaceProjectProjectIdIndexRoute =
   WorkspaceProjectProjectIdIndexRouteImport.update({
     id: '/project/$projectId/',
@@ -368,6 +381,12 @@ const WorkspaceTeamTeamKeySettingsRoute =
   WorkspaceTeamTeamKeySettingsRouteImport.update({
     id: '/team/$teamKey/settings',
     path: '/team/$teamKey/settings',
+    getParentRoute: () => WorkspaceRouteRoute,
+  } as any)
+const WorkspaceTeamTeamKeyViewsRoute =
+  WorkspaceTeamTeamKeyViewsRouteImport.update({
+    id: '/team/$teamKey/views',
+    path: '/team/$teamKey/views',
     getParentRoute: () => WorkspaceRouteRoute,
   } as any)
 const WorkspaceSettingsTeamsTeamKeyIndexRoute =
@@ -435,6 +454,7 @@ export interface FileRoutesByFullPath {
   '/$workspace/my-issues': typeof WorkspaceMyIssuesRoute
   '/$workspace/projects': typeof WorkspaceProjectsRoute
   '/$workspace/search': typeof WorkspaceSearchRoute
+  '/$workspace/views': typeof WorkspaceViewsRoute
   '/invite/$token': typeof InviteTokenRoute
   '/login/code': typeof LoginCodeRoute
   '/onboarding/invite': typeof OnboardingInviteRoute
@@ -463,6 +483,7 @@ export interface FileRoutesByFullPath {
   '/$workspace/settings/project-statuses': typeof WorkspaceSettingsProjectStatusesRoute
   '/$workspace/settings/security': typeof WorkspaceSettingsSecurityRoute
   '/$workspace/settings/workspace': typeof WorkspaceSettingsWorkspaceRoute
+  '/$workspace/view/$viewId': typeof WorkspaceViewViewIdRoute
   '/$workspace/settings/': typeof WorkspaceSettingsIndexRoute
   '/$workspace/project/$projectId/activity': typeof WorkspaceProjectProjectIdActivityRoute
   '/$workspace/project/$projectId/issues': typeof WorkspaceProjectProjectIdIssuesRoute
@@ -471,6 +492,7 @@ export interface FileRoutesByFullPath {
   '/$workspace/team/$teamKey/cycles': typeof WorkspaceTeamTeamKeyCyclesRoute
   '/$workspace/team/$teamKey/projects': typeof WorkspaceTeamTeamKeyProjectsRoute
   '/$workspace/team/$teamKey/settings': typeof WorkspaceTeamTeamKeySettingsRoute
+  '/$workspace/team/$teamKey/views': typeof WorkspaceTeamTeamKeyViewsRoute
   '/$workspace/project/$projectId/': typeof WorkspaceProjectProjectIdIndexRoute
   '/$workspace/settings/teams/': typeof WorkspaceSettingsTeamsIndexRoute
   '/$workspace/team/$teamKey/': typeof WorkspaceTeamTeamKeyIndexRoute
@@ -496,6 +518,7 @@ export interface FileRoutesByTo {
   '/$workspace/my-issues': typeof WorkspaceMyIssuesRoute
   '/$workspace/projects': typeof WorkspaceProjectsRoute
   '/$workspace/search': typeof WorkspaceSearchRoute
+  '/$workspace/views': typeof WorkspaceViewsRoute
   '/invite/$token': typeof InviteTokenRoute
   '/login/code': typeof LoginCodeRoute
   '/onboarding/invite': typeof OnboardingInviteRoute
@@ -524,6 +547,7 @@ export interface FileRoutesByTo {
   '/$workspace/settings/project-statuses': typeof WorkspaceSettingsProjectStatusesRoute
   '/$workspace/settings/security': typeof WorkspaceSettingsSecurityRoute
   '/$workspace/settings/workspace': typeof WorkspaceSettingsWorkspaceRoute
+  '/$workspace/view/$viewId': typeof WorkspaceViewViewIdRoute
   '/$workspace/settings': typeof WorkspaceSettingsIndexRoute
   '/$workspace/project/$projectId/activity': typeof WorkspaceProjectProjectIdActivityRoute
   '/$workspace/project/$projectId/issues': typeof WorkspaceProjectProjectIdIssuesRoute
@@ -532,6 +556,7 @@ export interface FileRoutesByTo {
   '/$workspace/team/$teamKey/cycles': typeof WorkspaceTeamTeamKeyCyclesRoute
   '/$workspace/team/$teamKey/projects': typeof WorkspaceTeamTeamKeyProjectsRoute
   '/$workspace/team/$teamKey/settings': typeof WorkspaceTeamTeamKeySettingsRoute
+  '/$workspace/team/$teamKey/views': typeof WorkspaceTeamTeamKeyViewsRoute
   '/$workspace/project/$projectId': typeof WorkspaceProjectProjectIdIndexRoute
   '/$workspace/settings/teams': typeof WorkspaceSettingsTeamsIndexRoute
   '/$workspace/team/$teamKey': typeof WorkspaceTeamTeamKeyIndexRoute
@@ -561,6 +586,7 @@ export interface FileRoutesById {
   '/$workspace/my-issues': typeof WorkspaceMyIssuesRoute
   '/$workspace/projects': typeof WorkspaceProjectsRoute
   '/$workspace/search': typeof WorkspaceSearchRoute
+  '/$workspace/views': typeof WorkspaceViewsRoute
   '/invite/$token': typeof InviteTokenRoute
   '/login_/code': typeof LoginCodeRoute
   '/onboarding/invite': typeof OnboardingInviteRoute
@@ -589,6 +615,7 @@ export interface FileRoutesById {
   '/$workspace/settings/project-statuses': typeof WorkspaceSettingsProjectStatusesRoute
   '/$workspace/settings/security': typeof WorkspaceSettingsSecurityRoute
   '/$workspace/settings/workspace': typeof WorkspaceSettingsWorkspaceRoute
+  '/$workspace/view/$viewId': typeof WorkspaceViewViewIdRoute
   '/$workspace/settings/': typeof WorkspaceSettingsIndexRoute
   '/$workspace/project/$projectId/activity': typeof WorkspaceProjectProjectIdActivityRoute
   '/$workspace/project/$projectId/issues': typeof WorkspaceProjectProjectIdIssuesRoute
@@ -597,6 +624,7 @@ export interface FileRoutesById {
   '/$workspace/team/$teamKey/cycles': typeof WorkspaceTeamTeamKeyCyclesRoute
   '/$workspace/team/$teamKey/projects': typeof WorkspaceTeamTeamKeyProjectsRoute
   '/$workspace/team/$teamKey/settings': typeof WorkspaceTeamTeamKeySettingsRoute
+  '/$workspace/team/$teamKey/views': typeof WorkspaceTeamTeamKeyViewsRoute
   '/$workspace/project/$projectId/': typeof WorkspaceProjectProjectIdIndexRoute
   '/$workspace/settings/teams/': typeof WorkspaceSettingsTeamsIndexRoute
   '/$workspace/team/$teamKey/': typeof WorkspaceTeamTeamKeyIndexRoute
@@ -627,6 +655,7 @@ export interface FileRouteTypes {
     | '/$workspace/my-issues'
     | '/$workspace/projects'
     | '/$workspace/search'
+    | '/$workspace/views'
     | '/invite/$token'
     | '/login/code'
     | '/onboarding/invite'
@@ -655,6 +684,7 @@ export interface FileRouteTypes {
     | '/$workspace/settings/project-statuses'
     | '/$workspace/settings/security'
     | '/$workspace/settings/workspace'
+    | '/$workspace/view/$viewId'
     | '/$workspace/settings/'
     | '/$workspace/project/$projectId/activity'
     | '/$workspace/project/$projectId/issues'
@@ -663,6 +693,7 @@ export interface FileRouteTypes {
     | '/$workspace/team/$teamKey/cycles'
     | '/$workspace/team/$teamKey/projects'
     | '/$workspace/team/$teamKey/settings'
+    | '/$workspace/team/$teamKey/views'
     | '/$workspace/project/$projectId/'
     | '/$workspace/settings/teams/'
     | '/$workspace/team/$teamKey/'
@@ -688,6 +719,7 @@ export interface FileRouteTypes {
     | '/$workspace/my-issues'
     | '/$workspace/projects'
     | '/$workspace/search'
+    | '/$workspace/views'
     | '/invite/$token'
     | '/login/code'
     | '/onboarding/invite'
@@ -716,6 +748,7 @@ export interface FileRouteTypes {
     | '/$workspace/settings/project-statuses'
     | '/$workspace/settings/security'
     | '/$workspace/settings/workspace'
+    | '/$workspace/view/$viewId'
     | '/$workspace/settings'
     | '/$workspace/project/$projectId/activity'
     | '/$workspace/project/$projectId/issues'
@@ -724,6 +757,7 @@ export interface FileRouteTypes {
     | '/$workspace/team/$teamKey/cycles'
     | '/$workspace/team/$teamKey/projects'
     | '/$workspace/team/$teamKey/settings'
+    | '/$workspace/team/$teamKey/views'
     | '/$workspace/project/$projectId'
     | '/$workspace/settings/teams'
     | '/$workspace/team/$teamKey'
@@ -752,6 +786,7 @@ export interface FileRouteTypes {
     | '/$workspace/my-issues'
     | '/$workspace/projects'
     | '/$workspace/search'
+    | '/$workspace/views'
     | '/invite/$token'
     | '/login_/code'
     | '/onboarding/invite'
@@ -780,6 +815,7 @@ export interface FileRouteTypes {
     | '/$workspace/settings/project-statuses'
     | '/$workspace/settings/security'
     | '/$workspace/settings/workspace'
+    | '/$workspace/view/$viewId'
     | '/$workspace/settings/'
     | '/$workspace/project/$projectId/activity'
     | '/$workspace/project/$projectId/issues'
@@ -788,6 +824,7 @@ export interface FileRouteTypes {
     | '/$workspace/team/$teamKey/cycles'
     | '/$workspace/team/$teamKey/projects'
     | '/$workspace/team/$teamKey/settings'
+    | '/$workspace/team/$teamKey/views'
     | '/$workspace/project/$projectId/'
     | '/$workspace/settings/teams/'
     | '/$workspace/team/$teamKey/'
@@ -925,6 +962,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/$workspace/settings'
       preLoaderRoute: typeof WorkspaceSettingsRouteRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
+    }
+    '/$workspace/views': {
+      id: '/$workspace/views'
+      path: '/views'
+      fullPath: '/$workspace/views'
+      preLoaderRoute: typeof WorkspaceViewsRouteImport
       parentRoute: typeof WorkspaceRouteRoute
     }
     '/invite/$token': {
@@ -1123,6 +1167,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspaceSettingsWorkspaceRouteImport
       parentRoute: typeof WorkspaceSettingsRouteRoute
     }
+    '/$workspace/view/$viewId': {
+      id: '/$workspace/view/$viewId'
+      path: '/view/$viewId'
+      fullPath: '/$workspace/view/$viewId'
+      preLoaderRoute: typeof WorkspaceViewViewIdRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
+    }
     '/$workspace/project/$projectId/': {
       id: '/$workspace/project/$projectId/'
       path: '/project/$projectId'
@@ -1191,6 +1242,13 @@ declare module '@tanstack/react-router' {
       path: '/team/$teamKey/settings'
       fullPath: '/$workspace/team/$teamKey/settings'
       preLoaderRoute: typeof WorkspaceTeamTeamKeySettingsRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
+    }
+    '/$workspace/team/$teamKey/views': {
+      id: '/$workspace/team/$teamKey/views'
+      path: '/team/$teamKey/views'
+      fullPath: '/$workspace/team/$teamKey/views'
+      preLoaderRoute: typeof WorkspaceTeamTeamKeyViewsRouteImport
       parentRoute: typeof WorkspaceRouteRoute
     }
     '/$workspace/settings/teams/$teamKey/': {
@@ -1336,10 +1394,12 @@ interface WorkspaceRouteRouteChildren {
   WorkspaceMyIssuesRoute: typeof WorkspaceMyIssuesRoute
   WorkspaceProjectsRoute: typeof WorkspaceProjectsRoute
   WorkspaceSearchRoute: typeof WorkspaceSearchRoute
+  WorkspaceViewsRoute: typeof WorkspaceViewsRoute
   WorkspaceIndexRoute: typeof WorkspaceIndexRoute
   WorkspaceDocumentSlugIdRoute: typeof WorkspaceDocumentSlugIdRoute
   WorkspaceInitiativeInitiativeIdRoute: typeof WorkspaceInitiativeInitiativeIdRoute
   WorkspaceIssueIdentifierRoute: typeof WorkspaceIssueIdentifierRoute
+  WorkspaceViewViewIdRoute: typeof WorkspaceViewViewIdRoute
   WorkspaceProjectProjectIdActivityRoute: typeof WorkspaceProjectProjectIdActivityRoute
   WorkspaceProjectProjectIdIssuesRoute: typeof WorkspaceProjectProjectIdIssuesRoute
   WorkspaceTeamTeamKeyViewRoute: typeof WorkspaceTeamTeamKeyViewRoute
@@ -1347,6 +1407,7 @@ interface WorkspaceRouteRouteChildren {
   WorkspaceTeamTeamKeyCyclesRoute: typeof WorkspaceTeamTeamKeyCyclesRoute
   WorkspaceTeamTeamKeyProjectsRoute: typeof WorkspaceTeamTeamKeyProjectsRoute
   WorkspaceTeamTeamKeySettingsRoute: typeof WorkspaceTeamTeamKeySettingsRoute
+  WorkspaceTeamTeamKeyViewsRoute: typeof WorkspaceTeamTeamKeyViewsRoute
   WorkspaceProjectProjectIdIndexRoute: typeof WorkspaceProjectProjectIdIndexRoute
   WorkspaceTeamTeamKeyIndexRoute: typeof WorkspaceTeamTeamKeyIndexRoute
   WorkspaceTeamTeamKeyCycleNumberRoute: typeof WorkspaceTeamTeamKeyCycleNumberRoute
@@ -1361,10 +1422,12 @@ const WorkspaceRouteRouteChildren: WorkspaceRouteRouteChildren = {
   WorkspaceMyIssuesRoute: WorkspaceMyIssuesRoute,
   WorkspaceProjectsRoute: WorkspaceProjectsRoute,
   WorkspaceSearchRoute: WorkspaceSearchRoute,
+  WorkspaceViewsRoute: WorkspaceViewsRoute,
   WorkspaceIndexRoute: WorkspaceIndexRoute,
   WorkspaceDocumentSlugIdRoute: WorkspaceDocumentSlugIdRoute,
   WorkspaceInitiativeInitiativeIdRoute: WorkspaceInitiativeInitiativeIdRoute,
   WorkspaceIssueIdentifierRoute: WorkspaceIssueIdentifierRoute,
+  WorkspaceViewViewIdRoute: WorkspaceViewViewIdRoute,
   WorkspaceProjectProjectIdActivityRoute:
     WorkspaceProjectProjectIdActivityRoute,
   WorkspaceProjectProjectIdIssuesRoute: WorkspaceProjectProjectIdIssuesRoute,
@@ -1373,6 +1436,7 @@ const WorkspaceRouteRouteChildren: WorkspaceRouteRouteChildren = {
   WorkspaceTeamTeamKeyCyclesRoute: WorkspaceTeamTeamKeyCyclesRoute,
   WorkspaceTeamTeamKeyProjectsRoute: WorkspaceTeamTeamKeyProjectsRoute,
   WorkspaceTeamTeamKeySettingsRoute: WorkspaceTeamTeamKeySettingsRoute,
+  WorkspaceTeamTeamKeyViewsRoute: WorkspaceTeamTeamKeyViewsRoute,
   WorkspaceProjectProjectIdIndexRoute: WorkspaceProjectProjectIdIndexRoute,
   WorkspaceTeamTeamKeyIndexRoute: WorkspaceTeamTeamKeyIndexRoute,
   WorkspaceTeamTeamKeyCycleNumberRoute: WorkspaceTeamTeamKeyCycleNumberRoute,

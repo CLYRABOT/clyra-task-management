@@ -3,6 +3,7 @@ import { EMPTY_VIEW_FILTER, newId } from "@clyra/domain";
 import { and, asc, eq, gt } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  createFavorite,
   createTeam,
   createView,
   createWorkspace,
@@ -236,5 +237,24 @@ describe.skipIf(!url)("views", () => {
     await expect(
       subscribeView(as(member), ws, projects.id, { id: newId(), onAdded: true, onDone: true }),
     ).rejects.toMatchObject({ code: "validation" });
+  });
+
+  it("stars views the user can see", async () => {
+    const shared = await createView(as(member), ws, view("workspace"));
+    const mine = await createView(as(member), ws, view("personal"));
+    const fav = await createFavorite(as(other), ws, {
+      id: newId(),
+      target: { kind: "view", viewId: shared.id },
+    });
+    expect(fav).toMatchObject({ kind: "view", viewId: shared.id });
+    await expect(
+      createFavorite(as(other), ws, { id: newId(), target: { kind: "view", viewId: shared.id } }),
+    ).rejects.toMatchObject({ code: "conflict" });
+    await expect(
+      createFavorite(as(other), ws, { id: newId(), target: { kind: "view", viewId: mine.id } }),
+    ).rejects.toMatchObject({ code: "not_found" });
+    await expect(
+      createFavorite(as(guest), ws, { id: newId(), target: { kind: "view", viewId: shared.id } }),
+    ).rejects.toMatchObject({ code: "not_found" });
   });
 });

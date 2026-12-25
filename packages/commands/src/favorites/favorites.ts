@@ -36,6 +36,7 @@ function targetColumns(target: FavoriteTarget) {
     cycleId: target.kind === "cycle" ? target.cycleId : null,
     teamId: target.kind === "team_issues" ? target.teamId : null,
     documentId: target.kind === "document" ? target.documentId : null,
+    viewId: target.kind === "view" ? target.viewId : null,
     view: target.kind === "team_issues" || target.kind === "page" ? target.view : null,
   };
 }

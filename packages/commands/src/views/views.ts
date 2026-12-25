@@ -39,14 +39,15 @@ function viewGroup(row: Pick<ViewRow, "workspaceId" | "scope" | "teamId" | "owne
   return groups.members(row.workspaceId);
 }
 
-function canSee(actor: Actor, row: ViewRow) {
+/** Can the actor see this view? Exported for favorites (visibility). */
+export function canSeeView(actor: Actor, row: Pick<ViewRow, "scope" | "ownerId" | "teamId">) {
   if (row.scope === "personal") return row.ownerId === actor.principalId;
   if (row.scope === "team") return !!row.teamId && actor.teamIds.has(row.teamId);
   return actor.role !== "guest";
 }
 
 function canEdit(actor: Actor, row: ViewRow) {
-  if (!canSee(actor, row)) return false;
+  if (!canSeeView(actor, row)) return false;
   if (row.ownerId === actor.principalId) return true;
   if (row.scope === "personal") return false;
   if (actor.role === "owner" || actor.role === "admin") return true;
@@ -86,7 +87,7 @@ async function loadView(
       ),
     )
     .for("update");
-  if (!row || !canSee(actor, row)) throw new CommandError("not_found", "View not found");
+  if (!row || !canSeeView(actor, row)) throw new CommandError("not_found", "View not found");
   if (opts.edit && !canEdit(actor, row))
     throw new CommandError("forbidden", "Only the view's owner or an admin can change it");
   return row;
@@ -263,7 +264,7 @@ export async function setViewOwner(
     const next = await loadActor(tx, workspaceId, data.ownerId).catch(() => {
       throw new CommandError("not_found", "Member not found", "ownerId");
     });
-    if (!canSee(next, prev))
+    if (!canSeeView(next, prev))
       throw new CommandError("validation", "They can't see this view", "ownerId");
     const [row] = await tx
       .update(schema.view)

@@ -30,6 +30,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Copy,
   Ellipsis,
   FileText,
   Inbox,
@@ -420,6 +421,12 @@ function TeamNav({ team, workspace }: { team: SyncedTeam; workspace: CurrentWork
           label="Projects"
         />
         <NavLink
+          to="/$workspace/team/$teamKey/views"
+          params={params}
+          icon={<Copy className="size-3.5 shrink-0" aria-hidden="true" />}
+          label="Views"
+        />
+        <NavLink
           to="/$workspace/settings/teams/$teamKey"
           params={params}
           icon={<Settings className="size-3.5 shrink-0" aria-hidden="true" />}
@@ -524,6 +531,12 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
               label="Initiatives"
             />
           )}
+          <NavLink
+            to="/$workspace/views"
+            params={ws}
+            icon={<Copy className="size-4 shrink-0" aria-hidden="true" />}
+            label="Views"
+          />
           <NavLink
             to="/$workspace/settings/members"
             params={ws}

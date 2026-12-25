@@ -19,6 +19,7 @@ import { document } from "./document.ts";
 import { initiative } from "./initiative.ts";
 import { issue } from "./issue.ts";
 import { project } from "./project.ts";
+import { view } from "./view.ts";
 import { principal, team, workspace } from "./workspace.ts";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
@@ -54,6 +55,7 @@ export const favoriteKind = pgEnum("favorite_kind", [
   "team_issues",
   "page",
   "document",
+  "view",
 ]);
 
 export const favorite = pgTable(
@@ -75,6 +77,7 @@ export const favorite = pgTable(
     cycleId: uuid("cycle_id").references(() => cycle.id, { onDelete: "cascade" }),
     teamId: uuid("team_id").references(() => team.id, { onDelete: "cascade" }),
     documentId: uuid("document_id").references(() => document.id, { onDelete: "cascade" }),
+    viewId: uuid("view_id").references(() => view.id, { onDelete: "cascade" }),
     /** team_issues: all · active · backlog. page: my_issues · projects · initiatives. */
     view: text("view"),
     createdAt: ts("created_at").notNull().defaultNow(),
@@ -87,12 +90,12 @@ export const favorite = pgTable(
       t.userId,
       t.kind,
       // Pages have no target id; a sentinel keeps them unique too (NULLs never collide).
-      sql`coalesce(${t.issueId}, ${t.projectId}, ${t.initiativeId}, ${t.cycleId}, ${t.teamId}, ${t.documentId}, '00000000-0000-0000-0000-000000000000'::uuid)`,
+      sql`coalesce(${t.issueId}, ${t.projectId}, ${t.initiativeId}, ${t.cycleId}, ${t.teamId}, ${t.documentId}, ${t.viewId}, '00000000-0000-0000-0000-000000000000'::uuid)`,
       sql`coalesce(${t.view}, '')`,
     ),
     check(
       "favorite_target_ck",
-      sql`num_nonnulls(${t.issueId}, ${t.projectId}, ${t.initiativeId}, ${t.cycleId}, ${t.teamId}, ${t.documentId}) = case when ${t.kind} = 'page' then 0 else 1 end`,
+      sql`num_nonnulls(${t.issueId}, ${t.projectId}, ${t.initiativeId}, ${t.cycleId}, ${t.teamId}, ${t.documentId}, ${t.viewId}) = case when ${t.kind} = 'page' then 0 else 1 end`,
     ),
   ],
 );
