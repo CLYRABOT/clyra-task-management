@@ -34,7 +34,6 @@ import {
   moveDocument,
   pinDocument,
   recordDocumentView,
-  relativeTime,
   resolveDocumentLink,
   setShowAuthors,
   shownAuthors,
@@ -57,6 +56,7 @@ import { useShortcut } from "#/shared/lib/shortcuts.ts";
 import { setPreferences, usePreferences } from "#/shared/lib/theme.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
+import { DocumentByline } from "../components/byline.tsx";
 import {
   type CommentDraft,
   CommentRail,
@@ -545,11 +545,7 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
                 </Button>
               )}
             </div>
-            <p className="mt-1 text-[12px] text-muted-foreground">
-              Created {relativeTime(doc.createdAt)} by {userName(doc.creatorId)}
-              {doc.lastEditedAt &&
-                ` · Edited ${relativeTime(doc.lastEditedAt)} by ${userName(doc.lastEditedBy)}`}
-            </p>
+            <DocumentByline doc={doc} ownerId={root.ownerId} users={users} />
             {children.length > 0 && (
               <ul aria-label="Pages" className="mt-4 space-y-0.5 border-l pl-3">
                 {children.map((c) => (

@@ -176,6 +176,15 @@ describe.skipIf(!url)("document publishing", () => {
               { type: "documentMention", attrs: { id: secretDoc, label: "Hush", href: "/x" } },
               { type: "text", text: " and " },
               { type: "documentMention", attrs: { id: page, label: "Chapter", href: "/y" } },
+              { type: "text", text: " for " },
+              {
+                type: "entityMention",
+                attrs: { kind: "issue", id: newId(), label: "ENG-7", href: "/z/issue/ENG-7" },
+              },
+              {
+                type: "entityMention",
+                attrs: { kind: "project", id: newId(), label: "Secret launch", href: "/p" },
+              },
             ],
           },
         ],
@@ -198,6 +207,10 @@ describe.skipIf(!url)("document publishing", () => {
     expect(text).not.toContain("Hush");
     expect(text).toContain("@owner");
     expect(text).toContain("Private document");
+    expect(text).toContain("ENG-7");
+    expect(text).not.toContain("Secret launch");
+    expect(text).not.toContain("/z/issue");
+    expect(text).toContain("Private project");
     expect(text).toContain(`/${key}/document/chapter-`);
     expect((await getPublicDocument(db, key, shortOf(page))).ancestors).toEqual([
       { id: root, title: "Guide", icon: null },

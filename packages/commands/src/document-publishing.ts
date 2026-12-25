@@ -277,6 +277,8 @@ type Json = {
 /**
  * The body as a visitor may see it: comment anchors dropped, people mentions reduced to their
  * label, and a mention of another document kept as a link only when that document is public too.
+ * Issue, project and initiative mentions lead into the workspace, so visitors get only the issue
+ * identifier, never a title or a name.
  */
 function publicBody(
   json: JSONContent,
@@ -294,6 +296,12 @@ function publicBody(
             marks: [{ type: "link", attrs: { href } }],
           }
         : { type: "text", text: "Private document" };
+    }
+    if (node.type === "entityMention") {
+      const kind = String(node.attrs?.kind ?? "issue");
+      if (kind === "issue" && /^[A-Z0-9]+-\d+$/.test(String(node.attrs?.label ?? "")))
+        return { type: "text", text: String(node.attrs?.label) };
+      return { type: "text", text: kind === "project" ? "Private project" : "Private initiative" };
     }
     return node.content ? { ...node, content: node.content.map(walk) } : node;
   };

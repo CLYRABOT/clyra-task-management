@@ -22,8 +22,14 @@ import { EditorBubbleMenu } from "./bubble-menu.tsx";
 import { emojiSuggestion } from "./emoji-suggestion.ts";
 import { FileCard } from "./file-card.tsx";
 import { ImageView } from "./image-view.tsx";
+import { appLinkPaste, LinkMenu } from "./link-menu.tsx";
 import { MathDialog, type MathEdit } from "./math-dialog.tsx";
-import { DocumentMentionView, MentionView, mentionSuggestion } from "./mention.tsx";
+import {
+  DocumentMentionView,
+  EntityMentionView,
+  MentionView,
+  mentionSuggestion,
+} from "./mention.tsx";
 import { SlashCommands } from "./slash-commands.tsx";
 import { moveColumn, moveRow, type TableTarget, tableTarget } from "./table-actions.ts";
 import { TableControls } from "./table-controls.tsx";
@@ -108,6 +114,7 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
   // What had focus when the editor was asked for. It loads lazily, so by the time it exists the
   // user may have moved on (opened a picker beside it); autofocus mustn't steal that focus.
   const focusAtMount = useRef(typeof document === "undefined" ? null : document.activeElement);
+  const workspaceKey = me.workspaces.find((w) => w.id === workspaceId)?.urlKey;
 
   const upload = (files: File[], pos: number | null) => {
     const editor = editorRef.current;
@@ -174,14 +181,12 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
           onMathClick: (kind, latex, pos) => setMath({ kind, latex, pos }),
           fileAttachmentView: ReactNodeViewRenderer(FileCard),
           imageView: ReactNodeViewRenderer(ImageView),
-          mentionSuggestion: mentionSuggestion(
-            workspaceId,
-            issueId,
-            me.workspaces.find((w) => w.id === workspaceId)?.urlKey,
-          ),
+          mentionSuggestion: mentionSuggestion(workspaceId, issueId, workspaceKey),
           mentionView: ReactNodeViewRenderer(MentionView),
           documentMentionView: ReactNodeViewRenderer(DocumentMentionView),
+          entityMentionView: ReactNodeViewRenderer(EntityMentionView),
         }),
+        appLinkPaste(workspaceKey),
         ...sync,
         Placeholder.configure({
           placeholder: ({ node }) =>
@@ -293,6 +298,14 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
         <EditorBubbleMenu
           editor={editor}
           linkRequest={linkRequest}
+          onComment={onComment ? () => handlers.current.onComment?.() : undefined}
+        />
+      )}
+      {editor && canEdit && (
+        <LinkMenu
+          editor={editor}
+          workspaceKey={workspaceKey}
+          onEdit={() => setLinkRequest((n) => n + 1)}
           onComment={onComment ? () => handlers.current.onComment?.() : undefined}
         />
       )}

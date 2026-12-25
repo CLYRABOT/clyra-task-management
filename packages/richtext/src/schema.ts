@@ -133,6 +133,48 @@ const UserMention = Mention.extend({
 });
 
 /**
+ * A link to an issue, project or initiative, from the `@` picker or a pasted in-app URL. `kind`
+ * says which; `label` is the issue identifier or the name when mentioned, and `href` its path. The
+ * editor shows the live title and status. Markdown: a plain link, like a document mention.
+ */
+export const EntityMention = Node.create({
+  name: "entityMention",
+  group: "inline",
+  inline: true,
+  atom: true,
+  selectable: true,
+  addAttributes() {
+    return {
+      kind: { default: "issue" },
+      id: { default: null },
+      label: { default: "" },
+      href: { default: null },
+    };
+  },
+  parseHTML: () => [
+    {
+      tag: "a[data-entity-mention]",
+      getAttrs: (el) => ({
+        kind: el.getAttribute("data-entity-mention") || "issue",
+        id: el.getAttribute("data-id"),
+        label: el.textContent ?? "",
+        href: el.getAttribute("href"),
+      }),
+    },
+  ],
+  renderHTML: ({ node }) => [
+    "a",
+    { "data-entity-mention": node.attrs.kind, "data-id": node.attrs.id, href: node.attrs.href },
+    node.attrs.label || "Link",
+  ],
+  renderText: ({ node }) => String(node.attrs.label || "Link"),
+  renderMarkdown: (node) => {
+    const label = String(node.attrs?.label || "Link").replace(/[[\]\\]/g, "\\$&");
+    return node.attrs?.href ? `[${label}](${node.attrs.href})` : label;
+  },
+});
+
+/**
  * A link to a workspace document (DOC14), inserted from the `@` picker. `label` is the title when
  * mentioned and `href` the document's path; the editor shows the current title only to people who
  * can open it. Markdown: a plain link, so exports and the derived copy still lead to it.
@@ -215,6 +257,8 @@ export type EditorUiOptions = {
   mentionView?: NodeViewRenderer;
   /** Live view for document mentions (current title, or nothing for people without access). */
   documentMentionView?: NodeViewRenderer;
+  /** Live view for issue, project and initiative mentions. */
+  entityMentionView?: NodeViewRenderer;
 };
 
 /**
@@ -262,6 +306,9 @@ export function editorExtensions(ui: EditorUiOptions = {}): AnyExtension[] {
     ui.documentMentionView
       ? DocumentMention.extend({ addNodeView: () => ui.documentMentionView ?? null })
       : DocumentMention,
+    ui.entityMentionView
+      ? EntityMention.extend({ addNodeView: () => ui.entityMentionView ?? null })
+      : EntityMention,
     UnicodeEmoji.configure({
       emojis: gitHubEmojis,
       enableEmoticons: true,

@@ -201,7 +201,7 @@ test("documents: version history opens from the actions menu", async ({ page }) 
 
   // Versions are taken by the worker after minutes of quiet; a new document has none yet.
   await page.getByRole("button", { name: "Document actions" }).click();
-  await page.getByRole("menuitem", { name: "Version history" }).click();
+  await page.getByRole("menuitem", { name: "Show document history" }).click();
   const dialog = page.getByRole("dialog", { name: "Version history" });
   await expect(dialog).toContainText("No versions yet");
   await expect(dialog.getByRole("switch", { name: "Highlight changes" })).toBeChecked();
@@ -577,4 +577,38 @@ test("documents: a zip imports as nested pages and downloads back as a zip", asy
   // Entry names are stored uncompressed in a zip, so the layout shows in the raw bytes.
   const bytes = await readFile(await file.path());
   expect(bytes.includes(Buffer.from("Handbook/Onboarding.md"))).toBe(true);
+});
+
+test("documents: @ finds issues, and a pasted document link becomes a chip", async ({
+  page,
+  context,
+}) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await page.keyboard.press("c");
+  const dialog = page.getByRole("dialog", { name: "New issue" });
+  await dialog.getByLabel("Issue title", { exact: true }).fill("Mentionable bug");
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(dialog).toBeHidden();
+
+  const target = await newDocument(page, urlKey, "Target page");
+  await newDocument(page, urlKey, "Linking page");
+  const body = page.getByRole("textbox", { name: "Document body" });
+  await body.click();
+
+  // The picker searches issues by identifier and inserts a live chip.
+  await page.keyboard.type("@eng-1");
+  const picker = page.getByRole("listbox", { name: "Mention someone or something" });
+  await expect(picker).toContainText("Issues");
+  await picker.getByRole("option", { name: /ENG-1.*Mentionable bug/ }).click();
+  await expect(body.getByRole("link", { name: "ENG-1 Mentionable bug" })).toBeVisible();
+
+  // A copied document link pastes as that document's chip, not a bare URL.
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.evaluate((url) => navigator.clipboard.writeText(url), target);
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect(body.getByRole("link", { name: "Target page" })).toBeVisible();
+  await body.getByRole("link", { name: "Target page" }).hover();
+  await expect(page.getByText(/Last edited .* by Olly Owner/)).toBeVisible();
 });

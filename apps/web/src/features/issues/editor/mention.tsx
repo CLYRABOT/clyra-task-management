@@ -1,21 +1,60 @@
 import { documentSlug, type SyncedDocument, type SyncedUser } from "@clyra/domain";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@clyra/ui/components/hover-card";
 import { useRouter } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import type { MentionNodeAttrs, MentionOptions } from "@tiptap/extension-mention";
 import { NodeViewWrapper, type ReactNodeViewProps } from "@tiptap/react";
-import { FileText, Lock } from "lucide-react";
+import { FileText, Lock, PenLine, Target } from "lucide-react";
+import type { ReactNode } from "react";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
-import { UserHoverCard } from "../components/user-hover-card.tsx";
+import { StateIcon, TeamIcon } from "../components/bits.tsx";
+import { ProjectIcon } from "../components/project-bits.tsx";
+import { UserCard, UserHoverCard } from "../components/user-hover-card.tsx";
 import { issuesStore } from "../data/store.ts";
 import { assignableUsers } from "../lib/assignable.ts";
+import {
+  type EntityKind,
+  looksLikeIdentifier,
+  searchByName,
+  searchIssues,
+} from "./entity-search.ts";
 import { type ListItem, listRenderer } from "./suggestion-list.tsx";
 
 type MemberChoice = ListItem & { kind: "user"; label: string };
 type DocumentChoice = ListItem & { kind: "document"; label: string; href: string };
-type Choice = MemberChoice | DocumentChoice;
+type EntityChoice = ListItem & { kind: EntityKind; label: string; href: string };
+type TeamChoice = ListItem & { kind: "team"; label: string };
+type Choice = MemberChoice | DocumentChoice | EntityChoice | TeamChoice;
 
 const LIMIT = 8;
 const DOCUMENT_LIMIT = 5;
+const PEOPLE = 6;
+const ISSUES = 5;
+const PROJECTS = 4;
+const INITIATIVES = 3;
+const TEAMS = 3;
+
+const docIcon = (d: Pick<SyncedDocument, "icon">) =>
+  d.icon ? (
+    <span className="text-[14px] leading-none">{d.icon}</span>
+  ) : (
+    <FileText className="size-4 text-muted-foreground" aria-hidden="true" />
+  );
+
+/** The node a picked choice becomes. */
+export function choiceNode(choice: { kind: string; id: string; label: string; href?: string }) {
+  if (choice.kind === "document")
+    return {
+      type: "documentMention",
+      attrs: { id: choice.id, label: choice.label, href: choice.href },
+    };
+  if (choice.kind === "user")
+    return { type: "mention", attrs: { id: choice.id, label: choice.label } };
+  return {
+    type: "entityMention",
+    attrs: { kind: choice.kind, id: choice.id, label: choice.label, href: choice.href },
+  };
+}
 
 /** Documents whose title contains the query, title-prefix matches first, then the latest edited. */
 export function searchDocuments(
@@ -48,10 +87,11 @@ export function searchMembers(users: SyncedUser[], query: string, limit = LIMIT)
 }
 
 /**
- * `@ada` → picker of workspace members, then documents (DOC14); Enter inserts a mention or a
- * document link. On an issue it offers only people who can see the issue's team, so nobody is
- * pinged about a private team they can't open. Documents come from the replica, which holds only
- * the ones the writer can open.
+ * `@` → one picker for everything in the workspace: people (and teams, which open to their
+ * members), issues, projects, initiatives and documents (DOC14). On an issue it offers only people
+ * who can see the issue's team, so nobody is pinged about a private team they can't open.
+ * Everything else comes from the replica, which holds only what the writer can open. A query that
+ * reads like an issue identifier (`eng-4`) puts issues first.
  */
 export function mentionSuggestion(
   workspaceId: string,
@@ -69,17 +109,110 @@ export function mentionSuggestion(
         state.teams.find((t) => t.id === teamId),
         state.teamMembers,
       );
-      const people = searchMembers(users, query).map(
-        (u): Choice => ({
-          kind: "user",
-          id: u.id,
-          label: u.name,
-          title: u.name,
-          group: "people",
-          icon: <UserAvatar id={u.id} name={u.name} image={u.image} className="size-5" />,
-        }),
+      const person = (u: SyncedUser, group = "people"): Choice => ({
+        kind: "user",
+        id: u.id,
+        label: u.name,
+        title: u.name,
+        group,
+        heading: group === "people" ? "Users" : undefined,
+        icon: <UserAvatar id={u.id} name={u.name} image={u.image} className="size-5" />,
+        preview: <UserCard user={u} />,
+      });
+      const people = searchMembers(users, query, workspaceKey ? PEOPLE : LIMIT).map((u) =>
+        person(u),
       );
       if (!workspaceKey) return people;
+
+      const teams = state.teams.filter((t) => t.workspaceId === workspaceId && !t.retiredAt);
+      const teamsById = new Map(teams.map((t) => [t.id, t]));
+      const allowed = new Set(users.map((u) => u.id));
+      const teamRows = (query.trim() ? searchByName(teams, query, TEAMS) : []).flatMap(
+        (t): Choice[] => {
+          const ids = new Set(
+            state.teamMembers.filter((m) => m.teamId === t.id).map((m) => m.principalId),
+          );
+          const members = users.filter((u) => ids.has(u.id) && allowed.has(u.id));
+          if (members.length === 0) return [];
+          return [
+            {
+              kind: "team",
+              id: t.id,
+              label: t.name,
+              title: t.name,
+              detail: "Team:",
+              group: "people",
+              heading: "Users",
+              icon: <TeamIcon team={t} />,
+              children: searchMembers(members, "", 50).map((u) => person(u, `team:${t.id}`)),
+            },
+          ];
+        },
+      );
+
+      const states = state.states;
+      const issues = searchIssues(
+        state.issues.filter((i) => i.workspaceId === workspaceId),
+        teamsById,
+        query,
+        ISSUES,
+      ).map(
+        ({ issue, identifier }): Choice => ({
+          kind: "issue",
+          id: issue.id,
+          label: identifier,
+          title: issue.title,
+          detail: identifier,
+          href: `/${workspaceKey}/issue/${identifier}`,
+          group: "issues",
+          heading: "Issues",
+          icon: <StateIcon state={states.find((s) => s.id === issue.stateId)} states={states} />,
+        }),
+      );
+      const projects = (
+        query.trim()
+          ? searchByName(
+              state.projects.filter((p) => p.workspaceId === workspaceId),
+              query,
+              PROJECTS,
+            )
+          : []
+      ).map(
+        (p): Choice => ({
+          kind: "project",
+          id: p.id,
+          label: p.name,
+          title: p.name,
+          href: `/${workspaceKey}/project/${p.id}`,
+          group: "projects",
+          heading: "Projects",
+          icon: <ProjectIcon project={p} />,
+        }),
+      );
+      const initiatives = (
+        query.trim()
+          ? searchByName(
+              state.initiatives.filter((i) => i.workspaceId === workspaceId),
+              query,
+              INITIATIVES,
+            )
+          : []
+      ).map(
+        (i): Choice => ({
+          kind: "initiative",
+          id: i.id,
+          label: i.name,
+          title: i.name,
+          href: `/${workspaceKey}/initiative/${i.id}`,
+          group: "initiatives",
+          heading: "Initiatives",
+          icon: i.icon ? (
+            <ProjectIcon project={i} />
+          ) : (
+            <Target className="size-4" style={{ color: i.color ?? undefined }} aria-hidden="true" />
+          ),
+        }),
+      );
       const docs = searchDocuments(
         state.documents.filter((d) => d.workspaceId === workspaceId),
         query,
@@ -91,24 +224,17 @@ export function mentionSuggestion(
           title: d.title || "Untitled",
           href: `/${workspaceKey}/document/${documentSlug(d)}`,
           group: "documents",
-          icon: d.icon ? (
-            <span className="text-[14px] leading-none">{d.icon}</span>
-          ) : (
-            <FileText className="size-4 text-muted-foreground" aria-hidden="true" />
-          ),
+          heading: "Documents",
+          icon: docIcon(d),
         }),
       );
-      return [...people, ...docs];
+      const users_ = [...people, ...teamRows];
+      return looksLikeIdentifier(query, teams) && issues.length > 0
+        ? [...issues, ...users_, ...projects, ...initiatives, ...docs]
+        : [...users_, ...issues, ...projects, ...initiatives, ...docs];
     },
     command: ({ editor, range, props }) => {
-      const choice = props as unknown as Choice;
-      const node =
-        choice.kind === "document"
-          ? {
-              type: "documentMention",
-              attrs: { id: choice.id, label: choice.label, href: choice.href },
-            }
-          : { type: "mention", attrs: { id: choice.id, label: choice.label } };
+      const node = choiceNode(props as unknown as Choice);
       editor
         .chain()
         .focus()
@@ -116,7 +242,7 @@ export function mentionSuggestion(
         .run();
     },
     render: listRenderer<Choice>(
-      "Mention someone or a document",
+      "Mention someone or something",
       "Nothing found",
     ) as unknown as MentionOptions["suggestion"]["render"],
   };
@@ -140,46 +266,199 @@ export function MentionView({ node }: ReactNodeViewProps) {
   );
 }
 
+/** A bordered chip, like a small card in the text: documents, issues, projects, initiatives. */
+const CHIP =
+  "inline-flex max-w-full items-center gap-1 rounded-md border bg-muted/40 px-1.5 align-[-2px] text-[0.94em] leading-[1.5] font-medium text-foreground no-underline transition-colors hover:bg-accent";
+
+const shortDate = (iso: string) =>
+  new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+
+function ChipLink({
+  href,
+  label,
+  children,
+}: {
+  href: string | null;
+  label: string;
+  children: ReactNode;
+}) {
+  const router = useRouter();
+  return (
+    <a
+      href={href ?? undefined}
+      aria-label={label}
+      className={CHIP}
+      onClick={(e) => {
+        if (!href || e.metaKey || e.ctrlKey) return;
+        e.preventDefault();
+        router.history.push(href);
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
+function ChipHover({ trigger, children }: { trigger: ReactNode; children: ReactNode }) {
+  return (
+    <HoverCard openDelay={350} closeDelay={120}>
+      <HoverCardTrigger asChild>{trigger}</HoverCardTrigger>
+      <HoverCardContent side="top" align="start" className="w-80 p-0 text-[13px]">
+        {children}
+      </HoverCardContent>
+    </HoverCard>
+  );
+}
+
+function LockedChip({ id, label }: { id: string | null; label: string }) {
+  return (
+    <NodeViewWrapper as="span" className="text-muted-foreground" data-id={id}>
+      <span className={`${CHIP} pointer-events-none text-muted-foreground`}>
+        <Lock className="size-3.5" aria-hidden="true" />
+        {label}
+      </span>
+    </NodeViewWrapper>
+  );
+}
+
 /**
- * A document link (DOC14). People who can open the document see its current title and icon; for
- * everyone else it's a locked "Private document", so the stored title isn't shown to them.
+ * A document link (DOC14). People who can open the document see its current title and icon, and
+ * on hover when and by whom it was last edited; for everyone else it's a locked "Private
+ * document", so the stored title isn't shown to them.
  */
 export function DocumentMentionView({ node }: ReactNodeViewProps) {
   const attrs = node.attrs as { id: string | null; label: string; href: string | null };
   const doc = useSelector(issuesStore, (s) =>
     s.documents.find((d) => d.id === attrs.id && !d.deletedAt),
   );
-  const router = useRouter();
-  if (!doc)
-    return (
-      <NodeViewWrapper
-        as="span"
-        className="document-mention text-muted-foreground"
-        data-id={attrs.id}
-      >
-        <Lock className="mr-0.5 inline size-3.5 align-[-2px]" aria-hidden="true" />
-        Private document
-      </NodeViewWrapper>
-    );
+  const editorName = useSelector(
+    issuesStore,
+    (s) => s.users.find((u) => u.id === (doc?.lastEditedBy ?? doc?.creatorId))?.name,
+  );
+  if (!doc) return <LockedChip id={attrs.id} label="Private document" />;
   const href = attrs.href ? attrs.href.replace(/[^/]+$/, documentSlug(doc)) : null;
+  const title = doc.title || "Untitled";
+  const edited = doc.lastEditedAt ?? doc.updatedAt;
   return (
     <NodeViewWrapper as="span" className="document-mention" data-id={doc.id}>
-      <a
-        href={href ?? undefined}
-        className="font-medium underline decoration-muted-foreground/40 underline-offset-2 hover:decoration-foreground"
-        onClick={(e) => {
-          if (!href || e.metaKey || e.ctrlKey) return;
-          e.preventDefault();
-          router.history.push(href);
-        }}
+      <ChipHover
+        trigger={
+          <ChipLink href={href} label={title}>
+            {docIcon(doc)}
+            <span className="truncate">{title}</span>
+          </ChipLink>
+        }
       >
-        {doc.icon ? (
-          <span className="mr-0.5">{doc.icon}</span>
-        ) : (
-          <FileText className="mr-0.5 inline size-3.5 align-[-2px]" aria-hidden="true" />
-        )}
-        {doc.title || "Untitled"}
-      </a>
+        <div className="flex items-center gap-2 px-3 py-2.5 font-medium">
+          {docIcon(doc)}
+          <span className="truncate">{title}</span>
+        </div>
+        <div className="flex items-center gap-2 border-t px-3 py-2.5 text-muted-foreground">
+          <PenLine className="size-4" aria-hidden="true" />
+          <span>
+            Last edited {shortDate(edited)}
+            {editorName && (
+              <>
+                {" "}
+                by <span className="font-medium text-foreground">{editorName}</span>
+              </>
+            )}
+          </span>
+        </div>
+      </ChipHover>
+    </NodeViewWrapper>
+  );
+}
+
+/**
+ * An issue, project or initiative link, from the `@` picker or a pasted URL. It shows the live
+ * title and status; someone who can't see the target gets a locked chip with the identifier of
+ * an issue at most, never a title or a name.
+ */
+export function EntityMentionView({ node }: ReactNodeViewProps) {
+  const attrs = node.attrs as {
+    kind: EntityKind;
+    id: string | null;
+    label: string;
+    href: string | null;
+  };
+  const target = useSelector(issuesStore, (s) => {
+    if (attrs.kind === "issue") {
+      const issue = s.issues.find((i) => i.id === attrs.id);
+      if (!issue) return null;
+      const team = s.teams.find((t) => t.id === issue.teamId);
+      const state = s.states.find((st) => st.id === issue.stateId);
+      return { kind: "issue" as const, issue, team, state, states: s.states };
+    }
+    if (attrs.kind === "project") {
+      const project = s.projects.find((p) => p.id === attrs.id);
+      return project ? { kind: "project" as const, project } : null;
+    }
+    const initiative = s.initiatives.find((i) => i.id === attrs.id);
+    return initiative ? { kind: "initiative" as const, initiative } : null;
+  });
+  const workspaceKey = attrs.href?.split("/")[1] ?? "";
+
+  if (!target)
+    return (
+      <LockedChip
+        id={attrs.id}
+        label={
+          attrs.kind === "issue"
+            ? attrs.label || "Private issue"
+            : attrs.kind === "project"
+              ? "Private project"
+              : "Private initiative"
+        }
+      />
+    );
+
+  if (target.kind === "issue") {
+    const { issue, team, state, states } = target;
+    const identifier = team ? `${team.key}-${issue.number}` : attrs.label;
+    const icon = <StateIcon state={state} states={states} className="size-3.5" />;
+    return (
+      <NodeViewWrapper as="span" data-id={issue.id}>
+        <ChipHover
+          trigger={
+            <ChipLink
+              href={`/${workspaceKey}/issue/${identifier}`}
+              label={`${identifier} ${issue.title}`}
+            >
+              {icon}
+              <span className="text-muted-foreground">{identifier}</span>
+              <span className="truncate">{issue.title}</span>
+            </ChipLink>
+          }
+        >
+          <div className="space-y-1 px-3 py-2.5">
+            <p className="text-[12px] text-muted-foreground">{identifier}</p>
+            <p className="font-medium">{issue.title}</p>
+          </div>
+          {state && (
+            <div className="flex items-center gap-2 border-t px-3 py-2.5 text-muted-foreground">
+              {icon}
+              {state.name}
+            </div>
+          )}
+        </ChipHover>
+      </NodeViewWrapper>
+    );
+  }
+
+  const item = target.kind === "project" ? target.project : target.initiative;
+  const icon =
+    target.kind === "project" || item.icon ? (
+      <ProjectIcon project={item} className="size-3.5" />
+    ) : (
+      <Target className="size-3.5" style={{ color: item.color ?? undefined }} aria-hidden="true" />
+    );
+  return (
+    <NodeViewWrapper as="span" data-id={item.id}>
+      <ChipLink href={`/${workspaceKey}/${target.kind}/${item.id}`} label={item.name}>
+        {icon}
+        <span className="truncate">{item.name}</span>
+      </ChipLink>
     </NodeViewWrapper>
   );
 }

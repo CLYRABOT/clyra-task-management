@@ -137,7 +137,7 @@ export function EditorBubbleMenu({
               {s.ordered ? <ListOrdered /> : s.task ? <ListChecks /> : <List />}
               <ChevronDown className="size-3" />
             </MenuButton>
-            <Divider />
+            <MenuDivider />
             <MenuButton
               label={`Bold (${mod}B)`}
               active={s.bold}
@@ -331,7 +331,7 @@ function LinkInput({
   );
 }
 
-function MenuButton({
+export function MenuButton({
   label,
   active,
   wide,
@@ -363,7 +363,7 @@ function MenuButton({
   );
 }
 
-function Divider() {
+export function MenuDivider() {
   return <span className="mx-0.5 h-4 w-px bg-border" aria-hidden="true" />;
 }
 
