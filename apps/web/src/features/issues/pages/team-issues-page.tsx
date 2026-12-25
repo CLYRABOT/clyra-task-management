@@ -8,6 +8,7 @@ import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { TeamIcon } from "../components/bits.tsx";
 import { EmptyState } from "../components/empty-state.tsx";
 import { IssueBoard, IssueList } from "../components/issue-views.tsx";
+import { JoinTeamButton } from "../components/team-membership.tsx";
 import { TeamNotificationsMenu } from "../components/team-notifications-menu.tsx";
 import {
   ActiveFilters,
@@ -94,6 +95,7 @@ export function TeamIssuesPage({
             <span className="mr-1 text-[12px] text-muted-foreground tabular-nums">
               {issues.length} {issues.length === 1 ? "issue" : "issues"}
             </span>
+            <JoinTeamButton team={team} />
             <TeamNotificationsMenu teamId={team.id} teamName={team.name} />
           </>
         }

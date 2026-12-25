@@ -14,6 +14,7 @@ import {
   getNotificationPreferences,
   getSecuritySettings,
   inviteMembers,
+  joinTeam,
   labelUsage,
   leaveWorkspace,
   listApiKeys,
@@ -376,6 +377,11 @@ export function createApi(deps: {
 
   api.post("/api/v1/workspaces/:id/teams/:teamId/members", async (c) => {
     await addTeamMember(cmd(c), c.req.param("id"), c.req.param("teamId"), await c.req.json());
+    return c.body(null, 204);
+  });
+
+  api.post("/api/v1/workspaces/:id/teams/:teamId/join", async (c) => {
+    await joinTeam(cmd(c), c.req.param("id"), c.req.param("teamId"));
     return c.body(null, 204);
   });
 

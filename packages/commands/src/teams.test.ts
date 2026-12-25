@@ -11,6 +11,7 @@ import {
   createWorkspace,
   findIssueByIdentifier,
   inviteMembers,
+  joinTeam,
   removeTeamMember,
   setTeamMemberRole,
   updateTeam,
@@ -155,5 +156,37 @@ describe.skipIf(!url)("team owners and access settings (T1, T2)", () => {
       key: "ENG",
       previousKeys: ["PLAT"],
     });
+  });
+
+  it("members join open public teams themselves; invite-only and private teams refuse them", async () => {
+    const open = (await createTeam(as(owner), ws, { name: "Design", key: "DES" }))?.id ?? "";
+    const isMember = async (principalId: string) =>
+      (
+        await db
+          .select({ id: schema.teamMember.id })
+          .from(schema.teamMember)
+          .where(
+            and(eq(schema.teamMember.teamId, open), eq(schema.teamMember.principalId, principalId)),
+          )
+      ).length > 0;
+    expect(await code(joinTeam(as(people.bob), ws, open))).toBe("ok");
+    expect(await isMember(people.bob)).toBe(true);
+    // Joining twice is harmless; guests never join on their own.
+    expect(await code(joinTeam(as(people.bob), ws, open))).toBe("ok");
+    expect(await code(joinTeam(as(people.guest), ws, open))).toBe("not_found");
+
+    await updateTeam(as(owner), ws, open, { joinPolicy: "invite" });
+    expect(await code(joinTeam(as(people.ada), ws, open))).toBe("forbidden");
+    // Visibility gets its own command in T7; set it directly here.
+    await db.update(schema.team).set({ private: true }).where(eq(schema.team.id, open));
+    expect(await code(joinTeam(as(people.ada), ws, open))).toBe("not_found");
+
+    // Leaving: anyone may leave, but the last owner can't.
+    expect(
+      await code(removeTeamMember(as(people.bob), ws, open, { principalId: people.bob })),
+    ).toBe("ok");
+    expect(await code(removeTeamMember(as(owner), ws, open, { principalId: owner }))).toBe(
+      "conflict",
+    );
   });
 });

@@ -4,6 +4,7 @@ export { SettingsSidebar, useBackToApp } from "./components/settings-sidebar.tsx
 export { AccountSecurityPage } from "./pages/account-security-page.tsx";
 export { AuditLogPage } from "./pages/audit-log-page.tsx";
 export { CyclesSettingsPage, InitiativesSettingsPage } from "./pages/features-pages.tsx";
+export { JoinTeamPage } from "./pages/join-team-page.tsx";
 export { IssueLabelsPage, ProjectLabelsPage, TeamLabelsPage } from "./pages/labels-page.tsx";
 export { MembersPage } from "./pages/members-page.tsx";
 export { NewTeamPage } from "./pages/new-team-page.tsx";

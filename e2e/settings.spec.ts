@@ -648,3 +648,43 @@ test("team key: renaming the identifier renames issues and old links keep workin
   await page.goto(`/${urlKey}/team/ENG/all`);
   await expect(page.getByText("Keep my link")).toBeVisible();
 });
+
+test("join and leave: a member joins an open team, then leaves it from the sidebar", async ({
+  browser,
+}) => {
+  const id = unique();
+  const { owner, mate, urlKey } = await ownerAndMate(browser, id);
+  await owner.goto(`/${urlKey}/settings/new-team`);
+  await owner.getByLabel("Icon & Name").fill("Design Ops");
+  await owner.getByLabel("Identifier").fill("DSN");
+  await owner.getByRole("button", { name: "Create team" }).click();
+  await expect(owner).toHaveURL(new RegExp(`/${urlKey}/settings/teams/DSN$`));
+
+  // Not on the team: it stays out of the sidebar, and its page offers to join.
+  const sidebarTeam = mate.getByRole("button", { name: "Design Ops team", exact: true });
+  await mate.goto(`/${urlKey}/team/DSN/all`);
+  await expect(mate.getByRole("button", { name: "Join team" })).toBeVisible();
+  await expect(sidebarTeam).toHaveCount(0);
+
+  await mate.goto(`/${urlKey}/settings/join-team`);
+  await mate.getByRole("button", { name: "Join Design Ops" }).click();
+  await expect(mate.getByText("You're on every team you can join.")).toBeVisible();
+  await mate.getByRole("button", { name: "Back to app" }).click();
+  await expect(sidebarTeam).toBeVisible();
+
+  await sidebarTeam.hover();
+  await mate.getByRole("button", { name: "Team options for Design Ops" }).click();
+  await mate.getByRole("menuitem", { name: "Leave team…" }).click();
+  await mate.getByRole("dialog").getByRole("button", { name: "Leave team" }).click();
+  await expect(sidebarTeam).toHaveCount(0);
+
+  // The last owner can't walk away from a team.
+  await owner.goto(`/${urlKey}/team/DSN/all`);
+  const ownerTeam = owner.getByRole("button", { name: "Design Ops team", exact: true });
+  await ownerTeam.hover();
+  await owner.getByRole("button", { name: "Team options for Design Ops" }).click();
+  await owner.getByRole("menuitem", { name: "Leave team…" }).click();
+  await owner.getByRole("dialog").getByRole("button", { name: "Leave team" }).click();
+  await expect(owner.getByText("Make someone else an owner before leaving")).toBeVisible();
+  await expect(ownerTeam).toBeVisible();
+});

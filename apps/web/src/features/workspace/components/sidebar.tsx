@@ -28,6 +28,7 @@ import {
   ChevronDown,
   ChevronRight,
   CircleDot,
+  Ellipsis,
   Inbox,
   Layers,
   LogOut,
@@ -46,10 +47,11 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { FavoritesNav } from "#/features/favorites/index.ts";
 import {
+  LeaveTeamDialog,
   openCreateIssue,
   TeamIcon,
   useIssues,
-  useTeams,
+  useMyTeams,
   useUnreadNotificationCount,
 } from "#/features/issues/index.ts";
 import { activeClass, NavLink, navItemClass, Section } from "#/shared/components/sidebar-nav.tsx";
@@ -258,6 +260,53 @@ function WorkspaceMenu() {
   );
 }
 
+/** The team's ··· menu in the sidebar: settings, and leaving the team. */
+function TeamMenu({ team, workspace }: { team: SyncedTeam; workspace: CurrentWorkspace }) {
+  const navigate = useNavigate();
+  const [leaving, setLeaving] = useState(false);
+  const params = { workspace: workspace.urlKey, teamKey: team.key };
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={`Team options for ${team.name}`}
+            className="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground opacity-0 group-hover/team:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+          >
+            <Ellipsis aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-48">
+          <DropdownMenuItem
+            className="gap-2 text-[13px]"
+            onSelect={() => void navigate({ to: "/$workspace/settings/teams/$teamKey", params })}
+          >
+            <Settings aria-hidden="true" /> Team settings
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="gap-2 text-[13px]"
+            onSelect={() =>
+              void navigate({
+                to: "/$workspace/settings/join-team",
+                params: { workspace: workspace.urlKey },
+              })
+            }
+          >
+            <UserPlus aria-hidden="true" /> Join or create a team
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem className="gap-2 text-[13px]" onSelect={() => setLeaving(true)}>
+            <LogOut aria-hidden="true" /> Leave team…
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <LeaveTeamDialog team={team} open={leaving} onOpenChange={setLeaving} />
+    </>
+  );
+}
+
 function TeamNav({ team, workspace }: { team: SyncedTeam; workspace: CurrentWorkspace }) {
   const { teamKey } = useParams({ strict: false });
   const [open, setOpen] = useState(true);
@@ -276,20 +325,23 @@ function TeamNav({ team, workspace }: { team: SyncedTeam; workspace: CurrentWork
   const params = { workspace: workspace.urlKey, teamKey: team.key };
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
-      <CollapsibleTrigger
-        className={cn(navItemClass, "w-full", current && !open && activeClass)}
-        aria-label={`${team.name} team`}
-      >
-        <TeamIcon team={team} />
-        <span className="truncate font-medium">{team.name}</span>
-        <ChevronRight
-          className={cn(
-            "size-3 shrink-0 text-muted-foreground transition-transform",
-            open && "rotate-90",
-          )}
-          aria-hidden="true"
-        />
-      </CollapsibleTrigger>
+      <div className="group/team relative">
+        <CollapsibleTrigger
+          className={cn(navItemClass, "w-full pr-8", current && !open && activeClass)}
+          aria-label={`${team.name} team`}
+        >
+          <TeamIcon team={team} />
+          <span className="truncate font-medium">{team.name}</span>
+          <ChevronRight
+            className={cn(
+              "size-3 shrink-0 text-muted-foreground transition-transform",
+              open && "rotate-90",
+            )}
+            aria-hidden="true"
+          />
+        </CollapsibleTrigger>
+        <TeamMenu team={team} workspace={workspace} />
+      </div>
       <CollapsibleContent className="mt-px flex flex-col gap-px pl-4">
         <NavLink
           to="/$workspace/team/$teamKey/$view"
@@ -345,7 +397,8 @@ function TeamNav({ team, workspace }: { team: SyncedTeam; workspace: CurrentWork
 export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
   const me = useMe();
   const workspace = useCurrentWorkspace();
-  const teams = useTeams(workspace.id);
+  // Like Linear, the sidebar lists the teams you're on; others are a join away.
+  const teams = useMyTeams(workspace.id, me.user.id);
   const mine = useIssues({
     workspaceId: workspace.id,
     assigneeId: me.user.id,
@@ -411,10 +464,39 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
 
         <FavoritesNav />
 
-        <Section title="Teams">
+        <Section
+          title="Your teams"
+          action={
+            workspace.role !== "guest" && (
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                asChild
+                className="text-muted-foreground opacity-0 group-hover/section:opacity-100 focus-visible:opacity-100"
+              >
+                <Link
+                  to="/$workspace/settings/join-team"
+                  params={ws}
+                  aria-label="Join or create a team"
+                  title="Join or create a team"
+                >
+                  <Plus aria-hidden="true" />
+                </Link>
+              </Button>
+            )
+          }
+        >
           {teams.map((team) => (
             <TeamNav key={team.id} team={team} workspace={workspace} />
           ))}
+          {teams.length === 0 && workspace.role !== "guest" && (
+            <NavLink
+              to="/$workspace/settings/join-team"
+              params={ws}
+              icon={<Plus className="size-4 shrink-0" aria-hidden="true" />}
+              label="Join or create a team"
+            />
+          )}
         </Section>
 
         <Section title="Workspace">

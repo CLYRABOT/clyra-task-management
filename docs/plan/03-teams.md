@@ -136,10 +136,14 @@ Sources: [teams](https://linear.app/docs/teams) · [private teams](https://linea
 - [x] **T3 Team general settings.** Edit name, key (D18; Zod `teamKeySchema`, unique per workspace, previous keys
       reserved in a `team_key_alias` table), icon, colour, and timezone. Write an audit entry for each change. Key
       changes rewrite identifiers on future issues only; existing issues get an alias row so old links keep working.
-- [ ] **T4 Join and leave.**
+      _Done as:_ identifiers are computed, so every issue takes the new key at once; previous keys live in `team.previous_keys`
+      and keep resolving (API and client) and can't be taken by another team.
+- [x] **T4 Join and leave.**
   - Commands `joinTeam` (allowed only when `join_policy = open` and the team is public; guests never) and `leaveTeam`
     (refused for the last owner).
   - The team `···` menu in the sidebar gets "Join team", "Leave team…", "Team settings", and "Open archives…".
+    _Done as:_ the sidebar lists only your teams; a team you aren't on shows "Join team" on its page. "Open
+    archives…" waits for T11 (retire).
   - Settings → "Your teams" gets a "Join or create a team" screen that lists public teams you haven't joined, with Join
     buttons and a search box.
 - [ ] **T5 Restrict team creation.** Workspace setting `team_creation` (`members` | `admins`), stored in the workspace

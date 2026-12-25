@@ -39,6 +39,7 @@ import { Route as WorkspaceSettingsAuditLogRouteImport } from './routes/$workspa
 import { Route as WorkspaceSettingsCyclesRouteImport } from './routes/$workspace/settings/cycles'
 import { Route as WorkspaceSettingsInitiativesRouteImport } from './routes/$workspace/settings/initiatives'
 import { Route as WorkspaceSettingsIssueLabelsRouteImport } from './routes/$workspace/settings/issue-labels'
+import { Route as WorkspaceSettingsJoinTeamRouteImport } from './routes/$workspace/settings/join-team'
 import { Route as WorkspaceSettingsMembersRouteImport } from './routes/$workspace/settings/members'
 import { Route as WorkspaceSettingsNewTeamRouteImport } from './routes/$workspace/settings/new-team'
 import { Route as WorkspaceSettingsNotificationsRouteImport } from './routes/$workspace/settings/notifications'
@@ -219,6 +220,12 @@ const WorkspaceSettingsIssueLabelsRoute =
     path: '/issue-labels',
     getParentRoute: () => WorkspaceSettingsRouteRoute,
   } as any)
+const WorkspaceSettingsJoinTeamRoute =
+  WorkspaceSettingsJoinTeamRouteImport.update({
+    id: '/join-team',
+    path: '/join-team',
+    getParentRoute: () => WorkspaceSettingsRouteRoute,
+  } as any)
 const WorkspaceSettingsMembersRoute =
   WorkspaceSettingsMembersRouteImport.update({
     id: '/members',
@@ -388,6 +395,7 @@ export interface FileRoutesByFullPath {
   '/$workspace/settings/cycles': typeof WorkspaceSettingsCyclesRoute
   '/$workspace/settings/initiatives': typeof WorkspaceSettingsInitiativesRoute
   '/$workspace/settings/issue-labels': typeof WorkspaceSettingsIssueLabelsRoute
+  '/$workspace/settings/join-team': typeof WorkspaceSettingsJoinTeamRoute
   '/$workspace/settings/members': typeof WorkspaceSettingsMembersRoute
   '/$workspace/settings/new-team': typeof WorkspaceSettingsNewTeamRoute
   '/$workspace/settings/notifications': typeof WorkspaceSettingsNotificationsRoute
@@ -440,6 +448,7 @@ export interface FileRoutesByTo {
   '/$workspace/settings/cycles': typeof WorkspaceSettingsCyclesRoute
   '/$workspace/settings/initiatives': typeof WorkspaceSettingsInitiativesRoute
   '/$workspace/settings/issue-labels': typeof WorkspaceSettingsIssueLabelsRoute
+  '/$workspace/settings/join-team': typeof WorkspaceSettingsJoinTeamRoute
   '/$workspace/settings/members': typeof WorkspaceSettingsMembersRoute
   '/$workspace/settings/new-team': typeof WorkspaceSettingsNewTeamRoute
   '/$workspace/settings/notifications': typeof WorkspaceSettingsNotificationsRoute
@@ -496,6 +505,7 @@ export interface FileRoutesById {
   '/$workspace/settings/cycles': typeof WorkspaceSettingsCyclesRoute
   '/$workspace/settings/initiatives': typeof WorkspaceSettingsInitiativesRoute
   '/$workspace/settings/issue-labels': typeof WorkspaceSettingsIssueLabelsRoute
+  '/$workspace/settings/join-team': typeof WorkspaceSettingsJoinTeamRoute
   '/$workspace/settings/members': typeof WorkspaceSettingsMembersRoute
   '/$workspace/settings/new-team': typeof WorkspaceSettingsNewTeamRoute
   '/$workspace/settings/notifications': typeof WorkspaceSettingsNotificationsRoute
@@ -553,6 +563,7 @@ export interface FileRouteTypes {
     | '/$workspace/settings/cycles'
     | '/$workspace/settings/initiatives'
     | '/$workspace/settings/issue-labels'
+    | '/$workspace/settings/join-team'
     | '/$workspace/settings/members'
     | '/$workspace/settings/new-team'
     | '/$workspace/settings/notifications'
@@ -605,6 +616,7 @@ export interface FileRouteTypes {
     | '/$workspace/settings/cycles'
     | '/$workspace/settings/initiatives'
     | '/$workspace/settings/issue-labels'
+    | '/$workspace/settings/join-team'
     | '/$workspace/settings/members'
     | '/$workspace/settings/new-team'
     | '/$workspace/settings/notifications'
@@ -660,6 +672,7 @@ export interface FileRouteTypes {
     | '/$workspace/settings/cycles'
     | '/$workspace/settings/initiatives'
     | '/$workspace/settings/issue-labels'
+    | '/$workspace/settings/join-team'
     | '/$workspace/settings/members'
     | '/$workspace/settings/new-team'
     | '/$workspace/settings/notifications'
@@ -910,6 +923,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspaceSettingsIssueLabelsRouteImport
       parentRoute: typeof WorkspaceSettingsRouteRoute
     }
+    '/$workspace/settings/join-team': {
+      id: '/$workspace/settings/join-team'
+      path: '/join-team'
+      fullPath: '/$workspace/settings/join-team'
+      preLoaderRoute: typeof WorkspaceSettingsJoinTeamRouteImport
+      parentRoute: typeof WorkspaceSettingsRouteRoute
+    }
     '/$workspace/settings/members': {
       id: '/$workspace/settings/members'
       path: '/members'
@@ -1080,6 +1100,7 @@ interface WorkspaceSettingsRouteRouteChildren {
   WorkspaceSettingsCyclesRoute: typeof WorkspaceSettingsCyclesRoute
   WorkspaceSettingsInitiativesRoute: typeof WorkspaceSettingsInitiativesRoute
   WorkspaceSettingsIssueLabelsRoute: typeof WorkspaceSettingsIssueLabelsRoute
+  WorkspaceSettingsJoinTeamRoute: typeof WorkspaceSettingsJoinTeamRoute
   WorkspaceSettingsMembersRoute: typeof WorkspaceSettingsMembersRoute
   WorkspaceSettingsNewTeamRoute: typeof WorkspaceSettingsNewTeamRoute
   WorkspaceSettingsNotificationsRoute: typeof WorkspaceSettingsNotificationsRoute
@@ -1106,6 +1127,7 @@ const WorkspaceSettingsRouteRouteChildren: WorkspaceSettingsRouteRouteChildren =
     WorkspaceSettingsCyclesRoute: WorkspaceSettingsCyclesRoute,
     WorkspaceSettingsInitiativesRoute: WorkspaceSettingsInitiativesRoute,
     WorkspaceSettingsIssueLabelsRoute: WorkspaceSettingsIssueLabelsRoute,
+    WorkspaceSettingsJoinTeamRoute: WorkspaceSettingsJoinTeamRoute,
     WorkspaceSettingsMembersRoute: WorkspaceSettingsMembersRoute,
     WorkspaceSettingsNewTeamRoute: WorkspaceSettingsNewTeamRoute,
     WorkspaceSettingsNotificationsRoute: WorkspaceSettingsNotificationsRoute,

@@ -14,7 +14,7 @@ import { audit } from "./audit.ts";
 import type { CommandContext, Tx } from "./context.ts";
 import { CommandError } from "./errors.ts";
 import { MODELS, toSyncedState, toSyncedTeam } from "./models.ts";
-import { authorize, loadActor, teamRowGroups } from "./policy.ts";
+import { authorize, can, loadActor, teamRowGroups } from "./policy.ts";
 import { appendSyncActions, groups, type PendingAction } from "./sync.ts";
 import { parse } from "./validate.ts";
 
@@ -269,36 +269,69 @@ export async function addTeamMember(
     const actor = await loadActor(tx, workspaceId, ctx);
     authorize(actor, "team.members", { teamId });
     await loadActor(tx, workspaceId, principalId); // must be a workspace member
-    const [existing] = await tx
-      .select({ id: schema.teamMember.id })
-      .from(schema.teamMember)
-      .where(
-        and(eq(schema.teamMember.teamId, teamId), eq(schema.teamMember.principalId, principalId)),
-      );
-    if (existing) return;
-    const [tm] = await tx
-      .insert(schema.teamMember)
-      .values({ id: newId(), teamId, principalId, workspaceId })
-      .returning();
-    if (!tm) throw new Error("insert failed");
-    await audit(tx, ctx, workspaceId, "team.member_added", { teamId, principalId });
-    await appendSyncActions(
-      tx,
-      workspaceId,
-      ctx.principalId,
-      [
-        groupChange(principalId, teamId),
-        {
-          model: MODELS.teamMember,
-          modelId: tm.id,
-          action: "I",
-          syncGroups: [groups.team(teamId)],
-          data: { id: tm.id, workspaceId, teamId, principalId, role: tm.role },
-        },
-      ],
-      ctx.clientTxId ?? null,
-    );
+    await insertTeamMember(tx, ctx, workspaceId, teamId, principalId);
   });
+}
+
+/**
+ * Join a team yourself: only public teams that are open to everyone, and never as a guest.
+ * Invite-only teams need someone who manages the team's members (they pass team.members).
+ */
+export async function joinTeam(ctx: CommandContext, workspaceId: string, teamId: string) {
+  return ctx.db.transaction(async (tx) => {
+    const actor = await loadActor(tx, workspaceId, ctx);
+    const [team] = await tx
+      .select({ private: schema.team.private, joinPolicy: schema.team.joinPolicy })
+      .from(schema.team)
+      .where(and(eq(schema.team.id, teamId), eq(schema.team.workspaceId, workspaceId)));
+    if (!team) throw new CommandError("not_found", "Team not found");
+    const open = !team.private && team.joinPolicy === "open" && actor.role !== "guest";
+    if (!open && !can(actor, "team.members", { teamId })) {
+      // A private team stays hidden from those who can't see it.
+      if (!actor.teamIds.has(teamId)) throw new CommandError("not_found", "Team not found");
+      throw new CommandError("forbidden", "This team is invite-only");
+    }
+    await insertTeamMember(tx, ctx, workspaceId, teamId, ctx.principalId);
+  });
+}
+
+/** Add the team_member row (no-op when it exists) and move the person into the team's sync group. */
+async function insertTeamMember(
+  tx: Tx,
+  ctx: CommandContext,
+  workspaceId: string,
+  teamId: string,
+  principalId: string,
+) {
+  const [existing] = await tx
+    .select({ id: schema.teamMember.id })
+    .from(schema.teamMember)
+    .where(
+      and(eq(schema.teamMember.teamId, teamId), eq(schema.teamMember.principalId, principalId)),
+    );
+  if (existing) return;
+  const [tm] = await tx
+    .insert(schema.teamMember)
+    .values({ id: newId(), teamId, principalId, workspaceId })
+    .returning();
+  if (!tm) throw new Error("insert failed");
+  await audit(tx, ctx, workspaceId, "team.member_added", { teamId, principalId });
+  await appendSyncActions(
+    tx,
+    workspaceId,
+    ctx.principalId,
+    [
+      groupChange(principalId, teamId),
+      {
+        model: MODELS.teamMember,
+        modelId: tm.id,
+        action: "I",
+        syncGroups: [groups.team(teamId)],
+        data: { id: tm.id, workspaceId, teamId, principalId, role: tm.role },
+      },
+    ],
+    ctx.clientTxId ?? null,
+  );
 }
 
 export async function removeTeamMember(

@@ -2,7 +2,7 @@ import { Input } from "@clyra/ui/components/input";
 import { Kbd } from "@clyra/ui/components/kbd";
 import { cn } from "@clyra/ui/lib/utils";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronLeft, Search } from "lucide-react";
+import { ChevronLeft, Plus, Search } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { TeamIcon, useMyTeams } from "#/features/issues/index.ts";
 import { setShell, useShell } from "#/shared/lib/shell-store.ts";
@@ -159,7 +159,7 @@ export function SettingsSidebar() {
             ))}
           </div>
         ))}
-        {groups.teamItems.length > 0 && (
+        {(groups.teamItems.length > 0 || (!query && workspace.role !== "guest")) && (
           <div className="flex flex-col gap-px">
             <h2 className="px-2 pb-1 text-[11px] font-medium text-muted-foreground">Your teams</h2>
             {groups.teamItems.map((team) => (
@@ -175,6 +175,18 @@ export function SettingsSidebar() {
                 <span className="truncate">{team.name}</span>
               </Link>
             ))}
+            {!query && workspace.role !== "guest" && (
+              <Link
+                to="/$workspace/settings/join-team"
+                params={params}
+                onClick={close}
+                className={cn(itemClass, "text-muted-foreground")}
+                activeProps={{ className: activeClass, "aria-current": "page" }}
+              >
+                <Plus className="size-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">Join or create a team</span>
+              </Link>
+            )}
           </div>
         )}
         {query && flat.length === 0 && (

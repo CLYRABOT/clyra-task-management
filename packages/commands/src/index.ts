@@ -136,6 +136,7 @@ export {
   createWorkflowState,
   deleteWorkflowState,
   groupChange,
+  joinTeam,
   removeTeamMember,
   setTeamMemberRole,
   updateTeam,

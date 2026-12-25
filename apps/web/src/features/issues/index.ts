@@ -18,6 +18,7 @@ export {
 } from "./components/project-bits.tsx";
 export { ReactionList } from "./components/reactions.tsx";
 export { SubscribeButton } from "./components/subscribe-button.tsx";
+export { JoinTeamButton, LeaveTeamDialog } from "./components/team-membership.tsx";
 export {
   type TeamCycles,
   type TeamPermissions,
@@ -160,6 +161,7 @@ export {
   useTeamNotificationSetting,
 } from "./data/subscriptions.ts";
 export { disposeEngines, useSyncStatus } from "./data/sync.ts";
+export { canSelfJoin, joinTeam, leaveTeam } from "./data/team-membership.ts";
 export { EmojiPanel, EmojiPicker } from "./editor/emoji-picker.tsx";
 export {
   LazyInitiativeDescription,
