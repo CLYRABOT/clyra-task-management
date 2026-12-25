@@ -1,3 +1,4 @@
+import { canCreateTeam, type TeamCreation } from "@clyra/domain";
 import { api } from "#/shared/lib/api.ts";
 
 /** Joining or leaving changes sync groups, so it goes over REST; the rows come back through sync. */
@@ -14,3 +15,10 @@ export const canSelfJoin = (
   team: { private: boolean; joinPolicy: string },
   role: string,
 ): boolean => !team.private && team.joinPolicy === "open" && role !== "guest";
+
+/** "Join or create a team", or just "Join a team" when only admins create them (T5). */
+export const joinTeamLabel = (workspace: {
+  role: string;
+  features: { teamCreation: TeamCreation };
+}): string =>
+  canCreateTeam(workspace.role, workspace.features) ? "Join or create a team" : "Join a team";

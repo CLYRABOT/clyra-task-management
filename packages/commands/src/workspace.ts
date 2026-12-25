@@ -1,6 +1,8 @@
 import { schema } from "@clyra/db";
 import {
+  canCreateTeam,
   newId,
+  readWorkspaceFeatures,
   type TeamInput,
   teamSchema,
   urlKeySchema,
@@ -104,7 +106,13 @@ export async function createTeam(ctx: CommandContext, workspaceId: string, input
   const data = parse(teamSchema, input);
   try {
     return await ctx.db.transaction(async (tx) => {
-      await requireRole(tx, workspaceId, ctx, ["owner", "admin", "member"]);
+      const role = await requireRole(tx, workspaceId, ctx, ["owner", "admin", "member"]);
+      const [ws] = await tx
+        .select({ features: schema.workspace.features })
+        .from(schema.workspace)
+        .where(eq(schema.workspace.id, workspaceId));
+      if (!canCreateTeam(role, readWorkspaceFeatures(ws?.features)))
+        throw new CommandError("forbidden", "Only workspace admins can create teams");
       await refuseTakenKey(tx, workspaceId, data.key, null);
       const id = newId();
       const [team] = await tx

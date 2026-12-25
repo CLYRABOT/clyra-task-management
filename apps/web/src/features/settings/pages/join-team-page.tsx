@@ -2,6 +2,7 @@
  * Settings → "Join or create a team": public teams you aren't on yet, with a Join button each.
  * Invite-only teams are listed too, so people know they exist and whom to ask.
  */
+import { canCreateTeam } from "@clyra/domain";
 import { Button } from "@clyra/ui/components/button";
 import { Input } from "@clyra/ui/components/input";
 import { toast } from "@clyra/ui/components/sonner";
@@ -29,7 +30,7 @@ export function JoinTeamPage() {
   const sizes = useTeamSizes(workspace.id);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
-  const guest = workspace.role === "guest";
+  const mayCreate = canCreateTeam(workspace.role, workspace.features);
 
   const q = query.trim().toLowerCase();
   const others = teams.filter(
@@ -49,10 +50,14 @@ export function JoinTeamPage() {
 
   return (
     <SettingsFrame
-      title="Join or create a team"
-      description="Teams you join show up in your sidebar."
+      title={mayCreate ? "Join or create a team" : "Join a team"}
+      description={
+        mayCreate
+          ? "Teams you join show up in your sidebar."
+          : "Teams you join show up in your sidebar. Only workspace admins can create teams."
+      }
       actions={
-        !guest && (
+        mayCreate && (
           <Button size="sm" asChild>
             <Link to="/$workspace/settings/new-team" params={{ workspace: workspace.urlKey }}>
               Create a team

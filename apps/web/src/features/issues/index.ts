@@ -161,7 +161,7 @@ export {
   useTeamNotificationSetting,
 } from "./data/subscriptions.ts";
 export { disposeEngines, useSyncStatus } from "./data/sync.ts";
-export { canSelfJoin, joinTeam, leaveTeam } from "./data/team-membership.ts";
+export { canSelfJoin, joinTeam, joinTeamLabel, leaveTeam } from "./data/team-membership.ts";
 export { EmojiPanel, EmojiPicker } from "./editor/emoji-picker.tsx";
 export {
   LazyInitiativeDescription,

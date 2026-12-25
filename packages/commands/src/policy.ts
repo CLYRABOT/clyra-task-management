@@ -32,7 +32,6 @@ export type TeamRules = { memberManage: TeamPermission; settingsManage: TeamPerm
 
 export type Action =
   | "workspace.manage"
-  | "team.create"
   | "team.manage"
   | "team.members"
   | "workflow.manage"
@@ -102,8 +101,6 @@ export function can(actor: Actor, action: Action, resource: Resource = {}): bool
   switch (action) {
     case "workspace.manage":
       return isAdmin(actor);
-    case "team.create":
-      return actor.role !== "guest";
     case "team.manage":
     case "team.members":
     case "workflow.manage": {

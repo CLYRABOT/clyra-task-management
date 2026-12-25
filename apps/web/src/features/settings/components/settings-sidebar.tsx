@@ -4,7 +4,7 @@ import { cn } from "@clyra/ui/lib/utils";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronLeft, Plus, Search } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
-import { TeamIcon, useMyTeams } from "#/features/issues/index.ts";
+import { joinTeamLabel, TeamIcon, useMyTeams } from "#/features/issues/index.ts";
 import { setShell, useShell } from "#/shared/lib/shell-store.ts";
 import { useShortcut } from "#/shared/lib/shortcuts.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
@@ -39,6 +39,7 @@ export function SettingsSidebar() {
   const me = useMe();
   const workspace = useCurrentWorkspace();
   const teams = useMyTeams(workspace.id, me.user.id);
+  const joinLabel = joinTeamLabel(workspace);
   const navigate = useNavigate();
   const back = useBackToApp();
   const [query, setQuery] = useState("");
@@ -184,7 +185,7 @@ export function SettingsSidebar() {
                 activeProps={{ className: activeClass, "aria-current": "page" }}
               >
                 <Plus className="size-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">Join or create a team</span>
+                <span className="truncate">{joinLabel}</span>
               </Link>
             )}
           </div>

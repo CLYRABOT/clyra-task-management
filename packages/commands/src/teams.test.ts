@@ -15,6 +15,7 @@ import {
   removeTeamMember,
   setTeamMemberRole,
   updateTeam,
+  updateWorkspaceFeatures,
 } from "./index.ts";
 
 const url = process.env.DATABASE_URL ?? "";
@@ -187,6 +188,22 @@ describe.skipIf(!url)("team owners and access settings (T1, T2)", () => {
     ).toBe("ok");
     expect(await code(removeTeamMember(as(owner), ws, open, { principalId: owner }))).toBe(
       "conflict",
+    );
+  });
+
+  it("admins can limit team creation to themselves", async () => {
+    expect(
+      await code(updateWorkspaceFeatures(as(people.ada), ws, { teamCreation: "admins" })),
+    ).toBe("forbidden");
+    await updateWorkspaceFeatures(as(owner), ws, { teamCreation: "admins" });
+    expect(await code(createTeam(as(people.ada), ws, { name: "Ada's", key: "ADA" }))).toBe(
+      "forbidden",
+    );
+    expect(await code(createTeam(as(owner), ws, { name: "Ops", key: "OPS" }))).toBe("ok");
+    await updateWorkspaceFeatures(as(owner), ws, { teamCreation: "members" });
+    expect(await code(createTeam(as(people.ada), ws, { name: "Ada's", key: "ADA" }))).toBe("ok");
+    expect(await code(createTeam(as(people.guest), ws, { name: "Guest's", key: "GST" }))).toBe(
+      "forbidden",
     );
   });
 });

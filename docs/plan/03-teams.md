@@ -146,8 +146,10 @@ Sources: [teams](https://linear.app/docs/teams) · [private teams](https://linea
     archives…" waits for T11 (retire).
   - Settings → "Your teams" gets a "Join or create a team" screen that lists public teams you haven't joined, with Join
     buttons and a search box.
-- [ ] **T5 Restrict team creation.** Workspace setting `team_creation` (`members` | `admins`), stored in the workspace
+- [x] **T5 Restrict team creation.** Workspace setting `team_creation` (`members` | `admins`), stored in the workspace
       settings store from W1. The `team.create` policy reads it. The UI hides "Create team" when it isn't allowed.
+      _Done as:_ stored in `workspace.features` (every member reads it from /me, unlike security settings), set
+      under Settings → Security; `canCreateTeam` in the domain is the one rule for the command and the UI.
 - [ ] **T6 Administration → Teams page** (extends the Batch 2 Teams page).
   - Admins see **all** teams, private ones included, with columns for member count, issue count, visibility, owners,
     and created date.

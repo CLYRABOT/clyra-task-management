@@ -688,3 +688,27 @@ test("join and leave: a member joins an open team, then leaves it from the sideb
   await expect(owner.getByText("Make someone else an owner before leaving")).toBeVisible();
   await expect(ownerTeam).toBeVisible();
 });
+
+test("team creation: admins limit it to themselves and members lose the option", async ({
+  browser,
+}) => {
+  const id = unique();
+  const { owner, mate, urlKey } = await ownerAndMate(browser, id);
+  await mate.goto(`/${urlKey}/settings/join-team`);
+  await expect(
+    mate.getByRole("heading", { level: 1, name: "Join or create a team" }),
+  ).toBeVisible();
+
+  await owner.goto(`/${urlKey}/settings/security`);
+  await owner.getByRole("combobox", { name: "Who can create teams" }).click();
+  await owner.getByRole("option", { name: "Only admins" }).click();
+  await expect(owner.getByText("Security settings saved")).toBeVisible();
+
+  await mate.reload();
+  await expect(mate.getByRole("heading", { level: 1, name: "Join a team" })).toBeVisible();
+  await expect(mate.getByRole("link", { name: "Create a team" })).toHaveCount(0);
+  await mate.goto(`/${urlKey}/settings/new-team`);
+  await expect(
+    mate.getByText("Only workspace admins can create teams in this workspace."),
+  ).toBeVisible();
+});

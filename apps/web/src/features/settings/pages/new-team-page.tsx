@@ -2,7 +2,7 @@
  * "Create a new team", opened from Settings → Teams. Name, icon and colour, and the identifier
  * that prefixes the team's issues (suggested from the name until you edit it).
  */
-import { suggestTeamKey, teamSchema } from "@clyra/domain";
+import { canCreateTeam, suggestTeamKey, teamSchema } from "@clyra/domain";
 import { Button } from "@clyra/ui/components/button";
 import { COLOR_SWATCHES, ColorPicker } from "@clyra/ui/components/color-picker";
 import { Input } from "@clyra/ui/components/input";
@@ -29,10 +29,12 @@ export function NewTeamPage() {
   const shownKey = keyEdited ? key : suggestTeamKey(name);
   const back = () => window.history.back();
 
-  if (workspace.role === "guest")
+  if (!canCreateTeam(workspace.role, workspace.features))
     return (
       <div className="mx-auto max-w-2xl px-5 py-12 text-[13px] text-muted-foreground">
-        Guests can't create teams.
+        {workspace.role === "guest"
+          ? "Guests can't create teams."
+          : "Only workspace admins can create teams in this workspace."}
       </div>
     );
 

@@ -47,6 +47,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { FavoritesNav } from "#/features/favorites/index.ts";
 import {
+  joinTeamLabel,
   LeaveTeamDialog,
   openCreateIssue,
   TeamIcon,
@@ -264,6 +265,7 @@ function WorkspaceMenu() {
 function TeamMenu({ team, workspace }: { team: SyncedTeam; workspace: CurrentWorkspace }) {
   const navigate = useNavigate();
   const [leaving, setLeaving] = useState(false);
+  const joinLabel = joinTeamLabel(workspace);
   const params = { workspace: workspace.urlKey, teamKey: team.key };
   return (
     <>
@@ -294,7 +296,7 @@ function TeamMenu({ team, workspace }: { team: SyncedTeam; workspace: CurrentWor
               })
             }
           >
-            <UserPlus aria-hidden="true" /> Join or create a team
+            <UserPlus aria-hidden="true" /> {joinLabel}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem className="gap-2 text-[13px]" onSelect={() => setLeaving(true)}>
@@ -405,6 +407,7 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
     stateTypes: ["unstarted", "started"],
   });
   const unread = useUnreadNotificationCount(workspace.id);
+  const joinLabel = joinTeamLabel(workspace);
   const ws = { workspace: workspace.urlKey };
 
   return (
@@ -477,8 +480,8 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
                 <Link
                   to="/$workspace/settings/join-team"
                   params={ws}
-                  aria-label="Join or create a team"
-                  title="Join or create a team"
+                  aria-label={joinLabel}
+                  title={joinLabel}
                 >
                   <Plus aria-hidden="true" />
                 </Link>
@@ -494,7 +497,7 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
               to="/$workspace/settings/join-team"
               params={ws}
               icon={<Plus className="size-4 shrink-0" aria-hidden="true" />}
-              label="Join or create a team"
+              label={joinLabel}
             />
           )}
         </Section>

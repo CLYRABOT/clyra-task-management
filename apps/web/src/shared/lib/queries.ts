@@ -35,7 +35,7 @@ export type Me = {
     role: string;
     teamCount: number;
     /** Feature switches (Settings → Initiatives…). */
-    features: { initiatives: boolean };
+    features: { initiatives: boolean; teamCreation: "members" | "admins" };
     /** Set when this workspace refuses the way the current session signed in. */
     loginBlocked: { allowedMethods: string[] } | null;
   }[];

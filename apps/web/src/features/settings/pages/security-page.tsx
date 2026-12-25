@@ -2,15 +2,24 @@ import {
   LOGIN_METHOD_LABELS,
   LOGIN_METHODS,
   type LoginMethod,
+  type TeamCreation,
   type WorkspaceSecurity,
 } from "@clyra/domain";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@clyra/ui/components/select";
 import { Skeleton } from "@clyra/ui/components/skeleton";
 import { toast } from "@clyra/ui/components/sonner";
 import { Switch } from "@clyra/ui/components/switch";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { SettingsFrame, SettingsSection } from "#/shared/components/settings-frame.tsx";
-import { ApiError } from "#/shared/lib/api.ts";
+import { ApiError, api } from "#/shared/lib/api.ts";
+import { meQuery } from "#/shared/lib/queries.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { AdminOnly } from "../components/admin-only.tsx";
 import { securityQuery, updateSecurity } from "../data/security.ts";
@@ -115,6 +124,7 @@ function Security() {
           </div>
         )}
       </SettingsSection>
+      <TeamCreationSection />
     </SettingsFrame>
   );
 }
@@ -124,5 +134,56 @@ export function SecurityPage() {
     <AdminOnly title="Security">
       <Security />
     </AdminOnly>
+  );
+}
+
+/** Who may create teams (T5). Lives with the feature switches, which every member reads from /me. */
+function TeamCreationSection() {
+  const workspace = useCurrentWorkspace();
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const save = async (teamCreation: TeamCreation) => {
+    setBusy(true);
+    try {
+      await api(`/api/v1/workspaces/${workspace.id}/features`, {
+        method: "PATCH",
+        body: { teamCreation },
+      });
+      await queryClient.fetchQuery({ ...meQuery, staleTime: 0 });
+      toast.success("Security settings saved");
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Could not save security settings");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <SettingsSection title="Teams">
+      <div className="rounded-lg border">
+        <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3">
+          <div>
+            <p id="sec-team-creation" className="text-[13px] font-medium">
+              Who can create teams
+            </p>
+            <p className="text-[12px] text-muted-foreground">
+              Guests never can. Everyone can still join open teams.
+            </p>
+          </div>
+          <Select
+            value={workspace.features.teamCreation}
+            disabled={busy}
+            onValueChange={(v) => void save(v as TeamCreation)}
+          >
+            <SelectTrigger aria-labelledby="sec-team-creation" className="w-56 text-[13px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="members">All members</SelectItem>
+              <SelectItem value="admins">Only admins</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+    </SettingsSection>
   );
 }
