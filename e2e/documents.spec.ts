@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test";
-import { onboardOwner, unique } from "./helpers.ts";
+import { readFile } from "node:fs/promises";
+import { type Browser, expect, type Page, test } from "@playwright/test";
+import { completeProfile, latestEmail, linkIn, onboardOwner, PASSWORD, unique } from "./helpers.ts";
 
 test("documents: create, rename, add a page, pin, delete and restore", async ({ page }) => {
   const id = unique();
@@ -347,4 +348,233 @@ test("documents: import Markdown into My documents and download it back", async 
   await page.getByRole("menuitem", { name: "Markdown", exact: true }).click();
   const file = await downloading;
   expect(file.suggestedFilename()).toBe("Guide.md");
+});
+
+/** Signs up an invitee from their email and finishes onboarding, in a fresh browser context. */
+async function join(browser: Browser, email: string, workspace: string, first: string) {
+  const link = linkIn(await latestEmail(email, "invited you"), /http\S+\/invite\/[A-Za-z0-9_-]+/);
+  const page = await (await browser.newContext()).newPage();
+  await page.goto(link);
+  await page.getByRole("link", { name: "Create account and join" }).click();
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("button", { name: `Join ${workspace}` }).click();
+  await completeProfile(page, first, "Lastname");
+  return page;
+}
+
+async function newDocument(page: Page, urlKey: string, name: string, tab = "mine") {
+  await page.goto(`/${urlKey}/documents?tab=${tab}`);
+  await page.getByRole("button", { name: "New document" }).first().click();
+  const title = page.getByRole("textbox", { name: "Document title" });
+  await title.fill(name);
+  await title.press("Enter");
+  await expect(page.getByRole("navigation", { name: "Breadcrumbs" })).toContainText(name);
+  return page.url();
+}
+
+const NO_ACCESS = /don't have access|isn't public/;
+
+test("documents: pages nest five levels deep and the sixth is refused", async ({ page }) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await newDocument(page, urlKey, "Level 1");
+  const title = page.getByRole("textbox", { name: "Document title" });
+  for (const level of [2, 3, 4, 5]) {
+    await page.getByRole("button", { name: "Add page" }).click();
+    await title.fill(`Level ${level}`);
+    await title.press("Enter");
+    await expect(page.getByRole("navigation", { name: "Breadcrumbs" })).toContainText(
+      `Level ${level}`,
+    );
+  }
+  await page.getByRole("button", { name: "Add page" }).click();
+  await expect(page.getByText("Documents nest at most 5 levels deep")).toBeVisible();
+  await expect(title).toHaveValue("Level 5");
+});
+
+test("documents: sharing, link access, guests and moving between containers", async ({
+  browser,
+}) => {
+  const id = unique();
+  const mateEmail = `docmate.${id}@example.com`;
+  const guestEmail = `docguest.${id}@example.com`;
+  const owner = await (await browser.newContext()).newPage();
+  const urlKey = await onboardOwner(owner, id);
+  await owner.getByLabel("Email 1").fill(mateEmail);
+  await owner.getByLabel("Email 2").fill(guestEmail);
+  await owner.getByRole("combobox", { name: "Role 2" }).click();
+  await owner.getByRole("option", { name: /Guest/ }).click();
+  await owner.getByRole("button", { name: "Send invites" }).click();
+  await expect(owner.getByText("Invitation sent")).toBeVisible();
+  const mate = await join(browser, mateEmail, `Team ${id}`, "Mate");
+  const guest = await join(browser, guestEmail, `Team ${id}`, "Gus");
+
+  // Shared by name: the teammate is told, and finds it under Shared with me.
+  await newDocument(owner, urlKey, "Shared plan");
+  await owner.getByRole("button", { name: "Share" }).click();
+  await owner.getByRole("button", { name: "Add people…" }).click();
+  await owner.getByRole("combobox", { name: "Search people" }).fill("Mate");
+  await owner.getByRole("option", { name: /Mate Lastname/ }).click();
+  await expect(owner.getByRole("list", { name: "People with access" })).toContainText(
+    "Mate Lastname",
+  );
+  await owner.keyboard.press("Escape");
+  const inbox = mate
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: /^Inbox/ });
+  await expect(inbox).toContainText("1 unread", { timeout: 15_000 });
+  await mate.goto(`/${urlKey}/documents?tab=shared`);
+  await expect(mate.getByRole("list", { name: "Documents" })).toContainText("Shared plan");
+
+  // Shared by link: a member opens it, a guest can't.
+  const linked = await newDocument(owner, urlKey, "Linked notes");
+  await owner.getByRole("button", { name: "Share" }).click();
+  await owner.getByRole("combobox", { name: "General access" }).click();
+  await owner.getByRole("option", { name: "Can view" }).click();
+  await expect(owner.getByRole("combobox", { name: "General access" })).toHaveText(/Can view/);
+  await owner.keyboard.press("Escape");
+  await mate.goto(linked);
+  await expect(mate.getByRole("navigation", { name: "Breadcrumbs" })).toContainText("Linked notes");
+  await guest.goto(linked);
+  await expect(guest.getByText(NO_ACCESS)).toBeVisible();
+
+  // Moved into Engineering, the team sees it; moved back to private, the teammate loses it live.
+  const teamDoc = await newDocument(owner, urlKey, "Team notes");
+  await owner.getByRole("button", { name: "Share" }).click();
+  await owner.getByRole("combobox", { name: "Document location" }).click();
+  await owner.getByRole("option", { name: "Engineering" }).click();
+  await owner.getByRole("button", { name: "Move" }).click();
+  await expect(owner.getByRole("navigation", { name: "Breadcrumbs" })).toContainText("Engineering");
+  await mate.goto(`/${urlKey}/team/ENG?tab=documents`);
+  await expect(mate.getByRole("list", { name: "Documents" })).toContainText("Team notes");
+  await mate.goto(teamDoc);
+  await expect(mate.getByRole("navigation", { name: "Breadcrumbs" })).toContainText("Team notes");
+
+  await owner.getByRole("button", { name: "Share" }).click();
+  await owner.getByRole("combobox", { name: "Document location" }).click();
+  await owner.getByRole("option", { name: "Private documents" }).click();
+  await owner.getByRole("button", { name: "Move" }).click();
+  await expect(mate.getByText(NO_ACCESS)).toBeVisible({ timeout: 15_000 });
+});
+
+test("documents: an inline comment reaches the subscribed author's inbox", async ({ browser }) => {
+  const id = unique();
+  const mateEmail = `doccomment.${id}@example.com`;
+  const owner = await (await browser.newContext()).newPage();
+  const urlKey = await onboardOwner(owner, id);
+  await owner.getByLabel("Email 1").fill(mateEmail);
+  await owner.getByRole("button", { name: "Send invites" }).click();
+  await expect(owner.getByText("Invitation sent")).toBeVisible();
+  const mate = await join(browser, mateEmail, `Team ${id}`, "Mate");
+
+  // The teammate writes a workspace document, and so follows it.
+  const url = await newDocument(mate, urlKey, "Release notes", "workspace");
+  await mate.getByRole("textbox", { name: "Document body" }).click();
+  await mate.keyboard.type("Ships on Friday");
+
+  await owner.goto(url);
+  const body = owner.getByRole("textbox", { name: "Document body" });
+  await expect(body).toContainText("Ships on Friday");
+  await body.click();
+  await owner.keyboard.press("End");
+  await owner.keyboard.press("Shift+Home");
+  await owner.keyboard.press("Control+Alt+m");
+  const comments = owner.getByRole("region", { name: "Comments" });
+  await comments.getByRole("textbox", { name: "Leave a comment" }).fill("Which Friday?");
+  await comments.getByRole("button", { name: "Comment", exact: true }).click();
+
+  const inbox = mate
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: /^Inbox/ });
+  await expect(inbox).toContainText("1 unread", { timeout: 15_000 });
+  await inbox.click();
+  await expect(
+    mate.getByRole("listbox", { name: "Inbox" }).getByRole("option", { name: /Release notes/ }),
+  ).toHaveAccessibleName(/Olly Owner commented/);
+});
+
+/** A zip with stored (uncompressed) entries: enough for the importer, without a zip library. */
+function storedZip(files: Record<string, string>): Buffer {
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc32 = (buf: Buffer) => {
+    let c = 0xffffffff;
+    for (const b of buf) c = (crcTable[(c ^ b) & 0xff] ?? 0) ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const locals: Buffer[] = [];
+  const centrals: Buffer[] = [];
+  let offset = 0;
+  for (const [path, text] of Object.entries(files)) {
+    const name = Buffer.from(path, "utf8");
+    const data = Buffer.from(text, "utf8");
+    const crc = crc32(data);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0x0800, 6);
+    local.writeUInt16LE(0x21, 12);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(name.length, 26);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(0x0800, 8);
+    central.writeUInt16LE(0x21, 14);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(data.length, 20);
+    central.writeUInt32LE(data.length, 24);
+    central.writeUInt16LE(name.length, 28);
+    central.writeUInt32LE(offset, 42);
+    locals.push(local, name, data);
+    centrals.push(central, name);
+    offset += local.length + name.length + data.length;
+  }
+  const directory = Buffer.concat(centrals);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(Object.keys(files).length, 8);
+  end.writeUInt16LE(Object.keys(files).length, 10);
+  end.writeUInt32LE(directory.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, directory, end]);
+}
+
+test("documents: a zip imports as nested pages and downloads back as a zip", async ({ page }) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await page.goto(`/${urlKey}/documents?tab=mine`);
+  await page.getByLabel("Import Markdown files").setInputFiles({
+    name: "handbook.zip",
+    mimeType: "application/zip",
+    buffer: storedZip({
+      "Handbook.md": "# Handbook\n\nRead me first.",
+      "Handbook/Onboarding.md": "# Onboarding\n\nDay one.",
+    }),
+  });
+  await expect(page.getByText(/Imported 2 pages to My documents/)).toBeVisible();
+  await page
+    .getByRole("link", { name: /Handbook/ })
+    .first()
+    .click();
+  await expect(page.getByRole("list", { name: "Pages" })).toContainText("Onboarding");
+
+  await page.getByRole("button", { name: "Document actions" }).click();
+  await page.getByRole("menuitem", { name: "Download" }).hover();
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: "Markdown", exact: true }).click();
+  const file = await downloading;
+  expect(file.suggestedFilename()).toBe("Handbook.zip");
+  // Entry names are stored uncompressed in a zip, so the layout shows in the raw bytes.
+  const bytes = await readFile(await file.path());
+  expect(bytes.includes(Buffer.from("Handbook/Onboarding.md"))).toBe(true);
 });

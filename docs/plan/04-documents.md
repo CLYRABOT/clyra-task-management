@@ -442,6 +442,10 @@ document plan limits (D16: no limits), and "Report page" for public documents.
   - Collaboration: an inline comment notifies a subscriber; restore an old version.
   - Publish and open the document signed out; revoke and get a 404.
   - Markdown round trip: import a zip, then download it.
+  - _Progress:_ the specs are written in `e2e/documents.spec.ts`, covering every flow above. Restoring an old version is
+    covered by the DB test `document-versions.test.ts` instead: versions are taken by the worker after five quiet
+    minutes, which an e2e run can't wait for. Still to do: run the specs, and the `ui-verifier` pass at desktop and
+    mobile widths.
 
 ## 4.5 Suggested order
 
