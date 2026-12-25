@@ -1,4 +1,5 @@
 import {
+  documentSlug,
   type IssueSearchHit,
   type ParsedSearch,
   parseSearchQuery,
@@ -20,11 +21,12 @@ import { Tabs, TabsList, TabsTrigger } from "@clyra/ui/components/tabs";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Clock, Search, X } from "lucide-react";
+import { Clock, FileText, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   type IndexedIssue,
   ProjectIcon,
+  useDocuments,
   useIssues,
   useLabels,
   useProjects,
@@ -41,7 +43,10 @@ import { Highlight } from "../components/highlight.tsx";
 import { type Chip, passesChips, resolveMention } from "../data/mentions.ts";
 import { serverSearchQuery } from "../data/server.ts";
 
-type Tab = "all" | "issues" | "projects";
+type Tab = "all" | "issues" | "projects" | "documents";
+
+/** `d ` at the start of the query searches only documents (DOC14). */
+const DOCUMENT_PREFIX = /^d\s+/i;
 
 /** One row in the results: from the replica (instant) or only from the server. */
 type Row = {
@@ -80,8 +85,12 @@ export function SearchPage({ initialQuery = "" }: { initialQuery?: string }) {
   const states = useWorkspaceStates(workspace.id);
   const labels = useLabels(workspace.id);
   const projects = useProjects(workspace.id);
+  const documents = useDocuments(workspace.id);
 
-  const parsed = useMemo(() => parseSearchQuery(query), [query]);
+  const docPrefix = DOCUMENT_PREFIX.test(query);
+  const searchText = docPrefix ? query.replace(DOCUMENT_PREFIX, "") : query;
+  const shownTab: Tab = docPrefix ? "documents" : tab;
+  const parsed = useMemo(() => parseSearchQuery(searchText), [searchText]);
   const chips = useMemo(
     () => parsed.mentions.map((m) => resolveMention(m, { teams, users, states, labels })),
     [parsed.mentions, teams, users, states, labels],
@@ -96,7 +105,11 @@ export function SearchPage({ initialQuery = "" }: { initialQuery?: string }) {
   }, [labels]);
 
   const server = useQuery(
-    serverSearchQuery(workspace.id, { q: textOf(debounced), includeArchived, sort }),
+    serverSearchQuery(workspace.id, {
+      q: textOf(debounced.replace(DOCUMENT_PREFIX, "")),
+      includeArchived,
+      sort,
+    }),
   );
 
   const hasText = parsed.ids.length + parsed.terms.length + parsed.phrases.length > 0;
@@ -120,10 +133,28 @@ export function SearchPage({ initialQuery = "" }: { initialQuery?: string }) {
     const remote = (server.data?.projects ?? []).filter((p) => !seen.has(p.id));
     return [...local.map((p) => ({ id: p.id, name: p.name })), ...remote];
   }, [parsed, projects, server.data]);
+  const documentRows = useMemo(() => {
+    const words = [...parsed.terms, ...parsed.phrases];
+    if (!words.length) return [];
+    const local = documents.filter(
+      (d) => !d.deletedAt && words.every((w) => d.title.toLowerCase().includes(w)),
+    );
+    const seen = new Set(local.map((d) => d.id));
+    const remote = (server.data?.documents ?? []).filter((d) => !seen.has(d.id));
+    return [
+      ...local.map((d) => ({ id: d.id, title: d.title, icon: d.icon, inBody: false })),
+      ...remote.map((d) => ({
+        id: d.id,
+        title: d.title,
+        icon: d.icon,
+        inBody: d.matchedIn === "content",
+      })),
+    ];
+  }, [parsed, documents, server.data]);
 
   const remember = () => pushRecent("searches", me.user.id, workspace.id, query);
   const words = [...parsed.terms, ...parsed.phrases];
-  const empty = !query.trim();
+  const empty = !searchText.trim();
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -142,8 +173,8 @@ export function SearchPage({ initialQuery = "" }: { initialQuery?: string }) {
             >
               <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               <input
-                aria-label="Search issues and projects"
-                placeholder='Search… try ENG-12, "exact phrase" or @team'
+                aria-label="Search issues, projects and documents"
+                placeholder='Search… try ENG-12, "exact phrase", @team or d for documents'
                 className="h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
                 // biome-ignore lint/a11y/noAutofocus: the search screen exists to type into
                 autoFocus
@@ -165,11 +196,19 @@ export function SearchPage({ initialQuery = "" }: { initialQuery?: string }) {
           </search>
 
           <div className="flex flex-wrap items-center gap-3">
-            <Tabs value={tab} onValueChange={(t) => setTab(t as Tab)}>
+            <Tabs
+              value={shownTab}
+              onValueChange={(t) => {
+                // Picking another tab drops the `d ` prefix that forced Documents.
+                if (docPrefix) setQuery(searchText);
+                setTab(t as Tab);
+              }}
+            >
               <TabsList>
                 <TabsTrigger value="all">All</TabsTrigger>
                 <TabsTrigger value="issues">Issues</TabsTrigger>
                 <TabsTrigger value="projects">Projects</TabsTrigger>
+                <TabsTrigger value="documents">Documents</TabsTrigger>
               </TabsList>
             </Tabs>
             <div className="ml-auto flex items-center gap-3">
@@ -222,7 +261,7 @@ export function SearchPage({ initialQuery = "" }: { initialQuery?: string }) {
             <RecentPanel userId={me.user.id} onPick={setQuery} />
           ) : (
             <div className="flex flex-col gap-6">
-              {tab !== "projects" && (
+              {(shownTab === "all" || shownTab === "issues") && (
                 <section aria-labelledby="search-issues">
                   <h2
                     id="search-issues"
@@ -264,7 +303,7 @@ export function SearchPage({ initialQuery = "" }: { initialQuery?: string }) {
                   )}
                 </section>
               )}
-              {tab !== "issues" && (
+              {(shownTab === "all" || shownTab === "projects") && (
                 <section aria-labelledby="search-projects">
                   <h2
                     id="search-projects"
@@ -293,6 +332,53 @@ export function SearchPage({ initialQuery = "" }: { initialQuery?: string }) {
                   ) : (
                     <p className="rounded-lg border px-4 py-6 text-center text-[13px] text-muted-foreground">
                       No projects match.
+                    </p>
+                  )}
+                </section>
+              )}
+              {(shownTab === "all" || shownTab === "documents") && (
+                <section aria-labelledby="search-documents">
+                  <h2
+                    id="search-documents"
+                    className="mb-2 text-[12px] font-medium text-muted-foreground"
+                  >
+                    Documents
+                  </h2>
+                  {documentRows.length ? (
+                    <ul aria-label="Document results" className="divide-y rounded-lg border">
+                      {documentRows.map((d) => (
+                        <li key={d.id}>
+                          <Link
+                            to="/$workspace/document/$slugId"
+                            params={{ workspace: workspace.urlKey, slugId: documentSlug(d) }}
+                            onClick={remember}
+                            className="flex items-center gap-3 px-4 py-2.5 text-[13px] outline-none hover:bg-accent/50 focus-visible:bg-accent/50"
+                          >
+                            {d.icon ? (
+                              <span className="w-4 text-center text-[14px] leading-none">
+                                {d.icon}
+                              </span>
+                            ) : (
+                              <FileText
+                                className="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span className="min-w-0 flex-1 truncate">
+                              <Highlight text={d.title || "Untitled"} words={words} />
+                            </span>
+                            {d.inBody && (
+                              <span className="shrink-0 text-[11px] text-muted-foreground">
+                                in the text
+                              </span>
+                            )}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="rounded-lg border px-4 py-6 text-center text-[13px] text-muted-foreground">
+                      {server.isFetching ? "Searching…" : "No documents match."}
                     </p>
                   )}
                 </section>

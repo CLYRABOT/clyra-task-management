@@ -1,5 +1,6 @@
 import { schema } from "@clyra/db";
 import {
+  type DocumentSearchHit,
   type IssueSearchHit,
   isEmptySearch,
   isExactIdentifier,
@@ -11,6 +12,7 @@ import {
 } from "@clyra/domain";
 import { and, desc, eq, ilike, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
 import type { CommandContext } from "./context.ts";
+import { visibleDocumentRootIds } from "./documents-access.ts";
 import { can, loadActor } from "./policy.ts";
 import { parse } from "./validate.ts";
 
@@ -42,8 +44,10 @@ export async function searchWorkspace(
   const actor = await loadActor(ctx.db, workspaceId, ctx);
   const teamIds = [...actor.teamIds];
   // @mentions are filters the client applies; on their own they don't search anything.
-  if (isEmptySearch({ ...q, mentions: [] }) || teamIds.length === 0)
-    return { issues: [], projects: [], nextCursor: null };
+  if (isEmptySearch({ ...q, mentions: [] }))
+    return { issues: [], projects: [], documents: [], nextCursor: null };
+  const documents = req.cursor === 0 ? await searchDocuments(ctx, actor, workspaceId, q) : [];
+  if (teamIds.length === 0) return { issues: [], projects: [], documents, nextCursor: null };
 
   const tsParts: SQL[] = [];
   const prefix = prefixQuery(q.terms);
@@ -139,6 +143,7 @@ export async function searchWorkspace(
   return {
     issues,
     projects: req.cursor === 0 ? await searchProjects(ctx, actor, workspaceId, q) : [],
+    documents,
     nextCursor: more ? req.cursor + limit : null,
   };
 }
@@ -182,4 +187,52 @@ async function searchProjects(
       }),
     )
     .map((r) => ({ ...r, updatedAt: r.updatedAt.toISOString() }));
+}
+
+/**
+ * Documents by title and body (DOC14). Only trees the actor can open: the visible roots are
+ * worked out first, so a private document never shows up, not even as a count.
+ */
+async function searchDocuments(
+  ctx: CommandContext,
+  actor: Awaited<ReturnType<typeof loadActor>>,
+  workspaceId: string,
+  q: ReturnType<typeof parseSearchQuery>,
+): Promise<DocumentSearchHit[]> {
+  const words = [...q.terms, ...q.phrases];
+  if (!words.length) return [];
+  const roots = [...(await visibleDocumentRootIds(ctx.db, actor))];
+  if (!roots.length) return [];
+  const d = schema.document;
+  const inTitle = and(...words.map((w) => ilike(d.title, `%${escapeLike(w)}%`)));
+  const rows = await ctx.db
+    .select({
+      id: d.id,
+      title: d.title,
+      icon: d.icon,
+      updatedAt: d.updatedAt,
+      inTitle: sql<boolean>`coalesce(${inTitle}, false)`,
+    })
+    .from(d)
+    .where(
+      and(
+        eq(d.workspaceId, workspaceId),
+        inArray(d.rootId, roots),
+        isNull(d.deletedAt),
+        and(
+          ...words.map((w) =>
+            or(ilike(d.title, `%${escapeLike(w)}%`), ilike(d.contentMd, `%${escapeLike(w)}%`)),
+          ),
+        ),
+      ),
+    )
+    .orderBy(sql`case when ${inTitle} then 0 else 1 end`, desc(d.updatedAt))
+    .limit(30);
+  return rows.map((r) => ({
+    id: r.id,
+    title: r.title,
+    icon: r.icon,
+    updatedAt: r.updatedAt.toISOString(),
+    matchedIn: r.inTitle ? "title" : "content",
+  }));
 }

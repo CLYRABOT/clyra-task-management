@@ -126,6 +126,46 @@ const UserMention = Mention.extend({
   renderMarkdown: (node) => `@${String(node.attrs?.label ?? node.attrs?.id ?? "someone")}`,
 });
 
+/**
+ * A link to a workspace document (DOC14), inserted from the `@` picker. `label` is the title when
+ * mentioned and `href` the document's path; the editor shows the current title only to people who
+ * can open it. Markdown: a plain link, so exports and the derived copy still lead to it.
+ */
+export const DocumentMention = Node.create({
+  name: "documentMention",
+  group: "inline",
+  inline: true,
+  atom: true,
+  selectable: true,
+  addAttributes() {
+    return {
+      id: { default: null },
+      label: { default: "" },
+      href: { default: null },
+    };
+  },
+  parseHTML: () => [
+    {
+      tag: "a[data-document-mention]",
+      getAttrs: (el) => ({
+        id: el.getAttribute("data-id"),
+        label: el.textContent ?? "",
+        href: el.getAttribute("href"),
+      }),
+    },
+  ],
+  renderHTML: ({ node }) => [
+    "a",
+    { "data-document-mention": "", "data-id": node.attrs.id, href: node.attrs.href },
+    node.attrs.label || "Document",
+  ],
+  renderText: ({ node }) => String(node.attrs.label || "Document"),
+  renderMarkdown: (node) => {
+    const label = String(node.attrs?.label || "Document").replace(/[[\]\\]/g, "\\$&");
+    return node.attrs?.href ? `[${label}](${node.attrs.href})` : label;
+  },
+});
+
 export const lowlight = createLowlight(common);
 
 export type EditorUiOptions = {
@@ -141,6 +181,8 @@ export type EditorUiOptions = {
   mentionSuggestion?: MentionOptions["suggestion"];
   /** Live view for mentions (shows the member's current name). */
   mentionView?: NodeViewRenderer;
+  /** Live view for document mentions (current title, or nothing for people without access). */
+  documentMentionView?: NodeViewRenderer;
 };
 
 /**
@@ -184,6 +226,9 @@ export function editorExtensions(ui: EditorUiOptions = {}): AnyExtension[] {
       HTMLAttributes: { class: "mention" },
       ...(ui.mentionSuggestion && { suggestion: ui.mentionSuggestion }),
     }),
+    ui.documentMentionView
+      ? DocumentMention.extend({ addNodeView: () => ui.documentMentionView ?? null })
+      : DocumentMention,
     UnicodeEmoji.configure({
       emojis: gitHubEmojis,
       enableEmoticons: true,

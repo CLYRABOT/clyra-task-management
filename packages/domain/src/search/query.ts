@@ -30,8 +30,18 @@ export type IssueSearchHit = {
 
 export type ProjectSearchHit = { id: string; name: string; status: string; updatedAt: string };
 
+export type DocumentSearchHit = {
+  id: string;
+  title: string;
+  icon: string | null;
+  updatedAt: string;
+  /** The title matched, or only the body. */
+  matchedIn: "title" | "content";
+};
+
 export type SearchResponse = {
   issues: IssueSearchHit[];
   projects: ProjectSearchHit[];
+  documents: DocumentSearchHit[];
   nextCursor: number | null;
 };

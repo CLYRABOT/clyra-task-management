@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   acceptInvitation,
+  createDocument,
   createIssue,
   createTeam,
   createWorkspace,
@@ -128,6 +129,30 @@ describe.skipIf(!url)("workspace search", () => {
     expect(await titles(member, "archived", { includeArchived: true })).toEqual([
       "Old archived login bug",
     ]);
+  });
+
+  it("finds documents by title and body, only the ones the searcher can open", async () => {
+    const shared = newId();
+    const mine = newId();
+    await createDocument(as(owner), ws, {
+      id: shared,
+      title: "Roadmap notes",
+      place: { container: "team", teamId: eng },
+    });
+    await createDocument(as(owner), ws, { id: mine, title: "Private diary" });
+    await db
+      .update(schema.document)
+      .set({ contentMd: "The roadmap mentions kiwifruit" })
+      .where(eq(schema.document.id, mine));
+    const docs = async (who: string, q: string) =>
+      (await searchWorkspace(as(who), ws, { q })).documents.map((d) => [d.title, d.matchedIn]);
+    expect(await docs(member, "roadmap")).toEqual([["Roadmap notes", "title"]]);
+    expect(await docs(owner, "roadmap")).toEqual([
+      ["Roadmap notes", "title"],
+      ["Private diary", "content"],
+    ]);
+    expect(await docs(member, "kiwifruit")).toEqual([]);
+    expect(await docs(guest, "roadmap")).toEqual([]);
   });
 
   it("never shows a private team's issues to non-members, nor other teams to guests", async () => {

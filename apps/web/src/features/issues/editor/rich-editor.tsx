@@ -22,7 +22,7 @@ import { emojiSuggestion } from "./emoji-suggestion.ts";
 import { FileCard } from "./file-card.tsx";
 import { ImageView } from "./image-view.tsx";
 import { MathDialog, type MathEdit } from "./math-dialog.tsx";
-import { MentionView, mentionSuggestion } from "./mention.tsx";
+import { DocumentMentionView, MentionView, mentionSuggestion } from "./mention.tsx";
 import { SlashCommands } from "./slash-commands.tsx";
 import { moveColumn, moveRow, type TableTarget, tableTarget } from "./table-actions.ts";
 import { TableControls } from "./table-controls.tsx";
@@ -166,8 +166,13 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
           onMathClick: (kind, latex, pos) => setMath({ kind, latex, pos }),
           fileAttachmentView: ReactNodeViewRenderer(FileCard),
           imageView: ReactNodeViewRenderer(ImageView),
-          mentionSuggestion: mentionSuggestion(workspaceId, issueId),
+          mentionSuggestion: mentionSuggestion(
+            workspaceId,
+            issueId,
+            me.workspaces.find((w) => w.id === workspaceId)?.urlKey,
+          ),
           mentionView: ReactNodeViewRenderer(MentionView),
+          documentMentionView: ReactNodeViewRenderer(DocumentMentionView),
         }),
         ...sync,
         Placeholder.configure({

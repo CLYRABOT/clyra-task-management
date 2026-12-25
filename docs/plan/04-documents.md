@@ -294,9 +294,16 @@ document plan limits (D16: no limits), and "Report page" for public documents.
     `features/documents/components/subscribers-menu.tsx`: the list is read over REST
     (`GET …/documents/:id/subscribers`), changes go through sync op `subscriber`. The inbox opens documents in its
     right pane.
-- [ ] **DOC14 References and search.**
+- [x] **DOC14 References and search.**
   - `@` in any editor suggests documents. The mention node links to the document, and its preview respects access.
   - The search page gets its Documents tab and a `d ` prefix, indexing titles and `content_md`.
+  - _Done as:_ a `documentMention` node in `@clyra/richtext` (inline atom with `id`, `label`, `href`; markdown is a
+    plain link). The `@` picker in every editor lists people, then up to five documents from the replica (so only
+    ones the writer can open). `DocumentMentionView` shows the current title and icon, and a locked "Private
+    document" to anyone who can't open it; the stored label still sits in the derived markdown, so it can appear in
+    exports and full-text matches of the containing issue. Server search returns `documents` (title and
+    `content_md` by ILIKE within the actor's visible trees, title hits first, 30 at most); no trigram or tsvector
+    index yet. The search page has a Documents tab, `d ` forces it, and body-only hits say "in the text".
 
 ### D. Documents attached to work
 

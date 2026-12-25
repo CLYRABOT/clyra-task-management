@@ -98,3 +98,31 @@ test("documents: the creator is subscribed and can unsubscribe from the bell", a
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Subscribe" })).toBeVisible();
 });
+
+test("documents: the d prefix searches documents", async ({ page }) => {
+  const id = unique();
+  await onboardOwner(page, id);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await nav.getByRole("link", { name: "Documents" }).click();
+  await page.getByRole("button", { name: "New document" }).first().click();
+  const title = page.getByRole("textbox", { name: "Document title" });
+  await title.fill("Quarterly zebra plan");
+  await title.press("Enter");
+
+  await page.goto(page.url().replace(/\/document\/.*$/, "/search"));
+  await page
+    .getByRole("textbox", { name: "Search issues, projects and documents" })
+    .fill("d zebra");
+  await expect(page.getByRole("tab", { name: "Documents" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await page
+    .getByRole("list", { name: "Document results" })
+    .getByRole("link", { name: /zebra/ })
+    .click();
+  await expect(page.getByRole("textbox", { name: "Document title" })).toHaveValue(
+    "Quarterly zebra plan",
+  );
+});

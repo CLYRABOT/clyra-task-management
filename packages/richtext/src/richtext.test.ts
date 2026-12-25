@@ -170,6 +170,27 @@ describe("rich text conversion", () => {
       expect(parseRichDocName(bad)).toBeNull();
   });
 
+  it("document mentions keep their link in markdown and aren't user mentions", () => {
+    const id = "0198a1b2-0000-7000-8000-000000000002";
+    const parsed = parseDocJSON({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "See " },
+            {
+              type: "documentMention",
+              attrs: { id, label: "Q3 [plan]", href: "/acme/document/q3-abc" },
+            },
+          ],
+        },
+      ],
+    });
+    expect(mentionedUserIds(parsed)).toEqual([]);
+    expect(jsonToMarkdown(parsed)).toBe("See [Q3 \\[plan\\]](/acme/document/q3-abc)");
+  });
+
   it("comment documents: validated against the schema, mentions extracted, emptiness", () => {
     const ada = "0198a1b2-0000-7000-8000-000000000001";
     const doc = {

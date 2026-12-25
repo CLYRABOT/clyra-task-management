@@ -34,7 +34,7 @@ test("search: titles, identifiers in both forms, phrases, recent issues, find in
   await page.locator("h1").first().click();
   await page.keyboard.press("/");
   await expect(page).toHaveURL(new RegExp(`/${urlKey}/search`));
-  const box = page.getByRole("textbox", { name: "Search issues and projects" });
+  const box = page.getByRole("textbox", { name: "Search issues, projects and documents" });
   const results = page.getByRole("list", { name: "Issue results" });
 
   await box.fill("cras");
