@@ -245,6 +245,8 @@ export {
   deleteView,
   duplicateView,
   moveView,
+  restoreView,
+  setViewOwner,
   subscribeView,
   unsubscribeView,
   updateView,

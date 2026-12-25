@@ -151,3 +151,18 @@ export function unsubscribeView(workspaceId: string, subscriptionId: string) {
     engine.collections.view_subscription.delete(subscriptionId);
   });
 }
+
+/** Undo a delete: the server sends the row back. */
+export function restoreView(workspaceId: string, id: string) {
+  const engine = engineFor(workspaceId);
+  return engine.mutate([{ op: "restore", model: "view", id }], () => {});
+}
+
+export function setViewOwner(workspaceId: string, id: string, ownerId: string) {
+  const engine = engineFor(workspaceId);
+  return engine.mutate([{ op: "owner", model: "view", id, data: { ownerId } }], () => {
+    engine.collections.view.update(id, (d: Draft) => {
+      d.ownerId = ownerId;
+    });
+  });
+}

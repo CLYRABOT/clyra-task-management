@@ -149,3 +149,34 @@ export function filtersToViewFilter(f: IssueFilters): IssueViewFilter {
   add("project", f.projectIds);
   return { kind: "group", combinator: "and", children };
 }
+
+/** A team page as a view filter: the team, the tab's state types, then the toolbar's filters. */
+export function teamPageViewFilter(
+  teamId: string,
+  view: IssueView,
+  f: IssueFilters,
+): IssueViewFilter {
+  const types = VIEW_STATE_TYPES[view];
+  const extra = filtersToViewFilter(f).children;
+  return {
+    kind: "group",
+    combinator: "and",
+    children: [
+      { kind: "set", field: "team", op: "is", values: [teamId] },
+      ...(types
+        ? [{ kind: "set" as const, field: "statusType" as const, op: "is" as const, values: types }]
+        : []),
+      ...extra,
+    ],
+  };
+}
+
+/** My issues' tabs as view filters; "me" stays whoever opens the view. */
+export function myIssuesViewFilter(tab: "assigned" | "created" | "subscribed"): IssueViewFilter {
+  const field = tab === "assigned" ? "assignee" : tab === "created" ? "creator" : "subscriber";
+  return {
+    kind: "group",
+    combinator: "and",
+    children: [{ kind: "set", field, op: "is", values: ["me"] }],
+  };
+}

@@ -2,6 +2,7 @@ import { Inbox } from "lucide-react";
 import { useMemo, useState } from "react";
 import { PageHeader } from "#/shared/components/page-header.tsx";
 import { FavoriteButton } from "#/shared/lib/favorite-slot.tsx";
+import { SaveViewButton } from "#/shared/lib/save-view-slot.tsx";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { DisplayMenu } from "../components/display-menu.tsx";
@@ -12,6 +13,7 @@ import { useIssues } from "../data/hooks.ts";
 import { useSubscribedIssueIds } from "../data/subscriptions.ts";
 import { applyDisplayFilters, sortIssues } from "../lib/display.ts";
 import { useIssueLookups } from "../lib/lookups.ts";
+import { myIssuesViewFilter } from "../lib/view.ts";
 import { useDisplay } from "../ui-store.ts";
 
 const TABS = [
@@ -68,6 +70,12 @@ export function MyIssuesPage() {
         actions={
           <>
             <DisplayMenu />
+            <SaveViewButton
+              kind="issue"
+              filter={myIssuesViewFilter(tab)}
+              display={{ ...display }}
+              enabled
+            />
             <NewIssueButton />
           </>
         }

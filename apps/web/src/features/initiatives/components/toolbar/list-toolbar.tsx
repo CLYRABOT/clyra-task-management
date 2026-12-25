@@ -1,11 +1,13 @@
 /** The row under the header: view tabs on the left, filter and display options on the right. */
+import type { ViewFilterGroup } from "@clyra/domain";
 import { Button } from "@clyra/ui/components/button";
 import { cn } from "@clyra/ui/lib/utils";
 import { ListFilter } from "lucide-react";
+import { SaveViewButton } from "#/shared/lib/save-view-slot.tsx";
 import type { InitiativeLookups } from "../../data/use-initiative-list.ts";
 import type { InitiativeFacts } from "../../model/facts.ts";
 import { conditionCount } from "../../model/filters.ts";
-import type { InitiativeTab } from "../../model/view-config.ts";
+import { type InitiativeTab, tabStatuses } from "../../model/view-config.ts";
 import type { InitiativesView } from "../../store/view-store.ts";
 import { DisplayMenu } from "./display-menu.tsx";
 import { FilterMenu } from "./filter-menu/filter-menu.tsx";
@@ -56,6 +58,27 @@ export function ListToolbar({
         </Button>
       </FilterMenu>
       <DisplayMenu workspaceId={workspaceId} view={view} />
+      <SaveViewButton
+        kind="initiative"
+        filter={tabViewFilter(tab, view)}
+        display={{ grouping: view.grouping, ordering: view.ordering, properties: view.properties }}
+        enabled={count > 0}
+      />
     </div>
   );
+}
+
+/** The tab's statuses (All needs none) and the filter, as one saved filter. */
+function tabViewFilter(tab: InitiativeTab, view: InitiativesView): ViewFilterGroup {
+  const status = tab === "all" ? [] : [...tabStatuses(tab)];
+  return {
+    kind: "group",
+    combinator: "and",
+    children: [
+      ...(status.length
+        ? [{ kind: "set" as const, field: "status", op: "is" as const, values: status }]
+        : []),
+      ...(view.filter.children.length ? [view.filter] : []),
+    ],
+  };
 }

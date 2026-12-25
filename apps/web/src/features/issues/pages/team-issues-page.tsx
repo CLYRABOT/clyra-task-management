@@ -5,6 +5,7 @@ import { ChevronRight, FilterX, Layers } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { PageHeader } from "#/shared/components/page-header.tsx";
 import { FavoriteButton } from "#/shared/lib/favorite-slot.tsx";
+import { SaveViewButton } from "#/shared/lib/save-view-slot.tsx";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { TeamIcon } from "../components/bits.tsx";
 import { DisplayMenu } from "../components/display-menu.tsx";
@@ -34,6 +35,7 @@ import {
   type IssueLayout,
   type IssueView,
   orderedStates,
+  teamPageViewFilter,
   VIEW_LABELS,
   VIEW_STATE_TYPES,
   VIEWS,
@@ -142,6 +144,13 @@ export function TeamIssuesPage({
           <>
             <FilterMenu states={teamStates} users={users} labels={labels} projects={projects} />
             <DisplayMenu layout={layout} onLayoutChange={setLayout} />
+            <SaveViewButton
+              kind="issue"
+              filter={teamPageViewFilter(team.id, view, filters)}
+              display={{ ...display, layout }}
+              teamId={team.id}
+              enabled={filterCount(filters) > 0}
+            />
             <InsightsButton />
             <DetailsButton />
           </>

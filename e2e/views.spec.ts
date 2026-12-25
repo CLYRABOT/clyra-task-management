@@ -64,3 +64,50 @@ test("views page: create views per scope, sections, star, team views page", asyn
   await expect(page.getByRole("link", { name: /Team triage/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /My bugs/ })).toBeHidden();
 });
+
+test("save a filtered list as a view, then edit, move, duplicate and delete it", async ({
+  page,
+}) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+
+  // My issues is a view by itself: its tab saves as "assigned to me".
+  await page.goto(`/${urlKey}/my-issues`);
+  await page.keyboard.press("Alt+KeyV");
+  let dialog = page.getByRole("dialog", { name: "New view" });
+  await dialog.getByLabel("Name").fill("Mine");
+  await dialog.getByRole("button", { name: "Create view" }).click();
+  await expect(page).toHaveURL(new RegExp(`/${urlKey}/view/[0-9a-f-]+$`));
+
+  // The name opens the view menu.
+  const menu = page.getByRole("button", { name: "Mine: view options" });
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Edit view…" }).click();
+  dialog = page.getByRole("dialog", { name: "Edit view" });
+  await dialog.getByLabel("Name").fill("Assigned to me");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Assigned to me" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Assigned to me: view options" }).click();
+  await page.getByRole("menuitem", { name: "Move to" }).click();
+  await page.getByRole("menuitemradio", { name: "Workspace" }).click();
+  await expect(page.getByText(/Workspace view/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Assigned to me: view options" }).click();
+  await page.getByRole("menuitem", { name: "Duplicate view" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Assigned to me (copy)" }),
+  ).toBeVisible();
+  await expect(page.getByText(/Personal view/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Assigned to me (copy): view options" }).click();
+  await page.getByRole("menuitem", { name: "Delete view…" }).click();
+  await page
+    .getByRole("dialog", { name: "Delete view?" })
+    .getByRole("button", { name: "Delete view" })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/${urlKey}/views`));
+  await expect(page.getByRole("link", { name: /Assigned to me \(copy\)/ })).toBeHidden();
+  await expect(page.getByRole("link", { name: /Assigned to me/ })).toBeVisible();
+});

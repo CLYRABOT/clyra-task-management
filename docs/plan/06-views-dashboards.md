@@ -194,10 +194,16 @@ Sources: [dashboards](https://linear.app/docs/dashboards), [insights](https://li
       Workspace and under each team). Favorites gained `kind = view` here (migration 0052) for the row stars. "New view"
       asks name, description and who can see it, then opens `/$workspace/view/$viewId`, a header-only page until V6.
       Dashboards tab is a placeholder until V12. e2e `e2e/views.spec.ts` written, not run.
-- [ ] **V5 Save and edit a view.** "Save view" icon (and `Alt+V`) beside Display options once a filter is set, on team
+- [x] **V5 Save and edit a view.** "Save view" icon (and `Alt+V`) beside Display options once a filter is set, on team
       issue lists, My issues, Projects and Initiatives. The save dialog: name, icon/colour, description, scope (Personal /
       a team / Workspace). In a view: the name opens a menu with Edit view…, Duplicate view…, Move to…, Change owner…,
       Copy view URL, Subscribe…, Delete. Changing filters or display options shows "Save" / "Reset" in the header.
+      Done as: a `SaveViewButton` slot (shared/lib/save-view-slot.tsx, provided by the app shell like the favorites
+      star) on team issue lists (when filtered; saves team + tab state types + filters + display, team scope preselected),
+      My issues (always; the tab becomes assignee/creator/subscriber = me) and Initiatives (when filtered; tab statuses +
+      filter). Projects waits for the projects-page views work. One `ViewEditorDialog` creates and edits (icon via the
+      project icon picker). The menu has Edit, Duplicate, Move to, Change owner (shared views), Copy view URL and Delete
+      (with Undo); Subscribe comes with V8, and the header "Save" / "Reset" with V6, once the view shows its list.
 - [ ] **V6 The view page.** `/$workspace/view/$viewId` renders the right list (issues, projects or initiatives) with the
       saved filter and display, the usual toolbar (filters, display options, find in view, insights), a right-hand view
       details panel (owner, scope, description; for issues counts by assignee, label and project, for projects by lead,

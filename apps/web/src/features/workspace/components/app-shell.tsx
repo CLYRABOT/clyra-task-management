@@ -8,9 +8,11 @@ import { CreateIssueDialog } from "#/features/issues/index.ts";
 import { CreateProjectDialog } from "#/features/projects/index.ts";
 import { RecentIssuesButton, RecentIssuesPicker, SearchShortcut } from "#/features/search/index.ts";
 import { SettingsSidebar, useBackToApp } from "#/features/settings/index.ts";
+import { SaveViewButtonImpl } from "#/features/views/index.ts";
 import { AppLoadingScreen } from "#/shared/components/loading-screen.tsx";
 import { FavoriteSlotProvider } from "#/shared/lib/favorite-slot.tsx";
 import { HeaderSlotProvider } from "#/shared/lib/header-slot.tsx";
+import { SaveViewSlotProvider } from "#/shared/lib/save-view-slot.tsx";
 import { setShell, useShell } from "#/shared/lib/shell-store.ts";
 import { useShortcut } from "#/shared/lib/shortcuts.ts";
 import { useReportTimeZone } from "../time-zone.ts";
@@ -81,16 +83,18 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
       >
         <FavoriteSlotProvider value={FavoriteStar}>
-          <HeaderSlotProvider
-            value={
-              <>
-                <RecentIssuesButton />
-                <LiveBar />
-              </>
-            }
-          >
-            {children}
-          </HeaderSlotProvider>
+          <SaveViewSlotProvider value={SaveViewButtonImpl}>
+            <HeaderSlotProvider
+              value={
+                <>
+                  <RecentIssuesButton />
+                  <LiveBar />
+                </>
+              }
+            >
+              {children}
+            </HeaderSlotProvider>
+          </SaveViewSlotProvider>
         </FavoriteSlotProvider>
       </main>
       <CreateIssueDialog />

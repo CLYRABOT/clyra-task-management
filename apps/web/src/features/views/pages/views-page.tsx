@@ -10,7 +10,7 @@ import { useTeamByKey, useTeams, useUsers, useViews } from "#/features/issues/in
 import { PageHeader } from "#/shared/components/page-header.tsx";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
-import { NewViewDialog } from "../components/new-view-dialog.tsx";
+import { ViewEditorDialog } from "../components/view-editor-dialog.tsx";
 import { ViewRow } from "../components/view-row.tsx";
 import { ViewTabs } from "../components/view-tabs.tsx";
 import { sectionCount, VIEW_TABS, type ViewTab, viewSections } from "../model/sections.ts";
@@ -108,13 +108,11 @@ export function ViewsPage({ tab, teamKey }: { tab: ViewTab; teamKey?: string }) 
           </>
         )}
       </div>
-      {kind && (
-        <NewViewDialog
-          key={`${kind}:${team?.id ?? ""}`}
+      {kind && creating && (
+        <ViewEditorDialog
           open={creating}
           onOpenChange={setCreating}
-          kind={kind}
-          teamId={team?.id ?? null}
+          target={{ mode: "create", kind, teamId: team?.id ?? null }}
         />
       )}
     </div>
