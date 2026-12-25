@@ -1,4 +1,7 @@
-/** Project icon and color: an icon from the app's set in one of the project colors, or an emoji. */
+/**
+ * Icon and colour for a project, initiative or team: an icon from the app's set in one of the
+ * colours, or an emoji.
+ */
 import { Popover, PopoverContent, PopoverTrigger } from "@clyra/ui/components/popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@clyra/ui/components/tabs";
 import { cn } from "@clyra/ui/lib/utils";
@@ -11,11 +14,14 @@ export function ProjectIconPicker({
   color,
   onChange,
   children,
+  label = "Project icon",
 }: {
   icon: string | null;
   color: string | null;
   onChange: (next: { icon: string | null; color: string | null }) => void;
   children: ReactElement;
+  /** Names the popover ("Team icon"…). */
+  label?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -34,7 +40,7 @@ export function ProjectIconPicker({
       }}
     >
       <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent align="start" className="w-[296px] p-0" aria-label="Project icon">
+      <PopoverContent align="start" className="w-[296px] p-0" aria-label={label}>
         <Tabs defaultValue={isEmoji ? "emoji" : "icons"} className="gap-0">
           <TabsList className="m-2 mb-0 h-8 w-[calc(100%-1rem)]">
             <TabsTrigger value="icons" className="text-[12px]">

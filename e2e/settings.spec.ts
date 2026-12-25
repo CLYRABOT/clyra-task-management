@@ -429,7 +429,7 @@ test("team settings: old URL redirects, tabs, members, a new status, and a team 
   await page.getByRole("button", { name: "Add started status" }).click();
   await page.getByLabel("New status name").fill("In QA");
   await page.getByLabel("New status name").press("Enter");
-  const started = page.getByRole("list", { name: "Started statuses" });
+  const started = page.getByRole("list", { name: "Started statuses", exact: true });
   await expect(started.getByRole("textbox", { name: "Status name" }).last()).toHaveValue("In QA");
   await page.getByRole("button", { name: "Delete In QA" }).click({ force: true });
   await page.getByRole("button", { name: "Delete", exact: true }).click();
@@ -827,4 +827,37 @@ test("team shortcuts: G A, G B, G C go to the current team's pages; O T opens a 
   await picker.getByRole("combobox", { name: "Search teams" }).fill("eng");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(`/${urlKey}/team/ENG/all$`));
+});
+
+test("create team: icon from the set, private access, time zone, settings copied", async ({
+  page,
+}) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  await page.goto(`/${urlKey}/settings/new-team`);
+  await page.getByLabel("Icon & Name").fill("Platform Ops");
+  await page.getByLabel("Identifier").fill("PLO");
+  await page.getByRole("button", { name: "Team icon" }).click();
+  await page.getByRole("button", { name: "rocket" }).click();
+  await page.getByRole("combobox", { name: "Team access" }).click();
+  await page.getByRole("option", { name: /Private/ }).click();
+  await page.getByRole("combobox", { name: "Timezone" }).click();
+  await page.getByRole("option", { name: /Asia\/Tashkent/ }).click();
+  await page.getByRole("combobox", { name: "Copy from team" }).click();
+  await page.getByRole("option", { name: /Engineering/ }).click();
+  await page.getByRole("button", { name: "Create team" }).click();
+  await expect(page).toHaveURL(new RegExp(`/${urlKey}/settings/teams/PLO$`));
+
+  await expect(page.getByRole("combobox", { name: /Time zone/i })).toContainText("Tashkent");
+  await page
+    .getByRole("navigation", { name: "Team settings" })
+    .getByRole("link", { name: "Access" })
+    .click();
+  await expect(page.getByText("Private team", { exact: true })).toBeVisible();
+  // Engineering's statuses came along (the command test checks the copy in detail).
+  await page
+    .getByRole("navigation", { name: "Team settings" })
+    .getByRole("link", { name: "Workflow" })
+    .click();
+  await expect(page.getByRole("button", { name: "Delete In Review" })).toBeVisible();
 });

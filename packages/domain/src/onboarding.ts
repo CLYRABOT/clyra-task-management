@@ -2,6 +2,7 @@
  * Validation shared by the web forms and the server commands, so both reject the same input.
  */
 import { z } from "zod";
+import { isTimeZone } from "./preferences.ts";
 
 export const RESERVED_URL_KEYS = new Set([
   "admin",
@@ -78,6 +79,17 @@ export const teamSchema = z.object({
     .optional(),
 });
 export type TeamInput = z.infer<typeof teamSchema>;
+
+/**
+ * Settings → Create a new team: the basics plus access, time zone, and a team to copy settings
+ * from (statuses, team labels, cycle and team rules; never members). Batch 3 T19.
+ */
+export const createTeamSchema = teamSchema.extend({
+  private: z.boolean().optional(),
+  timeZone: z.string().min(1).max(64).refine(isTimeZone, "Unknown time zone").optional(),
+  copyFromTeamId: z.uuid().nullable().optional(),
+});
+export type CreateTeamInput = z.infer<typeof createTeamSchema>;
 
 export const inviteRoleSchema = z.enum(["admin", "member", "guest"]);
 export const invitesSchema = z.object({

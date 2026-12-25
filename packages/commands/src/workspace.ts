@@ -1,21 +1,23 @@
 import { schema } from "@clyra/db";
 import {
+  type CreateTeamInput,
   canCreateTeam,
+  createTeamSchema,
   newId,
   readWorkspaceFeatures,
   type TeamInput,
-  teamSchema,
   urlKeySchema,
   type WorkspaceInput,
   workspaceSchema,
 } from "@clyra/domain";
-import { eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { isUniqueViolation, requireRole } from "./access.ts";
-import type { CommandContext } from "./context.ts";
+import type { CommandContext, Tx } from "./context.ts";
 import { CommandError } from "./errors.ts";
-import { MODELS, toSyncedState, toSyncedTeam, toSyncedUser } from "./models.ts";
+import { MODELS, toSyncedLabel, toSyncedState, toSyncedTeam, toSyncedUser } from "./models.ts";
+import { loadActor, teamRowGroups } from "./policy.ts";
 import { refuseTakenKey } from "./states.ts";
-import { appendSyncActions, groups } from "./sync.ts";
+import { appendSyncActions, groups, type PendingAction } from "./sync.ts";
 import { parse } from "./validate.ts";
 
 /** Is a workspace URL free? Returns a suggestion when it isn't. */
@@ -102,8 +104,12 @@ const DEFAULT_STATES = [
   { name: "Canceled", type: "canceled", color: "#a1a1aa" },
 ] as const;
 
-export async function createTeam(ctx: CommandContext, workspaceId: string, input: TeamInput) {
-  const data = parse(teamSchema, input);
+export async function createTeam(
+  ctx: CommandContext,
+  workspaceId: string,
+  input: CreateTeamInput | TeamInput,
+) {
+  const data = parse(createTeamSchema, input);
   try {
     return await ctx.db.transaction(async (tx) => {
       const role = await requireRole(tx, workspaceId, ctx, ["owner", "admin", "member"]);
@@ -114,6 +120,18 @@ export async function createTeam(ctx: CommandContext, workspaceId: string, input
       if (!canCreateTeam(role, readWorkspaceFeatures(ws?.features)))
         throw new CommandError("forbidden", "Only workspace admins can create teams");
       await refuseTakenKey(tx, workspaceId, data.key, null);
+      // Copying settings needs the source team to be one the creator can see.
+      let source: typeof schema.team.$inferSelect | undefined;
+      if (data.copyFromTeamId) {
+        const actor = await loadActor(tx, workspaceId, ctx);
+        if (actor.teamIds.has(data.copyFromTeamId))
+          [source] = await tx
+            .select()
+            .from(schema.team)
+            .where(eq(schema.team.id, data.copyFromTeamId));
+        if (!source) throw new CommandError("not_found", "Team not found", "copyFromTeamId");
+      }
+      const isPrivate = data.private ?? false;
       const id = newId();
       const [team] = await tx
         .insert(schema.team)
@@ -124,6 +142,25 @@ export async function createTeam(ctx: CommandContext, workspaceId: string, input
           key: data.key,
           icon: data.icon ?? null,
           color: data.color?.toLowerCase() ?? null,
+          private: isPrivate,
+          ...(data.timeZone && { timeZone: data.timeZone }),
+          ...(source && {
+            timeZone: data.timeZone ?? source.timeZone,
+            cyclesEnabled: source.cyclesEnabled,
+            cycleDurationWeeks: source.cycleDurationWeeks,
+            cycleStartDay: source.cycleStartDay,
+            cycleCooldownWeeks: source.cycleCooldownWeeks,
+            cycleUpcomingCount: source.cycleUpcomingCount,
+            cycleAutoAddStarted: source.cycleAutoAddStarted,
+            cycleAutoAddCompleted: source.cycleAutoAddCompleted,
+            autoCloseParent: source.autoCloseParent,
+            autoCloseChildren: source.autoCloseChildren,
+            memberManage: source.memberManage,
+            settingsManage: source.settingsManage,
+            joinPolicy: source.joinPolicy,
+          }),
+          // Private teams are invite-only.
+          ...(isPrivate && { joinPolicy: "invite" as const }),
         })
         .returning();
       const teamMemberId = newId();
@@ -134,14 +171,28 @@ export async function createTeam(ctx: CommandContext, workspaceId: string, input
         workspaceId,
         role: "owner",
       });
-      const states = DEFAULT_STATES.map((s, position) => ({
+      const template = source
+        ? await tx
+            .select({
+              name: schema.workflowState.name,
+              type: schema.workflowState.type,
+              color: schema.workflowState.color,
+            })
+            .from(schema.workflowState)
+            .where(eq(schema.workflowState.teamId, source.id))
+            .orderBy(asc(schema.workflowState.position))
+        : DEFAULT_STATES;
+      const states = template.map((s, position) => ({
         id: newId(),
         workspaceId,
         teamId: id,
         position,
-        ...s,
+        name: s.name,
+        type: s.type,
+        color: s.color,
       }));
       await tx.insert(schema.workflowState).values(states);
+      const labels = source ? await copyTeamLabels(tx, workspaceId, source.id, id) : [];
       if (!team) throw new Error("insert failed");
       const g = [groups.team(id)];
       await appendSyncActions(
@@ -155,14 +206,15 @@ export async function createTeam(ctx: CommandContext, workspaceId: string, input
             model: "group",
             modelId: id,
             action: "G",
-            syncGroups: [groups.workspace(workspaceId)],
+            // A private team concerns only its creator for now.
+            syncGroups: [isPrivate ? groups.user(ctx.principalId) : groups.workspace(workspaceId)],
             data: { teamId: id },
           },
           {
             model: MODELS.team,
             modelId: id,
             action: "I",
-            syncGroups: [groups.workspace(workspaceId)],
+            syncGroups: teamRowGroups(team),
             data: toSyncedTeam(team),
           },
           {
@@ -185,6 +237,15 @@ export async function createTeam(ctx: CommandContext, workspaceId: string, input
             syncGroups: g,
             data: toSyncedState({ ...s, createdAt: new Date() }),
           })),
+          ...labels.map(
+            (l): PendingAction => ({
+              model: MODELS.label,
+              modelId: l.id,
+              action: "I",
+              syncGroups: g,
+              data: toSyncedLabel(l),
+            }),
+          ),
         ],
         ctx.clientTxId ?? null,
       );
@@ -195,4 +256,33 @@ export async function createTeam(ctx: CommandContext, workspaceId: string, input
       throw new CommandError("conflict", "A team with this key already exists", "key");
     throw e;
   }
+}
+
+/** Copy a team's own labels (groups first, so labels keep their group) onto a new team. */
+async function copyTeamLabels(tx: Tx, workspaceId: string, fromTeamId: string, toTeamId: string) {
+  const rows = await tx
+    .select()
+    .from(schema.label)
+    .where(and(eq(schema.label.teamId, fromTeamId), isNull(schema.label.parentId)));
+  const children = await tx.select().from(schema.label).where(eq(schema.label.teamId, fromTeamId));
+  const ids = new Map(rows.map((l) => [l.id, newId()]));
+  const out = [
+    ...rows.map((l) => ({
+      ...l,
+      id: ids.get(l.id) ?? newId(),
+      teamId: toTeamId,
+      createdAt: new Date(),
+    })),
+    ...children
+      .filter((l) => l.parentId !== null)
+      .map((l) => ({
+        ...l,
+        id: newId(),
+        teamId: toTeamId,
+        parentId: (l.parentId && ids.get(l.parentId)) ?? null,
+        createdAt: new Date(),
+      })),
+  ].map((l) => ({ ...l, workspaceId }));
+  if (out.length) await tx.insert(schema.label).values(out);
+  return out;
 }

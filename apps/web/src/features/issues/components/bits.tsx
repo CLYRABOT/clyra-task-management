@@ -5,8 +5,12 @@ import type { ComponentProps } from "react";
 import { WorkflowStateIcon } from "#/shared/components/status-icon.tsx";
 import { dueInfo } from "../lib/format.ts";
 import { stateProgress } from "../lib/view.ts";
+import { PROJECT_ICONS } from "./project-bits.tsx";
 
-/** Team avatar: a colored square with the key's first letter (team colors are data). */
+/**
+ * Team avatar: an icon from the app's set (`icon:<name>`) drawn in the team colour, else a coloured
+ * square with an emoji or the key's first letter (team colours are data).
+ */
 export function TeamIcon({
   team,
   className,
@@ -14,6 +18,15 @@ export function TeamIcon({
   team: Pick<SyncedTeam, "key" | "color" | "icon">;
   className?: string;
 }) {
+  const Icon = team.icon?.startsWith("icon:") ? PROJECT_ICONS[team.icon.slice(5)] : undefined;
+  if (Icon)
+    return (
+      <Icon
+        aria-hidden="true"
+        className={cn("size-4 shrink-0", className)}
+        style={{ color: team.color ?? "var(--primary)" }}
+      />
+    );
   return (
     <span
       aria-hidden="true"

@@ -225,8 +225,10 @@ Sources: [teams](https://linear.app/docs/teams) · [private teams](https://linea
       team, `O` `T` team picker. Add palette entries for each.
       _Done as:_ G A, G B, G C and O T (your teams first). G X comes with the archive page (T16). There is no
       command palette yet; the shortcuts are in the registry, so a palette or help sheet lists them when added.
-- [ ] **T19 Copy settings at creation.** "Copy settings from…" in the create-team dialog copies states, team labels,
+- [x] **T19 Copy settings at creation.** "Copy settings from…" in the create-team dialog copies states, team labels,
       cycle settings, estimate settings, and templates (once they exist).
+      _Done as:_ the create page (Linear layout) also sets icon from the app set, access (public/private) and time
+      zone. Copies statuses, team labels with their groups, cycle and sub-issue rules, and permission settings.
 
 ### E. Sub-teams (D14)
 

@@ -333,4 +333,70 @@ describe.skipIf(!url)("team owners and access settings (T1, T2)", () => {
       "ok",
     );
   });
+
+  it("creates a private team, and copies statuses, labels and rules from another team", async () => {
+    const priv = await createTeam(as(people.ada), ws, { name: "Quiet", key: "QUI", private: true });
+    expect(priv).toMatchObject({ private: true, joinPolicy: "invite" });
+
+    const src = (await createTeam(as(owner), ws, { name: "Source", key: "SRC" }))?.id ?? "";
+    await db
+      .update(schema.team)
+      .set({ cyclesEnabled: true, cycleDurationWeeks: 3, autoCloseParent: true })
+      .where(eq(schema.team.id, src));
+    await db.insert(schema.workflowState).values({
+      id: newId(),
+      workspaceId: ws,
+      teamId: src,
+      name: "Icebox",
+      type: "backlog",
+      color: "#888888",
+      position: 99,
+    });
+    const group = newId();
+    await db.insert(schema.label).values([
+      { id: group, workspaceId: ws, teamId: src, name: "Area", color: "#111111", isGroup: true },
+      { id: newId(), workspaceId: ws, teamId: src, name: "API", color: "#222222", parentId: group },
+    ]);
+
+    const copy = await createTeam(as(people.ada), ws, {
+      name: "Copy",
+      key: "CPY",
+      timeZone: "Asia/Tashkent",
+      copyFromTeamId: src,
+    });
+    expect(copy).toMatchObject({
+      cyclesEnabled: true,
+      cycleDurationWeeks: 3,
+      autoCloseParent: true,
+      timeZone: "Asia/Tashkent",
+    });
+    const states = await db
+      .select()
+      .from(schema.workflowState)
+      .where(eq(schema.workflowState.teamId, copy?.id ?? ""));
+    expect(states.map((x) => x.name)).toContain("Icebox");
+    const labels = await db
+      .select()
+      .from(schema.label)
+      .where(eq(schema.label.teamId, copy?.id ?? ""));
+    const area = labels.find((l) => l.name === "Area");
+    expect(area?.isGroup).toBe(true);
+    expect(labels.find((l) => l.name === "API")?.parentId).toBe(area?.id);
+    // Members are never copied: only the creator is on the new team.
+    const members = await db
+      .select()
+      .from(schema.teamMember)
+      .where(eq(schema.teamMember.teamId, copy?.id ?? ""));
+    expect(members.map((m) => m.principalId)).toEqual([people.ada]);
+    // A team the creator can't see can't be copied.
+    expect(
+      await code(
+        createTeam(as(people.bob), ws, {
+          name: "Peek",
+          key: "PEK",
+          copyFromTeamId: priv?.id ?? "",
+        }),
+      ),
+    ).toBe("not_found");
+  });
 });

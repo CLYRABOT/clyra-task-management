@@ -1,7 +1,6 @@
 /** A team's General settings: name, cycles and the sub-issue rules. */
 import { type SyncedTeam, teamKeySchema, WEEKDAYS } from "@clyra/domain";
 import { Button } from "@clyra/ui/components/button";
-import { ColorPicker } from "@clyra/ui/components/color-picker";
 import { Input } from "@clyra/ui/components/input";
 import { Label } from "@clyra/ui/components/label";
 import {
@@ -17,13 +16,13 @@ import { useNavigate } from "@tanstack/react-router";
 import { useId, useMemo, useState } from "react";
 import { CycleSettingsDialog } from "#/features/cycles/index.ts";
 import {
-  EmojiPicker,
   TeamIcon,
   type TeamPatch,
   type TeamPermissions,
   updateCycleSettings,
   updateTeam,
 } from "#/features/issues/index.ts";
+import { ProjectIconPicker } from "#/features/projects/index.ts";
 import { SettingsSection } from "#/shared/components/settings-frame.tsx";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { TeamSettingsFrame } from "../components/team-settings-frame.tsx";
@@ -95,14 +94,11 @@ function General({ team, can }: { team: SyncedTeam; can: TeamPermissions }) {
               Icon & Name
             </Label>
             <div className="flex w-full max-w-72 items-center gap-1">
-              <ColorPicker
-                value={team.color ?? "#5e6ad2"}
-                label="Team colour"
-                onChange={(color) => can.manage && save({ color })}
-              />
-              <EmojiPicker
+              <ProjectIconPicker
                 label="Team icon"
-                onPick={(e) => can.manage && save({ icon: e.emoji ?? null })}
+                icon={team.icon}
+                color={team.color}
+                onChange={(next) => can.manage && save({ icon: next.icon, color: next.color })}
               >
                 <button
                   type="button"
@@ -110,9 +106,9 @@ function General({ team, can }: { team: SyncedTeam; can: TeamPermissions }) {
                   disabled={!can.manage}
                   className="flex size-8 shrink-0 items-center justify-center rounded-md border outline-none enabled:hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
-                  <TeamIcon team={team} className="size-5 text-[11px]" />
+                  <TeamIcon team={team} className="size-4 text-[10px]" />
                 </button>
-              </EmojiPicker>
+              </ProjectIconPicker>
               <Input
                 id={nameId}
                 value={name}
