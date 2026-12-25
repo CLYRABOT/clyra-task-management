@@ -55,6 +55,16 @@ export function TeamShortcuts() {
       });
     },
   );
+  useShortcut(
+    { id: "go-archive", keys: "g x", label: "Go to the team's archive", group: "Navigation" },
+    () => {
+      if (!current) return;
+      void navigate({
+        to: "/$workspace/team/$teamKey/archive",
+        params: { workspace: workspace.urlKey, teamKey: current.key },
+      });
+    },
+  );
   useShortcut({ id: "open-team", keys: "o t", label: "Open team", group: "Navigation" }, () =>
     setOpen(true),
   );

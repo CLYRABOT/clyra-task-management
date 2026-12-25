@@ -220,14 +220,18 @@ Sources: [teams](https://linear.app/docs/teams) · [private teams](https://linea
       Backlog (backlog type). Add a "Backlog" state group setting so teams can have more than one backlog state ("Icebox").
       _Done as:_ `filter.ts` in the domain: the AST (Zod), `evaluateFilter`, `DEFAULT_TEAM_VIEWS`; the team pages and
       the filter bar run through it. Several backlog-type statuses already worked (Workflow → "Add backlog status").
-- [ ] **T16 Archive page** (team `···` → "Open archives…", `G` `X`). Lists archived issues, cycles, and projects, plus
+- [x] **T16 Archive page** (team `···` → "Open archives…", `G` `X`). Lists archived issues, cycles, and projects, plus
       recently deleted issues and projects, with Restore (`#`). Archived items are read-only until restored. Merge this
       with the M2 "Trash and restore" item.
+      _Done as:_ `/team/KEY/archive` lists archived issues, completed cycles and issues and projects deleted in the
+      last 30 days, each with Restore (`#` restores the first). "Archive issue" is in the issue `···` menu; archived
+      issues refuse edits and comments. The prune job purges deleted items after 30 days. Projects have no archived
+      state of their own yet, so only deleted projects are listed.
 - [ ] **T17 Cycle ↔ backlog rule.** A team setting: "Issues moved out of a cycle go to Backlog". Moving an issue into a
       cycle moves a backlog issue to the first unstarted state. Both happen in the cycle commands and are covered by tests.
 - [x] **T18 Shortcuts** (on K1 from Batch 2): `G` `A` Active, `G` `B` Backlog, `G` `X` Archive, `G` `C` Cycles of the current
       team, `O` `T` team picker. Add palette entries for each.
-      _Done as:_ G A, G B, G C and O T (your teams first). G X comes with the archive page (T16). There is no
+      _Done as:_ G A, G B, G C and O T (your teams first). G X opens the archive page (T16). There is no
       command palette yet; the shortcuts are in the registry, so a palette or help sheet lists them when added.
 - [x] **T19 Copy settings at creation.** "Copy settings from…" in the create-team dialog copies states, team labels,
       cycle settings, estimate settings, and templates (once they exist).

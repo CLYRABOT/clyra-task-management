@@ -114,6 +114,8 @@ export const label = pgTable(
     parentId: uuid("parent_id").references((): AnyPgColumn => label.id, { onDelete: "set null" }),
     /** A group holds labels and is never applied itself; an issue takes at most one of its labels. */
     isGroup: boolean("is_group").notNull().default(false),
+    /** Archived: stays on the issues that have it, but can no longer be applied. */
+    archivedAt: ts("archived_at"),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [

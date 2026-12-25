@@ -22,6 +22,7 @@ import { Kbd } from "@clyra/ui/components/kbd";
 import { cn } from "@clyra/ui/lib/utils";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import {
+  Archive,
   ArrowDown,
   ArrowLeftRight,
   ArrowUp,
@@ -294,6 +295,12 @@ function TeamMenu({ team, workspace }: { team: SyncedTeam; workspace: CurrentWor
             onSelect={() => void navigate({ to: "/$workspace/settings/teams/$teamKey", params })}
           >
             <Settings aria-hidden="true" /> Team settings
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="gap-2 text-[13px]"
+            onSelect={() => void navigate({ to: "/$workspace/team/$teamKey/archive", params })}
+          >
+            <Archive aria-hidden="true" /> Open archives…
           </DropdownMenuItem>
           <DropdownMenuItem
             className="gap-2 text-[13px]"

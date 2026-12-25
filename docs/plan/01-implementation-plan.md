@@ -163,7 +163,8 @@ runs alone after the suite); offline edit syncs after reconnect and a guest sees
         fan-out job (`notify.fanout`) with retention in the daily prune; notification settings page
   - [ ] Email (digest or immediate) and reminders
 - [x] Outbox + pg-boss: `outbox` written by commands, exactly-once relay to jobs, worker role, cron, daily prune · [x] snapshot job · [x] notification fan-out job
-- [ ] Trash and restore (30 days): recently deleted issues and projects, undo with ⌘Z
+- [x] Trash and restore (30 days): recently deleted issues and projects, undo with ⌘Z
+      _Done as:_ the team archive page (Batch 3 T16) restores deleted issues and projects; ⌘Z undo is not built.
 
 **Exit:** a team can run a full two-week cycle in Clyra: triage → plan → work → review progress.
 

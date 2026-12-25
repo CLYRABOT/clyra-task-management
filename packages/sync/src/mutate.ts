@@ -1,9 +1,11 @@
 import {
   addInitiativeParent,
   addInitiativeProject,
+  archiveLabel,
   bulkNotifications,
   type CommandContext,
   CommandError,
+  convertLabelToGroup,
   createComment,
   createCommentReaction,
   createFavorite,
@@ -44,6 +46,7 @@ import {
   deleteReaction,
   deleteWorkflowState,
   duplicateIssue,
+  mergeLabels,
   moveFavorite,
   removeInitiativeParent,
   removeInitiativeProject,
@@ -94,6 +97,12 @@ async function apply(ctx: CommandContext, workspaceId: string, op: MutateOp) {
       return updateLabel(ctx, workspaceId, (op as { id: string }).id, d);
     case "delete:label":
       return deleteLabel(ctx, workspaceId, (op as { id: string }).id);
+    case "archive:label":
+      return archiveLabel(ctx, workspaceId, (op as { id: string }).id, d);
+    case "merge:label":
+      return mergeLabels(ctx, workspaceId, (op as { id: string }).id, d);
+    case "convertToGroup:label":
+      return convertLabelToGroup(ctx, workspaceId, (op as { id: string }).id);
     case "create:issue_relation":
       return createIssueRelation(ctx, workspaceId, d);
     case "delete:issue_relation":
@@ -225,6 +234,9 @@ const opSchema = z.object({
     "resolve",
     "duplicate",
     "bulk",
+    "archive",
+    "merge",
+    "convertToGroup",
   ]),
   model: z.string().max(32),
   id: z.uuid().optional(),

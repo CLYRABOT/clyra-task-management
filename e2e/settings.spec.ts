@@ -411,6 +411,75 @@ test("settings mode: menu, back to app, shortcuts, search, and issue labels", as
   await expect(table.getByText("Bug", { exact: true })).toBeHidden();
 });
 
+test("issue labels: rename with E, convert, group a selection, merge, archive and restore", async ({
+  page,
+}) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  await page.goto(`/${urlKey}/settings/issue-labels`);
+  const table = page.getByRole("table");
+  const add = async (name: string) => {
+    await page.getByRole("button", { name: "New label", exact: true }).click();
+    await page.getByLabel("New label name").fill(name);
+    await page.getByLabel("New label name").press("Enter");
+    await expect(table.getByText(name, { exact: true })).toBeVisible();
+  };
+  for (const name of ["Alpha", "Beta", "Gamma", "Platfrm"]) await add(name);
+  const row = (name: string) => table.getByRole("row").filter({ hasText: name });
+
+  // E renames the label under the pointer.
+  await row("Platfrm").hover();
+  await page.keyboard.press("e");
+  await page.getByLabel("Label name", { exact: true }).fill("Platform");
+  await page.getByLabel("Label name", { exact: true }).press("Enter");
+  await expect(table.getByText("Platform", { exact: true })).toBeVisible();
+
+  // An unused label converts into a group.
+  await page.getByRole("button", { name: "Actions for Platform" }).click();
+  await page.getByRole("menuitem", { name: "Convert to label group" }).click();
+  await expect(page.getByRole("button", { name: "Collapse Platform" })).toBeVisible();
+
+  // Selecting two labels: the floating bar and the row menu act on both. Group them.
+  await page.getByLabel("Select Alpha").check();
+  await page.getByLabel("Select Beta").check();
+  const bar = page.getByRole("toolbar", { name: "Selected labels" });
+  await expect(bar.getByText("2 selected")).toBeVisible();
+  await page.getByRole("button", { name: "Actions for 2 selected labels" }).first().click();
+  await page.getByRole("menuitem", { name: "Create new group…" }).click();
+  await page.getByLabel("Group name").fill("Area");
+  await page.getByRole("button", { name: "Create group" }).click();
+  await expect(page.getByRole("button", { name: "Collapse Area" })).toBeVisible();
+  await expect(bar).toBeHidden();
+
+  // Merge from the Actions menu (Ctrl+K): Gamma into Alpha.
+  await page.getByLabel("Select Alpha").check();
+  await page.getByLabel("Select Gamma").check();
+  await expect(bar.getByText("2 selected")).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await page.getByRole("option", { name: "Merge labels…" }).click();
+  const merge = page.getByRole("dialog", { name: "Merge 2 labels" });
+  await merge.getByText("Alpha", { exact: true }).click();
+  await merge.getByRole("button", { name: "Merge into “Alpha”" }).click();
+  await expect(table.getByText("Gamma", { exact: true })).toBeHidden();
+  await expect(table.getByText("Alpha", { exact: true })).toBeVisible();
+
+  // Archive hides the label; "Show archived labels" brings it back to unarchive it.
+  await page.getByRole("button", { name: "Actions for Beta" }).click();
+  await page.getByRole("menuitem", { name: "Archive" }).click();
+  await expect(table.getByText("Beta", { exact: true })).toBeHidden();
+  await page.getByRole("button", { name: "Display options" }).click();
+  await page.getByLabel("Show archived labels").click();
+  await page.keyboard.press("Escape");
+  await expect(row("Beta").getByText("Archived")).toBeVisible();
+  await page.getByRole("button", { name: "Actions for Beta" }).click();
+  await page.getByRole("menuitem", { name: "Unarchive" }).click();
+  await expect(row("Beta").getByText("Archived")).toBeHidden();
+
+  await page.reload();
+  await expect(table.getByText("Gamma", { exact: true })).toBeHidden();
+  await expect(table.getByText("Beta", { exact: true })).toBeVisible();
+});
+
 test("team settings: old URL redirects, tabs, members, a new status, and a team label", async ({
   page,
 }) => {

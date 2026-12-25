@@ -18,6 +18,7 @@ import { toast } from "@clyra/ui/components/sonner";
 import { cn } from "@clyra/ui/lib/utils";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
+  Archive,
   Box,
   CalendarClock,
   ChevronRight,
@@ -62,6 +63,7 @@ import { ProjectIcon } from "../components/project-bits.tsx";
 import { IssueRelations } from "../components/relations.tsx";
 import { SubIssueComposer } from "../components/sub-issue-composer.tsx";
 import { SubscribeButton } from "../components/subscribe-button.tsx";
+import { archiveIssue } from "../data/archive.ts";
 import { useCycle, useTeamCycles } from "../data/cycles.ts";
 import {
   useAssignableUsers,
@@ -408,6 +410,24 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="text-[13px]"
+                  onSelect={async () => {
+                    try {
+                      await archiveIssue(workspace.id, issue.id);
+                    } catch (e) {
+                      toast.error(e instanceof Error ? e.message : "Couldn't archive");
+                      return;
+                    }
+                    toast(`Archived ${identifier}`);
+                    await navigate({
+                      to: "/$workspace/team/$teamKey/$view",
+                      params: { workspace: workspace.urlKey, teamKey: key, view: "all" },
+                    });
+                  }}
+                >
+                  <Archive aria-hidden="true" /> Archive issue
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   variant="destructive"
                   className="text-[13px]"

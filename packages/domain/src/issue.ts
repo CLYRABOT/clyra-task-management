@@ -132,6 +132,15 @@ export const labelPatchSchema = z
   .partial();
 export type LabelPatch = z.input<typeof labelPatchSchema>;
 
+export const labelArchiveSchema = z.object({ archived: z.boolean() });
+export type LabelArchiveInput = z.input<typeof labelArchiveSchema>;
+
+/** Merge `sourceIds` into the target label: their issues get the target, then they're deleted. */
+export const labelMergeSchema = z.object({
+  sourceIds: z.array(z.uuid()).min(1, "Pick labels to merge").max(100),
+});
+export type LabelMergeInput = z.input<typeof labelMergeSchema>;
+
 type GroupedLabel = { id: string; name: string; parentId: string | null; isGroup: boolean };
 
 /**
@@ -266,6 +275,8 @@ export type SyncedLabel = {
   description: string | null;
   parentId: string | null;
   isGroup: boolean;
+  /** Set when archived: kept on issues that have it, no longer offered for new ones. */
+  archivedAt: string | null;
   createdAt: string;
 };
 

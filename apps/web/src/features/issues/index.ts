@@ -94,9 +94,14 @@ export {
   updateInitiative,
 } from "./data/initiative-mutations.ts";
 export {
+  archiveLabels,
+  convertLabelToGroup,
+  createGroupWithLabels,
   createLabel,
   deleteLabel,
+  deleteLabels,
   deleteProjectLabel,
+  mergeLabels,
   updateLabel,
   updateProjectLabel,
 } from "./data/label-mutations.ts";
@@ -185,5 +190,6 @@ export { useIssueLookups } from "./lib/lookups.ts";
 export { type IssueLayout, type IssueView, isIssueView } from "./lib/view.ts";
 export { IssuePage } from "./pages/issue-page.tsx";
 export { MyIssuesPage } from "./pages/my-issues-page.tsx";
+export { TeamArchivePage } from "./pages/team-archive-page.tsx";
 export { TeamIssuesPage } from "./pages/team-issues-page.tsx";
 export { openCreateIssue } from "./ui-store.ts";

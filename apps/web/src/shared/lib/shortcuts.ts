@@ -38,9 +38,14 @@ export function chordOf(e: KeyboardEvent): string {
   return [...mods.filter(Boolean), code].join("+");
 }
 
+/** Checkboxes, radios and buttons take focus but aren't typed into, so shortcuts still work. */
+const NOT_TYPED = ["checkbox", "radio", "button", "submit", "reset", "range", "color", "file"];
+
 export function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
-  return Boolean(target.closest("input, textarea, select, [contenteditable=true]"));
+  const field = target.closest("input, textarea, select, [contenteditable=true]");
+  if (field instanceof HTMLInputElement && NOT_TYPED.includes(field.type)) return false;
+  return Boolean(field);
 }
 
 /** A dialog or menu is open: their own keys win. */

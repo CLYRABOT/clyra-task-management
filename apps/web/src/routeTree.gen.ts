@@ -55,6 +55,7 @@ import { Route as WorkspaceProjectProjectIdIssuesRouteImport } from './routes/$w
 import { Route as WorkspaceSettingsTeamsIndexRouteImport } from './routes/$workspace/settings/teams/index'
 import { Route as WorkspaceTeamTeamKeyIndexRouteImport } from './routes/$workspace/team/$teamKey/index'
 import { Route as WorkspaceTeamTeamKeyViewRouteImport } from './routes/$workspace/team/$teamKey/$view'
+import { Route as WorkspaceTeamTeamKeyArchiveRouteImport } from './routes/$workspace/team/$teamKey/archive'
 import { Route as WorkspaceTeamTeamKeyCyclesRouteImport } from './routes/$workspace/team/$teamKey/cycles'
 import { Route as WorkspaceTeamTeamKeyProjectsRouteImport } from './routes/$workspace/team/$teamKey/projects'
 import { Route as WorkspaceTeamTeamKeySettingsRouteImport } from './routes/$workspace/team/$teamKey/settings'
@@ -318,6 +319,12 @@ const WorkspaceTeamTeamKeyViewRoute =
     path: '/team/$teamKey/$view',
     getParentRoute: () => WorkspaceRouteRoute,
   } as any)
+const WorkspaceTeamTeamKeyArchiveRoute =
+  WorkspaceTeamTeamKeyArchiveRouteImport.update({
+    id: '/team/$teamKey/archive',
+    path: '/team/$teamKey/archive',
+    getParentRoute: () => WorkspaceRouteRoute,
+  } as any)
 const WorkspaceTeamTeamKeyCyclesRoute =
   WorkspaceTeamTeamKeyCyclesRouteImport.update({
     id: '/team/$teamKey/cycles',
@@ -423,6 +430,7 @@ export interface FileRoutesByFullPath {
   '/$workspace/project/$projectId/activity': typeof WorkspaceProjectProjectIdActivityRoute
   '/$workspace/project/$projectId/issues': typeof WorkspaceProjectProjectIdIssuesRoute
   '/$workspace/team/$teamKey/$view': typeof WorkspaceTeamTeamKeyViewRoute
+  '/$workspace/team/$teamKey/archive': typeof WorkspaceTeamTeamKeyArchiveRoute
   '/$workspace/team/$teamKey/cycles': typeof WorkspaceTeamTeamKeyCyclesRoute
   '/$workspace/team/$teamKey/projects': typeof WorkspaceTeamTeamKeyProjectsRoute
   '/$workspace/team/$teamKey/settings': typeof WorkspaceTeamTeamKeySettingsRoute
@@ -478,6 +486,7 @@ export interface FileRoutesByTo {
   '/$workspace/project/$projectId/activity': typeof WorkspaceProjectProjectIdActivityRoute
   '/$workspace/project/$projectId/issues': typeof WorkspaceProjectProjectIdIssuesRoute
   '/$workspace/team/$teamKey/$view': typeof WorkspaceTeamTeamKeyViewRoute
+  '/$workspace/team/$teamKey/archive': typeof WorkspaceTeamTeamKeyArchiveRoute
   '/$workspace/team/$teamKey/cycles': typeof WorkspaceTeamTeamKeyCyclesRoute
   '/$workspace/team/$teamKey/projects': typeof WorkspaceTeamTeamKeyProjectsRoute
   '/$workspace/team/$teamKey/settings': typeof WorkspaceTeamTeamKeySettingsRoute
@@ -537,6 +546,7 @@ export interface FileRoutesById {
   '/$workspace/project/$projectId/activity': typeof WorkspaceProjectProjectIdActivityRoute
   '/$workspace/project/$projectId/issues': typeof WorkspaceProjectProjectIdIssuesRoute
   '/$workspace/team/$teamKey/$view': typeof WorkspaceTeamTeamKeyViewRoute
+  '/$workspace/team/$teamKey/archive': typeof WorkspaceTeamTeamKeyArchiveRoute
   '/$workspace/team/$teamKey/cycles': typeof WorkspaceTeamTeamKeyCyclesRoute
   '/$workspace/team/$teamKey/projects': typeof WorkspaceTeamTeamKeyProjectsRoute
   '/$workspace/team/$teamKey/settings': typeof WorkspaceTeamTeamKeySettingsRoute
@@ -597,6 +607,7 @@ export interface FileRouteTypes {
     | '/$workspace/project/$projectId/activity'
     | '/$workspace/project/$projectId/issues'
     | '/$workspace/team/$teamKey/$view'
+    | '/$workspace/team/$teamKey/archive'
     | '/$workspace/team/$teamKey/cycles'
     | '/$workspace/team/$teamKey/projects'
     | '/$workspace/team/$teamKey/settings'
@@ -652,6 +663,7 @@ export interface FileRouteTypes {
     | '/$workspace/project/$projectId/activity'
     | '/$workspace/project/$projectId/issues'
     | '/$workspace/team/$teamKey/$view'
+    | '/$workspace/team/$teamKey/archive'
     | '/$workspace/team/$teamKey/cycles'
     | '/$workspace/team/$teamKey/projects'
     | '/$workspace/team/$teamKey/settings'
@@ -710,6 +722,7 @@ export interface FileRouteTypes {
     | '/$workspace/project/$projectId/activity'
     | '/$workspace/project/$projectId/issues'
     | '/$workspace/team/$teamKey/$view'
+    | '/$workspace/team/$teamKey/archive'
     | '/$workspace/team/$teamKey/cycles'
     | '/$workspace/team/$teamKey/projects'
     | '/$workspace/team/$teamKey/settings'
@@ -1061,6 +1074,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspaceTeamTeamKeyViewRouteImport
       parentRoute: typeof WorkspaceRouteRoute
     }
+    '/$workspace/team/$teamKey/archive': {
+      id: '/$workspace/team/$teamKey/archive'
+      path: '/team/$teamKey/archive'
+      fullPath: '/$workspace/team/$teamKey/archive'
+      preLoaderRoute: typeof WorkspaceTeamTeamKeyArchiveRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
+    }
     '/$workspace/team/$teamKey/cycles': {
       id: '/$workspace/team/$teamKey/cycles'
       path: '/team/$teamKey/cycles'
@@ -1214,6 +1234,7 @@ interface WorkspaceRouteRouteChildren {
   WorkspaceProjectProjectIdActivityRoute: typeof WorkspaceProjectProjectIdActivityRoute
   WorkspaceProjectProjectIdIssuesRoute: typeof WorkspaceProjectProjectIdIssuesRoute
   WorkspaceTeamTeamKeyViewRoute: typeof WorkspaceTeamTeamKeyViewRoute
+  WorkspaceTeamTeamKeyArchiveRoute: typeof WorkspaceTeamTeamKeyArchiveRoute
   WorkspaceTeamTeamKeyCyclesRoute: typeof WorkspaceTeamTeamKeyCyclesRoute
   WorkspaceTeamTeamKeyProjectsRoute: typeof WorkspaceTeamTeamKeyProjectsRoute
   WorkspaceTeamTeamKeySettingsRoute: typeof WorkspaceTeamTeamKeySettingsRoute
@@ -1237,6 +1258,7 @@ const WorkspaceRouteRouteChildren: WorkspaceRouteRouteChildren = {
     WorkspaceProjectProjectIdActivityRoute,
   WorkspaceProjectProjectIdIssuesRoute: WorkspaceProjectProjectIdIssuesRoute,
   WorkspaceTeamTeamKeyViewRoute: WorkspaceTeamTeamKeyViewRoute,
+  WorkspaceTeamTeamKeyArchiveRoute: WorkspaceTeamTeamKeyArchiveRoute,
   WorkspaceTeamTeamKeyCyclesRoute: WorkspaceTeamTeamKeyCyclesRoute,
   WorkspaceTeamTeamKeyProjectsRoute: WorkspaceTeamTeamKeyProjectsRoute,
   WorkspaceTeamTeamKeySettingsRoute: WorkspaceTeamTeamKeySettingsRoute,

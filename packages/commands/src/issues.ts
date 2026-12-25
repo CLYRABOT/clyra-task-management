@@ -133,7 +133,17 @@ async function requireAssignable(tx: Tx, actor: Actor, teamId: string, assigneeI
     );
 }
 
-async function requireLabels(tx: Tx, workspaceId: string, teamId: string, labelIds: string[]) {
+/**
+ * The labels exist, fit the team, and form a valid set. Archived labels may stay where they are
+ * (`kept`: ids the issue already has) but can't be newly applied.
+ */
+async function requireLabels(
+  tx: Tx,
+  workspaceId: string,
+  teamId: string,
+  labelIds: string[],
+  kept: ReadonlySet<string> = new Set(),
+) {
   if (labelIds.length === 0) return;
   const found = await tx
     .select({
@@ -141,6 +151,7 @@ async function requireLabels(tx: Tx, workspaceId: string, teamId: string, labelI
       name: schema.label.name,
       parentId: schema.label.parentId,
       isGroup: schema.label.isGroup,
+      archivedAt: schema.label.archivedAt,
     })
     .from(schema.label)
     .where(
@@ -152,6 +163,8 @@ async function requireLabels(tx: Tx, workspaceId: string, teamId: string, labelI
     );
   if (found.length !== new Set(labelIds).size)
     throw new CommandError("validation", "A label doesn't belong to this team", "labelIds");
+  const archived = found.find((l) => l.archivedAt && !kept.has(l.id));
+  if (archived) throw new CommandError("validation", `"${archived.name}" is archived`, "labelIds");
   const parentIds = [...new Set(found.map((l) => l.parentId).filter((p): p is string => !!p))];
   const parents = parentIds.length
     ? await tx
@@ -568,10 +581,12 @@ async function copyOf(
   parentId: string | null,
 ): Promise<CreateIssueInput> {
   // One query at a time: a transaction is one connection.
+  // Archived labels can't be applied to new issues, so the copy goes without them.
   const labels = await tx
     .select({ labelId: schema.issueLabel.labelId })
     .from(schema.issueLabel)
-    .where(eq(schema.issueLabel.issueId, source.id));
+    .innerJoin(schema.label, eq(schema.label.id, schema.issueLabel.labelId))
+    .where(and(eq(schema.issueLabel.issueId, source.id), isNull(schema.label.archivedAt)));
   const states = await teamStates(tx, source.teamId);
   const doc = await loadRichDoc(
     tx as unknown as Database,
@@ -653,6 +668,8 @@ export async function updateIssue(
       : null;
     const prev = await lockIssue(tx, workspaceId, issueId);
     authorize(actor, "issue.write", { teamId: prev.teamId });
+    // Archived issues (T16) are read-only until unarchived.
+    if (prev.archivedAt) throw new CommandError("conflict", "Issue is archived");
     if (lockedTeams && !lockedTeams.includes(prev.teamId))
       throw new CommandError("conflict", "The issue moved to another team meanwhile; try again");
 
@@ -1177,13 +1194,12 @@ export async function setIssueLabels(
     const issue = await lockIssue(tx, workspaceId, issueId);
     authorize(actor, "issue.write", { teamId: issue.teamId });
     const wanted = new Set(labelIds);
-    await requireLabels(tx, workspaceId, issue.teamId, [...wanted]);
-
     const current = await tx
       .select()
       .from(schema.issueLabel)
       .where(eq(schema.issueLabel.issueId, issueId));
     const have = new Set(current.map((l) => l.labelId));
+    await requireLabels(tx, workspaceId, issue.teamId, [...wanted], have);
     const removed = current.filter((l) => !wanted.has(l.labelId));
     const added = [...wanted]
       .filter((id) => !have.has(id))

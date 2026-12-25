@@ -206,7 +206,7 @@ export function LabelsPicker({
   children,
 }: {
   labels: (Pick<SyncedLabel, "id" | "name" | "color"> &
-    Partial<Pick<SyncedLabel, "parentId" | "isGroup">>)[];
+    Partial<Pick<SyncedLabel, "parentId" | "isGroup" | "archivedAt">>)[];
   value: string[];
   onChange: (labelIds: string[]) => void;
   children: ReactElement;
@@ -224,9 +224,10 @@ export function LabelsPicker({
         const group = parentOf(id);
         onChange([...value.filter((v) => !group || parentOf(v) !== group), id]);
       }}
-      // Groups hold labels; they're never applied themselves.
+      // Groups hold labels; they're never applied themselves. Archived labels are offered only
+      // where they're already applied, so they can still be taken off.
       options={labels
-        .filter((l) => !l.isGroup)
+        .filter((l) => !l.isGroup && (!l.archivedAt || value.includes(l.id)))
         .map((l) => ({
           value: l.id,
           label: l.parentId ? `${byId.get(l.parentId)?.name ?? ""} › ${l.name}` : l.name,

@@ -2,6 +2,7 @@ import type { Auth } from "@clyra/auth";
 import {
   acceptInvitation,
   addTeamMember,
+  archiveIssue,
   CommandError,
   changeMemberRole,
   checkUrlKey,
@@ -15,6 +16,7 @@ import {
   getInvitationByToken,
   getNotificationPreferences,
   getSecuritySettings,
+  getTeamArchive,
   getTeamIssueMove,
   inviteMembers,
   joinTeam,
@@ -31,6 +33,8 @@ import {
   readableAttachment,
   removeTeamMember,
   resolveApiKey,
+  restoreIssue,
+  restoreProject,
   restoreTeam,
   retireTeam,
   revokeApiKey,
@@ -40,6 +44,7 @@ import {
   setTeamVisibility,
   startTeamIssueMove,
   suspendMember,
+  unarchiveIssue,
   unpinTeamResource,
   unretireTeam,
   unsuspendMember,
@@ -427,6 +432,31 @@ export function createApi(deps: {
   api.get("/api/v1/workspaces/:id/issue-moves/:moveId", async (c) => {
     return c.json({
       move: await getTeamIssueMove(cmd(c), c.req.param("id"), c.req.param("moveId")),
+    });
+  });
+
+  api.get("/api/v1/workspaces/:id/teams/:teamId/archive", async (c) => {
+    return c.json(await getTeamArchive(cmd(c), c.req.param("id"), c.req.param("teamId")));
+  });
+
+  api.post("/api/v1/workspaces/:id/issues/:issueId/archive", async (c) => {
+    await archiveIssue(cmd(c), c.req.param("id"), c.req.param("issueId"));
+    return c.body(null, 204);
+  });
+
+  api.post("/api/v1/workspaces/:id/issues/:issueId/unarchive", async (c) => {
+    return c.json({
+      issue: await unarchiveIssue(cmd(c), c.req.param("id"), c.req.param("issueId")),
+    });
+  });
+
+  api.post("/api/v1/workspaces/:id/issues/:issueId/restore", async (c) => {
+    return c.json({ issue: await restoreIssue(cmd(c), c.req.param("id"), c.req.param("issueId")) });
+  });
+
+  api.post("/api/v1/workspaces/:id/projects/:projectId/restore", async (c) => {
+    return c.json({
+      project: await restoreProject(cmd(c), c.req.param("id"), c.req.param("projectId")),
     });
   });
 

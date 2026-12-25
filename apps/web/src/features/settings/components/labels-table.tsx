@@ -1,5 +1,13 @@
+import { Badge } from "@clyra/ui/components/badge";
 import { Button } from "@clyra/ui/components/button";
 import { COLOR_SWATCHES, ColorPicker } from "@clyra/ui/components/color-picker";
+import {
+  CommandDialog,
+  CommandEmpty,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@clyra/ui/components/command";
 import {
   Dialog,
   DialogContent,
@@ -18,6 +26,8 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@clyra/ui/components/dropdown-menu";
+import { Input } from "@clyra/ui/components/input";
+import { Kbd } from "@clyra/ui/components/kbd";
 import { Label } from "@clyra/ui/components/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@clyra/ui/components/popover";
 import {
@@ -31,18 +41,28 @@ import { toast } from "@clyra/ui/components/sonner";
 import { Switch } from "@clyra/ui/components/switch";
 import { cn } from "@clyra/ui/lib/utils";
 import {
+  Archive,
+  ArchiveRestore,
   ArrowDown,
   ArrowDownNarrowWide,
   ArrowDownWideNarrow,
   ArrowUp,
   Check,
   ChevronRight,
+  Command as CommandIcon,
   Ellipsis,
+  FolderInput,
+  Group,
   ListFilter,
+  Merge,
+  Pencil,
   Search,
   SlidersHorizontal,
+  Trash2,
+  X,
 } from "lucide-react";
-import { Fragment, type KeyboardEvent, useMemo, useRef, useState } from "react";
+import { Fragment, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { useShortcut } from "#/shared/lib/shortcuts.ts";
 
 export type LabelRow = {
   id: string;
@@ -54,6 +74,8 @@ export type LabelRow = {
   teamId?: string | null;
   parentId?: string | null;
   isGroup?: boolean;
+  /** Archived labels stay on what has them but can't be applied again. */
+  archivedAt?: string | null;
 };
 
 export type LabelUsageView = { count: number; lastAppliedAt: string | null };
@@ -111,7 +133,44 @@ type Props = {
   }) => Promise<unknown>;
   onUpdate: (id: string, patch: Patch) => Promise<unknown>;
   onDelete: (id: string) => Promise<unknown>;
+  /** Delete several at once (one transaction). Falls back to onDelete per label. */
+  onDeleteMany?: (ids: string[]) => Promise<unknown>;
+  /** The actions below are offered only when the page passes them (issue labels do). */
+  onArchive?: (ids: string[], archived: boolean) => Promise<unknown>;
+  onMerge?: (targetId: string, sourceIds: string[]) => Promise<unknown>;
+  onConvertToGroup?: (id: string) => Promise<unknown>;
+  onCreateGroup?: (
+    group: { name: string; color: string; teamId: string | null },
+    labelIds: string[],
+  ) => Promise<unknown>;
 };
+
+/** What can be done with a set of selected labels, shared by the row menu and the actions menu. */
+function abilities(
+  chosen: LabelRow[],
+  props: Pick<
+    Props,
+    "groups" | "onMerge" | "onCreateGroup" | "onArchive" | "canEdit" | "canDelete"
+  >,
+) {
+  const scope = (l: LabelRow) => l.teamId ?? null;
+  const first = chosen[0];
+  const sameScope = !!first && chosen.every((l) => scope(l) === scope(first));
+  const noGroups = chosen.every((l) => !l.isGroup);
+  const editable = chosen.length > 0 && chosen.every((l) => props.canEdit(l));
+  // A team label may only merge into a label of its own team or a workspace label.
+  const mergeTargets = chosen.filter(
+    (t) => !t.isGroup && !t.archivedAt && chosen.every((x) => !t.teamId || x.teamId === t.teamId),
+  );
+  return {
+    group: !!props.groups && !!props.onCreateGroup && editable && noGroups && sameScope,
+    merge: !!props.onMerge && editable && noGroups && chosen.length > 1 && mergeTargets.length > 0,
+    mergeTargets,
+    archive: !!props.onArchive && editable,
+    allArchived: chosen.length > 0 && chosen.every((l) => !!l.archivedAt),
+    remove: chosen.length > 0 && chosen.every((l) => props.canDelete(l)),
+  };
+}
 
 /** A cell that reads as text and turns into an input on click; Enter or blur saves, Esc cancels. */
 function InlineText({
@@ -120,6 +179,7 @@ function InlineText({
   placeholder,
   editable,
   strong,
+  editSignal = 0,
   onSave,
 }: {
   label: string;
@@ -127,10 +187,19 @@ function InlineText({
   placeholder?: string;
   editable: boolean;
   strong?: boolean;
+  /** Bumped to open the editor from elsewhere ("Edit label name…", the E key). */
+  editSignal?: number;
   onSave: (value: string) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a new signal opens the editor
+  useEffect(() => {
+    if (editSignal > 0 && editable) {
+      setDraft(value);
+      setEditing(true);
+    }
+  }, [editSignal]);
   if (!editable)
     return <span className={cn("block truncate", strong && "font-medium")}>{value}</span>;
   if (editing)
@@ -251,27 +320,50 @@ function NewLabelRow({
   );
 }
 
+type RowActions = {
+  editName: () => void;
+  move: (parentId: string | null) => void;
+  convert?: () => void;
+  archive?: (archived: boolean) => void;
+  remove: () => void;
+  /** Shown instead of the single-label items when this row is one of several selected. */
+  bulk?: {
+    count: number;
+    group?: () => void;
+    merge?: () => void;
+    archive?: () => void;
+    allArchived: boolean;
+    remove?: () => void;
+  };
+};
+
+/**
+ * The row's ⋯ menu. On its own a label offers rename, convert to group, move, archive and delete;
+ * when it's part of a multi-selection the menu acts on the whole selection instead.
+ */
 function RowMenu({
   label,
   editable,
   deletable,
   groupRows,
   showGroups,
-  onSave,
-  onDelete,
+  actions,
 }: {
   label: LabelRow;
   editable: boolean;
   deletable: boolean;
   groupRows: LabelRow[];
   showGroups: boolean;
-  onSave: (patch: Patch) => void;
-  onDelete: () => void;
+  actions: RowActions;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const sameScope = groupRows.filter((g) => (g.teamId ?? null) === (label.teamId ?? null));
-  const canMove = editable && showGroups && !label.isGroup;
-  if (!canMove && !deletable) return null;
+  const canMove = editable && showGroups && !label.isGroup && !label.archivedAt;
+  const canConvert =
+    editable && !!actions.convert && !label.isGroup && !label.parentId && !label.archivedAt;
+  const { bulk } = actions;
+  if (!bulk && !editable && !deletable) return null;
+  const item = "gap-2 text-[13px]";
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -279,7 +371,9 @@ function RowMenu({
           ref={trigger}
           variant="ghost"
           size="icon-xs"
-          aria-label={`Actions for ${label.name}`}
+          aria-label={
+            bulk ? `Actions for ${bulk.count} selected labels` : `Actions for ${label.name}`
+          }
           className="text-muted-foreground opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
         >
           <Ellipsis aria-hidden="true" />
@@ -287,45 +381,111 @@ function RowMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        className="w-48"
+        className="w-52"
         // Radix refocuses the trigger with scrolling, which shifts the scrollable table sideways.
         onCloseAutoFocus={(e) => {
           e.preventDefault();
           trigger.current?.focus({ preventScroll: true });
         }}
       >
-        {canMove && (
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger>Move to group</DropdownMenuSubTrigger>
-            <DropdownMenuSubContent>
-              {sameScope.map((g) => (
-                <DropdownMenuItem key={g.id} onSelect={() => onSave({ parentId: g.id })}>
-                  {g.name}
-                  {label.parentId === g.id && (
-                    <Check className="ml-auto size-3.5" aria-hidden="true" />
-                  )}
-                </DropdownMenuItem>
-              ))}
-              {sameScope.length === 0 && (
-                <DropdownMenuItem disabled>No groups yet</DropdownMenuItem>
-              )}
-              {label.parentId && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => onSave({ parentId: null })}>
-                    Remove from group
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-        )}
-        {deletable && (
+        {bulk ? (
           <>
-            {canMove && <DropdownMenuSeparator />}
-            <DropdownMenuItem variant="destructive" onSelect={onDelete}>
-              Delete…
-            </DropdownMenuItem>
+            {bulk.group && (
+              <DropdownMenuItem className={item} onSelect={bulk.group}>
+                <Group aria-hidden="true" />
+                Create new group…
+              </DropdownMenuItem>
+            )}
+            {bulk.merge && (
+              <DropdownMenuItem className={item} onSelect={bulk.merge}>
+                <Merge aria-hidden="true" />
+                Merge labels…
+              </DropdownMenuItem>
+            )}
+            {(bulk.group || bulk.merge) && (bulk.archive || bulk.remove) && (
+              <DropdownMenuSeparator />
+            )}
+            {bulk.archive && (
+              <DropdownMenuItem className={item} onSelect={bulk.archive}>
+                {bulk.allArchived ? (
+                  <ArchiveRestore aria-hidden="true" />
+                ) : (
+                  <Archive aria-hidden="true" />
+                )}
+                {bulk.allArchived ? "Unarchive" : "Archive"}
+              </DropdownMenuItem>
+            )}
+            {bulk.remove && (
+              <DropdownMenuItem className={item} variant="destructive" onSelect={bulk.remove}>
+                <Trash2 aria-hidden="true" />
+                Delete…
+              </DropdownMenuItem>
+            )}
+          </>
+        ) : (
+          <>
+            {editable && !label.archivedAt && (
+              <DropdownMenuItem className={item} onSelect={actions.editName}>
+                <Pencil aria-hidden="true" />
+                Edit {label.isGroup ? "group" : "label"} name…
+                <Kbd className="ml-auto">E</Kbd>
+              </DropdownMenuItem>
+            )}
+            {canConvert && (
+              <DropdownMenuItem className={item} onSelect={actions.convert}>
+                <Group aria-hidden="true" />
+                Convert to label group
+              </DropdownMenuItem>
+            )}
+            {canMove && (
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger className={item}>
+                  <FolderInput aria-hidden="true" />
+                  Move to group
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  {sameScope.map((g) => (
+                    <DropdownMenuItem key={g.id} onSelect={() => actions.move(g.id)}>
+                      {g.name}
+                      {label.parentId === g.id && (
+                        <Check className="ml-auto size-3.5" aria-hidden="true" />
+                      )}
+                    </DropdownMenuItem>
+                  ))}
+                  {sameScope.length === 0 && (
+                    <DropdownMenuItem disabled>No groups yet</DropdownMenuItem>
+                  )}
+                  {label.parentId && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onSelect={() => actions.move(null)}>
+                        Remove from group
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            )}
+            {(editable || deletable) && <DropdownMenuSeparator />}
+            {editable && actions.archive && (
+              <DropdownMenuItem
+                className={item}
+                onSelect={() => actions.archive?.(!label.archivedAt)}
+              >
+                {label.archivedAt ? (
+                  <ArchiveRestore aria-hidden="true" />
+                ) : (
+                  <Archive aria-hidden="true" />
+                )}
+                {label.archivedAt ? "Unarchive" : "Archive"}
+              </DropdownMenuItem>
+            )}
+            {deletable && (
+              <DropdownMenuItem className={item} variant="destructive" onSelect={actions.remove}>
+                <Trash2 aria-hidden="true" />
+                Delete…
+              </DropdownMenuItem>
+            )}
           </>
         )}
       </DropdownMenuContent>
@@ -358,8 +518,19 @@ export function LabelsTable({
   onCreate,
   onUpdate,
   onDelete,
+  onDeleteMany,
+  onArchive,
+  onMerge,
+  onConvertToGroup,
+  onCreateGroup,
 }: Props) {
   const [filter, setFilter] = useState("");
+  const [showArchived, setShowArchived] = useState(false);
+  const [merging, setMerging] = useState<LabelRow[] | null>(null);
+  const [newGroupFor, setNewGroupFor] = useState<LabelRow[] | null>(null);
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const [editRequest, setEditRequest] = useState({ id: "", n: 0 });
+  const hovered = useRef<string | null>(null);
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "name", dir: 1 });
   const [grouping, setGrouping] = useState<"none" | "usedIn">("none");
   const [showTeamLabels, setShowTeamLabels] = useState(true);
@@ -405,7 +576,9 @@ export function LabelsTable({
     };
     const visible = labels.filter(
       (l) =>
-        (showTeamLabels || !l.teamId) && (usedInFilter.size === 0 || usedInFilter.has(scopeKey(l))),
+        (showArchived || !l.archivedAt) &&
+        (showTeamLabels || !l.teamId) &&
+        (usedInFilter.size === 0 || usedInFilter.has(scopeKey(l))),
     );
     const matches = (l: LabelRow) => !q || l.name.toLowerCase().includes(q);
     const tree = (pool: LabelRow[]) => {
@@ -435,7 +608,18 @@ export function LabelsTable({
         rows: tree(visible.filter((l) => scopeKey(l) === k)),
       }))
       .filter((s) => s.rows.length);
-  }, [labels, filter, sort, usage, collapsed, grouping, showTeamLabels, usedInFilter, teamName]);
+  }, [
+    labels,
+    filter,
+    sort,
+    usage,
+    collapsed,
+    grouping,
+    showTeamLabels,
+    showArchived,
+    usedInFilter,
+    teamName,
+  ]);
 
   const groupRows = labels.filter((l) => l.isGroup);
   const allRows = sections.flatMap((s) => s.rows.map((r) => r.label));
@@ -447,6 +631,57 @@ export function LabelsTable({
   const save = (id: string, patch: Patch) => {
     onUpdate(id, patch).catch((e) => toast.error(errorText(e)));
   };
+  const can = abilities(chosen, { groups, onMerge, onCreateGroup, onArchive, canEdit, canDelete });
+  const clearSelection = () => setSelected(new Set());
+  const run = (p: Promise<unknown> | undefined, done?: string) => {
+    p?.then(() => done && toast.success(done)).catch((e) => toast.error(errorText(e)));
+  };
+  const archive = (rows: LabelRow[], archived: boolean) => {
+    if (!onArchive || rows.length === 0) return;
+    clearSelection();
+    const n = rows.length;
+    run(
+      onArchive(
+        rows.map((l) => l.id),
+        archived,
+      ),
+      `${archived ? "Archived" : "Unarchived"} ${n === 1 ? `“${rows[0]?.name}”` : `${n} labels`}`,
+    );
+  };
+  const editName = (id: string) => setEditRequest((r) => ({ id, n: r.n + 1 }));
+  const bulkActions = {
+    group: can.group ? () => setNewGroupFor(chosen) : undefined,
+    merge: can.merge ? () => setMerging(chosen) : undefined,
+    archive: can.archive ? () => archive(chosen, !can.allArchived) : undefined,
+    remove: can.remove ? () => setConfirm(chosen) : undefined,
+  };
+
+  // E renames the label under the pointer (or the focused row), as in Linear.
+  useShortcut(
+    { id: "labels.edit-name", keys: "e", label: "Edit label name", group: "Labels" },
+    () => {
+      const id = hovered.current;
+      const l = id ? labels.find((x) => x.id === id) : undefined;
+      if (l && canEdit(l) && !l.archivedAt) editName(l.id);
+    },
+  );
+  // ⌘K / Ctrl+K opens the actions for the selected labels.
+  const openActions = () => setActionsOpen(true);
+  useShortcut(
+    { id: "labels.actions", keys: "ctrl+k", label: "Actions for selected labels", group: "Labels" },
+    openActions,
+    chosen.length > 0,
+  );
+  useShortcut(
+    {
+      id: "labels.actions-mac",
+      keys: "meta+k",
+      label: "Actions for selected labels",
+      group: "Labels",
+    },
+    openActions,
+    chosen.length > 0,
+  );
   const onSort = (k: SortKey) =>
     setSort((s) => (s.key === k ? { key: k, dir: s.dir === 1 ? -1 : 1 } : { key: k, dir: 1 }));
 
@@ -473,7 +708,7 @@ export function LabelsTable({
 
   return (
     <div className="-mx-3 flex flex-col">
-      <div className={cn("flex h-10 items-center gap-2 px-3 mb-1", chosen.length > 0 && "hidden")}>
+      <div className="mb-1 flex h-10 items-center gap-2 px-3">
         <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <input
           type="search"
@@ -589,6 +824,18 @@ export function LabelsTable({
                 </Select>
               </div>
             </div>
+            {onArchive && (
+              <div className="flex items-center justify-between gap-3">
+                <Label htmlFor="labels-show-archived" className="font-normal text-muted-foreground">
+                  Show archived labels
+                </Label>
+                <Switch
+                  id="labels-show-archived"
+                  checked={showArchived}
+                  onCheckedChange={setShowArchived}
+                />
+              </div>
+            )}
             {teams && (
               <div className="flex items-center justify-between gap-3">
                 <Label htmlFor="labels-show-team" className="font-normal text-muted-foreground">
@@ -604,52 +851,6 @@ export function LabelsTable({
           </PopoverContent>
         </Popover>
       </div>
-
-      {chosen.length > 0 && (
-        <div className="mx-3 mb-1 flex h-10 items-center gap-2 rounded-lg bg-subtle px-3 text-[13px]">
-          <span className="font-medium">{chosen.length} selected</span>
-          {groups && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="xs">
-                  Move to group
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
-                {groupRows.map((g) => (
-                  <DropdownMenuItem
-                    key={g.id}
-                    onSelect={() => {
-                      for (const l of chosen)
-                        if (!l.isGroup && (l.teamId ?? null) === (g.teamId ?? null))
-                          save(l.id, { parentId: g.id });
-                      setSelected(new Set());
-                    }}
-                  >
-                    {g.name}
-                  </DropdownMenuItem>
-                ))}
-                {groupRows.length === 0 && (
-                  <DropdownMenuItem disabled>No groups yet</DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-          {chosen.every(canDelete) && (
-            <Button variant="outline" size="xs" onClick={() => setConfirm(chosen)}>
-              Delete…
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="xs"
-            className="ml-auto"
-            onClick={() => setSelected(new Set())}
-          >
-            Clear
-          </Button>
-        </div>
-      )}
 
       <div className="overflow-x-auto">
         <table className="w-full border-separate border-spacing-0 text-[13px]">
@@ -717,10 +918,19 @@ export function LabelsTable({
                   return (
                     <tr
                       key={l.id}
+                      onMouseEnter={() => {
+                        hovered.current = l.id;
+                      }}
+                      onMouseLeave={() => {
+                        if (hovered.current === l.id) hovered.current = null;
+                      }}
+                      onFocus={() => {
+                        hovered.current = l.id;
+                      }}
                       className={cn(
-                        "group/row h-11 [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg [&>td]:transition-colors hover:[&>td]:bg-subtle/60",
-                        isSelected && "[&>td]:bg-subtle/70",
+                        "group/row h-11 [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg hover:[&>td]:bg-subtle/60",
                         "has-[[data-state=open]]:[&>td]:bg-subtle/70",
+                        isSelected && "[&>td]:bg-primary/10 hover:[&>td]:bg-primary/15",
                       )}
                     >
                       <td className="w-10 pr-2 pl-3 align-middle">
@@ -773,14 +983,27 @@ export function LabelsTable({
                               />
                             </span>
                           )}
-                          <div className="min-w-0 flex-1 pl-2">
-                            <InlineText
-                              label="Label name"
-                              value={l.name}
-                              editable={editable}
-                              strong
-                              onSave={(name) => name && save(l.id, { name })}
-                            />
+                          <div
+                            className={cn(
+                              "flex min-w-0 flex-1 items-center gap-2 pl-2",
+                              l.archivedAt && "opacity-60",
+                            )}
+                          >
+                            <div className="min-w-0 flex-1">
+                              <InlineText
+                                label="Label name"
+                                value={l.name}
+                                editable={editable && !l.archivedAt}
+                                strong
+                                editSignal={editRequest.id === l.id ? editRequest.n : 0}
+                                onSave={(name) => name && save(l.id, { name })}
+                              />
+                            </div>
+                            {l.archivedAt && (
+                              <Badge variant="outline" className="shrink-0 text-[11px] font-normal">
+                                Archived
+                              </Badge>
+                            )}
                           </div>
                         </div>
                       </td>
@@ -810,10 +1033,26 @@ export function LabelsTable({
                           label={l}
                           editable={editable}
                           deletable={deletable}
-                          groupRows={groupRows}
+                          groupRows={groupRows.filter((g) => !g.archivedAt)}
                           showGroups={groups}
-                          onSave={(patch) => save(l.id, patch)}
-                          onDelete={() => setConfirm([l])}
+                          actions={{
+                            editName: () => editName(l.id),
+                            move: (parentId) => save(l.id, { parentId }),
+                            convert: onConvertToGroup
+                              ? () =>
+                                  run(onConvertToGroup(l.id), `“${l.name}” is now a label group`)
+                              : undefined,
+                            archive: onArchive ? (a) => archive([l], a) : undefined,
+                            remove: () => setConfirm([l]),
+                            bulk:
+                              isSelected && chosen.length > 1
+                                ? {
+                                    count: chosen.length,
+                                    allArchived: can.allArchived,
+                                    ...bulkActions,
+                                  }
+                                : undefined,
+                          }}
                         />
                       </td>
                     </tr>
@@ -867,8 +1106,9 @@ export function LabelsTable({
               onClick={() => {
                 const targets = confirm ?? [];
                 setConfirm(null);
-                setSelected(new Set());
-                for (const t of targets) onDelete(t.id).catch((e) => toast.error(errorText(e)));
+                clearSelection();
+                if (onDeleteMany && targets.length > 1) run(onDeleteMany(targets.map((t) => t.id)));
+                else for (const t of targets) run(onDelete(t.id));
               }}
             >
               Delete
@@ -876,6 +1116,319 @@ export function LabelsTable({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {chosen.length > 0 && (
+        <div
+          role="toolbar"
+          aria-label="Selected labels"
+          className="fixed bottom-6 left-1/2 z-40 flex h-11 -translate-x-1/2 items-center gap-1 rounded-xl border bg-popover py-1 pr-1 pl-4 text-[13px] text-popover-foreground shadow-lg"
+        >
+          <span className="pr-2 font-medium tabular-nums">{chosen.length} selected</span>
+          <Button variant="secondary" size="sm" className="gap-1.5" onClick={openActions}>
+            <CommandIcon className="size-3.5" aria-hidden="true" />
+            Actions
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Clear selection"
+            className="text-muted-foreground"
+            onClick={clearSelection}
+          >
+            <X aria-hidden="true" />
+          </Button>
+        </div>
+      )}
+
+      <CommandDialog
+        open={actionsOpen}
+        onOpenChange={setActionsOpen}
+        title="Label actions"
+        description={`Actions for ${chosen.length} selected labels`}
+        showCloseButton={false}
+        className="top-[20%] translate-y-0 sm:max-w-xl"
+      >
+        <div className="flex px-3 pt-3">
+          <span className="rounded-md bg-subtle px-2 py-0.5 text-[12px] font-medium">
+            {chosen.length} {chosen.length === 1 ? "label" : "labels"}
+          </span>
+        </div>
+        <CommandInput placeholder="Type a command or search…" />
+        <CommandList>
+          <CommandEmpty>No matching actions.</CommandEmpty>
+          {chosen.length === 1 && chosen[0] && canEdit(chosen[0]) && !chosen[0].archivedAt && (
+            <CommandItem
+              onSelect={() => {
+                setActionsOpen(false);
+                const id = chosen[0]?.id;
+                if (id) editName(id);
+              }}
+            >
+              <Pencil aria-hidden="true" />
+              Edit label name…
+            </CommandItem>
+          )}
+          {bulkActions.group && (
+            <CommandItem
+              onSelect={() => {
+                setActionsOpen(false);
+                bulkActions.group?.();
+              }}
+            >
+              <Group aria-hidden="true" />
+              Create new group…
+            </CommandItem>
+          )}
+          {bulkActions.merge && (
+            <CommandItem
+              onSelect={() => {
+                setActionsOpen(false);
+                bulkActions.merge?.();
+              }}
+            >
+              <Merge aria-hidden="true" />
+              Merge labels…
+            </CommandItem>
+          )}
+          {bulkActions.archive && (
+            <CommandItem
+              onSelect={() => {
+                setActionsOpen(false);
+                bulkActions.archive?.();
+              }}
+            >
+              {can.allArchived ? (
+                <ArchiveRestore aria-hidden="true" />
+              ) : (
+                <Archive aria-hidden="true" />
+              )}
+              {can.allArchived ? "Unarchive labels" : "Archive labels"}
+            </CommandItem>
+          )}
+          {bulkActions.remove && (
+            <CommandItem
+              className="text-destructive data-[selected=true]:text-destructive"
+              onSelect={() => {
+                setActionsOpen(false);
+                bulkActions.remove?.();
+              }}
+            >
+              <Trash2 aria-hidden="true" className="text-destructive" />
+              Delete labels…
+            </CommandItem>
+          )}
+        </CommandList>
+      </CommandDialog>
+
+      <MergeDialog
+        rows={merging}
+        targets={
+          merging
+            ? abilities(merging, { groups, onMerge, onCreateGroup, onArchive, canEdit, canDelete })
+                .mergeTargets
+            : []
+        }
+        countOf={countOf}
+        countLabel={countLabel}
+        onClose={() => setMerging(null)}
+        onMerge={(target, sources) => {
+          setMerging(null);
+          clearSelection();
+          run(
+            onMerge?.(
+              target.id,
+              sources.map((x) => x.id),
+            ),
+            `Merged ${sources.length} ${sources.length === 1 ? "label" : "labels"} into “${target.name}”`,
+          );
+        }}
+      />
+
+      <NewGroupDialog
+        rows={newGroupFor}
+        initialColor={newColor}
+        onClose={() => setNewGroupFor(null)}
+        onCreate={(name, color) => {
+          const rows = newGroupFor ?? [];
+          setNewGroupFor(null);
+          clearSelection();
+          run(
+            onCreateGroup?.(
+              { name, color, teamId: rows[0]?.teamId ?? null },
+              rows.map((l) => l.id),
+            ),
+            `Created group “${name}”`,
+          );
+        }}
+      />
     </div>
+  );
+}
+
+/**
+ * Merge: pick which selected label survives. Issues with the others get it instead (once each),
+ * then the others are deleted. Only valid survivors are offered (not archived, and a team label
+ * only when every other label belongs to the same team).
+ */
+function MergeDialog({
+  rows,
+  targets,
+  countOf,
+  countLabel,
+  onClose,
+  onMerge,
+}: {
+  rows: LabelRow[] | null;
+  targets: LabelRow[];
+  countOf: (l: LabelRow) => number;
+  countLabel: string;
+  onClose: () => void;
+  onMerge: (target: LabelRow, sources: LabelRow[]) => void;
+}) {
+  const best = [...targets].sort((a, b) => countOf(b) - countOf(a))[0];
+  const [targetId, setTargetId] = useState<string | null>(null);
+  const target = targets.find((t) => t.id === targetId) ?? best;
+  const sources = (rows ?? []).filter((r) => r.id !== target?.id);
+  const moved = sources.reduce((n, x) => n + countOf(x), 0);
+  return (
+    <Dialog
+      open={!!rows}
+      onOpenChange={(o) => {
+        if (!o) {
+          setTargetId(null);
+          onClose();
+        }
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Merge {rows?.length ?? 0} labels</DialogTitle>
+          <DialogDescription>
+            Choose the label to keep. {countLabel} with the others get it instead, and the others
+            are deleted. This can't be undone.
+          </DialogDescription>
+        </DialogHeader>
+        <fieldset className="flex flex-col gap-1">
+          <legend className="sr-only">Label to keep</legend>
+          {(rows ?? []).map((l) => {
+            const ok = targets.some((t) => t.id === l.id);
+            const on = target?.id === l.id;
+            return (
+              <label
+                key={l.id}
+                className={cn(
+                  "flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-[13px] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/50",
+                  on ? "border-primary bg-primary/5" : "hover:bg-accent/50",
+                  !ok && "cursor-not-allowed opacity-50",
+                )}
+              >
+                <input
+                  type="radio"
+                  name="merge-target"
+                  className="sr-only"
+                  checked={on}
+                  disabled={!ok}
+                  onChange={() => setTargetId(l.id)}
+                />
+                <span
+                  aria-hidden="true"
+                  className="size-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: l.color }}
+                />
+                <span className="flex-1 truncate font-medium">{l.name}</span>
+                <span className="text-[12px] text-muted-foreground tabular-nums">
+                  {ok
+                    ? `${countOf(l)} ${countLabel.toLowerCase()}`
+                    : l.archivedAt
+                      ? "Archived"
+                      : "Other team's labels can't merge into it"}
+                </span>
+                {on && <Check className="size-3.5 text-primary" aria-hidden="true" />}
+              </label>
+            );
+          })}
+        </fieldset>
+        {target && (
+          <p className="text-[13px] text-muted-foreground">
+            {moved > 0
+              ? `Up to ${moved} ${countLabel.toLowerCase()} move to “${target.name}”.`
+              : `None of the other labels are in use.`}
+          </p>
+        )}
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button disabled={!target} onClick={() => target && onMerge(target, sources)}>
+            Merge into {target ? `“${target.name}”` : "…"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Name (and colour) a new group for the selected labels, which then move into it. */
+function NewGroupDialog({
+  rows,
+  initialColor,
+  onClose,
+  onCreate,
+}: {
+  rows: LabelRow[] | null;
+  initialColor: string;
+  onClose: () => void;
+  onCreate: (name: string, color: string) => void;
+}) {
+  const [name, setName] = useState("");
+  const [color, setColor] = useState(initialColor);
+  const close = () => {
+    setName("");
+    onClose();
+  };
+  const submit = () => {
+    if (!name.trim()) return;
+    onCreate(name.trim(), color);
+    setName("");
+  };
+  return (
+    <Dialog open={!!rows} onOpenChange={(o) => !o && close()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>New label group</DialogTitle>
+          <DialogDescription>
+            {rows?.length === 1
+              ? `“${rows[0]?.name}” moves into the new group.`
+              : `The ${rows?.length ?? 0} selected labels move into the new group.`}{" "}
+            An issue can have only one label from a group.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className="flex items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+        >
+          <ColorPicker value={color} onChange={setColor} label="Group colour" />
+          <Input
+            aria-label="Group name"
+            placeholder="Group name"
+            value={name}
+            maxLength={48}
+            autoFocus
+            onChange={(e) => setName(e.target.value)}
+          />
+        </form>
+        <DialogFooter>
+          <Button variant="ghost" onClick={close}>
+            Cancel
+          </Button>
+          <Button disabled={!name.trim()} onClick={submit}>
+            Create group
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

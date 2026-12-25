@@ -274,6 +274,13 @@
       "when": 1798195759213,
       "tag": "0038_closed_molecule_man",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798196672599,
+      "tag": "0039_needy_sugar_man",
+      "breakpoints": true
     }
   ]
 }

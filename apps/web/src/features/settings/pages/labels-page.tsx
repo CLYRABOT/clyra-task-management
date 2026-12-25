@@ -2,10 +2,15 @@ import { Button } from "@clyra/ui/components/button";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
+  archiveLabels,
+  convertLabelToGroup,
+  createGroupWithLabels,
   createLabel,
   createProjectLabel,
   deleteLabel,
+  deleteLabels,
   deleteProjectLabel,
+  mergeLabels,
   updateLabel,
   updateProjectLabel,
   useConfigurableTeamIds,
@@ -28,6 +33,25 @@ import { type LabelUsage, labelUsageQuery } from "../data/labels.ts";
 
 const usageMap = (rows: LabelUsage[] | undefined) =>
   new Map<string, LabelUsageView>((rows ?? []).map((r) => [r.labelId, r]));
+
+/**
+ * The issue-label actions beyond create/edit/delete (bulk delete, archive, merge, groups), the
+ * same on the workspace page and a team's page. Usage is refetched after anything that moves
+ * labels between issues.
+ */
+function issueLabelActions(workspaceId: string, refresh: () => Promise<unknown>) {
+  return {
+    onDeleteMany: (ids: string[]) => deleteLabels(workspaceId, ids).then(refresh),
+    onArchive: (ids: string[], archived: boolean) => archiveLabels(workspaceId, ids, archived),
+    onMerge: (targetId: string, sourceIds: string[]) =>
+      mergeLabels(workspaceId, targetId, sourceIds).then(refresh),
+    onConvertToGroup: (id: string) => convertLabelToGroup(workspaceId, id),
+    onCreateGroup: (
+      group: { name: string; color: string; teamId: string | null },
+      labelIds: string[],
+    ) => createGroupWithLabels(workspaceId, group, labelIds),
+  };
+}
 
 /** Usage numbers change as labels are applied: refetch after this page's own edits. */
 function useUsage(workspaceId: string) {
@@ -92,6 +116,7 @@ export function IssueLabelsPage() {
         onCreate={(input) => createLabel(workspace.id, { ...input, teamId: null })}
         onUpdate={(id, patch) => updateLabel(workspace.id, id, patch)}
         onDelete={(id) => deleteLabel(workspace.id, id).then(usage.refresh)}
+        {...issueLabelActions(workspace.id, usage.refresh)}
       />
     </SettingsFrame>
   );
@@ -187,6 +212,7 @@ export function TeamLabelsPage({ teamKey }: { teamKey: string }) {
           onCreate={(input) => createLabel(workspace.id, { ...input, teamId: team.id })}
           onUpdate={(id, patch) => updateLabel(workspace.id, id, patch)}
           onDelete={(id) => deleteLabel(workspace.id, id).then(usage.refresh)}
+          {...issueLabelActions(workspace.id, usage.refresh)}
         />
       )}
     </TeamSettingsFrame>

@@ -48,7 +48,11 @@ function checkedBody(raw: Record<string, unknown>): { body: JSONContent; markdow
  */
 async function visibleIssue(tx: Tx, actor: Actor, workspaceId: string, issueId: string) {
   const [issue] = await tx
-    .select({ id: schema.issue.id, teamId: schema.issue.teamId })
+    .select({
+      id: schema.issue.id,
+      teamId: schema.issue.teamId,
+      archivedAt: schema.issue.archivedAt,
+    })
     .from(schema.issue)
     .where(
       and(
@@ -61,6 +65,7 @@ async function visibleIssue(tx: Tx, actor: Actor, workspaceId: string, issueId: 
   if (!issue || !can(actor, "issue.read", { teamId: issue.teamId }))
     throw new CommandError("not_found", "Issue not found");
   refuseRetired(actor, issue.teamId);
+  if (issue.archivedAt) throw new CommandError("conflict", "Issue is archived");
   return issue;
 }
 

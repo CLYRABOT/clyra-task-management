@@ -162,6 +162,7 @@ export const toSyncedLabel = (l: Row<typeof schema.label>): SyncedLabel => ({
   description: l.description,
   parentId: l.parentId,
   isGroup: l.isGroup,
+  archivedAt: l.archivedAt?.toISOString() ?? null,
   createdAt: l.createdAt.toISOString(),
 });
 

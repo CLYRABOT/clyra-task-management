@@ -1,5 +1,15 @@
 export { activeRole, type Role, requireRole, type Who } from "./access.ts";
 export { createApiKey, listApiKeys, resolveApiKey, revokeApiKey } from "./api-keys.ts";
+export {
+  archiveIssue,
+  getTeamArchive,
+  purgeDeletedItems,
+  restoreIssue,
+  restoreProject,
+  type TeamArchive,
+  TRASH_DAYS,
+  unarchiveIssue,
+} from "./archive.ts";
 export { createAttachment, readableAttachment } from "./attachments.ts";
 export { audit, listAuditEntries, pruneAuditEntries, recordAuthEvent } from "./audit.ts";
 export {
@@ -58,7 +68,16 @@ export {
   setIssueLabels,
   updateIssue,
 } from "./issues.ts";
-export { createLabel, deleteLabel, type LabelUsage, labelUsage, updateLabel } from "./labels.ts";
+export {
+  archiveLabel,
+  convertLabelToGroup,
+  createLabel,
+  deleteLabel,
+  type LabelUsage,
+  labelUsage,
+  mergeLabels,
+  updateLabel,
+} from "./labels.ts";
 export {
   changeMemberRole,
   leaveWorkspace,
@@ -162,7 +181,7 @@ export {
   startTeamIssueMove,
   type TeamIssueMove,
 } from "./team-issue-move.ts";
-export { retireTeam, unretireTeam } from "./team-retire.ts";
 export { MAX_TEAM_RESOURCES, pinTeamResource, unpinTeamResource } from "./team-resources.ts";
+export { retireTeam, unretireTeam } from "./team-retire.ts";
 export { setTeamVisibility } from "./team-visibility.ts";
 export { checkUrlKey, createTeam, createWorkspace } from "./workspace.ts";

@@ -1,4 +1,9 @@
-import { pruneAuditEntries, pruneNotifications, purgeDeletedTeams } from "@clyra/commands";
+import {
+  pruneAuditEntries,
+  pruneNotifications,
+  purgeDeletedItems,
+  purgeDeletedTeams,
+} from "@clyra/commands";
 import type { JobDefinition } from "./definitions.ts";
 
 /** How long rows that only matter briefly are kept before the daily prune removes them. */
@@ -41,8 +46,10 @@ export const pruneJob: JobDefinition = {
     const audit = await pruneAuditEntries(db, { days: settings.auditRetentionDays });
     // Teams deleted longer ago than the restore window (D19), with everything in them.
     const teams = await purgeDeletedTeams(db);
+    // Issues and projects deleted longer ago than the trash window (T16).
+    const trash = await purgeDeletedItems(db);
     log.info(
-      { outbox, clientTransactions, verifications, notifications, audit, teams },
+      { outbox, clientTransactions, verifications, notifications, audit, teams, trash },
       "pruned old rows",
     );
   },
