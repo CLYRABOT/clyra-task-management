@@ -22,7 +22,12 @@ import {
   patchForGroup,
 } from "../lib/display.ts";
 import type { IssueLookups } from "../lib/lookups.ts";
-import { type CreateIssueDefaults, openCreateIssue, setDisplay, useDisplay } from "../ui-store.ts";
+import {
+  type CreateIssueDefaults,
+  openCreateIssue,
+  useDisplay,
+  useSetDisplay,
+} from "../ui-store.ts";
 import { StateIcon } from "./bits.tsx";
 import { CycleIcon } from "./cycle-bits.tsx";
 import { FindBar, useFindFiltered } from "./find-in-view.tsx";
@@ -368,6 +373,7 @@ function IssueBoardView({
   const hiddenSet = new Set(hiddenColumns);
   const visible = columns.filter((c) => !hiddenSet.has(c.key));
   const hidden = columns.filter((c) => hiddenSet.has(c.key));
+  const setDisplay = useSetDisplay();
   const hide = (key: string) => setDisplay({ hiddenColumns: [...hiddenColumns, key] });
   const show = (key: string) =>
     setDisplay({ hiddenColumns: hiddenColumns.filter((k) => k !== key) });

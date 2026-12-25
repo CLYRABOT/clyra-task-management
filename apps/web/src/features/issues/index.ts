@@ -3,7 +3,8 @@ export { Pill, TeamIcon } from "./components/bits.tsx";
 export { ContainerDocuments } from "./components/container-documents.tsx";
 export { CreateIssueDialog } from "./components/create-issue-dialog.tsx";
 export { CycleIcon, cycleElapsed, cycleRange } from "./components/cycle-bits.tsx";
-export { CrossTeamIssueList } from "./components/issue-views.tsx";
+export { DisplayMenu } from "./components/display-menu.tsx";
+export { CrossTeamIssueList, IssueBoard, IssueList } from "./components/issue-views.tsx";
 export {
   CyclePreview,
   IssuePreview,
@@ -265,6 +266,12 @@ export {
 export { LazyReadOnlyRichText } from "./editor/lazy-read-only-rich-text.tsx";
 export { LazyRichEditor, type RichEditorHandle } from "./editor/lazy-rich-editor.tsx";
 export { clearLocalDocs } from "./editor/local-docs.ts";
+export {
+  applyDisplayFilters,
+  type IssueDisplay,
+  parseDisplay,
+  sortIssues,
+} from "./lib/display.ts";
 export { relativeTime, shortDate } from "./lib/format.ts";
 export { useIssueLookups } from "./lib/lookups.ts";
 export { type IssueLayout, type IssueView, isIssueView } from "./lib/view.ts";
@@ -272,4 +279,4 @@ export { IssuePage } from "./pages/issue-page.tsx";
 export { MyIssuesPage } from "./pages/my-issues-page.tsx";
 export { TeamArchivePage } from "./pages/team-archive-page.tsx";
 export { TeamIssuesPage } from "./pages/team-issues-page.tsx";
-export { openCreateIssue } from "./ui-store.ts";
+export { IssueDisplayProvider, openCreateIssue } from "./ui-store.ts";

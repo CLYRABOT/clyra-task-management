@@ -1,6 +1,7 @@
 /** View preferences and dialog state for the issue screens (local UI state, not synced). */
 import type { CreateIssueInput } from "@clyra/domain";
 import { Store, useSelector } from "@tanstack/react-store";
+import { createContext, useContext } from "react";
 import { type IssueDisplay, parseDisplay } from "./lib/display.ts";
 import { EMPTY_FILTERS, type IssueFilters } from "./lib/view.ts";
 
@@ -51,8 +52,25 @@ export function setIssuesUi(patch: Partial<IssuesUi>) {
   issuesUi.setState((s) => ({ ...s, ...patch }));
 }
 
+/**
+ * A saved view (V6) shows its own display options instead of the shared ones: lists and the
+ * display menu inside this provider read and write the view's copy.
+ */
+const DisplayOverride = createContext<{
+  display: IssueDisplay;
+  set: (patch: Partial<IssueDisplay>) => void;
+} | null>(null);
+export const IssueDisplayProvider = DisplayOverride.Provider;
+
 export function useDisplay(): IssueDisplay {
-  return useSelector(issuesUi, (s) => s.display);
+  const override = useContext(DisplayOverride);
+  const shared = useSelector(issuesUi, (s) => s.display);
+  return override?.display ?? shared;
+}
+
+/** Where display changes go: the view's copy inside an `IssueDisplayProvider`, else everyone's. */
+export function useSetDisplay(): (patch: Partial<IssueDisplay>) => void {
+  return useContext(DisplayOverride)?.set ?? setDisplay;
 }
 
 export function setDisplay(patch: Partial<IssueDisplay>) {

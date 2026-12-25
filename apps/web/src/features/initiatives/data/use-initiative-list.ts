@@ -52,7 +52,12 @@ export type InitiativeList = {
   toggleCollapsed: (key: string) => void;
 };
 
-export function useInitiativeList(workspaceId: string, tab: InitiativeTab): InitiativeList {
+/** `override` shows a saved view's filter and display instead of the list's own (V6). */
+export function useInitiativeList(
+  workspaceId: string,
+  tab: InitiativeTab,
+  override?: InitiativesView,
+): InitiativeList {
   const me = useMe();
   const initiatives = useInitiatives(workspaceId);
   const links = useInitiativeLinks(workspaceId);
@@ -62,7 +67,8 @@ export function useInitiativeList(workspaceId: string, tab: InitiativeTab): Init
   const users = useUsers(workspaceId);
   const teams = useTeams(workspaceId);
   const labels = useProjectLabels(workspaceId);
-  const view = useInitiativesView(workspaceId);
+  const stored = useInitiativesView(workspaceId);
+  const view = override ?? stored;
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
 
   const lookups = useMemo<InitiativeLookups>(

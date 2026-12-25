@@ -1,24 +1,62 @@
 /**
- * One saved view. Its name opens the view menu (V5); V6 adds the list itself with the saved
- * filter and display options.
+ * One saved view (V6): its name opens the view menu, its body lists what the filter matches,
+ * and quick filters from the details panel stay in the URL until saved or reset.
  */
-import { Layers } from "lucide-react";
-import { useTeamMembers, useTeams, useUsers, useView } from "#/features/issues/index.ts";
+import { PROJECT_HEALTH, type ViewCondition } from "@clyra/domain";
+import { useMemo } from "react";
+import {
+  useInitiatives,
+  useLabels,
+  useProjects,
+  useTeamMembers,
+  useTeams,
+  useUsers,
+  useView,
+} from "#/features/issues/index.ts";
 import { PageHeader } from "#/shared/components/page-header.tsx";
 import { FavoriteButton } from "#/shared/lib/favorite-slot.tsx";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
+import { MetaRow } from "../components/details-panel.tsx";
+import { ViewInitiatives } from "../components/view-initiatives.tsx";
+import { ViewIssues } from "../components/view-issues.tsx";
 import { ViewMenu } from "../components/view-menu.tsx";
+import { ViewProjects } from "../components/view-projects.tsx";
 import { canEditView } from "../model/permissions.ts";
 import { scopeLabel } from "../model/sections.ts";
+import { decodeFilter, encodeFilter, toggleQuickFilter } from "../model/temp-filter.ts";
 
-export function ViewPage({ viewId }: { viewId: string }) {
+const FIELD_LABELS: Record<string, string> = {
+  assignee: "Assignee",
+  label: "Label",
+  project: "Project",
+  lead: "Lead",
+  team: "Team",
+  initiative: "Initiative",
+  health: "Health",
+};
+
+export function ViewPage({
+  viewId,
+  f,
+  onFilterChange,
+}: {
+  viewId: string;
+  /** The temporary filter from the URL, encoded. */
+  f?: string;
+  onFilterChange: (f: string | undefined) => void;
+}) {
   const workspace = useCurrentWorkspace();
   const me = useMe();
   const view = useView(workspace.id, viewId);
   const teams = useTeams(workspace.id);
+  const users = useUsers(workspace.id);
+  const labels = useLabels(workspace.id);
+  const projects = useProjects(workspace.id);
+  const initiatives = useInitiatives(workspace.id);
   const teamMembers = useTeamMembers(view?.teamId ?? undefined);
-  const owner = useUsers(workspace.id).find((u) => u.id === view?.ownerId);
+  const kind = view?.kind ?? "issue";
+  const temp = useMemo(() => decodeFilter(kind, f), [kind, f]);
 
   if (!view)
     return (
@@ -33,6 +71,53 @@ export function ViewPage({ viewId }: { viewId: string }) {
     );
 
   const canEdit = canEditView(view, { id: me.user.id, role: workspace.role, teamMembers });
+  const owner = users.find((u) => u.id === view.ownerId);
+  const nameOf = (field: string, value: string): string => {
+    if (value === "none") return "None";
+    if (value === "me") return "Me";
+    const found =
+      field === "assignee" || field === "lead"
+        ? users.find((u) => u.id === value)?.name
+        : field === "label"
+          ? labels.find((l) => l.id === value)?.name
+          : field === "project"
+            ? projects.find((p) => p.id === value)?.name
+            : field === "team"
+              ? teams.find((t) => t.id === value)?.name
+              : field === "initiative"
+                ? initiatives.find((i) => i.id === value)?.name
+                : field === "health"
+                  ? PROJECT_HEALTH.find((h) => h.id === value)?.name
+                  : undefined;
+    return found ?? value;
+  };
+  const describe = (index: number) => {
+    const c = temp.children[index] as ViewCondition | undefined;
+    if (c?.kind !== "set") return "Filter";
+    const label = FIELD_LABELS[c.field] ?? c.field;
+    const values = c.values.map((v) => nameOf(c.field, v)).join(", ");
+    return `${label} ${c.op === "isNot" ? "is not" : "is"} ${values}`;
+  };
+
+  const props = {
+    view,
+    temp,
+    setTemp: (next: typeof temp | null) => onFilterChange(next ? encodeFilter(next) : undefined),
+    canEdit,
+    describe,
+    meta: {
+      workspaceKey: workspace.urlKey,
+      onQuickFilter: (field: string, value: string) =>
+        onFilterChange(encodeFilter(toggleQuickFilter(temp, field, value))),
+      node: (
+        <>
+          {view.description && <p className="mb-2 text-sm">{view.description}</p>}
+          <MetaRow label="Owner">{owner?.name ?? "No owner"}</MetaRow>
+          <MetaRow label="Shared with">{scopeLabel(view, teams)}</MetaRow>
+        </>
+      ),
+    },
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -40,13 +125,13 @@ export function ViewPage({ viewId }: { viewId: string }) {
         <ViewMenu view={view} canEdit={canEdit} />
         <FavoriteButton target={{ kind: "view", viewId: view.id }} />
       </PageHeader>
-      <div className="mx-auto flex max-w-sm flex-col items-center gap-2 px-6 py-24 text-center">
-        <Layers className="size-8 text-muted-foreground" aria-hidden="true" />
-        {view.description && <p className="text-sm">{view.description}</p>}
-        <p className="text-sm text-muted-foreground">
-          {scopeLabel(view, teams)} view{owner ? ` · owned by ${owner.name}` : ""}
-        </p>
-      </div>
+      {view.kind === "issue" ? (
+        <ViewIssues key={view.id} {...props} />
+      ) : view.kind === "project" ? (
+        <ViewProjects key={view.id} {...props} />
+      ) : (
+        <ViewInitiatives key={view.id} {...props} />
+      )}
     </div>
   );
 }

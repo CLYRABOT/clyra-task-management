@@ -204,13 +204,21 @@ Sources: [dashboards](https://linear.app/docs/dashboards), [insights](https://li
       filter). Projects waits for the projects-page views work. One `ViewEditorDialog` creates and edits (icon via the
       project icon picker). The menu has Edit, Duplicate, Move to, Change owner (shared views), Copy view URL and Delete
       (with Undo); Subscribe comes with V8, and the header "Save" / "Reset" with V6, once the view shows its list.
-- [ ] **V6 The view page.** `/$workspace/view/$viewId` renders the right list (issues, projects or initiatives) with the
+- [x] **V6 The view page.** `/$workspace/view/$viewId` renders the right list (issues, projects or initiatives) with the
       saved filter and display, the usual toolbar (filters, display options, find in view, insights), a right-hand view
       details panel (owner, scope, description; for issues counts by assignee, label and project, for projects by lead,
       team, initiative and health, each with a hover quick filter), and favorites (`favorite.kind = view`). Temporary
       filters are kept in the URL (`?f=…`, the filter AST encoded) and show "Save" / "Reset" to the view's editors.
       Starter templates on the empty Views tabs: At risk projects, Projects by initiative, Upcoming milestones, My open
       bugs, Done this week.
+      Done as: issue views reuse the issue list/board with the view's own display options (an `IssueDisplayProvider`
+      override, so team pages keep theirs) and the display menu; initiative views reuse the initiatives list
+      (`SavedInitiativesList`); project views get a simple grouped list (none/status/lead/initiative) until the projects
+      page work lands. Temporary filters are quick filters from the details panel, encoded in `?f=`, shown as chips
+      with Reset and (editors) Save; changed issue display options count as unsaved too. Find in view is the existing
+      FindBar. Templates: My open bugs (or My open issues without a "Bug" label), Done this week, At risk projects,
+      Projects by initiative, Ending soon (in place of Upcoming milestones, which isn't a view kind), Active initiatives.
+      A full filter builder on the view page is still to come (the toolbar's filter menu speaks the old issue AST).
 - [ ] **V7 Contextual team views.** "+" beside All issues / Active / Backlog on a team page creates a team view that
       shows as another tab there (as Linear's contextual views), not in the Views page sections. `O` then `V`
       quick-opens views.

@@ -111,3 +111,43 @@ test("save a filtered list as a view, then edit, move, duplicate and delete it",
   await expect(page.getByRole("link", { name: /Assigned to me \(copy\)/ })).toBeHidden();
   await expect(page.getByRole("link", { name: /Assigned to me/ })).toBeVisible();
 });
+
+test("view page: a template, its list, quick filters in the URL, save and reset", async ({
+  page,
+}) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await page
+    .getByRole("button", { name: /New issue/ })
+    .first()
+    .click();
+  const create = page.getByRole("dialog");
+  await create.getByLabel(/title/i).fill(`Fix login ${id}`);
+  await create.getByRole("button", { name: /Create issue/ }).click();
+
+  // A starter template becomes a personal view showing what it matches.
+  await page.goto(`/${urlKey}/views`);
+  await page.getByRole("button", { name: /My open issues/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/${urlKey}/view/[0-9a-f-]+$`));
+  await page.goto(`/${urlKey}/views`);
+  await page.getByRole("link", { name: /My open issues/ }).click();
+
+  // Quick filter from the details panel: kept in the URL, then reset.
+  const details = page.getByRole("complementary", { name: "View details" });
+  await expect(details.getByText("Owner")).toBeVisible();
+  const noProject = details.getByRole("button", { name: /No project/ });
+  if (await noProject.isVisible()) {
+    await noProject.click();
+    await expect(page).toHaveURL(/[?&]f=/);
+    const bar = page.getByRole("region", { name: "Unsaved changes" });
+    await expect(bar.getByText("Project is None")).toBeVisible();
+    await bar.getByRole("button", { name: "Reset" }).click();
+    await expect(page).not.toHaveURL(/[?&]f=/);
+    // Save folds it into the view.
+    await noProject.click();
+    await bar.getByRole("button", { name: "Save" }).click();
+    await expect(page).not.toHaveURL(/[?&]f=/);
+    await expect(bar).toBeHidden();
+  }
+});

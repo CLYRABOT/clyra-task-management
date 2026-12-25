@@ -40,6 +40,13 @@ const viewSchema = z.object({
   filter: filterGroupSchema.catch(EMPTY_FILTER),
 });
 
+/** A saved view's display options (V6) with its filter, through the same schema as storage. */
+export function initiativesViewFrom(display: unknown, filter: FilterGroup): InitiativesView {
+  const d = display && typeof display === "object" ? display : {};
+  const parsed = viewSchema.safeParse({ ...d, filter });
+  return parsed.success ? parsed.data : { ...DEFAULT_VIEW, filter };
+}
+
 const storageKey = (workspaceId: string) => `clyra:initiatives-view:${workspaceId}`;
 
 function readStored(workspaceId: string): InitiativesView {

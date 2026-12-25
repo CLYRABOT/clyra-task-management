@@ -31,7 +31,7 @@ import {
   type Ordering,
 } from "../lib/display.ts";
 import type { IssueLayout } from "../lib/view.ts";
-import { setDisplay, useDisplay } from "../ui-store.ts";
+import { useDisplay, useSetDisplay } from "../ui-store.ts";
 import { ToolbarIconButton } from "./toolbar.tsx";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -132,6 +132,7 @@ export function DisplayMenu({
   grouping?: boolean;
 }) {
   const d = useDisplay();
+  const setDisplay = useSetDisplay();
   const isList = layout !== "board";
   // Hidden columns and layout aside, anything off the defaults marks the button, as in Linear.
   const { hiddenColumns: _h, ...rest } = d;

@@ -4,16 +4,26 @@
  */
 import type { SyncedView } from "@clyra/domain";
 import { Button } from "@clyra/ui/components/button";
+import { useNavigate } from "@tanstack/react-router";
 import { Layers, Plus } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
-import { useTeamByKey, useTeams, useUsers, useViews } from "#/features/issues/index.ts";
+import {
+  createView,
+  useLabels,
+  useTeamByKey,
+  useTeams,
+  useUsers,
+  useViews,
+} from "#/features/issues/index.ts";
 import { PageHeader } from "#/shared/components/page-header.tsx";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { ViewEditorDialog } from "../components/view-editor-dialog.tsx";
+import { ViewIcon } from "../components/view-icon.tsx";
 import { ViewRow } from "../components/view-row.tsx";
 import { ViewTabs } from "../components/view-tabs.tsx";
 import { sectionCount, VIEW_TABS, type ViewTab, viewSections } from "../model/sections.ts";
+import { templateInput, viewTemplates } from "../model/templates.ts";
 
 export function ViewsPage({ tab, teamKey }: { tab: ViewTab; teamKey?: string }) {
   const workspace = useCurrentWorkspace();
@@ -23,8 +33,27 @@ export function ViewsPage({ tab, teamKey }: { tab: ViewTab; teamKey?: string }) 
   const users = useUsers(workspace.id);
   const views = useViews(workspace.id);
   const [creating, setCreating] = useState(false);
-  const showInitiatives = workspace.role !== "guest" && workspace.features.initiatives;
   const kind = VIEW_TABS.find((t) => t.id === tab)?.kind ?? null;
+  const navigate = useNavigate();
+  const labels = useLabels(workspace.id);
+  const templates = useMemo(
+    () =>
+      kind && !team
+        ? viewTemplates(
+            kind,
+            labels.filter((l) => l.name.trim().toLowerCase() === "bug").map((l) => l.id),
+          )
+        : [],
+    [kind, team, labels],
+  );
+  const startFromTemplate = async (t: (typeof templates)[number]) => {
+    const view = await createView(workspace.id, templateInput(t));
+    await navigate({
+      to: "/$workspace/view/$viewId",
+      params: { workspace: workspace.urlKey, viewId: view.id },
+    });
+  };
+  const showInitiatives = workspace.role !== "guest" && workspace.features.initiatives;
   const userById = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
   const sections = useMemo(
     () =>
@@ -91,6 +120,27 @@ export function ViewsPage({ tab, teamKey }: { tab: ViewTab; teamKey?: string }) 
             }
           >
             Save a filtered list to come back to it, and share it with a team or the workspace.
+            {templates.length > 0 && (
+              <span className="mt-6 flex w-full flex-col gap-1.5 text-left">
+                <span className="text-[12px] font-medium text-muted-foreground">
+                  Or start from a template
+                </span>
+                {templates.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => void startFromTemplate(t)}
+                    className="flex items-start gap-2.5 rounded-lg border px-3 py-2 text-left hover:bg-accent/50"
+                  >
+                    <ViewIcon view={{ kind: t.kind, icon: null, color: null }} className="mt-0.5" />
+                    <span className="flex flex-col">
+                      <span className="text-sm font-medium text-foreground">{t.name}</span>
+                      <span className="text-[12px] text-muted-foreground">{t.description}</span>
+                    </span>
+                  </button>
+                ))}
+              </span>
+            )}
           </Empty>
         ) : (
           <>
@@ -143,7 +193,9 @@ function Empty({
     <div className="mx-auto flex max-w-sm flex-col items-center gap-3 px-6 py-24 text-center">
       <Layers className="size-8 text-muted-foreground" aria-hidden="true" />
       <h2 className="font-medium">{title}</h2>
-      <p className="text-sm text-muted-foreground">{children}</p>
+      <div className="flex w-full flex-col items-center text-sm text-muted-foreground">
+        {children}
+      </div>
       {action}
     </div>
   );
