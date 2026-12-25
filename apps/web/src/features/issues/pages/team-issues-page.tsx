@@ -15,13 +15,13 @@ import { IssueBoard, IssueList } from "../components/issue-views.tsx";
 import { RetiredTeamBanner } from "../components/retired-team-banner.tsx";
 import { JoinTeamButton, useExploreTeam } from "../components/team-membership.tsx";
 import { TeamNotificationsMenu } from "../components/team-notifications-menu.tsx";
+import { TeamViewTabs } from "../components/team-view-tabs.tsx";
 import {
   ActiveFilters,
   DetailsButton,
   FilterMenu,
   InsightsButton,
   NewIssueButton,
-  pillTabClass,
   Toolbar,
 } from "../components/toolbar.tsx";
 import { useIssues, useLabels, useTeamByKey, useUsers, useWorkflowStates } from "../data/hooks.ts";
@@ -38,7 +38,6 @@ import {
   teamPageViewFilter,
   VIEW_LABELS,
   VIEW_STATE_TYPES,
-  VIEWS,
 } from "../lib/view.ts";
 import { clearFilters, openCreateIssue, useDisplay, useIssuesUi } from "../ui-store.ts";
 
@@ -156,20 +155,15 @@ export function TeamIssuesPage({
           </>
         }
       >
-        <nav aria-label="Views" className="flex items-center gap-0.5">
-          {VIEWS.map((v) => (
-            <Link
-              key={v}
-              to="/$workspace/team/$teamKey/$view"
-              params={{ workspace: workspace.urlKey, teamKey: team.key, view: v }}
-              search={{ layout }}
-              aria-current={v === view ? "page" : undefined}
-              className={pillTabClass(v === view)}
-            >
-              {VIEW_LABELS[v]}
-            </Link>
-          ))}
-        </nav>
+        <TeamViewTabs
+          team={team}
+          workspaceId={workspace.id}
+          workspaceKey={workspace.urlKey}
+          current={view}
+          layout={layout}
+          filter={teamPageViewFilter(team.id, view, filters)}
+          canAdd={workspace.role !== "guest" && !team.retiredAt}
+        />
       </Toolbar>
       <ActiveFilters states={teamStates} users={users} labels={labels} projects={projects} />
       <div className="flex min-h-0 flex-1">

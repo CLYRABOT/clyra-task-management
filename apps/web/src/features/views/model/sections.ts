@@ -28,7 +28,8 @@ export function viewSections(
   kind: ViewKind,
   opts: { viewerId: string; teamId?: string | null },
 ): ViewSections {
-  const mine = views.filter((v) => v.kind === kind && !v.deletedAt).sort(byOrder);
+  // Team tabs (contextual views) live on their team's issues page, not in these lists.
+  const mine = views.filter((v) => v.kind === kind && !v.deletedAt && !v.contextual).sort(byOrder);
   const teamViews = (teamId: string) =>
     mine.filter((v) => v.scope === "team" && v.teamId === teamId);
   if (opts.teamId) {

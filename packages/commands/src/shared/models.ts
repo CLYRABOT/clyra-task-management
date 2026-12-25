@@ -606,6 +606,7 @@ export const toSyncedView = (v: Row<typeof schema.view>): SyncedView => ({
   filter: v.filter as ViewFilterGroup,
   display: (v.display ?? {}) as Record<string, unknown>,
   sortOrder: v.sortOrder,
+  contextual: v.contextual,
   deletedAt: iso(v.deletedAt),
   createdAt: v.createdAt.toISOString(),
   updatedAt: v.updatedAt.toISOString(),

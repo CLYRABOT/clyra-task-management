@@ -1,0 +1,2 @@
+ALTER TABLE "view" ADD COLUMN "contextual" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "view" ADD CONSTRAINT "view_contextual_team" CHECK (not "view"."contextual" or "view"."scope" = 'team');

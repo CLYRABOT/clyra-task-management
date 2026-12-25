@@ -219,9 +219,13 @@ Sources: [dashboards](https://linear.app/docs/dashboards), [insights](https://li
       FindBar. Templates: My open bugs (or My open issues without a "Bug" label), Done this week, At risk projects,
       Projects by initiative, Ending soon (in place of Upcoming milestones, which isn't a view kind), Active initiatives.
       A full filter builder on the view page is still to come (the toolbar's filter menu speaks the old issue AST).
-- [ ] **V7 Contextual team views.** "+" beside All issues / Active / Backlog on a team page creates a team view that
+- [x] **V7 Contextual team views.** "+" beside All issues / Active / Backlog on a team page creates a team view that
       shows as another tab there (as Linear's contextual views), not in the Views page sections. `O` then `V`
       quick-opens views.
+      Done as: `view.contextual` (migration 0053; only team views, cleared when moved out of the team scope).
+      `TeamViewTabs` on the team issues page lists the team's tabs after Backlog; "+" creates "New view" from the page's
+      team, tab and filters and opens it at `/$workspace/team/$teamKey/view/$viewId?edit` with the editor up. Team tabs
+      stay out of the Views page lists; favorites and the O V picker open them under their team.
 - [ ] **V7a Label, people and ad-hoc views.** `/$workspace/label/$labelId` (workspace) and the team equivalent list the
       label's issues with the normal toolbar; labels on issue rows and the label settings page link there; `O` then
       `L` picks a label. `O` then `U` picks a person and opens their profile's "Assigned" tab (members page profile).

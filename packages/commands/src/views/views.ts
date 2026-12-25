@@ -165,6 +165,7 @@ export async function createView(ctx: CommandContext, workspaceId: string, input
         color: data.color ?? null,
         filter: checkFilter(data.kind, data.filter),
         display: data.display ?? {},
+        contextual: data.contextual ?? false,
         sortOrder: await nextSortOrder(tx, workspaceId, data.scope, teamId, ctx.principalId),
       })
       .returning();
@@ -229,6 +230,8 @@ export async function moveView(
         scope: data.scope,
         teamId,
         ownerId,
+        // A team tab stays one only within its team's scope.
+        contextual: data.scope === "team" && prev.contextual,
         sortOrder: await nextSortOrder(tx, workspaceId, data.scope, teamId, ctx.principalId),
         updatedAt: new Date(),
       })

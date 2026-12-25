@@ -5,6 +5,7 @@ export { CreateIssueDialog } from "./components/create-issue-dialog.tsx";
 export { CycleIcon, cycleElapsed, cycleRange } from "./components/cycle-bits.tsx";
 export { DisplayMenu } from "./components/display-menu.tsx";
 export { CrossTeamIssueList, IssueBoard, IssueList } from "./components/issue-views.tsx";
+export { TeamViewTabs } from "./components/team-view-tabs.tsx";
 export {
   CyclePreview,
   IssuePreview,

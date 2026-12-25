@@ -151,3 +151,31 @@ test("view page: a template, its list, quick filters in the URL, save and reset"
     await expect(bar).toBeHidden();
   }
 });
+
+test("team tabs: + adds a named tab beside Backlog, O V opens views", async ({ page }) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await expect(page).toHaveURL(/\/team\/[A-Z]+\/all/i);
+
+  const tabs = page.getByRole("navigation", { name: "Views" });
+  await tabs.getByRole("button", { name: "New team view" }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit view" });
+  await dialog.getByLabel("Name").fill("Triage");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page).toHaveURL(/\/team\/[A-Z]+\/view\/[0-9a-f-]+$/i);
+  await expect(tabs.getByRole("link", { name: "Triage" })).toHaveAttribute("aria-current", "page");
+  await tabs.getByRole("link", { name: "Backlog" }).click();
+  await expect(tabs.getByRole("link", { name: "Triage" })).toBeVisible();
+
+  // Team tabs stay out of the Views page lists.
+  await page.goto(`/${urlKey}/views`);
+  await expect(page.getByText("No views yet")).toBeVisible();
+
+  await page.keyboard.press("o");
+  await page.keyboard.press("v");
+  const picker = page.getByRole("dialog", { name: "Open view" });
+  await picker.getByLabel("Search views").fill("Tri");
+  await picker.getByRole("option", { name: /Triage/ }).click();
+  await expect(page).toHaveURL(/\/team\/[A-Z]+\/view\/[0-9a-f-]+$/i);
+});

@@ -44,12 +44,27 @@ import { ViewIcon } from "./view-icon.tsx";
 
 const placementOf = (v: SyncedView) => (v.scope === "team" ? `team:${v.teamId}` : v.scope);
 
-export function ViewMenu({ view, canEdit }: { view: SyncedView; canEdit: boolean }) {
+export function ViewMenu({
+  view,
+  canEdit,
+  startEditing = false,
+  onEditDone,
+}: {
+  view: SyncedView;
+  canEdit: boolean;
+  /** Open the editor right away (a team tab that was just added). */
+  startEditing?: boolean;
+  onEditDone?: () => void;
+}) {
   const workspace = useCurrentWorkspace();
   const navigate = useNavigate();
   const teams = useTeams(workspace.id);
   const users = useUsers(workspace.id);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditingState] = useState(startEditing && canEdit);
+  const setEditing = (open: boolean) => {
+    setEditingState(open);
+    if (!open) onEditDone?.();
+  };
   const [deleting, setDeleting] = useState(false);
   const guest = workspace.role === "guest";
   const candidates = useMemo(() => users.filter((u) => u.role !== "guest"), [users]);
@@ -80,7 +95,13 @@ export function ViewMenu({ view, canEdit }: { view: SyncedView; canEdit: boolean
   const remove = async () => {
     setDeleting(false);
     await deleteView(workspace.id, view.id);
-    await navigate({ to: "/$workspace/views", params: { workspace: ws } });
+    const team = view.contextual ? teams.find((t) => t.id === view.teamId) : undefined;
+    if (team)
+      await navigate({
+        to: "/$workspace/team/$teamKey/$view",
+        params: { workspace: ws, teamKey: team.key, view: "all" },
+      });
+    else await navigate({ to: "/$workspace/views", params: { workspace: ws } });
     toast("View deleted", {
       action: { label: "Undo", onClick: () => void restoreView(workspace.id, view.id) },
     });

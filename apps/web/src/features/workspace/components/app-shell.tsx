@@ -8,7 +8,7 @@ import { CreateIssueDialog } from "#/features/issues/index.ts";
 import { CreateProjectDialog } from "#/features/projects/index.ts";
 import { RecentIssuesButton, RecentIssuesPicker, SearchShortcut } from "#/features/search/index.ts";
 import { SettingsSidebar, useBackToApp } from "#/features/settings/index.ts";
-import { SaveViewButtonImpl } from "#/features/views/index.ts";
+import { SaveViewButtonImpl, ViewsPicker } from "#/features/views/index.ts";
 import { AppLoadingScreen } from "#/shared/components/loading-screen.tsx";
 import { FavoriteSlotProvider } from "#/shared/lib/favorite-slot.tsx";
 import { HeaderSlotProvider } from "#/shared/lib/header-slot.tsx";
@@ -100,6 +100,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <CreateIssueDialog />
       <CreateProjectDialog />
       <FavoritesPicker />
+      <ViewsPicker />
       <TeamShortcuts />
       <InboxShortcuts />
       <RecentIssuesPicker />

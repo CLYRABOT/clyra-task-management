@@ -70,10 +70,18 @@ export const createViewSchema = z
     color: color.optional(),
     filter: filterShape,
     display: display.optional(),
+    /** Show it as a tab on the team's issues page instead of in the Views lists (V7). */
+    contextual: z.boolean().optional(),
   })
   .extend(placement.shape)
   .superRefine((v, ctx) => {
     checkPlacement(v, ctx);
+    if (v.contextual && v.scope !== "team")
+      ctx.addIssue({
+        code: "custom",
+        message: "Only team views can be team tabs",
+        path: ["contextual"],
+      });
     checkFilter(v.kind, v.filter, ctx);
   });
 export type CreateViewInput = z.input<typeof createViewSchema>;
@@ -132,6 +140,7 @@ export type SyncedView = {
   filter: ViewFilterGroup;
   display: Record<string, unknown>;
   sortOrder: number;
+  contextual: boolean;
   deletedAt: string | null;
   createdAt: string;
   updatedAt: string;

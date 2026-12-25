@@ -143,7 +143,13 @@ export function useFavoriteEntry(favorite: SyncedFavorite): FavoriteEntry | null
           label: view.name,
           ...(team && { detail: team.name }),
           icon: { kind: "view", viewKind: view.kind, icon: view.icon, color: view.color },
-          link: { to: "/$workspace/view/$viewId", params: { workspace: ws, viewId: view.id } },
+          link:
+            view.contextual && team
+              ? {
+                  to: "/$workspace/team/$teamKey/view/$viewId",
+                  params: { workspace: ws, teamKey: team.key, viewId: view.id },
+                }
+              : { to: "/$workspace/view/$viewId", params: { workspace: ws, viewId: view.id } },
         };
       }
       case "page": {

@@ -2,8 +2,8 @@
  * One saved view (V6): its name opens the view menu, its body lists what the filter matches,
  * and quick filters from the details panel stay in the URL until saved or reset.
  */
-import { PROJECT_HEALTH, type ViewCondition } from "@clyra/domain";
-import { useMemo } from "react";
+import { PROJECT_HEALTH, type SyncedView, type ViewCondition } from "@clyra/domain";
+import { type ReactNode, useMemo } from "react";
 import {
   useInitiatives,
   useLabels,
@@ -40,8 +40,16 @@ export function ViewPage({
   viewId,
   f,
   onFilterChange,
+  edit = false,
+  onEditDone,
+  tabs,
 }: {
   viewId: string;
+  /** Open the editor on arrival (`?edit`, a new team tab). */
+  edit?: boolean;
+  onEditDone?: () => void;
+  /** A team tab shows the team's tab row under the header. */
+  tabs?: (view: SyncedView) => ReactNode;
   /** The temporary filter from the URL, encoded. */
   f?: string;
   onFilterChange: (f: string | undefined) => void;
@@ -122,9 +130,12 @@ export function ViewPage({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader>
-        <ViewMenu view={view} canEdit={canEdit} />
+        <ViewMenu view={view} canEdit={canEdit} startEditing={edit} onEditDone={onEditDone} />
         <FavoriteButton target={{ kind: "view", viewId: view.id }} />
       </PageHeader>
+      {tabs && (
+        <div className="flex h-11 shrink-0 items-center border-b px-3 md:px-6">{tabs(view)}</div>
+      )}
       {view.kind === "issue" ? (
         <ViewIssues key={view.id} {...props} />
       ) : view.kind === "project" ? (

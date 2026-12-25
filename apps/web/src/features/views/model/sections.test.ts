@@ -20,6 +20,7 @@ const view = (over: Partial<SyncedView>): SyncedView => ({
   filter: EMPTY_VIEW_FILTER,
   display: {},
   sortOrder: n,
+  contextual: false,
   deletedAt: null,
   createdAt: "",
   updatedAt: "",

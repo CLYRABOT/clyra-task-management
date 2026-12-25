@@ -83,6 +83,7 @@ export function createView(
     filter: input.filter as ViewFilterGroup,
     display: input.display ?? {},
     sortOrder: nextOrder(workspaceId, input.scope, teamId),
+    contextual: input.contextual ?? false,
     deletedAt: null,
     createdAt: now,
     updatedAt: now,

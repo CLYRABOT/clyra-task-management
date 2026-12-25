@@ -257,4 +257,14 @@ describe.skipIf(!url)("views", () => {
       createFavorite(as(guest), ws, { id: newId(), target: { kind: "view", viewId: shared.id } }),
     ).rejects.toMatchObject({ code: "not_found" });
   });
+
+  it("keeps team tabs on teams", async () => {
+    await expect(
+      createView(as(member), ws, { ...view("personal"), contextual: true }),
+    ).rejects.toMatchObject({ code: "validation", field: "contextual" });
+    const tab = await createView(as(member), ws, { ...view("team", eng), contextual: true });
+    expect(tab.contextual).toBe(true);
+    const moved = await moveView(as(member), ws, tab.id, { scope: "workspace" });
+    expect(moved.contextual).toBe(false);
+  });
 });

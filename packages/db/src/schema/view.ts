@@ -45,6 +45,8 @@ export const view = pgTable(
     filter: jsonb("filter").notNull(),
     display: jsonb("display").notNull().default({}),
     sortOrder: doublePrecision("sort_order").notNull(),
+    /** A team view shown as a tab on the team's issues page (V7), not in the Views lists. */
+    contextual: boolean("contextual").notNull().default(false),
     deletedAt: ts("deleted_at"),
     createdAt: ts("created_at").notNull().defaultNow(),
     updatedAt: ts("updated_at").notNull().defaultNow(),
@@ -56,6 +58,7 @@ export const view = pgTable(
     check("view_team_scope", sql`(${t.scope} = 'team') = (${t.teamId} is not null)`),
     // A personal view always has someone to belong to.
     check("view_personal_owner", sql`${t.scope} <> 'personal' or ${t.ownerId} is not null`),
+    check("view_contextual_team", sql`not ${t.contextual} or ${t.scope} = 'team'`),
   ],
 );
 
