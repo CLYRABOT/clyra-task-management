@@ -17,7 +17,13 @@ import {
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 import { type ReactNode, useId, useMemo, useState } from "react";
-import { TeamIcon, useMyTeams, useTeams } from "#/features/issues/index.ts";
+import {
+  SelectPicker,
+  TeamIcon,
+  TeamPreview,
+  useMyTeams,
+  useTeams,
+} from "#/features/issues/index.ts";
 import { ProjectIconPicker } from "#/features/projects/index.ts";
 import { ApiError, api } from "#/shared/lib/api.ts";
 import { browserTimeZone, timeZoneOptions } from "#/shared/lib/time-zones.ts";
@@ -287,21 +293,25 @@ export function NewTeamPage() {
           description="Make it a sub-team. Its members must be on the parent team, and a private parent keeps it private."
         >
           <Row label="Parent team" labelId={parentId}>
-            <Select value={parentTeam} onValueChange={setParentTeam}>
-              <SelectTrigger aria-labelledby={parentId} className="w-56 text-[13px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NO_COPY}>No parent team</SelectItem>
-                {parents.map((t) => (
-                  <SelectItem key={t.id} value={t.id}>
-                    <TeamIcon team={t} />
-                    {t.name}
-                    <span className="text-muted-foreground">{t.key}</span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <SelectPicker
+              searchPlaceholder="Search teams…"
+              label="Parent team"
+              aria-labelledby={parentId}
+              className="w-56"
+              value={parentTeam}
+              onChange={setParentTeam}
+              options={[
+                { value: NO_COPY, label: "No parent team" },
+                ...parents.map((t) => ({
+                  value: t.id,
+                  label: t.name,
+                  keywords: [t.key],
+                  suffix: t.key,
+                  icon: <TeamIcon team={t} />,
+                  preview: <TeamPreview team={t} />,
+                })),
+              ]}
+            />
           </Row>
         </Section>
 
@@ -310,21 +320,25 @@ export function NewTeamPage() {
           description="Copy workflows, labels, cycle and team settings from another team. Team members aren't copied."
         >
           <Row label="Copy from team" labelId={copyId}>
-            <Select value={copyFrom} onValueChange={setCopyFrom}>
-              <SelectTrigger aria-labelledby={copyId} className="w-56 text-[13px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NO_COPY}>Don't copy</SelectItem>
-                {teams.map((t) => (
-                  <SelectItem key={t.id} value={t.id}>
-                    <TeamIcon team={t} />
-                    {t.name}
-                    <span className="text-muted-foreground">{t.key}</span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <SelectPicker
+              searchPlaceholder="Search teams…"
+              label="Copy from team"
+              aria-labelledby={copyId}
+              className="w-56"
+              value={copyFrom}
+              onChange={setCopyFrom}
+              options={[
+                { value: NO_COPY, label: "Don't copy" },
+                ...teams.map((t) => ({
+                  value: t.id,
+                  label: t.name,
+                  keywords: [t.key],
+                  suffix: t.key,
+                  icon: <TeamIcon team={t} />,
+                  preview: <TeamPreview team={t} />,
+                })),
+              ]}
+            />
           </Row>
         </Section>
 

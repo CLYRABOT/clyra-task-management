@@ -1,13 +1,6 @@
 import type { SyncedTeam } from "@clyra/domain";
 import { Button } from "@clyra/ui/components/button";
 import {
-  Command,
-  CommandEmpty,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@clyra/ui/components/command";
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -16,7 +9,6 @@ import {
   DialogTitle,
 } from "@clyra/ui/components/dialog";
 import { Label } from "@clyra/ui/components/label";
-import { Popover, PopoverContent, PopoverTrigger } from "@clyra/ui/components/popover";
 import {
   Select,
   SelectContent,
@@ -27,10 +19,10 @@ import {
 import { toast } from "@clyra/ui/components/sonner";
 import { Textarea } from "@clyra/ui/components/textarea";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useId, useState } from "react";
 import { z } from "zod";
-import { TeamIcon } from "#/features/issues/index.ts";
+import { OptionPicker, TeamIcon, TeamPreview } from "#/features/issues/index.ts";
 import { ApiError } from "#/shared/lib/api.ts";
 import { initials } from "#/shared/lib/queries.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
@@ -68,46 +60,34 @@ function TeamsPicker({
 }) {
   const chosen = teams.filter((t) => value.includes(t.id));
   return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          id={id}
-          variant="outline"
-          className="w-full justify-between font-normal text-[13px]"
-          aria-label="Add to teams"
-        >
-          <span className={chosen.length ? "truncate" : "truncate text-muted-foreground"}>
-            {chosen.length ? chosen.map((t) => t.name).join(", ") : "Select teams…"}
-          </span>
-          <ChevronDown className="text-muted-foreground" aria-hidden="true" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 p-0">
-        <Command>
-          <CommandInput placeholder="Search teams…" />
-          <CommandList>
-            <CommandEmpty>No teams found.</CommandEmpty>
-            {teams.map((t) => {
-              const on = value.includes(t.id);
-              return (
-                <CommandItem
-                  key={t.id}
-                  value={`${t.name} ${t.key}`}
-                  onSelect={() => onChange(on ? value.filter((v) => v !== t.id) : [...value, t.id])}
-                >
-                  <span className="flex w-4 justify-center">
-                    {on && <Check className="size-3.5" aria-hidden="true" />}
-                  </span>
-                  <TeamIcon team={t} />
-                  <span className="truncate font-medium">{t.name}</span>
-                  <span className="ml-auto text-[12px] text-muted-foreground">{t.key}</span>
-                </CommandItem>
-              );
-            })}
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
+    <OptionPicker
+      label="Add to teams"
+      placeholder="Search teams…"
+      emptyText="No teams found."
+      multiple
+      selected={value}
+      onSelect={(t) => onChange(value.includes(t) ? value.filter((v) => v !== t) : [...value, t])}
+      options={teams.map((t) => ({
+        value: t.id,
+        label: t.name,
+        keywords: [t.key],
+        suffix: t.key,
+        icon: <TeamIcon team={t} />,
+        preview: <TeamPreview team={t} />,
+      }))}
+    >
+      <Button
+        id={id}
+        variant="outline"
+        className="w-full justify-between font-normal text-[13px]"
+        aria-label="Add to teams"
+      >
+        <span className={chosen.length ? "truncate" : "truncate text-muted-foreground"}>
+          {chosen.length ? chosen.map((t) => t.name).join(", ") : "Select teams…"}
+        </span>
+        <ChevronDown className="text-muted-foreground" aria-hidden="true" />
+      </Button>
+    </OptionPicker>
   );
 }
 

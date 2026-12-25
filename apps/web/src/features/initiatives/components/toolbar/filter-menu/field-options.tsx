@@ -23,7 +23,7 @@ import {
   Users,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { TeamIcon } from "#/features/issues/index.ts";
+import { ProjectLabelPreview, TeamIcon, TeamPreview, UserCard } from "#/features/issues/index.ts";
 import { HealthIcon } from "#/features/projects/index.ts";
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
@@ -79,7 +79,8 @@ export const DATES_ICON = <CalendarDays className={iconClass} />;
 export const TEXT_ICON = <Feather className={iconClass} />;
 export const TEXT_LABEL = "Title & summary";
 
-export type ValueOption = { value: string; label: string; icon: ReactNode };
+/** A filter value. `preview` is the hover card the pickers show for an entity. */
+export type ValueOption = { value: string; label: string; icon: ReactNode; preview?: ReactNode };
 
 const dot = (color: string) => (
   <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: color }} />
@@ -118,17 +119,28 @@ export function valueOptions(field: SetField, lookups: InitiativeLookups): Value
           value: u.id,
           label: u.name,
           icon: <UserAvatar id={u.id} name={u.name} image={u.image} className="size-4" />,
+          preview: <UserCard user={u} />,
         })),
       ];
     case "team":
       return [
         { value: NONE, label: "No teams", icon: noneIcon },
-        ...lookups.teams.map((t) => ({ value: t.id, label: t.name, icon: <TeamIcon team={t} /> })),
+        ...lookups.teams.map((t) => ({
+          value: t.id,
+          label: t.name,
+          icon: <TeamIcon team={t} />,
+          preview: <TeamPreview team={t} />,
+        })),
       ];
     case "label":
       return [
         { value: NONE, label: "No labels", icon: noneIcon },
-        ...lookups.labels.map((l) => ({ value: l.id, label: l.name, icon: dot(l.color) })),
+        ...lookups.labels.map((l) => ({
+          value: l.id,
+          label: l.name,
+          icon: dot(l.color),
+          preview: <ProjectLabelPreview label={l} />,
+        })),
       ];
     case "health":
       return [

@@ -5,11 +5,25 @@ export { CreateIssueDialog } from "./components/create-issue-dialog.tsx";
 export { CycleIcon, cycleElapsed, cycleRange } from "./components/cycle-bits.tsx";
 export { CrossTeamIssueList } from "./components/issue-views.tsx";
 export {
+  CyclePreview,
+  IssuePreview,
+  LabelPreview,
+  MilestonePreview,
+  PreviewCard,
+  ProjectLabelPreview,
+  ProjectPreview,
+  plainText,
+  plural,
+  StatePreview,
+  TeamPreview,
+} from "./components/picker-previews.tsx";
+export {
   AssigneePicker,
   LabelsPicker,
   OptionPicker,
   type PickerOption,
   PriorityPicker,
+  SelectPicker,
 } from "./components/pickers.tsx";
 export {
   PROJECT_COLORS,
@@ -27,6 +41,7 @@ export {
 export { RetiredTeamBanner } from "./components/retired-team-banner.tsx";
 export { SubscribeButton } from "./components/subscribe-button.tsx";
 export { JoinTeamButton, LeaveTeamDialog, useExploreTeam } from "./components/team-membership.tsx";
+export { UserCard, UserHoverCard } from "./components/user-hover-card.tsx";
 export {
   type TeamCycles,
   type TeamPermissions,

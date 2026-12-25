@@ -10,6 +10,7 @@ import {
 import { cn } from "@clyra/ui/lib/utils";
 import type { ReactElement } from "react";
 import { shortDate } from "../lib/format.ts";
+import { CyclePreview } from "./picker-previews.tsx";
 import { OptionPicker } from "./pickers.tsx";
 
 /** "Dec 21 – Jan 3": the end shown is the last day in the cycle (endsOn is exclusive). */
@@ -108,6 +109,7 @@ export function CyclePicker({
             value: c.id,
             label: `${cycleName(c)}${phase === "current" ? " (current)" : ""} · ${cycleRange(c)}`,
             icon: <CycleIcon phase={phase} progress={cycleElapsed(c, today)} />,
+            preview: <CyclePreview cycle={c} today={today} />,
           };
         }),
       ]}

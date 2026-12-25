@@ -11,9 +11,10 @@ import {
   CommandItem,
   CommandList,
 } from "@clyra/ui/components/command";
+import { RowPreview } from "@clyra/ui/composition/picker";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useState } from "react";
-import { TeamIcon, useActiveTeams, useTeamByKey } from "#/features/issues/index.ts";
+import { TeamIcon, TeamPreview, useActiveTeams, useTeamByKey } from "#/features/issues/index.ts";
 import { useShortcut } from "#/shared/lib/shortcuts.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
@@ -98,16 +99,23 @@ export function TeamShortcuts() {
             g.teams.length > 0 && (
               <CommandGroup key={g.heading} heading={g.heading}>
                 {g.teams.map((t) => (
-                  <CommandItem
+                  <RowPreview
                     key={t.id}
                     value={`${t.name} ${t.key} ${t.id}`}
-                    onSelect={() => open_(t.key)}
-                    className="gap-2 text-[13px]"
+                    preview={<TeamPreview team={t} />}
+                    className="p-0"
+                    onEscape={() => setOpen(false)}
                   >
-                    <TeamIcon team={t} />
-                    <span className="truncate">{t.name}</span>
-                    <span className="text-muted-foreground">{t.key}</span>
-                  </CommandItem>
+                    <CommandItem
+                      value={`${t.name} ${t.key} ${t.id}`}
+                      onSelect={() => open_(t.key)}
+                      className="gap-2 text-[13px]"
+                    >
+                      <TeamIcon team={t} />
+                      <span className="truncate">{t.name}</span>
+                      <span className="text-muted-foreground">{t.key}</span>
+                    </CommandItem>
+                  </RowPreview>
                 ))}
               </CommandGroup>
             ),

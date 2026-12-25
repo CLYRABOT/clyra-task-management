@@ -24,6 +24,7 @@ export {
   type PickerProps,
   type PickerSingleProps,
 } from "./picker.tsx";
+export { PREVIEW_DELAY_MS, RowPreview } from "./preview.tsx";
 export { type Shortcut, ShortcutHint, shortcutLabel } from "./shortcut.tsx";
 export { PickerSub, type PickerSubProps, usePickerSubTrigger } from "./sub.tsx";
 export { PickerTrigger, type PickerTriggerProps, pickerTriggerVariants } from "./trigger.tsx";

@@ -18,22 +18,17 @@ import {
   DialogTitle,
 } from "@clyra/ui/components/dialog";
 import { Label } from "@clyra/ui/components/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@clyra/ui/components/select";
 import { toast } from "@clyra/ui/components/sonner";
 import { Switch } from "@clyra/ui/components/switch";
 import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import {
+  SelectPicker,
   setTeamInheritance,
   setTeamParent,
   setTeamSubAccess,
   TeamIcon,
+  TeamPreview,
   useTeams,
 } from "#/features/issues/index.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
@@ -97,10 +92,26 @@ export function TeamHierarchySection({
                 : "A top-level team"}
             </p>
           </div>
-          <Select
+          <SelectPicker
+            searchPlaceholder="Search teams…"
+            label="Parent team"
+            id={parentId}
+            className="h-8 w-48"
             value={team.parentId ?? NONE}
             disabled={!canManage || busy || subTeams.length > 0}
-            onValueChange={(v) => {
+            options={[
+              { value: NONE, label: "No parent team" },
+              ...candidates.map((t) => ({
+                value: t.id,
+                label: t.name,
+                keywords: [t.key],
+                icon: <TeamIcon team={t} />,
+                preview: <TeamPreview team={t} />,
+              })),
+            ]}
+            onChange={(v) => {
+              // The picker reports a pick of the current value too; a select wouldn't.
+              if (v === (team.parentId ?? NONE)) return;
               const next = v === NONE ? null : v;
               // A top-level team becoming a sub-team has conflicts to resolve first (T23).
               if (next && !team.parentId) return setConverting(next);
@@ -112,21 +123,7 @@ export function TeamHierarchySection({
                 next ? `${team.name} is now under ${name}` : `${team.name} has no parent team`,
               );
             }}
-          >
-            <SelectTrigger id={parentId} className="h-8 w-48 text-[13px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NONE} className="text-[13px]">
-                No parent team
-              </SelectItem>
-              {candidates.map((t) => (
-                <SelectItem key={t.id} value={t.id} className="text-[13px]">
-                  {t.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          />
         </div>
         {team.parentId && (
           <div className="flex items-center gap-3 px-4 py-3">

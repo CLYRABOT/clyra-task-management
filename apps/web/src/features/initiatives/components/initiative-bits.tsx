@@ -6,9 +6,17 @@ import {
   type SyncedInitiative,
 } from "@clyra/domain";
 import { cn } from "@clyra/ui/lib/utils";
-import { Target } from "lucide-react";
+import { Box, Target } from "lucide-react";
 import type { ReactElement } from "react";
-import { OptionPicker, ProjectIcon, ProjectStatusIcon } from "#/features/issues/index.ts";
+import {
+  OptionPicker,
+  PreviewCard,
+  ProjectIcon,
+  ProjectStatusIcon,
+  plural,
+  useInitiativeLinks,
+  useInitiativeProjectIds,
+} from "#/features/issues/index.ts";
 
 /** An initiative's icon: its own (emoji or icon), or a target. */
 export function InitiativeIcon({
@@ -93,4 +101,29 @@ export function sumProgress(
     done += p.done;
   }
   return { total, done, ratio: total ? done / total : 0 };
+}
+
+/** The hover card for an initiative row: summary, projects (sub-initiatives included), status. */
+export function InitiativePreview({ initiative }: { initiative: SyncedInitiative }) {
+  const links = useInitiativeLinks(initiative.workspaceId);
+  const projects = useInitiativeProjectIds(links, initiative.id).size;
+  return (
+    <PreviewCard
+      icon={<InitiativeIcon initiative={initiative} className="size-3.5" />}
+      title={initiative.name}
+      description={initiative.summary}
+      stat={
+        <>
+          <Box className="size-3.5" aria-hidden="true" />
+          {plural(projects, "project")}
+        </>
+      }
+      aside={
+        <>
+          <InitiativeStatusIcon status={initiative.status} />
+          {statusLabel(initiative.status)}
+        </>
+      }
+    />
+  );
 }

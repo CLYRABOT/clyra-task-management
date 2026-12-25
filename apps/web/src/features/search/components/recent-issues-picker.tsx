@@ -8,11 +8,17 @@ import {
   CommandItem,
   CommandList,
 } from "@clyra/ui/components/command";
+import { RowPreview } from "@clyra/ui/composition/picker";
 import { useNavigate } from "@tanstack/react-router";
 import { Store, useStore } from "@tanstack/react-store";
 import { Clock } from "lucide-react";
-import { useMemo } from "react";
-import { type IndexedIssue, useSearchIndex } from "#/features/issues/index.ts";
+import { type ReactElement, useMemo } from "react";
+import {
+  type IndexedIssue,
+  IssuePreview,
+  useIssue,
+  useSearchIndex,
+} from "#/features/issues/index.ts";
 import { useRecent } from "#/shared/lib/recent.ts";
 import { useShortcut } from "#/shared/lib/shortcuts.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
@@ -68,26 +74,43 @@ export function RecentIssuesPicker() {
         <CommandEmpty>{recent.length ? "No match" : "Issues you open show up here."}</CommandEmpty>
         <CommandGroup heading="Recent issues">
           {recent.map((i) => (
-            <CommandItem
-              key={i.id}
-              value={`${i.identifier} ${i.title}`}
-              className="gap-2 text-[13px]"
-              onSelect={() => {
-                setOpen(false);
-                void navigate({
-                  to: "/$workspace/issue/$identifier",
-                  params: { workspace: workspace.urlKey, identifier: i.identifier },
-                });
-              }}
-            >
-              <span className="w-16 shrink-0 font-mono text-[12px] text-muted-foreground">
-                {i.identifier}
-              </span>
-              <span className="truncate">{i.title}</span>
-            </CommandItem>
+            <RecentRow key={i.id} issue={i}>
+              <CommandItem
+                value={`${i.identifier} ${i.title}`}
+                className="gap-2 text-[13px]"
+                onSelect={() => {
+                  setOpen(false);
+                  void navigate({
+                    to: "/$workspace/issue/$identifier",
+                    params: { workspace: workspace.urlKey, identifier: i.identifier },
+                  });
+                }}
+              >
+                <span className="w-16 shrink-0 font-mono text-[12px] text-muted-foreground">
+                  {i.identifier}
+                </span>
+                <span className="truncate">{i.title}</span>
+              </CommandItem>
+            </RecentRow>
           ))}
         </CommandGroup>
       </CommandList>
     </CommandDialog>
+  );
+}
+
+/** A row with the issue's hover card (once the issue is in the replica). */
+function RecentRow({ issue, children }: { issue: IndexedIssue; children: ReactElement }) {
+  const synced = useIssue(issue.id);
+  if (!synced) return children;
+  return (
+    <RowPreview
+      value={`${issue.identifier} ${issue.title}`.trim()}
+      preview={<IssuePreview issue={synced} />}
+      className="p-0"
+      onEscape={() => setOpen(false)}
+    >
+      {children}
+    </RowPreview>
   );
 }

@@ -37,6 +37,7 @@ import {
   SelectValue,
 } from "@clyra/ui/components/select";
 import { toast } from "@clyra/ui/components/sonner";
+import { RowPreview } from "@clyra/ui/composition/picker";
 import { Link } from "@tanstack/react-router";
 import { Building2, Globe, Link2, Lock, LockOpen, Users } from "lucide-react";
 import { useState } from "react";
@@ -45,6 +46,7 @@ import {
   publishDocument,
   setDocumentLinkAccess,
   shareDocument,
+  UserCard,
   unpublishDocument,
   useDocumentMembers,
   useIssue,
@@ -218,22 +220,34 @@ export function SharePopover({
                   <CommandList className="max-h-48">
                     <CommandEmpty>No one found</CommandEmpty>
                     <CommandGroup>
-                      {candidates.map((u) => (
-                        <CommandItem
-                          key={u.id}
-                          value={`${u.name} ${u.username ?? ""}`}
-                          onSelect={() => {
-                            setAdding(false);
-                            run(shareDocument(workspaceId, root.id, u.id, "editor"));
-                          }}
-                        >
-                          <UserAvatar id={u.id} name={u.name} image={u.image} />
-                          <span className="truncate">{u.name}</span>
-                          {u.role === "guest" && (
-                            <span className="ml-auto text-[11px] text-muted-foreground">Guest</span>
-                          )}
-                        </CommandItem>
-                      ))}
+                      {candidates.map((u) => {
+                        const value = `${u.name} ${u.username ?? ""}`.trim();
+                        return (
+                          <RowPreview
+                            key={u.id}
+                            value={value}
+                            preview={<UserCard user={u} />}
+                            className="p-0"
+                            onEscape={() => setAdding(false)}
+                          >
+                            <CommandItem
+                              value={value}
+                              onSelect={() => {
+                                setAdding(false);
+                                run(shareDocument(workspaceId, root.id, u.id, "editor"));
+                              }}
+                            >
+                              <UserAvatar id={u.id} name={u.name} image={u.image} />
+                              <span className="truncate">{u.name}</span>
+                              {u.role === "guest" && (
+                                <span className="ml-auto text-[11px] text-muted-foreground">
+                                  Guest
+                                </span>
+                              )}
+                            </CommandItem>
+                          </RowPreview>
+                        );
+                      })}
                     </CommandGroup>
                   </CommandList>
                 </Command>

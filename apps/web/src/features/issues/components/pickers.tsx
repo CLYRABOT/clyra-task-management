@@ -29,7 +29,8 @@ import {
   PickerTrigger,
   type Shortcut,
 } from "@clyra/ui/composition/picker";
-import { Box, CircleDashed, Diamond, Triangle, UserRound } from "lucide-react";
+import { cn } from "@clyra/ui/lib/utils";
+import { Box, ChevronDown, CircleDashed, Diamond, Triangle, UserRound } from "lucide-react";
 import { type ReactElement, type ReactNode, useState } from "react";
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
@@ -38,7 +39,14 @@ import { pickableUsers } from "../data/hooks.ts";
 import { toIsoDate } from "../lib/format.ts";
 import { orderedStates } from "../lib/view.ts";
 import { StateIcon, TeamIcon } from "./bits.tsx";
-import { LabelPreview, ProjectPreview, StatePreview, TeamPreview } from "./picker-previews.tsx";
+import {
+  IssuePreview,
+  LabelPreview,
+  MilestonePreview,
+  ProjectPreview,
+  StatePreview,
+  TeamPreview,
+} from "./picker-previews.tsx";
 import { ProjectIcon } from "./project-bits.tsx";
 import { UserCard } from "./user-hover-card.tsx";
 
@@ -143,6 +151,70 @@ export function OptionPicker({
     </Picker>
   ) : (
     <Picker value={selected[0] ?? null}>{content}</Picker>
+  );
+}
+
+/**
+ * A form field that picks one option: looks like a select (the chosen option and a chevron) but
+ * opens the searchable Picker, with the options' hover cards. It keeps the combobox role, so it
+ * reads and is found like the select it replaces.
+ */
+export function SelectPicker({
+  label,
+  value,
+  onChange,
+  options,
+  placeholder = "Select…",
+  searchPlaceholder = "Search…",
+  emptyText,
+  disabled,
+  className,
+  id,
+  "aria-labelledby": labelledBy,
+}: {
+  /** The field's name: the trigger's accessible name (unless labelled by) and the list's. */
+  label: string;
+  value: string | null;
+  onChange: (value: string) => void;
+  options: Option[];
+  placeholder?: string;
+  /** The search box's placeholder, e.g. "Search teams…". */
+  searchPlaceholder?: string;
+  emptyText?: string;
+  disabled?: boolean;
+  className?: string;
+  id?: string;
+  "aria-labelledby"?: string;
+}) {
+  const chosen = options.find((o) => o.value === value);
+  return (
+    <OptionPicker
+      label={label}
+      placeholder={searchPlaceholder}
+      emptyText={emptyText}
+      selected={value ? [value] : []}
+      onSelect={onChange}
+      options={options}
+    >
+      <Button
+        id={id}
+        variant="outline"
+        role="combobox"
+        aria-label={labelledBy ? undefined : label}
+        aria-labelledby={labelledBy}
+        disabled={disabled}
+        className={cn("justify-between gap-2 px-3 font-normal text-[13px]", className)}
+      >
+        <span className="flex min-w-0 items-center gap-2">
+          {chosen?.icon}
+          <span className={cn("truncate", !chosen && "text-muted-foreground")}>
+            {chosen?.label ?? placeholder}
+          </span>
+          {chosen?.suffix && <span className="text-muted-foreground">{chosen.suffix}</span>}
+        </span>
+        <ChevronDown className="size-4 shrink-0 opacity-50" aria-hidden="true" />
+      </Button>
+    </OptionPicker>
   );
 }
 
@@ -426,6 +498,7 @@ export function ParentPicker({
         ...issues.map((i) => ({
           value: i.id,
           label: `${teamKey}-${i.number} ${i.title}`,
+          preview: <IssuePreview issue={i} />,
         })),
       ]}
     >
@@ -496,6 +569,7 @@ export function MilestonePicker({
           value: m.id,
           label: m.name,
           icon: <Diamond className="size-3.5 text-muted-foreground" aria-hidden="true" />,
+          preview: <MilestonePreview milestone={m} />,
         })),
       ]}
     >

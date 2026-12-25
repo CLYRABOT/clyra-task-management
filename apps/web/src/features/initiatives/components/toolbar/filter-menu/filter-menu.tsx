@@ -14,6 +14,7 @@ import {
 } from "@clyra/ui/components/command";
 import { Kbd } from "@clyra/ui/components/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@clyra/ui/components/popover";
+import { RowPreview } from "@clyra/ui/composition/picker";
 import { cn } from "@clyra/ui/lib/utils";
 import { Check, ChevronRight, ListTree } from "lucide-react";
 import {
@@ -229,10 +230,11 @@ export function FilterMenu({
                 {valueOptions(page.field, lookups).map((o) => {
                   const checked = selectedValues(filter, page.field).includes(o.value);
                   const count = valueCount(tabFacts, page.field, o.value, ctx);
-                  return (
+                  const value = `${o.label} ${o.value}`;
+                  const row = (
                     <CommandItem
                       key={o.value}
-                      value={`${o.label} ${o.value}`}
+                      value={value}
                       onSelect={() => toggle(page.field, o.value)}
                       aria-checked={checked}
                       className="group gap-2 text-[13px]"
@@ -254,6 +256,19 @@ export function FilterMenu({
                         </span>
                       )}
                     </CommandItem>
+                  );
+                  return o.preview ? (
+                    <RowPreview
+                      key={o.value}
+                      value={value}
+                      preview={o.preview}
+                      className="p-0"
+                      onEscape={() => onOpenChange(false)}
+                    >
+                      {row}
+                    </RowPreview>
+                  ) : (
+                    row
                   );
                 })}
               </CommandGroup>

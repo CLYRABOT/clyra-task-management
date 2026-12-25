@@ -8,23 +8,28 @@ import {
   type SyncedUser,
 } from "@clyra/domain";
 import {
-  Command,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@clyra/ui/components/command";
-import { Popover, PopoverContent, PopoverTrigger } from "@clyra/ui/components/popover";
-import { cn } from "@clyra/ui/lib/utils";
-import { Check, Plus, UserRound } from "lucide-react";
-import { type ReactElement, useState } from "react";
+  Picker,
+  PickerContent,
+  PickerCreate,
+  PickerEmpty,
+  PickerItem,
+  PickerList,
+  PickerSearch,
+  PickerTrigger,
+} from "@clyra/ui/composition/picker";
+import { UserRound } from "lucide-react";
+import type { ReactElement } from "react";
 import {
   OptionPicker,
   PROJECT_COLORS,
   ProjectIcon,
+  ProjectLabelPreview,
+  ProjectPreview,
   ProjectStatusIcon,
   pickableUsers,
   TeamIcon,
+  TeamPreview,
+  UserCard,
 } from "#/features/issues/index.ts";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 
@@ -82,6 +87,7 @@ export function TeamsPicker({
         label: t.name,
         keywords: [t.key],
         icon: <TeamIcon team={t} />,
+        preview: <TeamPreview team={t} />,
       }))}
     >
       {children}
@@ -119,6 +125,7 @@ export function LeadPicker({
           value: u.id,
           label: u.name,
           icon: <UserAvatar id={u.id} name={u.name} image={u.image} className="size-4" />,
+          preview: <UserCard user={u} />,
         })),
       ]}
     >
@@ -148,6 +155,7 @@ export function MembersPicker({
         value: u.id,
         label: u.name,
         icon: <UserAvatar id={u.id} name={u.name} image={u.image} className="size-4" />,
+        preview: <UserCard user={u} />,
       }))}
     >
       {children}
@@ -176,6 +184,7 @@ export function DependenciesPicker({
         value: p.id,
         label: p.name,
         icon: <ProjectIcon project={p} className="size-3.5" />,
+        preview: <ProjectPreview project={p} />,
       }))}
     >
       {children}
@@ -197,85 +206,47 @@ export function ProjectLabelsPicker({
   onCreate: (name: string, color: string) => SyncedProjectLabel;
   children: ReactElement;
 }) {
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const name = search.trim();
-  const exists = labels.some((l) => l.name.toLowerCase() === name.toLowerCase());
-  // Filtered here, not by cmdk, so "Create label" shows beside the matches.
-  const shown = labels.filter((l) => l.name.toLowerCase().includes(name.toLowerCase()));
-  const canCreate = Boolean(name) && !exists;
   return (
-    <Popover
-      open={open}
-      onOpenChange={(o) => {
-        setOpen(o);
-        if (!o) setSearch("");
-      }}
-    >
-      <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent align="start" className="w-60 p-0">
-        <Command shouldFilter={false}>
-          <CommandInput
-            placeholder="Add labels…"
-            aria-label="Add labels"
-            className="h-9 text-[13px]"
-            value={search}
-            onValueChange={setSearch}
-          />
-          <CommandList>
-            {shown.length === 0 && !canCreate && (
-              <p className="py-4 text-center text-[13px] text-muted-foreground">
-                {labels.length ? "No matching labels" : "Type to create a label"}
-              </p>
-            )}
-            <CommandGroup>
-              {shown.map((l) => {
-                const selected = value.includes(l.id);
-                return (
-                  <CommandItem
-                    key={l.id}
-                    value={`${l.name} ${l.id}`}
-                    onSelect={() => onChange(toggle(value, l.id))}
-                    className="gap-2 text-[13px]"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "flex size-3.5 items-center justify-center rounded-[4px] border",
-                        selected && "border-primary bg-primary",
-                      )}
-                    >
-                      {selected && <Check className="size-2.5 text-primary-foreground" />}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="size-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: l.color }}
-                    />
-                    <span className="truncate">{l.name}</span>
-                  </CommandItem>
-                );
-              })}
-              {canCreate && (
-                <CommandItem
-                  value={`create ${name}`}
-                  onSelect={() => {
-                    const color =
-                      PROJECT_COLORS[(labels.length + 2) % PROJECT_COLORS.length] ?? "#6B7280";
-                    const label = onCreate(name, color);
-                    onChange([...value, label.id]);
-                    setSearch("");
-                  }}
-                  className="gap-2 text-[13px]"
-                >
-                  <Plus className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                  <span className="truncate">Create label “{name}”</span>
-                </CommandItem>
-              )}
-            </CommandGroup>
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
+    <Picker multiple value={value}>
+      <PickerTrigger asChild tooltip="Add labels">
+        {children}
+      </PickerTrigger>
+      <PickerContent label="Add labels" className="w-60">
+        <PickerSearch placeholder="Add labels…" />
+        <PickerList>
+          <PickerEmpty>
+            {labels.length ? "No matching labels" : "Type to create a label"}
+          </PickerEmpty>
+          {labels.map((l) => (
+            <PickerItem
+              key={l.id}
+              value={l.id}
+              textValue={l.name}
+              onSelect={(id) => onChange(toggle(value, id))}
+              preview={<ProjectLabelPreview label={l} />}
+              previewClassName="w-72 p-0"
+              icon={
+                <span
+                  aria-hidden="true"
+                  className="size-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: l.color }}
+                />
+              }
+            >
+              {l.name}
+            </PickerItem>
+          ))}
+          <PickerCreate
+            onCreate={(name) => {
+              const color =
+                PROJECT_COLORS[(labels.length + 2) % PROJECT_COLORS.length] ?? "#6B7280";
+              onChange([...value, onCreate(name, color).id]);
+            }}
+          >
+            Create label
+          </PickerCreate>
+        </PickerList>
+      </PickerContent>
+    </Picker>
   );
 }

@@ -19,8 +19,15 @@ import { Input } from "@clyra/ui/components/input";
 import { Label } from "@clyra/ui/components/label";
 import { toast } from "@clyra/ui/components/sonner";
 import { ToggleGroup, ToggleGroupItem } from "@clyra/ui/components/toggle-group";
+import { RowPreview } from "@clyra/ui/composition/picker";
 import { type FormEvent, useMemo, useState } from "react";
-import { ProjectIcon, useIssues, useProjects } from "#/features/issues/index.ts";
+import {
+  IssuePreview,
+  ProjectIcon,
+  ProjectPreview,
+  useIssues,
+  useProjects,
+} from "#/features/issues/index.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { pinTeamResource } from "../data/resources.ts";
 
@@ -139,30 +146,45 @@ export function AddResourceDialog({
               {kind === "issue"
                 ? pickable.map((i) => {
                     const id = issueIdentifier(team.key, i.number);
+                    const value = `${id} ${i.title}`.trim();
                     return (
-                      <CommandItem
+                      <RowPreview
                         key={i.id}
-                        value={`${id} ${i.title}`}
-                        disabled={busy}
-                        onSelect={() => pin({ kind: "issue", targetId: i.id })}
+                        value={value}
+                        preview={<IssuePreview issue={i} />}
+                        className="p-0"
+                        onEscape={() => close(false)}
                       >
-                        <span className="w-16 shrink-0 font-mono text-xs text-muted-foreground">
-                          {id}
-                        </span>
-                        <span className="truncate">{i.title}</span>
-                      </CommandItem>
+                        <CommandItem
+                          value={value}
+                          disabled={busy}
+                          onSelect={() => pin({ kind: "issue", targetId: i.id })}
+                        >
+                          <span className="w-16 shrink-0 font-mono text-xs text-muted-foreground">
+                            {id}
+                          </span>
+                          <span className="truncate">{i.title}</span>
+                        </CommandItem>
+                      </RowPreview>
                     );
                   })
                 : projects.map((p) => (
-                    <CommandItem
+                    <RowPreview
                       key={p.id}
-                      value={p.name}
-                      disabled={busy}
-                      onSelect={() => pin({ kind: "project", targetId: p.id })}
+                      value={p.name.trim()}
+                      preview={<ProjectPreview project={p} />}
+                      className="p-0"
+                      onEscape={() => close(false)}
                     >
-                      <ProjectIcon project={p} />
-                      <span className="truncate">{p.name}</span>
-                    </CommandItem>
+                      <CommandItem
+                        value={p.name.trim()}
+                        disabled={busy}
+                        onSelect={() => pin({ kind: "project", targetId: p.id })}
+                      >
+                        <ProjectIcon project={p} />
+                        <span className="truncate">{p.name}</span>
+                      </CommandItem>
+                    </RowPreview>
                   ))}
             </CommandList>
           </Command>

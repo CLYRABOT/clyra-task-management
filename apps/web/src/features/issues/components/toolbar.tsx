@@ -7,18 +7,20 @@ import {
   type SyncedWorkflowState,
 } from "@clyra/domain";
 import { Button } from "@clyra/ui/components/button";
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from "@clyra/ui/components/dropdown-menu";
 import { Kbd } from "@clyra/ui/components/kbd";
+import {
+  Picker,
+  PickerAction,
+  PickerContent,
+  PickerEmpty,
+  PickerItem,
+  PickerList,
+  PickerSearch,
+  PickerSeparator,
+  PickerSub,
+  PickerTrigger,
+  usePicker,
+} from "@clyra/ui/composition/picker";
 import { cn } from "@clyra/ui/lib/utils";
 import {
   Box,
@@ -36,7 +38,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { useShortcut } from "#/shared/lib/shortcuts.ts";
-import { filterCount, type IssueFilters, orderedStates } from "../lib/view.ts";
+import { filterCount, orderedStates } from "../lib/view.ts";
 import {
   clearFilters,
   openCreateIssue,
@@ -45,7 +47,9 @@ import {
   useIssuesUi,
 } from "../ui-store.ts";
 import { StateIcon } from "./bits.tsx";
+import { LabelPreview, ProjectPreview, StatePreview } from "./picker-previews.tsx";
 import { ProjectIcon } from "./project-bits.tsx";
+import { UserCard } from "./user-hover-card.tsx";
 
 /** Second header row container: tabs on the left, actions on the right. */
 export function Toolbar({ children, actions }: { children: ReactNode; actions: ReactNode }) {
@@ -91,6 +95,74 @@ export function ToolbarIconButton({
   );
 }
 
+type FilterKey = "stateIds" | "assigneeIds" | "priorities" | "labelIds" | "projectIds";
+
+type FilterValue = {
+  value: string;
+  label: string;
+  icon?: ReactNode;
+  preview?: ReactNode;
+};
+
+/**
+ * One field of the filter menu: its row opens a multi-select of values beside it (on click,
+ * ArrowRight or the ▸), each value with the same hover card the property pickers show.
+ */
+function FilterField({
+  field,
+  label,
+  icon,
+  values,
+  selected,
+  onToggle,
+}: {
+  field: FilterKey;
+  label: string;
+  icon: ReactNode;
+  values: FilterValue[];
+  selected: string[];
+  onToggle: (value: string) => void;
+}) {
+  const { openSub } = usePicker("FilterField");
+  return (
+    <PickerSub
+      multiple
+      closeOnSelect={false}
+      value={selected}
+      label={`Filter by ${label.toLowerCase()}`}
+      contentClassName="w-60"
+      trigger={
+        <PickerItem
+          value={field}
+          icon={icon}
+          meta={selected.length > 0 ? selected.length : undefined}
+          onSelect={() => openSub(field)}
+        >
+          {label}
+        </PickerItem>
+      }
+    >
+      <PickerSearch placeholder={`${label}…`} />
+      <PickerList>
+        <PickerEmpty>No results</PickerEmpty>
+        {values.map((v) => (
+          <PickerItem
+            key={v.value}
+            value={v.value}
+            textValue={v.label}
+            icon={v.icon}
+            preview={v.preview}
+            previewClassName="w-72 p-0"
+            onSelect={onToggle}
+          >
+            {v.label}
+          </PickerItem>
+        ))}
+      </PickerList>
+    </PickerSub>
+  );
+}
+
 export function FilterMenu({
   states,
   users,
@@ -104,13 +176,90 @@ export function FilterMenu({
 }) {
   const filters = useIssuesUi((s) => s.filters);
   const count = filterCount(filters);
-  const check = <K extends keyof IssueFilters>(key: K, value: IssueFilters[K][number]) =>
-    (filters[key] as IssueFilters[K][number][]).includes(value);
-  const keepOpen = (e: Event) => e.preventDefault();
+  const iconClass = "size-3.5 text-muted-foreground";
+  const fields: {
+    field: FilterKey;
+    label: string;
+    icon: ReactNode;
+    values: FilterValue[];
+    parse?: (v: string) => number;
+  }[] = [
+    {
+      field: "stateIds",
+      label: "Status",
+      icon: <CircleDot className={iconClass} aria-hidden="true" />,
+      values: orderedStates(states).map((s) => ({
+        value: s.id,
+        label: s.name,
+        icon: <StateIcon state={s} states={states} />,
+        preview: <StatePreview state={s} states={states} />,
+      })),
+    },
+    {
+      field: "assigneeIds",
+      label: "Assignee",
+      icon: <UserRound className={iconClass} aria-hidden="true" />,
+      values: [
+        { value: "none", label: "No assignee", icon: <UserRound className={iconClass} /> },
+        ...users.map((u) => ({
+          value: u.id,
+          label: u.name,
+          icon: <UserAvatar id={u.id} name={u.name} image={u.image} className="size-4" />,
+          preview: <UserCard user={u} />,
+        })),
+      ],
+    },
+    {
+      field: "priorities",
+      label: "Priority",
+      icon: <SignalHigh className={iconClass} aria-hidden="true" />,
+      parse: Number,
+      values: PRIORITIES.map((p) => ({
+        value: String(p.value),
+        label: p.label,
+        icon: <PriorityIcon level={p.value as Priority} className="text-muted-foreground" />,
+      })),
+    },
+    {
+      field: "labelIds",
+      label: "Label",
+      icon: <Tag className={iconClass} aria-hidden="true" />,
+      values: labels.map((l) => ({
+        value: l.id,
+        label: l.name,
+        icon: (
+          <span
+            aria-hidden="true"
+            className="size-2 rounded-full"
+            style={{ backgroundColor: l.color }}
+          />
+        ),
+        preview: <LabelPreview label={l} title={l.name} />,
+      })),
+    },
+    ...(projects.length > 0
+      ? [
+          {
+            field: "projectIds" as const,
+            label: "Project",
+            icon: <Box className={iconClass} aria-hidden="true" />,
+            values: [
+              { value: "none", label: "No project", icon: <Box className={iconClass} /> },
+              ...projects.map((p) => ({
+                value: p.id,
+                label: p.name,
+                icon: <ProjectIcon project={p} className="size-3.5" />,
+                preview: <ProjectPreview project={p} />,
+              })),
+            ],
+          },
+        ]
+      : []),
+  ];
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <Picker value={null} closeOnSelect={false}>
+      <PickerTrigger asChild>
         <ToolbarIconButton
           label={count > 0 ? `Filter, ${count} active` : "Filter"}
           active={count > 0}
@@ -122,144 +271,38 @@ export function FilterMenu({
             </span>
           )}
         </ToolbarIconButton>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger className="gap-2 text-[13px]">
-            <CircleDot className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            Status
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="w-48">
-            {orderedStates(states).map((s) => (
-              <DropdownMenuCheckboxItem
-                key={s.id}
-                checked={check("stateIds", s.id)}
-                onCheckedChange={() => toggleFilter("stateIds", s.id)}
-                onSelect={keepOpen}
-                className="gap-2 text-[13px]"
-              >
-                <StateIcon state={s} states={states} />
-                {s.name}
-              </DropdownMenuCheckboxItem>
-            ))}
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger className="gap-2 text-[13px]">
-            <UserRound className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            Assignee
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="w-52">
-            <DropdownMenuCheckboxItem
-              checked={check("assigneeIds", "none")}
-              onCheckedChange={() => toggleFilter("assigneeIds", "none")}
-              onSelect={keepOpen}
-              className="text-[13px]"
-            >
-              No assignee
-            </DropdownMenuCheckboxItem>
-            {users.map((u) => (
-              <DropdownMenuCheckboxItem
-                key={u.id}
-                checked={check("assigneeIds", u.id)}
-                onCheckedChange={() => toggleFilter("assigneeIds", u.id)}
-                onSelect={keepOpen}
-                className="gap-2 text-[13px]"
-              >
-                <UserAvatar id={u.id} name={u.name} image={u.image} className="size-4" />
-                {u.name}
-              </DropdownMenuCheckboxItem>
-            ))}
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger className="gap-2 text-[13px]">
-            <SignalHigh className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            Priority
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="w-44">
-            {PRIORITIES.map((p) => (
-              <DropdownMenuCheckboxItem
-                key={p.value}
-                checked={check("priorities", p.value)}
-                onCheckedChange={() => toggleFilter("priorities", p.value)}
-                onSelect={keepOpen}
-                className="gap-2 text-[13px]"
-              >
-                <PriorityIcon level={p.value as Priority} className="text-muted-foreground" />
-                {p.label}
-              </DropdownMenuCheckboxItem>
-            ))}
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger className="gap-2 text-[13px]">
-            <Tag className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            Label
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="w-44">
-            {labels.map((l) => (
-              <DropdownMenuCheckboxItem
-                key={l.id}
-                checked={check("labelIds", l.id)}
-                onCheckedChange={() => toggleFilter("labelIds", l.id)}
-                onSelect={keepOpen}
-                className="gap-2 text-[13px]"
-              >
-                <span
-                  aria-hidden="true"
-                  className="size-2 rounded-full"
-                  style={{ backgroundColor: l.color }}
-                />
-                {l.name}
-              </DropdownMenuCheckboxItem>
-            ))}
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-        {projects.length > 0 && (
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger className="gap-2 text-[13px]">
-              <Box className="size-3.5 text-muted-foreground" aria-hidden="true" />
-              Project
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="w-52">
-              <DropdownMenuCheckboxItem
-                checked={check("projectIds", "none")}
-                onCheckedChange={() => toggleFilter("projectIds", "none")}
-                onSelect={keepOpen}
-                className="text-[13px]"
-              >
-                No project
-              </DropdownMenuCheckboxItem>
-              {projects.map((p) => (
-                <DropdownMenuCheckboxItem
-                  key={p.id}
-                  checked={check("projectIds", p.id)}
-                  onCheckedChange={() => toggleFilter("projectIds", p.id)}
-                  onSelect={keepOpen}
-                  className="gap-2 text-[13px]"
-                >
-                  <ProjectIcon project={p} className="size-3.5" />
-                  {p.name}
-                </DropdownMenuCheckboxItem>
-              ))}
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-        )}
-        {count > 0 && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onSelect={clearFilters}
-              className="gap-2 text-[13px] text-muted-foreground"
-            >
-              <X className="size-3.5" aria-hidden="true" />
-              Clear filters
-            </DropdownMenuItem>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </PickerTrigger>
+      <PickerContent label="Filter" align="end" className="w-56">
+        <PickerSearch placeholder="Filter…" />
+        <PickerList>
+          <PickerEmpty>No results</PickerEmpty>
+          {fields.map(({ field, label, icon, values, parse }) => (
+            <FilterField
+              key={field}
+              field={field}
+              label={label}
+              icon={icon}
+              values={values}
+              selected={(filters[field] as (string | number)[]).map(String)}
+              onToggle={(v) =>
+                // Priorities are numbers in the filter state; the rows' values are strings.
+                parse
+                  ? toggleFilter("priorities", parse(v) as Priority)
+                  : toggleFilter(field as Exclude<FilterKey, "priorities">, v)
+              }
+            />
+          ))}
+          {count > 0 && (
+            <>
+              <PickerSeparator />
+              <PickerAction icon={<X />} onSelect={clearFilters}>
+                Clear filters
+              </PickerAction>
+            </>
+          )}
+        </PickerList>
+      </PickerContent>
+    </Picker>
   );
 }
 

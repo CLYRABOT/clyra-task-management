@@ -53,6 +53,7 @@ import {
   Pill,
   PriorityPicker,
   ProjectIcon,
+  ProjectPreview,
   ProjectStatusIcon,
   removeInitiativeParent,
   removeInitiativeProject,
@@ -83,6 +84,7 @@ import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { InlineInitiativeComposer } from "../components/create/inline-initiative-composer.tsx";
 import {
   InitiativeIcon,
+  InitiativePreview,
   InitiativeStatusIcon,
   InitiativeStatusPicker,
   statusLabel,
@@ -421,6 +423,7 @@ function ParentsPicker({
       value: i.id,
       label: i.name,
       icon: <InitiativeIcon initiative={i} />,
+      preview: <InitiativePreview initiative={i} />,
     }));
   const toggle = (parentId: string) => {
     const link = mine.find((l) => l.parentId === parentId);
@@ -540,6 +543,7 @@ function InitiativeProjects({
                 value: p.id,
                 label: p.name,
                 icon: <ProjectIcon project={p} />,
+                preview: <ProjectPreview project={p} />,
               }))}
             >
               <Button
@@ -692,6 +696,7 @@ function SubInitiatives({
                   value: i.id,
                   label: i.name,
                   icon: <InitiativeIcon initiative={i} />,
+                  preview: <InitiativePreview initiative={i} />,
                 }))}
               >
                 <Button variant="ghost" size="xs" className="h-7 text-[12px] text-muted-foreground">

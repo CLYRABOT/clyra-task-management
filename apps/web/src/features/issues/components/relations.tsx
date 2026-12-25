@@ -1,13 +1,14 @@
 import { issueIdentifier, type RelationType, type SyncedIssue } from "@clyra/domain";
 import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@clyra/ui/components/command";
-import { Popover, PopoverContent, PopoverTrigger } from "@clyra/ui/components/popover";
+  Picker,
+  PickerContent,
+  PickerEmpty,
+  PickerItem,
+  PickerList,
+  PickerSearch,
+  PickerTrigger,
+  usePicker,
+} from "@clyra/ui/composition/picker";
 import { Link } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { Plus, X } from "lucide-react";
@@ -15,6 +16,7 @@ import { useMemo, useState } from "react";
 import { createIssueRelation, deleteIssueRelation } from "../data/mutations.ts";
 import { issuesStore } from "../data/store.ts";
 import { StateIcon } from "./bits.tsx";
+import { IssuePreview } from "./picker-previews.tsx";
 
 /** A relation as one issue sees it: "Blocked by" is the other side of "Blocks". */
 type Kind = "blocks" | "blockedBy" | "related" | "duplicateOf" | "duplicatedBy";
@@ -141,14 +143,16 @@ export function IssueRelations({
         </div>
       ))}
 
-      <Popover
+      <Picker
+        value={null}
+        closeOnSelect={false}
         open={open}
         onOpenChange={(o) => {
           setOpen(o);
           if (!o) setAdding(null);
         }}
       >
-        <PopoverTrigger asChild>
+        <PickerTrigger asChild tooltip="Add relation">
           <button
             type="button"
             className="flex w-fit items-center gap-1.5 rounded-md px-1 py-1 text-[13px] text-muted-foreground hover:bg-accent/60 hover:text-foreground"
@@ -156,52 +160,76 @@ export function IssueRelations({
             <Plus className="size-3.5" aria-hidden="true" />
             Add relation
           </button>
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-80 p-0">
+        </PickerTrigger>
+        <PickerContent label={adding ? "Search issues to link" : "Add relation"} className="w-80">
           {/* Two steps in one popover: the kind of link, then the issue. */}
-          <Command key={adding ?? "kind"}>
-            {adding ? (
-              <CommandInput
-                placeholder={`${KINDS.find((k) => k.kind === adding)?.add} search issues`}
-                aria-label="Search issues to link"
-                className="h-9 text-[13px]"
-              />
-            ) : null}
-            <CommandList>
-              <CommandEmpty className="py-4 text-center text-[13px] text-muted-foreground">
-                No issues
-              </CommandEmpty>
-              <CommandGroup>
-                {adding
-                  ? candidates.map((i) => {
-                      const identifier = identifierOf(i);
-                      return (
-                        <CommandItem
-                          key={i.id}
-                          value={`${identifier} ${i.title} ${i.id}`}
-                          onSelect={() => add(i.id)}
-                          className="gap-2 text-[13px]"
-                        >
-                          <span className="shrink-0 text-muted-foreground">{identifier}</span>
-                          <span className="truncate">{i.title}</span>
-                        </CommandItem>
-                      );
-                    })
-                  : KINDS.map(({ kind, add: text }) => (
-                      <CommandItem
-                        key={kind}
-                        value={kind}
-                        onSelect={() => setAdding(kind)}
-                        className="text-[13px]"
-                      >
-                        {text}
-                      </CommandItem>
-                    ))}
-              </CommandGroup>
-            </CommandList>
-          </Command>
-        </PopoverContent>
-      </Popover>
+          <RelationSteps
+            adding={adding}
+            onKind={setAdding}
+            candidates={candidates}
+            identifierOf={identifierOf}
+            onIssue={add}
+          />
+        </PickerContent>
+      </Picker>
     </section>
+  );
+}
+
+function RelationSteps({
+  adding,
+  onKind,
+  candidates,
+  identifierOf,
+  onIssue,
+}: {
+  adding: Kind | null;
+  onKind: (kind: Kind) => void;
+  candidates: SyncedIssue[];
+  identifierOf: (i: SyncedIssue) => string;
+  onIssue: (id: string) => void;
+}) {
+  const { setQuery } = usePicker("RelationSteps");
+  const kind = KINDS.find((k) => k.kind === adding);
+  return (
+    <>
+      <PickerSearch
+        key={adding ?? "kind"}
+        placeholder={kind ? `${kind.add} search issues` : "Add relation…"}
+      />
+      <PickerList>
+        <PickerEmpty>{kind ? "No issues" : "No matching relations"}</PickerEmpty>
+        {kind
+          ? candidates.map((i) => {
+              const identifier = identifierOf(i);
+              return (
+                <PickerItem
+                  key={i.id}
+                  value={i.id}
+                  textValue={`${identifier} ${i.title}`}
+                  onSelect={onIssue}
+                  preview={<IssuePreview issue={i} />}
+                  previewClassName="w-72 p-0"
+                >
+                  <span className="mr-1.5 text-muted-foreground">{identifier}</span>
+                  {i.title}
+                </PickerItem>
+              );
+            })
+          : KINDS.map(({ kind, add }) => (
+              <PickerItem
+                key={kind}
+                value={kind}
+                textValue={add}
+                onSelect={() => {
+                  setQuery("");
+                  onKind(kind);
+                }}
+              >
+                {add}
+              </PickerItem>
+            ))}
+      </PickerList>
+    </>
   );
 }

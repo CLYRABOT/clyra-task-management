@@ -70,8 +70,16 @@ Keyboard shortcuts that open a picker come from the app's `useShortcut`
 - [x] 8. Opening by shortcut: the Picker is controllable (`open`/`onOpenChange`) and the web
       wrappers bind keys with the app's `useShortcut`. A second key listener in `ui` would fight
       the app's registry (sequences, help sheet, "ignore while a dialog is open").
-- [ ] 9. Migrate the web pickers (`features/issues/components/pickers.tsx`,
-      `project-pickers.tsx`) to the Picker, one at a time, without changing behavior.
+- [x] 9. Migrate the web pickers (`features/issues/components/pickers.tsx`,
+      `project-pickers.tsx`) to the Picker, one at a time, without changing behavior. Also moved:
+      the issue Filter menu (a `PickerSub` per field), Add relation, project labels (with
+      `PickerCreate`), the invite dialog's teams, and the settings selects that choose a team,
+      member or status (`SelectPicker`: looks like a select and keeps the combobox role).
+- [x] 10. Every entity row has a hover card: issue, status, label, project label, project,
+      milestone, cycle, team, initiative and person (`picker-previews.tsx`, `UserCard`,
+      `InitiativePreview`). `RowPreview` also works in a plain cmdk list (`onEscape` closes
+      the holder), so lists that stay inline (share, pin to team, favorites, recent issues,
+      open team, initiative filter values) show the same cards.
 
 ## Rules
 

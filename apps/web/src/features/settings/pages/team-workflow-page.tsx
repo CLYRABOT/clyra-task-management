@@ -18,19 +18,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@clyra/ui/components/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@clyra/ui/components/select";
 import { toast } from "@clyra/ui/components/sonner";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import {
   createWorkflowState,
   deleteWorkflowState,
+  SelectPicker,
+  StatePreview,
   updateWorkflowState,
   useWorkflowStates,
 } from "#/features/issues/index.ts";
@@ -264,19 +259,19 @@ function DeleteStatusDialog({
           <DialogTitle>Delete “{state?.name}”?</DialogTitle>
           <DialogDescription>Issues in this status move to the one you pick.</DialogDescription>
         </DialogHeader>
-        <Select value={target} onValueChange={setReplacement}>
-          <SelectTrigger aria-label="Move issues to" className="text-[13px]">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {others.map((s) => (
-              <SelectItem key={s.id} value={s.id}>
-                <WorkflowStateIcon type={s.type} color={s.color} />
-                {s.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <SelectPicker
+          searchPlaceholder="Search statuses…"
+          label="Move issues to"
+          className="w-full"
+          value={target || null}
+          onChange={setReplacement}
+          options={others.map((s) => ({
+            value: s.id,
+            label: s.name,
+            icon: <WorkflowStateIcon type={s.type} color={s.color} />,
+            preview: <StatePreview state={s} states={states} />,
+          }))}
+        />
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>
             Cancel

@@ -12,7 +12,9 @@ import { toast } from "@clyra/ui/components/sonner";
 import { useMemo, useState } from "react";
 import {
   pickableUsers,
+  SelectPicker,
   type TeamPermissions,
+  UserCard,
   useTeamMembers,
   useUsers,
 } from "#/features/issues/index.ts";
@@ -79,23 +81,25 @@ function Members({ team, can }: { team: SyncedTeam; can: TeamPermissions }) {
           }
         >
           <div className="flex items-center gap-2">
-            <Select value={pick} onValueChange={setPick} disabled={candidates.length === 0}>
-              <SelectTrigger aria-label="Workspace member to add" className="w-64 text-[13px]">
-                <SelectValue
-                  placeholder={
-                    candidates.length ? "Choose a member…" : "Everyone is already on the team"
-                  }
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {candidates.map((u) => (
-                  <SelectItem key={u.id} value={u.id}>
-                    <UserAvatar id={u.id} name={u.name} image={u.image} />
-                    {u.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <SelectPicker
+              searchPlaceholder="Search people…"
+              label="Workspace member to add"
+              className="w-64"
+              value={pick || null}
+              onChange={setPick}
+              disabled={candidates.length === 0}
+              placeholder={
+                candidates.length ? "Choose a member…" : "Everyone is already on the team"
+              }
+              emptyText="No matching people"
+              options={candidates.map((u) => ({
+                value: u.id,
+                label: u.name,
+                keywords: u.username ? [u.username] : undefined,
+                icon: <UserAvatar id={u.id} name={u.name} image={u.image} className="size-4" />,
+                preview: <UserCard user={u} />,
+              }))}
+            />
             <Button size="sm" disabled={!pick || busy} onClick={add}>
               Add to team
             </Button>

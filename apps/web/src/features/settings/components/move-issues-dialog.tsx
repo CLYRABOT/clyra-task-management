@@ -9,16 +9,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@clyra/ui/components/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@clyra/ui/components/select";
 import { toast } from "@clyra/ui/components/sonner";
 import { useEffect, useState } from "react";
-import { TeamIcon, useActiveTeams } from "#/features/issues/index.ts";
+import { SelectPicker, TeamIcon, TeamPreview, useActiveTeams } from "#/features/issues/index.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { getIssueMove, startIssueMove, type TeamIssueMove } from "../data/admin-teams.ts";
 
@@ -112,19 +105,21 @@ export function MoveIssuesDialog({
             </p>
           </div>
         ) : (
-          <Select value={target} onValueChange={setTarget}>
-            <SelectTrigger aria-label="Move to team" className="w-full">
-              <SelectValue placeholder="Pick a team" />
-            </SelectTrigger>
-            <SelectContent>
-              {teams.map((t) => (
-                <SelectItem key={t.id} value={t.id}>
-                  <TeamIcon team={t} />
-                  {t.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <SelectPicker
+            searchPlaceholder="Search teams…"
+            label="Move to team"
+            placeholder="Pick a team"
+            className="w-full"
+            value={target || null}
+            onChange={setTarget}
+            options={teams.map((t) => ({
+              value: t.id,
+              label: t.name,
+              keywords: [t.key],
+              icon: <TeamIcon team={t} />,
+              preview: <TeamPreview team={t} />,
+            }))}
+          />
         )}
         <DialogFooter>
           {move ? (
