@@ -353,11 +353,21 @@ document plan limits (D16: no limits), and "Report page" for public documents.
     whole-document comments last, a Comments button in the header, "Show resolved", and the selection's thread
     highlighted. Starting a thread marks the text at once and a cancel removes it, so the anchor moves with edits
     while the comment is written. Viewers can comment on the whole document but can't anchor (that needs an edit).
-- [ ] **DOC18 Version history** (D27).
+- [x] **DOC18 Version history** (D27).
   - `rich_doc_version` table: name, id, state, created_at, author_ids[], and `kind` (auto · restore · import).
   - The collab service takes snapshots.
   - A history panel: a list grouped by day with authors, a read-only preview, and a diff highlight against the current
     version. "Restore this version" goes through a command.
+  - _Done as:_ migration 0048. `rich_doc_version` also carries `document_id` (cascade) and `workspace_id`; the
+    document row tracks `version_pending_since` and `version_authors`. Snapshots are taken in the command layer,
+    not the collab service: every body save (`saveRichDoc`) notes its author, a save after 30 minutes of pending edits
+    takes a version, and the `documents.versions` job (every minute) takes one once the body has been idle 5 minutes.
+    A body identical to the latest version is not stored again. Retention runs in `maintenance.prune`: older than a
+    year goes, except each document's latest 50. Restore is `POST …/versions/:vid/restore`: the command keeps the
+    current body as a `restore` version (with the restorer as an author) and returns the old body, which the client
+    applies through the live editor, so it syncs to collaborators and Undo reverts it. The diff is block level (LCS
+    over blocks, comment anchors ignored): changed blocks are highlighted in the preview, with a count of blocks
+    added since. Opened from the document's `···` menu, "Version history". e2e written, not run.
 - [ ] **DOC19 Author names.** Collab records `Y.PermanentUserData`, mapping Yjs client ids to users. "Show author names"
       (`⇧A`) colours text by author, with a legend. It's off by default and remembered per user.
 

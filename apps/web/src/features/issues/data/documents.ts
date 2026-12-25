@@ -2,12 +2,14 @@
 import {
   type DocumentPlace,
   type DocumentTemplate,
+  type DocumentVersion,
   newId,
   type SyncedDocument,
   type SyncedDocumentMember,
   type SyncedDocumentPin,
   type SyncedDocumentView,
 } from "@clyra/domain";
+import type { JSONContent } from "@clyra/richtext";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useSelector } from "@tanstack/react-store";
 import { useMemo } from "react";
@@ -355,6 +357,46 @@ export async function saveDocumentTemplate(
         { method: "POST", body: { ...template, id: newId() } },
       );
   return res.template;
+}
+
+/** A document's saved versions, newest first (DOC18). REST only: history isn't synced. */
+export const documentVersionsQuery = (workspaceId: string, documentId: string) =>
+  queryOptions({
+    queryKey: ["documents", workspaceId, documentId, "versions"],
+    staleTime: 0,
+    queryFn: async () =>
+      (
+        await api<{ versions: DocumentVersion[] }>(
+          `/api/v1/workspaces/${workspaceId}/documents/${documentId}/versions`,
+        )
+      ).versions,
+  });
+
+export type DocumentVersionBody = DocumentVersion & { body: JSONContent };
+
+export const documentVersionQuery = (workspaceId: string, documentId: string, versionId: string) =>
+  queryOptions({
+    queryKey: ["documents", workspaceId, documentId, "versions", versionId],
+    staleTime: Number.POSITIVE_INFINITY,
+    queryFn: async () =>
+      (
+        await api<{ version: DocumentVersionBody }>(
+          `/api/v1/workspaces/${workspaceId}/documents/${documentId}/versions/${versionId}`,
+        )
+      ).version,
+  });
+
+/** Keeps the current body as a version server-side and returns the old body to apply. */
+export async function restoreDocumentVersion(
+  workspaceId: string,
+  documentId: string,
+  versionId: string,
+): Promise<JSONContent> {
+  const res = await api<{ body: JSONContent }>(
+    `/api/v1/workspaces/${workspaceId}/documents/${documentId}/versions/${versionId}/restore`,
+    { method: "POST" },
+  );
+  return res.body;
 }
 
 export async function deleteDocumentTemplate(workspaceId: string, id: string): Promise<void> {

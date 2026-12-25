@@ -220,3 +220,14 @@ export const updateDocumentTemplateSchema = z
   .object({ name: templateName, icon, body: docBodySchema })
   .partial();
 export type UpdateDocumentTemplateInput = z.input<typeof updateDocumentTemplateSchema>;
+
+/** A saved version of a document body (DOC18). */
+export type DocumentVersion = {
+  id: string;
+  documentId: string;
+  /** `auto`: taken while editing; `restore`: the body just before a restore; `import`: before an import. */
+  kind: "auto" | "restore" | "import";
+  /** Who edited since the version before. */
+  authorIds: string[];
+  createdAt: string;
+};

@@ -1,4 +1,6 @@
-import { customType, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { customType, index, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { document } from "./document.ts";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -24,4 +26,30 @@ export const richDoc = pgTable(
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
   (t) => [index("rich_doc_workspace_idx").on(t.workspaceId)],
+);
+
+export const richDocVersionKind = pgEnum("rich_doc_version_kind", ["auto", "restore", "import"]);
+
+/**
+ * A saved version of a document body (DOC18, D27): taken after 5 idle minutes following edits, at
+ * most every 30 minutes while editing goes on (`auto`), just before a restore (`restore`), and
+ * before an import replaces the body (`import`). Kept a year; the last 50 always stay.
+ */
+export const richDocVersion = pgTable(
+  "rich_doc_version",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: uuid("workspace_id").notNull(),
+    /** The rich doc it's a version of, e.g. `document:<id>:body`. */
+    name: text("name").notNull(),
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => document.id, { onDelete: "cascade" }),
+    state: bytea("state").notNull(),
+    kind: richDocVersionKind("kind").notNull().default("auto"),
+    /** Who edited since the version before it. */
+    authorIds: uuid("author_ids").array().notNull().default(sql`'{}'::uuid[]`),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("rich_doc_version_document_idx").on(t.documentId, t.createdAt)],
 );

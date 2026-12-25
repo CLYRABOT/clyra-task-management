@@ -8,6 +8,7 @@ import {
   type JobLogger,
   type JobSettings,
 } from "./definitions.ts";
+import { documentVersionJob } from "./document-versions.ts";
 import { pruneJob } from "./maintenance.ts";
 import { notifyFanoutJob } from "./notify.ts";
 import { startRelay } from "./relay.ts";
@@ -24,6 +25,7 @@ export const JOBS: readonly JobDefinition<any>[] = [
   cycleScheduleJob,
   notifyFanoutJob,
   teamIssueMoveJob,
+  documentVersionJob,
 ];
 
 /**

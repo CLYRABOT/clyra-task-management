@@ -184,3 +184,27 @@ test("documents: a workspace template is offered on a team's Documents tab", asy
     "Context and decision",
   );
 });
+
+test("documents: version history opens from the actions menu", async ({ page }) => {
+  const id = unique();
+  await onboardOwner(page, id);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Documents" })
+    .click();
+  await page.getByRole("button", { name: "New document" }).first().click();
+  const title = page.getByRole("textbox", { name: "Document title" });
+  await title.fill("Versioned");
+  await title.press("Enter");
+
+  // Versions are taken by the worker after minutes of quiet; a new document has none yet.
+  await page.getByRole("button", { name: "Document actions" }).click();
+  await page.getByRole("menuitem", { name: "Version history" }).click();
+  const dialog = page.getByRole("dialog", { name: "Version history" });
+  await expect(dialog).toContainText("No versions yet");
+  await expect(dialog.getByRole("switch", { name: "Highlight changes" })).toBeChecked();
+  await expect(dialog.getByRole("button", { name: "Restore this version" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});

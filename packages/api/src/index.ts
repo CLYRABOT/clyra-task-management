@@ -19,6 +19,7 @@ import {
   deleteTeam,
   findIssueByIdentifier,
   getDocument,
+  getDocumentVersion,
   getInvitationByToken,
   getNotificationPreferences,
   getSecuritySettings,
@@ -33,6 +34,7 @@ import {
   listDocumentSubscribers,
   listDocuments,
   listDocumentTemplates,
+  listDocumentVersions,
   listInvitations,
   listMembers,
   listWorkspaceTeams,
@@ -46,6 +48,7 @@ import {
   resolveApiKey,
   resolveDocumentLink,
   restoreDocument,
+  restoreDocumentVersion,
   restoreIssue,
   restoreProject,
   restoreTeam,
@@ -511,6 +514,33 @@ export function createApi(deps: {
     await deleteDocumentTemplate(cmd(c), c.req.param("id"), c.req.param("tid"));
     return c.body(null, 204);
   });
+  // Version history (DOC18): read-only list and bodies, and a restore that returns the old body
+  // for the client to apply through the live editor, so collaborators see it as a normal edit.
+  api.get("/api/v1/workspaces/:id/documents/:docId/versions", async (c) =>
+    c.json({
+      versions: await listDocumentVersions(cmd(c), c.req.param("id"), c.req.param("docId")),
+    }),
+  );
+  api.get("/api/v1/workspaces/:id/documents/:docId/versions/:vid", async (c) =>
+    c.json({
+      version: await getDocumentVersion(
+        cmd(c),
+        c.req.param("id"),
+        c.req.param("docId"),
+        c.req.param("vid"),
+      ),
+    }),
+  );
+  api.post("/api/v1/workspaces/:id/documents/:docId/versions/:vid/restore", async (c) =>
+    c.json(
+      await restoreDocumentVersion(
+        cmd(c),
+        c.req.param("id"),
+        c.req.param("docId"),
+        c.req.param("vid"),
+      ),
+    ),
+  );
   api.get("/api/v1/workspaces/:id/documents", async (c) =>
     c.json({
       documents: await listDocuments(cmd(c), c.req.param("id"), {

@@ -60,6 +60,7 @@ import {
 } from "../components/comment-rail.tsx";
 import { SharePopover } from "../components/share-popover.tsx";
 import { SubscribersMenu } from "../components/subscribers-menu.tsx";
+import { VersionHistoryDialog } from "../components/version-history.tsx";
 import { canEditDocument, containerLabel } from "../model/access.ts";
 import { documentPath } from "../model/link.ts";
 
@@ -141,6 +142,7 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
   // Inline comments (DOC17): the body editor, a thread being started, and whether the rail shows.
   const threadCount = useDocumentCommentThreads(doc.id).length;
   const [editor, setEditor] = useState<Editor | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [draft, setDraft] = useState<CommentDraft | null>(null);
   const [railPref, setRailPref] = useState<boolean | null>(null);
   const wide = useWideLayout();
@@ -360,6 +362,9 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
             >
               Duplicate
             </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setHistoryOpen(true)}>
+              Version history
+            </DropdownMenuItem>
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>Copy</DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
@@ -399,6 +404,14 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
           </DropdownMenuContent>
         </DropdownMenu>
       </PageHeader>
+      <VersionHistoryDialog
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        workspaceId={workspace.id}
+        documentId={doc.id}
+        editor={editor}
+        canEdit={canEdit}
+      />
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full justify-center gap-10 px-6">

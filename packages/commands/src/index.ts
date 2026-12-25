@@ -30,6 +30,15 @@ export {
   updateDocumentTemplate,
 } from "./document-templates.ts";
 export {
+  getDocumentVersion,
+  listDocumentVersions,
+  noteDocumentEdit,
+  pruneDocumentVersions,
+  restoreDocumentVersion,
+  snapshotDocumentVersion,
+  snapshotIdleDocuments,
+} from "./document-versions.ts";
+export {
   createDocument,
   DOCUMENT_TRASH_DAYS,
   deleteDocument,

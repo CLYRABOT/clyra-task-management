@@ -1,5 +1,6 @@
 import {
   pruneAuditEntries,
+  pruneDocumentVersions,
   pruneNotifications,
   purgeDeletedDocuments,
   purgeDeletedItems,
@@ -51,8 +52,20 @@ export const pruneJob: JobDefinition = {
     const trash = await purgeDeletedItems(db);
     // Documents deleted longer ago than their trash window (DOC7), with their bodies.
     const documents = await purgeDeletedDocuments(db);
+    // Versions past their retention, beyond the newest few each document always keeps (DOC18).
+    const versions = await pruneDocumentVersions(db);
     log.info(
-      { outbox, clientTransactions, verifications, notifications, audit, teams, trash, documents },
+      {
+        outbox,
+        clientTransactions,
+        verifications,
+        notifications,
+        audit,
+        teams,
+        trash,
+        documents,
+        versions,
+      },
       "pruned old rows",
     );
   },

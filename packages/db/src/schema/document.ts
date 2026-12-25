@@ -78,6 +78,9 @@ export const document = pgTable(
     changeChars: integer("change_chars").notNull().default(0),
     /** When subscribers were last told about an edit; at most one such notice per 30 minutes. */
     changeNotifiedAt: ts("change_notified_at"),
+    /** Version history (DOC18): the first edit not in a version yet, and who has edited since. */
+    versionPendingSince: ts("version_pending_since"),
+    versionAuthors: uuid("version_authors").array().notNull().default(sql`'{}'::uuid[]`),
     deletedAt: ts("deleted_at"),
     deletedBy: uuid("deleted_by").references(() => principal.id, { onDelete: "set null" }),
     createdAt: ts("created_at").notNull().defaultNow(),

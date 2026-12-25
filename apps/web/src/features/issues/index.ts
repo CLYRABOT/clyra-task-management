@@ -35,9 +35,12 @@ export {
 } from "./data/cycles.ts";
 export {
   createDocument,
+  type DocumentVersionBody,
   deleteDocument,
   deleteDocumentTemplate,
   documentTemplatesQuery,
+  documentVersionQuery,
+  documentVersionsQuery,
   duplicateDocument,
   fetchDeletedDocuments,
   fetchDocumentMarkdown,
@@ -48,6 +51,7 @@ export {
   recordDocumentView,
   resolveDocumentLink,
   restoreDocument,
+  restoreDocumentVersion,
   saveDocumentTemplate,
   setDocumentLinkAccess,
   setDocumentSubscriber,

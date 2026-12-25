@@ -5,6 +5,7 @@ import type { Who } from "./access.ts";
 import { autoSubscribe } from "./auto-subscribe.ts";
 import { notifiable } from "./comments.ts";
 import type { CommandContext, Tx } from "./context.ts";
+import { noteDocumentEdit } from "./document-versions.ts";
 import { documentAccessOf, documentGroups, loadDocument } from "./documents-access.ts";
 import { MODELS } from "./models.ts";
 import { emit } from "./outbox.ts";
@@ -277,8 +278,10 @@ export async function saveRichDoc(
               input.state,
             )
           : [];
-    if (ref.kind === "document")
+    if (ref.kind === "document") {
       await touchDocument(tx, ctx.principalId, input.workspaceId, ref.id);
+      await noteDocumentEdit(tx, ref.id, ctx.principalId);
+    }
     await emit(tx, input.workspaceId, ctx.principalId, [
       {
         topic: "richdoc.saved",
