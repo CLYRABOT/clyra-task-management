@@ -190,3 +190,58 @@ export function useProjectHistory(project: SyncedProject, version: string) {
     staleTime: 0,
   });
 }
+
+/** Every milestone of the workspace's projects, in project order then their own order. */
+export function useWorkspaceMilestones(workspaceId: string): SyncedMilestone[] {
+  const milestones = useSelector(issuesStore, (s) => s.milestones);
+  return useMemo(
+    () =>
+      milestones
+        .filter((m) => m.workspaceId === workspaceId)
+        .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)),
+    [milestones, workspaceId],
+  );
+}
+
+export type ProjectIssueStats = {
+  /** Issues that count (canceled ones don't, as in Linear). */
+  total: number;
+  done: number;
+  open: number;
+  /** Completed since the first of this month. */
+  doneThisMonth: number;
+  /** Open issues past their due date. */
+  overdue: number;
+};
+
+/** Issue counts per project, for list views that show many projects at once. */
+export function useProjectIssueStats(workspaceId: string): Map<string, ProjectIssueStats> {
+  const issues = useSelector(issuesStore, (s) => s.issues);
+  const states = useSelector(issuesStore, (s) => s.states);
+  return useMemo(() => {
+    const typeOf = new Map(states.map((s) => [s.id, s.type]));
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+    const today = now.toISOString().slice(0, 10);
+    const map = new Map<string, ProjectIssueStats>();
+    for (const i of issues) {
+      if (i.workspaceId !== workspaceId || !i.projectId) continue;
+      const type = typeOf.get(i.stateId);
+      if (type === "canceled") continue;
+      let p = map.get(i.projectId);
+      if (!p) {
+        p = { total: 0, done: 0, open: 0, doneThisMonth: 0, overdue: 0 };
+        map.set(i.projectId, p);
+      }
+      p.total++;
+      if (type === "completed") {
+        p.done++;
+        if (i.completedAt && i.completedAt >= monthStart) p.doneThisMonth++;
+      } else {
+        p.open++;
+        if (i.dueDate && i.dueDate < today) p.overdue++;
+      }
+    }
+    return map;
+  }, [issues, states, workspaceId]);
+}

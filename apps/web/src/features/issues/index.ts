@@ -5,7 +5,6 @@ export { CreateIssueDialog } from "./components/create-issue-dialog.tsx";
 export { CycleIcon, cycleElapsed, cycleRange } from "./components/cycle-bits.tsx";
 export { DisplayMenu } from "./components/display-menu.tsx";
 export { CrossTeamIssueList, IssueBoard, IssueList } from "./components/issue-views.tsx";
-export { TeamViewTabs } from "./components/team-view-tabs.tsx";
 export {
   CyclePreview,
   IssuePreview,
@@ -43,6 +42,7 @@ export {
 export { RetiredTeamBanner } from "./components/retired-team-banner.tsx";
 export { SubscribeButton } from "./components/subscribe-button.tsx";
 export { JoinTeamButton, LeaveTeamDialog, useExploreTeam } from "./components/team-membership.tsx";
+export { TeamViewTabs } from "./components/team-view-tabs.tsx";
 export { UserCard, UserHoverCard } from "./components/user-hover-card.tsx";
 export {
   type TeamCycles,
@@ -189,18 +189,21 @@ export {
 } from "./data/notifications.ts";
 export {
   type ProgressCounts,
+  type ProjectIssueStats,
   useIssueProgress,
   useLatestProjectUpdates,
   useMilestones,
   useProject,
   useProjectDependencies,
   useProjectHistory,
+  useProjectIssueStats,
   useProjectIssues,
   useProjectLabels,
   useProjectProgress,
   useProjects,
   useProjectUpdateReactions,
   useProjectUpdates,
+  useWorkspaceMilestones,
 } from "./data/project-hooks.ts";
 export {
   createMilestone,

@@ -1,54 +1,86 @@
-import {
-  PRIORITIES,
-  PROJECT_STATUSES,
-  type Priority,
-  type SyncedProject,
-  type SyncedProjectUpdate,
-} from "@clyra/domain";
 import { Button } from "@clyra/ui/components/button";
 import { Kbd } from "@clyra/ui/components/kbd";
-import { Link } from "@tanstack/react-router";
-import { Box, Plus } from "lucide-react";
-import { useMemo } from "react";
+import { Box, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { useMemo, useState } from "react";
 import {
-  ProjectIcon,
-  ProjectStatusIcon,
   TeamIcon,
-  useLatestProjectUpdates,
-  useProjectProgress,
-  useProjects,
+  useInitiatives,
+  useProjectLabels,
   useTeamByKey,
+  useTeams,
   useUsers,
 } from "#/features/issues/index.ts";
 import { PageHeader } from "#/shared/components/page-header.tsx";
-import { PriorityIcon } from "#/shared/components/status-icon.tsx";
-import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { FavoriteButton } from "#/shared/lib/favorite-slot.tsx";
+import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
-import { HealthBadge } from "../components/health.tsx";
-import { formatPlanned } from "../components/planned-date-picker.tsx";
 import { openCreateProject } from "../ui-store.ts";
+import { BoardView } from "../views/components/board-view.tsx";
+import type { CellContext } from "../views/components/columns.tsx";
+import { FilterChips, FilterMenu, type FilterSources } from "../views/components/filter-menu.tsx";
+import { GalleryView } from "../views/components/gallery-view.tsx";
+import { ManageView } from "../views/components/manage-view.tsx";
+import { PortfolioView } from "../views/components/portfolio-view.tsx";
+import { QuickFilters, SummaryStrip } from "../views/components/summary-strip.tsx";
+import { TableView } from "../views/components/table-view.tsx";
+import { TimelineView } from "../views/components/timeline-view.tsx";
+import { ViewTabs } from "../views/components/view-tabs.tsx";
+import { filterRows, groupRows, sortRows } from "../views/model/query.ts";
+import { useProjectRows } from "../views/model/rows.ts";
+import type { ProjectsView, QuickFilter } from "../views/model/views.ts";
+import { updateView, useProjectViews } from "../views/store/views-store.ts";
 
-/** The workspace's projects, or one team's when `teamKey` is given. */
+/** The workspace's projects, or one team's when `teamKey` is given, through saved views. */
 export function ProjectsPage({ teamKey }: { teamKey?: string }) {
   const workspace = useCurrentWorkspace();
+  const me = useMe();
   const team = useTeamByKey(workspace.id, teamKey ?? "");
-  const all = useProjects(workspace.id);
-  const projects = useMemo(
-    () => (team ? all.filter((p) => p.teamIds.includes(team.id)) : all),
-    [all, team],
-  );
-  const progress = useProjectProgress(workspace.id);
-  const latest = useLatestProjectUpdates(workspace.id);
+  const all = useProjectRows(workspace.id, team?.id);
+  const { views, activeId } = useProjectViews(workspace.id);
+  const view = views.find((v) => v.id === activeId) ?? (views[0] as ProjectsView);
   const users = useUsers(workspace.id);
-  const userById = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
-  const create = () => openCreateProject(team?.id ?? null);
+  const teams = useTeams(workspace.id);
+  const labels = useProjectLabels(workspace.id);
+  const initiatives = useInitiatives(workspace.id);
+  const [search, setSearch] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [managing, setManaging] = useState(false);
+  const canEdit = workspace.role !== "guest";
+  const create = canEdit ? () => openCreateProject(team?.id ?? null) : undefined;
+
+  const change = (patch: Partial<ProjectsView>) => updateView(workspace.id, view.id, patch);
+  const toggleQuick = (q: QuickFilter) =>
+    change({
+      quick: view.quick.includes(q) ? view.quick.filter((x) => x !== q) : [...view.quick, q],
+    });
+
+  const rows = useMemo(
+    () => sortRows(filterRows(all, view, { viewerId: me.user.id, search }), view.sort),
+    [all, view, me.user.id, search],
+  );
+  // The board is always by status, so it ignores the view's grouping.
+  const groups = useMemo(
+    () => groupRows(rows, view.layout === "board" ? "none" : view.groupBy),
+    [rows, view.layout, view.groupBy],
+  );
+  const ctx: CellContext = useMemo(
+    () => ({ canEdit, workspaceKey: workspace.urlKey, users, teams, labels }),
+    [canEdit, workspace.urlKey, users, teams, labels],
+  );
+  const sources: FilterSources = useMemo(
+    () => ({ users, teams, labels, initiatives }),
+    [users, teams, labels, initiatives],
+  );
+  const narrowed =
+    view.filters.length > 0 || view.quick.length > 0 || view.hideClosed || search.trim() !== "";
+  const grouped = view.groupBy !== "none";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         actions={
-          projects.length > 0 && (
+          all.length > 0 &&
+          create && (
             <Button size="xs" variant="outline" className="h-7 gap-1.5" onClick={create}>
               <Plus className="size-3.5" aria-hidden="true" />
               New project
@@ -67,125 +99,190 @@ export function ProjectsPage({ teamKey }: { teamKey?: string }) {
         {!team && <FavoriteButton target={{ kind: "page", view: "projects" }} />}
       </PageHeader>
 
-      {projects.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-          <div className="flex size-12 items-center justify-center rounded-xl border bg-subtle shadow-xs">
-            <Box className="size-5 text-muted-foreground" aria-hidden="true" />
-          </div>
-          <div className="max-w-sm">
-            <h2 className="text-sm font-semibold">Projects</h2>
-            <p className="mt-1.5 text-[13px] text-muted-foreground">
-              Projects are larger units of work with a clear outcome, such as a new feature you want
-              to ship. They can be shared across multiple teams and are made up of issues and
-              optional milestones.
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            <Button size="sm" className="h-8" onClick={create}>
-              Create new project
-            </Button>
-            <span className="flex items-center gap-1 text-[12px] text-muted-foreground">
-              <Kbd>N</Kbd>
-              then
-              <Kbd>P</Kbd>
-            </span>
-          </div>
-        </div>
+      {all.length === 0 ? (
+        <EmptyState onCreate={create} />
       ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="sticky top-0 z-10 hidden h-9 items-center gap-4 border-b bg-background px-4 text-[12px] text-muted-foreground md:flex md:px-6">
-            <span className="flex-1">Name</span>
-            <span className="w-24">Health</span>
-            <span className="w-16">Priority</span>
-            <span className="w-12">Lead</span>
-            <span className="w-24">Target date</span>
-            <span className="w-28">Status</span>
-          </div>
-          <ul aria-label="Projects">
-            {projects.map((p) => (
-              <ProjectRow
-                key={p.id}
-                project={p}
-                lead={p.leadId ? userById.get(p.leadId) : undefined}
-                progress={progress.get(p.id)}
-                update={latest.get(p.id)}
-                workspaceKey={workspace.urlKey}
+        <>
+          <div className="flex h-11 shrink-0 items-center gap-2 border-b px-3 md:px-4">
+            <ViewTabs workspaceId={workspace.id} views={views} activeId={view.id} />
+            <div className="ml-auto flex shrink-0 items-center gap-1">
+              {searching || search ? (
+                <span className="flex h-7 items-center gap-1.5 rounded-md border px-2 focus-within:ring-2 focus-within:ring-ring/40">
+                  <Search className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                  <input
+                    // biome-ignore lint/a11y/noAutofocus: opened by the search button on purpose
+                    autoFocus
+                    aria-label="Search projects"
+                    placeholder="Search projects…"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    onBlur={() => setSearching(false)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") {
+                        setSearch("");
+                        e.currentTarget.blur();
+                      }
+                    }}
+                    className="w-32 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground md:w-44"
+                  />
+                  {search && (
+                    <button
+                      type="button"
+                      aria-label="Clear search"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => setSearch("")}
+                      className="text-muted-foreground hover:text-foreground"
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </span>
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="size-7 text-muted-foreground"
+                  aria-label="Search projects"
+                  onClick={() => setSearching(true)}
+                >
+                  <Search className="size-3.5" aria-hidden="true" />
+                </Button>
+              )}
+              <FilterMenu
+                view={view}
+                sources={sources}
+                onChange={(filters) => change({ filters })}
               />
-            ))}
-          </ul>
-        </div>
+              <Button
+                variant="ghost"
+                size="xs"
+                className="h-7 gap-1.5 px-2 text-muted-foreground"
+                onClick={() => setManaging(true)}
+              >
+                <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Manage view</span>
+              </Button>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 flex-col">
+            <SummaryStrip rows={all} quick={view.quick} onToggle={toggleQuick} />
+            <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2 md:px-6">
+              <QuickFilters
+                quick={view.quick}
+                hideClosed={view.hideClosed}
+                onToggle={toggleQuick}
+                onHideClosed={(hideClosed) => change({ hideClosed })}
+              />
+              <FilterChips
+                view={view}
+                sources={sources}
+                onChange={(filters) => change({ filters })}
+              />
+              <span className="ml-auto text-[13px] text-muted-foreground tabular-nums">
+                {narrowed ? `${rows.length} of ${all.length}` : all.length}{" "}
+                {all.length === 1 ? "project" : "projects"}
+              </span>
+            </div>
+          </div>
+
+          {rows.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
+              <p className="text-[13px] text-muted-foreground">No projects match this view.</p>
+              <Button
+                size="xs"
+                variant="outline"
+                className="h-7"
+                onClick={() => {
+                  setSearch("");
+                  change({ filters: [], quick: [], hideClosed: false });
+                }}
+              >
+                Clear filters
+              </Button>
+            </div>
+          ) : (
+            <div className="flex min-h-0 flex-1 flex-col">
+              {view.layout === "table" && (
+                <TableView
+                  view={view}
+                  groups={groups}
+                  rows={rows}
+                  ctx={ctx}
+                  sources={sources}
+                  onChange={change}
+                  onCreate={create}
+                />
+              )}
+              {view.layout === "portfolio" && (
+                <PortfolioView groups={groups} grouped={grouped} workspaceKey={workspace.urlKey} />
+              )}
+              {view.layout === "board" && (
+                <BoardView
+                  rows={rows}
+                  hideClosed={view.hideClosed}
+                  canEdit={canEdit}
+                  workspaceKey={workspace.urlKey}
+                  onCreate={create}
+                />
+              )}
+              {view.layout === "gallery" && (
+                <GalleryView groups={groups} grouped={grouped} workspaceKey={workspace.urlKey} />
+              )}
+              {view.layout === "timeline" && (
+                <TimelineView
+                  groups={groups}
+                  grouped={grouped}
+                  scale={view.timelineScale}
+                  canEdit={canEdit}
+                  workspaceKey={workspace.urlKey}
+                  onScale={(timelineScale) => change({ timelineScale })}
+                />
+              )}
+            </div>
+          )}
+
+          <ManageView
+            open={managing}
+            onOpenChange={setManaging}
+            workspaceId={workspace.id}
+            view={view}
+            rows={rows}
+            canDelete={views.length > 1}
+            onChange={change}
+          />
+        </>
       )}
     </div>
   );
 }
 
-function ProjectRow({
-  project,
-  lead,
-  progress,
-  update,
-  workspaceKey,
-}: {
-  project: SyncedProject;
-  lead: { name: string; image: string | null } | undefined;
-  progress: { total: number; done: number } | undefined;
-  update: SyncedProjectUpdate | undefined;
-  workspaceKey: string;
-}) {
-  const status = PROJECT_STATUSES.find((s) => s.id === project.status);
-  const ratio = progress?.total ? progress.done / progress.total : 0;
-  const priority = project.priority as Priority;
+function EmptyState({ onCreate }: { onCreate?: () => void }) {
   return (
-    <li>
-      <Link
-        to="/$workspace/project/$projectId"
-        params={{ workspace: workspaceKey, projectId: project.id }}
-        className="flex h-11 items-center gap-4 border-b px-4 text-[13px] outline-none hover:bg-accent/40 focus-visible:bg-accent/40 md:px-6"
-      >
-        <span className="flex min-w-0 flex-1 items-center gap-2.5">
-          <ProjectIcon project={project} />
-          <span className="truncate font-medium">{project.name}</span>
-          {project.summary && (
-            <span className="hidden truncate text-muted-foreground lg:inline">
-              {project.summary}
-            </span>
-          )}
-        </span>
-        <span className="hidden w-24 md:block">
-          {update ? (
-            <HealthBadge health={update.health} />
-          ) : (
-            <span className="text-muted-foreground">—</span>
-          )}
-        </span>
-        <span className="hidden w-16 md:block" title={PRIORITIES[priority]?.label}>
-          <PriorityIcon level={priority} className="text-muted-foreground" />
-          <span className="sr-only">{PRIORITIES[priority]?.label}</span>
-        </span>
-        <span className="hidden w-12 md:block">
-          {lead ? (
-            <UserAvatar
-              id={project.leadId}
-              name={lead.name}
-              image={lead.image}
-              className="size-5"
-            />
-          ) : (
-            <span className="text-muted-foreground">—</span>
-          )}
-        </span>
-        <span className="hidden w-24 truncate text-muted-foreground md:block">
-          {project.targetDate && project.targetDateResolution
-            ? formatPlanned({ date: project.targetDate, resolution: project.targetDateResolution })
-            : "—"}
-        </span>
-        <span className="flex w-28 items-center gap-2">
-          <ProjectStatusIcon status={project.status} progress={ratio} />
-          <span className="truncate text-muted-foreground">
-            {project.status === "started" ? `${Math.round(ratio * 100)}%` : status?.label}
+    <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
+      <div className="flex size-12 items-center justify-center rounded-xl border bg-subtle shadow-xs">
+        <Box className="size-5 text-muted-foreground" aria-hidden="true" />
+      </div>
+      <div className="max-w-sm">
+        <h2 className="text-sm font-semibold">Projects</h2>
+        <p className="mt-1.5 text-[13px] text-muted-foreground">
+          Projects are larger units of work with a clear outcome, such as a new feature you want to
+          ship. They can be shared across multiple teams and are made up of issues and optional
+          milestones.
+        </p>
+      </div>
+      {onCreate && (
+        <div className="flex items-center gap-3">
+          <Button size="sm" className="h-8" onClick={onCreate}>
+            Create new project
+          </Button>
+          <span className="flex items-center gap-1 text-[12px] text-muted-foreground">
+            <Kbd>N</Kbd>
+            then
+            <Kbd>P</Kbd>
           </span>
-        </span>
-      </Link>
-    </li>
+        </div>
+      )}
+    </div>
   );
 }
