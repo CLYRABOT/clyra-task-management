@@ -193,6 +193,7 @@ export {
   useIssueProgress,
   useLatestProjectUpdates,
   useMilestones,
+  useOpenProjectIssues,
   useProject,
   useProjectDependencies,
   useProjectHistory,

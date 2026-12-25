@@ -36,6 +36,7 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   ArrowDown,
   ArrowDownNarrowWide,
@@ -204,6 +205,14 @@ function useProjectsTable({ view, rows, ctx, onChange }: Props) {
 
 type ProjectsTable = ReturnType<typeof useProjectsTable>;
 
+type Item =
+  { kind: "group"; key: string; group: RowGroup } | { kind: "row"; key: string; row: ProjectRow };
+
+const HEADER_H = 37;
+const GROUP_H = 37;
+const NEW_ROW_H = 37;
+const FOOTER_H = 33;
+
 export function TableView(props: Props) {
   const { view, groups, rows, sources, onChange, onCreate } = props;
   const table = useProjectsTable(props);
@@ -246,12 +255,48 @@ export function TableView(props: Props) {
       return next;
     });
 
+  // Groups and rows as one flat list, so only what is on screen renders (a few dozen rows
+  // however many projects there are). A project in several teams shows once per team.
+  const items = useMemo<Item[]>(() => {
+    const out: Item[] = [];
+    for (const g of groups) {
+      if (grouped) out.push({ kind: "group", key: `g:${g.key}`, group: g });
+      if (grouped && collapsed.has(g.key)) continue;
+      for (const r of g.rows) out.push({ kind: "row", key: `${g.key}:${r.project.id}`, row: r });
+    }
+    return out;
+  }, [groups, grouped, collapsed]);
+  const scroller = useRef<HTMLDivElement>(null);
+  const virtualizer = useVirtualizer({
+    count: items.length,
+    getScrollElement: () => scroller.current,
+    // Rows are a fixed height plus their 1px border; the header sits above the list.
+    estimateSize: (i) => (items[i]?.kind === "group" ? GROUP_H : height + 1),
+    getItemKey: (i) => items[i]?.key ?? i,
+    paddingStart: HEADER_H,
+    overscan: 8,
+  });
+  const virtual = virtualizer.getVirtualItems();
+  const padTop = Math.max(0, (virtual[0]?.start ?? HEADER_H) - HEADER_H);
+  const padBottom = Math.max(
+    0,
+    virtualizer.getTotalSize() - (virtual.at(-1)?.end ?? virtualizer.getTotalSize()),
+  );
+  // Keeps the footer at the bottom of the panel when the rows don't fill it.
+  const filler = Math.max(
+    0,
+    (virtualizer.scrollRect?.height ?? 0) -
+      virtualizer.getTotalSize() -
+      (onCreate ? NEW_ROW_H : 0) -
+      FOOTER_H,
+  );
+
   const span = headers.length + 1;
-  const bodyRow = (r: ProjectRow): ReactNode => {
+  const bodyRow = (r: ProjectRow, key: string): ReactNode => {
     const row = rowById.get(r.project.id);
     if (!row) return null;
     return (
-      <tr key={r.project.id} className="group/row">
+      <tr key={key} className="group/row">
         {row.getVisibleCells().map((cell, i) => {
           const id = cell.column.id as ColumnId;
           return (
@@ -279,7 +324,7 @@ export function TableView(props: Props) {
   };
 
   return (
-    <div className="relative min-h-0 flex-1 overflow-auto">
+    <div ref={scroller} className="relative min-h-0 flex-1 overflow-auto">
       <table
         className="border-separate border-spacing-0 text-[13px]"
         style={{ tableLayout: "fixed", width: table.getTotalSize() + 44, minWidth: "100%" }}
@@ -323,40 +368,45 @@ export function TableView(props: Props) {
             </th>
           </tr>
         </thead>
-        {groups.map((g) => {
-          const isCollapsed = collapsed.has(g.key);
-          return (
-            <tbody key={g.key}>
-              {grouped && (
-                <tr>
-                  <td colSpan={span} className="border-b bg-muted/40 p-0">
-                    <button
-                      type="button"
-                      aria-expanded={!isCollapsed}
-                      onClick={() => toggleGroup(g.key)}
-                      className="sticky left-0 flex h-9 items-center gap-2 px-3 text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset"
-                    >
-                      {isCollapsed ? (
-                        <ChevronRight
-                          className="size-3.5 text-muted-foreground"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <ChevronDown
-                          className="size-3.5 text-muted-foreground"
-                          aria-hidden="true"
-                        />
-                      )}
-                      {g.label}
-                      <span className="text-muted-foreground tabular-nums">{g.rows.length}</span>
-                    </button>
-                  </td>
-                </tr>
-              )}
-              {!isCollapsed && g.rows.map(bodyRow)}
-            </tbody>
-          );
-        })}
+        <tbody>
+          {padTop > 0 && (
+            <tr>
+              <td colSpan={span} style={{ height: padTop }} className="p-0" />
+            </tr>
+          )}
+          {virtual.map((v) => {
+            const item = items[v.index];
+            if (!item) return null;
+            if (item.kind === "row") return bodyRow(item.row, item.key);
+            const { group: g } = item;
+            const isCollapsed = collapsed.has(g.key);
+            return (
+              <tr key={item.key}>
+                <td colSpan={span} className="border-b bg-muted/40 p-0">
+                  <button
+                    type="button"
+                    aria-expanded={!isCollapsed}
+                    onClick={() => toggleGroup(g.key)}
+                    className="sticky left-0 flex h-9 items-center gap-2 px-3 text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset"
+                  >
+                    {isCollapsed ? (
+                      <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                    )}
+                    {g.label}
+                    <span className="text-muted-foreground tabular-nums">{g.rows.length}</span>
+                  </button>
+                </td>
+              </tr>
+            );
+          })}
+          {padBottom > 0 && (
+            <tr>
+              <td colSpan={span} style={{ height: padBottom }} className="p-0" />
+            </tr>
+          )}
+        </tbody>
         {onCreate && (
           <tbody>
             <tr>
@@ -370,6 +420,13 @@ export function TableView(props: Props) {
                   New project
                 </button>
               </td>
+            </tr>
+          </tbody>
+        )}
+        {filler > 0 && (
+          <tbody>
+            <tr>
+              <td colSpan={span} style={{ height: filler }} className="p-0" />
             </tr>
           </tbody>
         )}

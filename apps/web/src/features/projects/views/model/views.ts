@@ -11,6 +11,8 @@ export const LAYOUTS = [
   { id: "board", label: "Board", hint: "Cards by status; drag to change" },
   { id: "gallery", label: "Gallery", hint: "A card for each project" },
   { id: "timeline", label: "Timeline", hint: "Projects as bars from start to target" },
+  { id: "calendar", label: "Calendar", hint: "Start and target dates and milestones by day" },
+  { id: "workload", label: "Workload", hint: "Open issues per person, week by week" },
 ] as const;
 export type Layout = (typeof LAYOUTS)[number]["id"];
 
@@ -105,6 +107,9 @@ export const viewSchema = z.object({
   groupBy: enumOf(GROUPINGS).catch("none"),
   calc: z.record(z.string(), enumOf(CALCULATIONS)).catch({}),
   timelineScale: enumOf(TIMELINE_SCALES).catch("month"),
+  workloadUnit: z.enum(["issues", "points"]).catch("issues"),
+  /** Weekly capacity per person, in the workload unit. */
+  capacity: z.number().int().min(1).max(200).catch(8),
 });
 export type ProjectsView = z.infer<typeof viewSchema>;
 
@@ -142,6 +147,8 @@ export function newView(
     groupBy: "none",
     calc: {},
     timelineScale: "month",
+    workloadUnit: "issues",
+    capacity: 8,
     ...extra,
   };
 }
@@ -153,4 +160,6 @@ export const PRESET_VIEWS: ProjectsView[] = [
   newView("board", "Board", "board"),
   newView("gallery", "Gallery", "gallery", { hideClosed: true }),
   newView("timeline", "Timeline", "timeline", { hideClosed: true, groupBy: "team" }),
+  newView("calendar", "Calendar", "calendar", { hideClosed: true }),
+  newView("workload", "Workload", "workload", { hideClosed: true }),
 ];

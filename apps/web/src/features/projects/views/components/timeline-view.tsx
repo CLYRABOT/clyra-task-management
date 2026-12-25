@@ -5,6 +5,7 @@
  */
 import { cn } from "@clyra/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronDown, ChevronRight, Diamond } from "lucide-react";
 import {
   type PointerEvent as ReactPointerEvent,
@@ -38,6 +39,9 @@ const addMonths = (iso: string, n: number) => {
 };
 const fmt = (iso: string, opts: Intl.DateTimeFormatOptions) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString(undefined, { ...opts, timeZone: "UTC" });
+
+type Item =
+  { kind: "group"; key: string; group: RowGroup } | { kind: "row"; key: string; row: ProjectRow };
 
 type Drag = {
   id: string;
@@ -193,6 +197,31 @@ export function TimelineView({
     }).catch(ignore);
   };
 
+  // Group headers and rows as one list; only the rows on screen render.
+  const items = useMemo<Item[]>(() => {
+    const out: Item[] = [];
+    for (const g of groups) {
+      if (grouped) out.push({ kind: "group", key: `g:${g.key}`, group: g });
+      if (grouped && collapsed.has(g.key)) continue;
+      for (const r of g.rows) out.push({ kind: "row", key: `${g.key}:${r.project.id}`, row: r });
+    }
+    return out;
+  }, [groups, grouped, collapsed]);
+  const virtualizer = useVirtualizer({
+    count: items.length,
+    getScrollElement: () => scroller.current,
+    estimateSize: (i) => (items[i]?.kind === "group" ? 36 : ROW_H),
+    getItemKey: (i) => items[i]?.key ?? i,
+    paddingStart: HEAD_H,
+    overscan: 8,
+  });
+  const virtual = virtualizer.getVirtualItems();
+  const padTop = Math.max(0, (virtual[0]?.start ?? HEAD_H) - HEAD_H);
+  const padBottom = Math.max(
+    0,
+    virtualizer.getTotalSize() - (virtual.at(-1)?.end ?? virtualizer.getTotalSize()),
+  );
+
   const toggleGroup = (key: string) =>
     setCollapsed((s) => {
       const next = new Set(s);
@@ -305,126 +334,121 @@ export function TimelineView({
             </span>
           </div>
 
-          {groups.map((g) => {
-            const isCollapsed = collapsed.has(g.key);
+          {padTop > 0 && <div style={{ height: padTop }} />}
+          {virtual.map((v) => {
+            const item = items[v.index];
+            if (!item) return null;
+            if (item.kind === "group") {
+              const g = item.group;
+              const isCollapsed = collapsed.has(g.key);
+              return (
+                <div key={item.key} className="relative flex h-9 border-b bg-muted/40">
+                  <button
+                    type="button"
+                    aria-expanded={!isCollapsed}
+                    onClick={() => toggleGroup(g.key)}
+                    className="sticky left-0 z-[2] flex items-center gap-2 px-3 text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset"
+                  >
+                    {isCollapsed ? (
+                      <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                    )}
+                    {g.label}
+                    <span className="font-normal text-muted-foreground tabular-nums">
+                      {g.rows.length}
+                    </span>
+                  </button>
+                </div>
+              );
+            }
+            const r = item.row;
+            const preview = drag?.id === r.project.id ? drag.next : r.span;
             return (
-              <section key={g.key} aria-label={grouped ? g.label : "Projects"}>
-                {grouped && (
-                  <div className="relative flex h-9 border-b bg-muted/40">
-                    <button
-                      type="button"
-                      aria-expanded={!isCollapsed}
-                      onClick={() => toggleGroup(g.key)}
-                      className="sticky left-0 z-[2] flex items-center gap-2 px-3 text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset"
+              <div
+                key={item.key}
+                className="group/row flex border-b border-border/60"
+                style={{ height: ROW_H }}
+              >
+                <Link
+                  to="/$workspace/project/$projectId"
+                  params={{ workspace: workspaceKey, projectId: r.project.id }}
+                  className="sticky left-0 z-[2] flex shrink-0 items-center gap-2 border-r bg-background px-4 text-[13px] outline-none group-hover/row:bg-subtle focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset"
+                  style={{ width: LABEL_W }}
+                >
+                  <ProjectIcon project={r.project} />
+                  <span className="truncate">{r.project.name}</span>
+                  {dueText(r)?.late && (
+                    <span className="ml-auto shrink-0 text-[11px] text-red-600 dark:text-red-400">
+                      Late
+                    </span>
+                  )}
+                </Link>
+                {/* biome-ignore lint/a11y/noStaticElementInteractions: click-to-schedule is a pointer shortcut; dates are also set on the project page */}
+                {/* biome-ignore lint/a11y/useKeyWithClickEvents: as above */}
+                <div
+                  className={cn("relative", canEdit && !r.span && "cursor-copy")}
+                  style={{ width }}
+                  onClick={(e) => schedule(r, e)}
+                >
+                  {preview ? (
+                    <Bar
+                      row={r}
+                      left={x(preview.start)}
+                      width={(daysBetween(preview.start, preview.end) + 1) * px}
+                      label={
+                        drag?.id === r.project.id
+                          ? `${fmt(preview.start, { month: "short", day: "numeric" })} – ${fmt(preview.end, { month: "short", day: "numeric" })}`
+                          : null
+                      }
+                      canEdit={canEdit}
+                      active={drag?.id === r.project.id}
+                      onPointerDown={(mode, e) => startDrag(r, mode, e)}
+                    />
+                  ) : r.targetEnd ? (
+                    <span
+                      className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
+                      style={{ left: x(r.targetEnd) + px / 2 }}
+                      title={`Target ${r.targetEnd}`}
                     >
-                      {isCollapsed ? (
-                        <ChevronRight
-                          className="size-3.5 text-muted-foreground"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <ChevronDown
-                          className="size-3.5 text-muted-foreground"
-                          aria-hidden="true"
-                        />
-                      )}
-                      {g.label}
-                      <span className="font-normal text-muted-foreground tabular-nums">
-                        {g.rows.length}
+                      <Diamond
+                        className="size-3.5 fill-current"
+                        style={{ color: projectColor(r) }}
+                        aria-hidden="true"
+                      />
+                    </span>
+                  ) : (
+                    canEdit && (
+                      <span className="sticky left-[272px] flex h-full items-center px-3 text-[12px] text-muted-foreground/0 group-hover/row:text-muted-foreground">
+                        Click to schedule
                       </span>
-                    </button>
-                  </div>
-                )}
-                {!isCollapsed &&
-                  g.rows.map((r) => {
-                    const preview = drag?.id === r.project.id ? drag.next : r.span;
-                    return (
-                      <div
-                        key={r.project.id}
-                        className="group/row flex border-b border-border/60"
-                        style={{ height: ROW_H }}
-                      >
-                        <Link
-                          to="/$workspace/project/$projectId"
-                          params={{ workspace: workspaceKey, projectId: r.project.id }}
-                          className="sticky left-0 z-[2] flex shrink-0 items-center gap-2 border-r bg-background px-4 text-[13px] outline-none group-hover/row:bg-subtle focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset"
-                          style={{ width: LABEL_W }}
-                        >
-                          <ProjectIcon project={r.project} />
-                          <span className="truncate">{r.project.name}</span>
-                          {dueText(r)?.late && (
-                            <span className="ml-auto shrink-0 text-[11px] text-red-600 dark:text-red-400">
-                              Late
-                            </span>
-                          )}
-                        </Link>
-                        {/* biome-ignore lint/a11y/noStaticElementInteractions: click-to-schedule is a pointer shortcut; dates are also set on the project page */}
-                        {/* biome-ignore lint/a11y/useKeyWithClickEvents: as above */}
-                        <div
-                          className={cn("relative", canEdit && !r.span && "cursor-copy")}
-                          style={{ width }}
-                          onClick={(e) => schedule(r, e)}
-                        >
-                          {preview ? (
-                            <Bar
-                              row={r}
-                              left={x(preview.start)}
-                              width={(daysBetween(preview.start, preview.end) + 1) * px}
-                              label={
-                                drag?.id === r.project.id
-                                  ? `${fmt(preview.start, { month: "short", day: "numeric" })} – ${fmt(preview.end, { month: "short", day: "numeric" })}`
-                                  : null
-                              }
-                              canEdit={canEdit}
-                              active={drag?.id === r.project.id}
-                              onPointerDown={(mode, e) => startDrag(r, mode, e)}
+                    )
+                  )}
+                  {preview &&
+                    r.milestones.map(
+                      (m) =>
+                        m.targetDate && (
+                          <span
+                            key={m.id}
+                            title={`${m.name} · ${m.targetDate}`}
+                            className="pointer-events-auto absolute top-0.5 z-[1] -translate-x-1/2"
+                            style={{ left: x(m.targetDate) + px / 2 }}
+                          >
+                            <Diamond
+                              className="size-2.5 fill-background text-foreground/70"
+                              aria-hidden="true"
                             />
-                          ) : r.targetEnd ? (
-                            <span
-                              className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
-                              style={{ left: x(r.targetEnd) + px / 2 }}
-                              title={`Target ${r.targetEnd}`}
-                            >
-                              <Diamond
-                                className="size-3.5 fill-current"
-                                style={{ color: projectColor(r) }}
-                                aria-hidden="true"
-                              />
+                            <span className="sr-only">
+                              Milestone {m.name}, {m.targetDate}
                             </span>
-                          ) : (
-                            canEdit && (
-                              <span className="sticky left-[272px] flex h-full items-center px-3 text-[12px] text-muted-foreground/0 group-hover/row:text-muted-foreground">
-                                Click to schedule
-                              </span>
-                            )
-                          )}
-                          {preview &&
-                            r.milestones.map(
-                              (m) =>
-                                m.targetDate && (
-                                  <span
-                                    key={m.id}
-                                    title={`${m.name} · ${m.targetDate}`}
-                                    className="pointer-events-auto absolute top-0.5 z-[1] -translate-x-1/2"
-                                    style={{ left: x(m.targetDate) + px / 2 }}
-                                  >
-                                    <Diamond
-                                      className="size-2.5 fill-background text-foreground/70"
-                                      aria-hidden="true"
-                                    />
-                                    <span className="sr-only">
-                                      Milestone {m.name}, {m.targetDate}
-                                    </span>
-                                  </span>
-                                ),
-                            )}
-                        </div>
-                      </div>
-                    );
-                  })}
-              </section>
+                          </span>
+                        ),
+                    )}
+                </div>
+              </div>
             );
           })}
+          {padBottom > 0 && <div style={{ height: padBottom }} />}
         </div>
       </div>
     </div>

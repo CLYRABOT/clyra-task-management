@@ -93,7 +93,7 @@ export function ManageView({
           </div>
 
           <Section title="Layout">
-            <fieldset className="grid grid-cols-5 gap-1.5" aria-label="Layout">
+            <fieldset className="grid grid-cols-4 gap-1.5" aria-label="Layout">
               {LAYOUTS.map((l) => {
                 const Icon = LAYOUT_ICONS[l.id];
                 const on = view.layout === l.id;
@@ -125,7 +125,7 @@ export function ManageView({
                 onCheckedChange={(on) => onChange({ hideClosed: !on })}
               />
             </Row>
-            {view.layout !== "board" && (
+            {["table", "portfolio", "gallery", "timeline"].includes(view.layout) && (
               <Row label="Group by">
                 <SelectPicker
                   label="Group by"

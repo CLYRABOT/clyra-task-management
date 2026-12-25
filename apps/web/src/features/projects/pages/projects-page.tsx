@@ -16,6 +16,7 @@ import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { openCreateProject } from "../ui-store.ts";
 import { BoardView } from "../views/components/board-view.tsx";
+import { CalendarView } from "../views/components/calendar-view.tsx";
 import type { CellContext } from "../views/components/columns.tsx";
 import { FilterChips, FilterMenu, type FilterSources } from "../views/components/filter-menu.tsx";
 import { GalleryView } from "../views/components/gallery-view.tsx";
@@ -25,10 +26,18 @@ import { QuickFilters, SummaryStrip } from "../views/components/summary-strip.ts
 import { TableView } from "../views/components/table-view.tsx";
 import { TimelineView } from "../views/components/timeline-view.tsx";
 import { ViewTabs } from "../views/components/view-tabs.tsx";
+import { WorkloadView } from "../views/components/workload-view.tsx";
 import { filterRows, groupRows, sortRows } from "../views/model/query.ts";
 import { useProjectRows } from "../views/model/rows.ts";
 import type { ProjectsView, QuickFilter } from "../views/model/views.ts";
 import { updateView, useProjectViews } from "../views/store/views-store.ts";
+
+const GROUPED_LAYOUTS = new Set<ProjectsView["layout"]>([
+  "table",
+  "portfolio",
+  "gallery",
+  "timeline",
+]);
 
 /** The workspace's projects, or one team's when `teamKey` is given, through saved views. */
 export function ProjectsPage({ teamKey }: { teamKey?: string }) {
@@ -58,9 +67,9 @@ export function ProjectsPage({ teamKey }: { teamKey?: string }) {
     () => sortRows(filterRows(all, view, { viewerId: me.user.id, search }), view.sort),
     [all, view, me.user.id, search],
   );
-  // The board is always by status, so it ignores the view's grouping.
+  // Board columns are statuses; calendar and workload have their own axes.
   const groups = useMemo(
-    () => groupRows(rows, view.layout === "board" ? "none" : view.groupBy),
+    () => groupRows(rows, GROUPED_LAYOUTS.has(view.layout) ? view.groupBy : "none"),
     [rows, view.layout, view.groupBy],
   );
   const ctx: CellContext = useMemo(
@@ -237,6 +246,20 @@ export function ProjectsPage({ teamKey }: { teamKey?: string }) {
                   canEdit={canEdit}
                   workspaceKey={workspace.urlKey}
                   onScale={(timelineScale) => change({ timelineScale })}
+                />
+              )}
+              {view.layout === "calendar" && (
+                <CalendarView rows={rows} canEdit={canEdit} workspaceKey={workspace.urlKey} />
+              )}
+              {view.layout === "workload" && (
+                <WorkloadView
+                  workspaceId={workspace.id}
+                  workspaceKey={workspace.urlKey}
+                  rows={rows}
+                  users={users}
+                  teams={teams}
+                  view={view}
+                  onChange={change}
                 />
               )}
             </div>

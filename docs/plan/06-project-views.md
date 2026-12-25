@@ -33,5 +33,8 @@ dates, milestones, initiatives); there are no budgets or hours in Phase 1.
       and drag the ends to change dates, grouped by team, lead or status.
 - [x] 7. Manage view panel: name, layout, row height, column width, frozen columns, columns,
       filter, sort, group, duplicate, export CSV, delete.
-- [ ] 8. Later: calendar of target dates and milestones; workload (open issue estimates per
-      person and week); shared views.
+- [x] 8. Calendar of start and target dates and milestones (drag to move); workload of open
+      issues per person and week against a capacity, in issues or points.
+- [x] 9. Virtualized rows (@tanstack/react-virtual) in the table, timeline and workload; the
+      table footer stays at the bottom of the panel.
+- [ ] 10. Later: shared views (server table, sync).

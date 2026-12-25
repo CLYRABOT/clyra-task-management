@@ -2,7 +2,9 @@
 import type { ProjectHealth, SyncedUser } from "@clyra/domain";
 import { cn } from "@clyra/ui/lib/utils";
 import {
+  CalendarDays,
   ChartGantt,
+  Gauge,
   HeartPulse,
   LayoutGrid,
   type LucideIcon,
@@ -20,6 +22,8 @@ export const LAYOUT_ICONS: Record<Layout, LucideIcon> = {
   board: SquareKanban,
   gallery: LayoutGrid,
   timeline: ChartGantt,
+  calendar: CalendarDays,
+  workload: Gauge,
 };
 
 const HEALTH_DOT: Record<ProjectHealth, string> = {

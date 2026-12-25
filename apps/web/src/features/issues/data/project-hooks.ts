@@ -245,3 +245,17 @@ export function useProjectIssueStats(workspaceId: string): Map<string, ProjectIs
     return map;
   }, [issues, states, workspaceId]);
 }
+
+/** Open (not completed or canceled) issues that belong to a project: the workload view's input. */
+export function useOpenProjectIssues(workspaceId: string): SyncedIssue[] {
+  const issues = useSelector(issuesStore, (s) => s.issues);
+  const states = useSelector(issuesStore, (s) => s.states);
+  return useMemo(() => {
+    const closed = new Set(
+      states.filter((s) => s.type === "completed" || s.type === "canceled").map((s) => s.id),
+    );
+    return issues.filter(
+      (i) => i.workspaceId === workspaceId && i.projectId !== null && !closed.has(i.stateId),
+    );
+  }, [issues, states, workspaceId]);
+}
