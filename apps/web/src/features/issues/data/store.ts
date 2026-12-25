@@ -37,6 +37,8 @@ import type {
   SyncedTeamNotificationSetting,
   SyncedTeamResource,
   SyncedUser,
+  SyncedView,
+  SyncedViewSubscription,
   SyncedWorkflowState,
 } from "@clyra/domain";
 import { Store } from "@tanstack/react-store";
@@ -76,6 +78,8 @@ export type WorkspaceData = {
   documentViews: SyncedDocumentView[];
   documentPins: SyncedDocumentPin[];
   reminders: SyncedReminder[];
+  views: SyncedView[];
+  viewSubscriptions: SyncedViewSubscription[];
 };
 
 export type IssuesState = WorkspaceData & {
@@ -122,4 +126,6 @@ export const issuesStore = new Store<IssuesState>({
   documentViews: [],
   documentPins: [],
   reminders: [],
+  views: [],
+  viewSubscriptions: [],
 });

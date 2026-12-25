@@ -358,6 +358,13 @@
       "when": 1798216691975,
       "tag": "0050_giant_medusa",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1798222258300,
+      "tag": "0051_charming_the_anarchist",
+      "breakpoints": true
     }
   ]
 }

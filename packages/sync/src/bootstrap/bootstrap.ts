@@ -37,6 +37,8 @@ import {
   toSyncedTeamNotificationSetting,
   toSyncedTeamResource,
   toSyncedUser,
+  toSyncedView,
+  toSyncedViewSubscription,
   visibleDocumentRootIds,
   type Who,
 } from "@clyra/commands";
@@ -232,6 +234,17 @@ export async function bootstrap(
           .from(schema.teamResource)
           .where(inArray(schema.teamResource.teamId, teamIds));
         for (const r of resources) out.push(line("team_resource", toSyncedTeamResource(r)));
+        const teamViews = await tx
+          .select()
+          .from(schema.view)
+          .where(
+            and(
+              eq(schema.view.scope, "team"),
+              inArray(schema.view.teamId, teamIds),
+              isNull(schema.view.deletedAt),
+            ),
+          );
+        for (const v of teamViews) out.push(line("view", toSyncedView(v)));
 
         // Projects shared with any visible team, with all their links (a team id the viewer
         // can't see is only an id), milestones and dependencies.
@@ -424,6 +437,32 @@ export async function bootstrap(
             ),
           );
         for (const r of reminders) out.push(line("reminder", toSyncedReminder(r)));
+        // Saved views: your personal ones, and the workspace's unless you're a guest. Team views
+        // come with their team above.
+        const savedViews = await tx
+          .select()
+          .from(schema.view)
+          .where(
+            and(
+              eq(schema.view.workspaceId, workspaceId),
+              isNull(schema.view.deletedAt),
+              or(
+                and(eq(schema.view.scope, "personal"), eq(schema.view.ownerId, principalId)),
+                actor.role === "guest" ? sql`false` : eq(schema.view.scope, "workspace"),
+              ),
+            ),
+          );
+        for (const v of savedViews) out.push(line("view", toSyncedView(v)));
+        const viewSubs = await tx
+          .select()
+          .from(schema.viewSubscription)
+          .where(
+            and(
+              eq(schema.viewSubscription.workspaceId, workspaceId),
+              eq(schema.viewSubscription.userId, principalId),
+            ),
+          );
+        for (const s of viewSubs) out.push(line("view_subscription", toSyncedViewSubscription(s)));
       }
 
       out.push({

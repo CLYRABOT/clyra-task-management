@@ -3,7 +3,7 @@
  * Bump SYNC_SCHEMA_VERSION when synced model shapes change incompatibly: clients on an
  * older version reload the app, then bootstrap again.
  */
-export const SYNC_SCHEMA_VERSION = 24;
+export const SYNC_SCHEMA_VERSION = 25;
 
 /** How long closed (completed/canceled) issues stay in the eager bootstrap; older ones load lazily. */
 export const EAGER_CLOSED_ISSUE_DAYS = 30;
@@ -45,6 +45,8 @@ export type SyncModel =
   | "document_view"
   | "document_pin"
   | "reminder"
+  | "view"
+  | "view_subscription"
   | "workspace"
   | "group";
 
@@ -102,6 +104,8 @@ export type MutateOp =
         | "team_notification_setting"
         | "document"
         | "reminder"
+        | "view"
+        | "view_subscription"
         | "workflow_state";
       data: Record<string, unknown>;
     }
@@ -127,6 +131,7 @@ export type MutateOp =
         | "document"
         | "document_pin"
         | "reminder"
+        | "view"
         | "cycle";
       id: string;
       data: Record<string, unknown>;
@@ -155,7 +160,9 @@ export type MutateOp =
         | "favorite_folder"
         | "document"
         | "notification"
-        | "reminder";
+        | "reminder"
+        | "view"
+        | "view_subscription";
       id: string;
     }
   | { op: "delete"; model: "workflow_state"; id: string; data: { replacementStateId: string } }
@@ -172,7 +179,10 @@ export type MutateOp =
   | { op: "convertToGroup"; model: "label"; id: string }
   | { op: "bulk"; model: "notification"; data: { action: "readAll" | "deleteRead" } }
   | { op: "move"; model: "document"; id: string; data: Record<string, unknown> }
-  | { op: "restore"; model: "document"; id: string }
+  | { op: "restore"; model: "document" | "view"; id: string }
+  | { op: "move"; model: "view"; id: string; data: { scope: string; teamId?: string | null } }
+  | { op: "owner"; model: "view"; id: string; data: { ownerId: string } }
+  | { op: "duplicate"; model: "view"; id: string; data: Record<string, unknown> }
   | { op: "duplicate"; model: "document"; id: string; data: { id: string } }
   | { op: "view"; model: "document"; id: string; data: { viaLink?: boolean } }
   | { op: "pin"; model: "document"; id: string; data: { id: string } }

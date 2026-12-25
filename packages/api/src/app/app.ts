@@ -13,10 +13,13 @@ import {
   createDocument,
   createDocumentTemplate,
   createTeam,
+  createView,
   createWorkspace,
   deleteDocument,
   deleteDocumentTemplate,
   deleteTeam,
+  deleteView,
+  duplicateView,
   findIssueByIdentifier,
   getDocument,
   getDocumentVersion,
@@ -43,6 +46,7 @@ import {
   listWorkspaceTeams,
   loadActor,
   moveDocument,
+  moveView,
   pendingInvitationsFor,
   pinTeamResource,
   planSubTeamConversion,
@@ -56,6 +60,7 @@ import {
   restoreIssue,
   restoreProject,
   restoreTeam,
+  restoreView,
   retireTeam,
   revokeApiKey,
   revokeInvitation,
@@ -66,13 +71,16 @@ import {
   setTeamParent,
   setTeamSubAccess,
   setTeamVisibility,
+  setViewOwner,
   shareDocument,
   startTeamIssueMove,
+  subscribeView,
   suspendMember,
   unarchiveIssue,
   unpinTeamResource,
   unpublishDocument,
   unretireTeam,
+  unsubscribeView,
   unsuspendMember,
   updateDocument,
   updateDocumentSharing,
@@ -84,6 +92,7 @@ import {
   updateTeamDocumentSharing,
   updateTimeZone,
   updateUsername,
+  updateView,
   updateWorkspaceFeatures,
 } from "@clyra/commands";
 import { type Database, schema } from "@clyra/db";
@@ -660,6 +669,62 @@ export function createApi(deps: {
     return c.json({
       document: await restoreDocument(cmd(c), c.req.param("id"), c.req.param("docId")),
     });
+  });
+
+  // Saved views (V3). The web app writes through sync; these are for API clients.
+  api.post("/api/v1/workspaces/:id/views", async (c) =>
+    c.json({ view: await createView(cmd(c), c.req.param("id"), await c.req.json()) }),
+  );
+  api.patch("/api/v1/workspaces/:id/views/:viewId", async (c) =>
+    c.json({
+      view: await updateView(cmd(c), c.req.param("id"), c.req.param("viewId"), await c.req.json()),
+    }),
+  );
+  api.delete("/api/v1/workspaces/:id/views/:viewId", async (c) => {
+    await deleteView(cmd(c), c.req.param("id"), c.req.param("viewId"));
+    return c.body(null, 204);
+  });
+  api.post("/api/v1/workspaces/:id/views/:viewId/restore", async (c) =>
+    c.json({ view: await restoreView(cmd(c), c.req.param("id"), c.req.param("viewId")) }),
+  );
+  api.post("/api/v1/workspaces/:id/views/:viewId/move", async (c) =>
+    c.json({
+      view: await moveView(cmd(c), c.req.param("id"), c.req.param("viewId"), await c.req.json()),
+    }),
+  );
+  api.post("/api/v1/workspaces/:id/views/:viewId/owner", async (c) =>
+    c.json({
+      view: await setViewOwner(
+        cmd(c),
+        c.req.param("id"),
+        c.req.param("viewId"),
+        await c.req.json(),
+      ),
+    }),
+  );
+  api.post("/api/v1/workspaces/:id/views/:viewId/duplicate", async (c) =>
+    c.json({
+      view: await duplicateView(
+        cmd(c),
+        c.req.param("id"),
+        c.req.param("viewId"),
+        await c.req.json(),
+      ),
+    }),
+  );
+  api.put("/api/v1/workspaces/:id/views/:viewId/subscription", async (c) =>
+    c.json({
+      subscription: await subscribeView(
+        cmd(c),
+        c.req.param("id"),
+        c.req.param("viewId"),
+        await c.req.json(),
+      ),
+    }),
+  );
+  api.delete("/api/v1/workspaces/:id/views/:viewId/subscription", async (c) => {
+    await unsubscribeView(cmd(c), c.req.param("id"), { viewId: c.req.param("viewId") });
+    return c.body(null, 204);
   });
 
   api.post("/api/v1/workspaces/:id/projects/:projectId/restore", async (c) => {

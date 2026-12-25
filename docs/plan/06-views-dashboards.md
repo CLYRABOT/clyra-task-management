@@ -174,13 +174,16 @@ Sources: [dashboards](https://linear.app/docs/dashboards), [insights](https://li
     Today / Yesterday" in the view's time zone. The initiatives toolbar now runs on it (and offers Today / Yesterday);
     the issue toolbar converts its filters with `filtersToViewFilter` until V5 moves it onto the shared filter bar. The
     old issue AST stays for the team pages' built-in tabs.
-- [ ] **V2 Schema and sync.** Tables `view` (id, workspace, owner, scope: personal | team | workspace, team_id, kind:
+- [x] **V2 Schema and sync.** Tables `view` (id, workspace, owner, scope: personal | team | workspace, team_id, kind:
       issue | project | initiative, name, icon, color, description, filter jsonb, display jsonb, sort_order, timestamps,
       deleted_at) and `view_subscription` (view, user, on_added, on_done). Sync groups: personal → `user:`, team →
       `team:`, workspace → `wsm:`. Zod schemas in `@clyra/domain/view`; `SyncedView`; bootstrap and replica wiring.
-- [ ] **V3 Commands.** `createView`, `updateView` (name, icon, filter, display), `moveView` (scope), `setViewOwner`,
+- [x] **V3 Commands.** `createView`, `updateView` (name, icon, filter, display), `moveView` (scope), `setViewOwner`,
       `duplicateView`, `deleteView`/`restoreView`, `subscribeView`/`unsubscribeView`. Validation with the V1 schemas;
       permissions per D32; audit entries; DB tests including a guest, a private team and someone else's personal view.
+      Done as: migration 0051; `commands/src/views` (writes through `/sync/mutate` ops `create|update|delete|move|owner|
+      duplicate|restore:view` and `create|delete:view_subscription`, plus REST under `/views`). Making a view personal
+      gives it to the mover; audit entries only for shared views. `SYNC_SCHEMA_VERSION` 25.
 
 ### B. Views in the app
 

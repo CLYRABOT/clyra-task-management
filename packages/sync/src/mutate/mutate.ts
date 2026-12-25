@@ -27,6 +27,7 @@ import {
   createReaction,
   createSubscription,
   createTeamNotificationSetting,
+  createView,
   createWorkflowState,
   deleteComment,
   deleteCommentReaction,
@@ -47,24 +48,31 @@ import {
   deleteProjectUpdate,
   deleteProjectUpdateReaction,
   deleteReaction,
+  deleteView,
   deleteWorkflowState,
   duplicateDocument,
   duplicateIssue,
+  duplicateView,
   mergeLabels,
   moveDocument,
   moveFavorite,
+  moveView,
   pinDocument,
   recordDocumentView,
   removeInitiativeParent,
   removeInitiativeProject,
   resolveCommentThread,
   restoreDocument,
+  restoreView,
   setDocumentLinkAccess,
   setDocumentSubscriber,
   setIssueLabels,
   setReminder,
+  setViewOwner,
   shareDocument,
+  subscribeView,
   unpinDocument,
+  unsubscribeView,
   updateComment,
   updateCycle,
   updateCycleSettings,
@@ -84,6 +92,7 @@ import {
   updateSubscription,
   updateTeam,
   updateTeamNotificationSetting,
+  updateView,
   updateWorkflowState,
   type Who,
 } from "@clyra/commands";
@@ -217,6 +226,24 @@ async function apply(ctx: CommandContext, workspaceId: string, op: MutateOp) {
       return setDocumentSubscriber(ctx, workspaceId, (op as { id: string }).id, d);
     case "unpin:document":
       return unpinDocument(ctx, workspaceId, (op as { id: string }).id);
+    case "create:view":
+      return createView(ctx, workspaceId, d);
+    case "update:view":
+      return updateView(ctx, workspaceId, (op as { id: string }).id, d);
+    case "delete:view":
+      return deleteView(ctx, workspaceId, (op as { id: string }).id);
+    case "restore:view":
+      return restoreView(ctx, workspaceId, (op as { id: string }).id);
+    case "move:view":
+      return moveView(ctx, workspaceId, (op as { id: string }).id, d);
+    case "owner:view":
+      return setViewOwner(ctx, workspaceId, (op as { id: string }).id, d);
+    case "duplicate:view":
+      return duplicateView(ctx, workspaceId, (op as { id: string }).id, d);
+    case "create:view_subscription":
+      return subscribeView(ctx, workspaceId, String(d.viewId), d);
+    case "delete:view_subscription":
+      return unsubscribeView(ctx, workspaceId, { id: (op as { id: string }).id });
     case "create:reminder":
       return setReminder(ctx, workspaceId, d);
     case "update:reminder":

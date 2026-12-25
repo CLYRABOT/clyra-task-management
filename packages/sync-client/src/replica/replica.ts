@@ -44,6 +44,8 @@ export const STORED_MODELS = [
   "document_view",
   "document_pin",
   "reminder",
+  "view",
+  "view_subscription",
 ] as const satisfies readonly SyncModel[];
 export type StoredModel = (typeof STORED_MODELS)[number];
 

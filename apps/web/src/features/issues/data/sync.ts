@@ -59,6 +59,8 @@ const MODEL_TO_KEY = {
   document_view: "documentViews",
   document_pin: "documentPins",
   reminder: "reminders",
+  view: "views",
+  view_subscription: "viewSubscriptions",
 } as const satisfies Partial<Record<keyof SyncEngine["collections"], StoreKey>>;
 
 const engines = new Map<string, SyncEngine>();

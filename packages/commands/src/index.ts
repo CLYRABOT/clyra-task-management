@@ -224,6 +224,17 @@ export {
   unretireTeam,
 } from "./teams/index.ts";
 export {
+  createView,
+  deleteView,
+  duplicateView,
+  moveView,
+  restoreView,
+  setViewOwner,
+  subscribeView,
+  unsubscribeView,
+  updateView,
+} from "./views/index.ts";
+export {
   acceptInvitation,
   changeMemberRole,
   checkUrlKey,

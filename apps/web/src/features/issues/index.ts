@@ -240,6 +240,18 @@ export {
   setTeamSubAccess,
   unretireTeam,
 } from "./data/team-membership.ts";
+export {
+  createView,
+  deleteView,
+  duplicateView,
+  moveView,
+  subscribeView,
+  unsubscribeView,
+  updateView,
+  useView,
+  useViewSubscription,
+  useViews,
+} from "./data/views.ts";
 export { authorColor, setShowAuthors, shownAuthors } from "./editor/author-highlight.ts";
 export { EmojiPanel, EmojiPicker } from "./editor/emoji-picker.tsx";
 export { LazyCommentComposer, LazyCommentThread } from "./editor/lazy-comments.tsx";

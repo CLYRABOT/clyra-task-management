@@ -13,4 +13,5 @@ export * from "./personal.ts";
 export * from "./project.ts";
 export * from "./reaction.ts";
 export * from "./rich-doc.ts";
+export * from "./view.ts";
 export * from "./workspace.ts";

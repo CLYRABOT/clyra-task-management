@@ -44,7 +44,10 @@ import type {
   SyncedTeamNotificationSetting,
   SyncedTeamResource,
   SyncedUser,
+  SyncedView,
+  SyncedViewSubscription,
   SyncedWorkflowState,
+  ViewFilterGroup,
 } from "@clyra/domain";
 
 type Row<T extends { $inferSelect: unknown }> = T["$inferSelect"];
@@ -86,6 +89,8 @@ export const MODELS = {
   documentView: "document_view",
   documentPin: "document_pin",
   reminder: "reminder",
+  view: "view",
+  viewSubscription: "view_subscription",
 } as const;
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
@@ -583,4 +588,36 @@ export const toSyncedReminder = (r: Row<typeof schema.reminder>): SyncedReminder
   remindAt: r.remindAt.toISOString(),
   createdAt: r.createdAt.toISOString(),
   updatedAt: r.updatedAt.toISOString(),
+});
+
+export const toSyncedView = (v: Row<typeof schema.view>): SyncedView => ({
+  id: v.id,
+  workspaceId: v.workspaceId,
+  kind: v.kind,
+  scope: v.scope,
+  teamId: v.teamId,
+  ownerId: v.ownerId,
+  creatorId: v.creatorId,
+  name: v.name,
+  description: v.description,
+  icon: v.icon,
+  color: v.color,
+  filter: v.filter as ViewFilterGroup,
+  display: (v.display ?? {}) as Record<string, unknown>,
+  sortOrder: v.sortOrder,
+  deletedAt: iso(v.deletedAt),
+  createdAt: v.createdAt.toISOString(),
+  updatedAt: v.updatedAt.toISOString(),
+});
+
+export const toSyncedViewSubscription = (
+  s: Row<typeof schema.viewSubscription>,
+): SyncedViewSubscription => ({
+  id: s.id,
+  workspaceId: s.workspaceId,
+  viewId: s.viewId,
+  userId: s.userId,
+  onAdded: s.onAdded,
+  onDone: s.onDone,
+  createdAt: s.createdAt.toISOString(),
 });
