@@ -242,11 +242,16 @@ Sources: [teams](https://linear.app/docs/teams) · [private teams](https://linea
 
 ### E. Sub-teams (D14)
 
-- [ ] **T20 Hierarchy model.**
+- [x] **T20 Hierarchy model.**
   - Add `team.parent_id` (self-referencing). Depth is capped by a capability: Community allows 1, `ee/` allows 5. Cycles
     are refused in a domain check.
   - Membership rule: a sub-team member must be a parent member (guests excepted), checked in `addTeamMember`. Leaving a
     parent removes you from its sub-teams.
+  - _Done as:_ `team.parent_id` (set null on purge) and a pure `teamParentProblem` in `@clyra/domain` (self, loops,
+    depth). Depth comes from `capabilities().maxTeamDepth` in commands (Community 1; `setCapabilities` raises it, max 5).
+    `createTeam({ parentId })` needs the creator on the parent; `setTeamParent` (POST `/teams/:id/parent`) needs the
+    team's non-guest members on the parent. Invites naming a sub-team also join its parents. A parent with live
+    sub-teams can't be deleted or retired. No UI yet (T25).
 - [ ] **T21 Visibility under a private parent.** A sub-team `access` setting (`restricted` | `private`): restricted
       means parent members can see the sub-team and join it. Under a private parent, only these two values are allowed.
       Update `loadActor` and `teamRowGroups` and add policy tests.

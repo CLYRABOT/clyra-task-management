@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { schema } from "@clyra/db";
-import { type InvitesInput, invitesSchema, newId } from "@clyra/domain";
+import { type InvitesInput, invitesSchema, newId, teamAncestors } from "@clyra/domain";
 import { and, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { requireRole } from "./access.ts";
 import { audit } from "./audit.ts";
@@ -8,6 +8,7 @@ import type { CommandContext, Tx } from "./context.ts";
 import { CommandError } from "./errors.ts";
 import { MODELS, toSyncedUser } from "./models.ts";
 import { appendSyncActions, groups } from "./sync.ts";
+import { teamNodes } from "./team-hierarchy.ts";
 import { parse } from "./validate.ts";
 
 const INVITE_TTL_MS = 7 * 24 * 3600 * 1000;
@@ -259,6 +260,13 @@ export async function acceptInvitation(
           .from(schema.team)
           .where(and(eq(schema.team.workspaceId, ws.id), which, isNull(schema.team.deletedAt)))
       : [];
+    // A named sub-team brings its parents along for members (T20): they're on every team above it.
+    if (inv.role !== "guest" && joinTeams.length) {
+      const nodes = await teamNodes(tx, ws.id);
+      for (const t of [...joinTeams])
+        for (const up of teamAncestors(nodes, t.id))
+          if (!joinTeams.some((j) => j.id === up)) joinTeams.push({ id: up });
+    }
     const teamMembers = joinTeams.length
       ? await tx
           .insert(schema.teamMember)

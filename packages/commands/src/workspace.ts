@@ -18,6 +18,7 @@ import { MODELS, toSyncedLabel, toSyncedState, toSyncedTeam, toSyncedUser } from
 import { loadActor, teamRowGroups } from "./policy.ts";
 import { refuseTakenKey } from "./states.ts";
 import { appendSyncActions, groups, type PendingAction } from "./sync.ts";
+import { lockTeamTree, requireTeamParent } from "./team-hierarchy.ts";
 import { parse } from "./validate.ts";
 
 /** Is a workspace URL free? Returns a suggestion when it isn't. */
@@ -120,6 +121,17 @@ export async function createTeam(
       if (!canCreateTeam(role, readWorkspaceFeatures(ws?.features)))
         throw new CommandError("forbidden", "Only workspace admins can create teams");
       await refuseTakenKey(tx, workspaceId, data.key, null);
+      // A sub-team (T20): the parent must fit, and its creator be on it like every member.
+      const parentId = data.parentId ?? null;
+      if (parentId) {
+        await lockTeamTree(tx, workspaceId);
+        await requireTeamParent(tx, workspaceId, "new", parentId);
+        const actor = await loadActor(tx, workspaceId, ctx);
+        if (!actor.teamIds.has(parentId))
+          throw new CommandError("not_found", "Parent team not found", "parentId");
+        if (!actor.memberOfTeamIds.has(parentId))
+          throw new CommandError("validation", "Join the parent team first", "parentId");
+      }
       // Copying settings needs the source team to be one the creator can see.
       let source: typeof schema.team.$inferSelect | undefined;
       if (data.copyFromTeamId) {
@@ -143,6 +155,7 @@ export async function createTeam(
           icon: data.icon ?? null,
           color: data.color?.toLowerCase() ?? null,
           private: isPrivate,
+          parentId,
           ...(data.timeZone && { timeZone: data.timeZone }),
           ...(source && {
             timeZone: data.timeZone ?? source.timeZone,

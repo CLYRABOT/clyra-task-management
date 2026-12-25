@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   char,
@@ -82,6 +83,8 @@ export const team = pgTable(
     key: text("key").notNull(),
     /** Keys the team had before: old identifiers keep resolving, and nobody else may take them. */
     previousKeys: text("previous_keys").array().notNull().default(sql`'{}'::text[]`),
+    /** Parent team (sub-teams, T20). How deep teams nest is capped by a capability. */
+    parentId: uuid("parent_id").references((): AnyPgColumn => team.id, { onDelete: "set null" }),
     /** One or two sentences on what the team does, shown on its home page. */
     description: text("description"),
     icon: text("icon"),
@@ -120,7 +123,10 @@ export const team = pgTable(
     createdAt: ts("created_at").notNull().defaultNow(),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("team_workspace_key_uq").on(t.workspaceId, t.key)],
+  (t) => [
+    uniqueIndex("team_workspace_key_uq").on(t.workspaceId, t.key),
+    index("team_parent_idx").on(t.parentId),
+  ],
 );
 
 export const teamMember = pgTable(

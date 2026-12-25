@@ -14,6 +14,7 @@ import { MODELS, toSyncedTeam } from "./models.ts";
 import { authorize, loadActor } from "./policy.ts";
 import { groupChange } from "./states.ts";
 import { appendSyncActions, groups, type PendingAction } from "./sync.ts";
+import { refuseWithSubTeams } from "./team-hierarchy.ts";
 import { parse } from "./validate.ts";
 
 /** How long a deleted team can be restored before the prune job removes it for good. */
@@ -49,6 +50,7 @@ export async function deleteTeam(
     if (!team) throw new CommandError("not_found", "Team not found");
     if (confirmKey.toUpperCase() !== team.key)
       throw new CommandError("validation", `Type ${team.key} to confirm`, "confirmKey");
+    await refuseWithSubTeams(tx, teamId, "delete");
     const others = await tx.$count(
       schema.team,
       and(

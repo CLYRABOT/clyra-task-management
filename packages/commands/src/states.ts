@@ -5,6 +5,7 @@ import {
   TEAM_MEMBER_ROLES,
   TEAM_PERMISSIONS,
   type TeamMemberRole,
+  teamDescendants,
   teamKeySchema,
   WORKFLOW_STATE_TYPES,
 } from "@clyra/domain";
@@ -16,6 +17,7 @@ import { CommandError } from "./errors.ts";
 import { MODELS, toSyncedState, toSyncedTeam } from "./models.ts";
 import { authorize, can, loadActor, teamRowGroups } from "./policy.ts";
 import { appendSyncActions, groups, type PendingAction } from "./sync.ts";
+import { requireParentMembership, teamNodes } from "./team-hierarchy.ts";
 import { parse } from "./validate.ts";
 
 const color = z.string().regex(/^#[0-9a-f]{6}$/i, "Use a hex color like #4f46e5");
@@ -319,6 +321,7 @@ async function insertTeamMember(
       and(eq(schema.teamMember.teamId, teamId), eq(schema.teamMember.principalId, principalId)),
     );
   if (existing) return;
+  await requireParentMembership(tx, workspaceId, teamId, principalId);
   const [tm] = await tx
     .insert(schema.teamMember)
     .values({ id: newId(), teamId, principalId, workspaceId })
@@ -366,21 +369,29 @@ export async function removeTeamMember(
       .returning();
     if (!tm) throw new CommandError("not_found", "Not a member of this team");
     await audit(tx, ctx, workspaceId, "team.member_removed", { teamId, principalId });
-    await appendSyncActions(
-      tx,
-      workspaceId,
-      ctx.principalId,
-      [
-        {
-          model: MODELS.teamMember,
-          modelId: tm.id,
-          action: "D",
-          syncGroups: [groups.team(teamId)],
-        },
-        groupChange(principalId, teamId),
-      ],
-      ctx.clientTxId ?? null,
-    );
+    const actions: PendingAction[] = [
+      { model: MODELS.teamMember, modelId: tm.id, action: "D", syncGroups: [groups.team(teamId)] },
+      groupChange(principalId, teamId),
+    ];
+    // Sub-team members are on the parent (T20), so leaving a team leaves the teams below it.
+    const nodes = await teamNodes(tx, workspaceId);
+    for (const sub of teamDescendants(nodes, teamId)) {
+      const name = nodes.find((n) => n.id === sub)?.name ?? "a sub-team";
+      await refuseLastOwner(tx, sub, principalId, `Make someone else an owner of ${name} first`);
+      const [gone] = await tx
+        .delete(schema.teamMember)
+        .where(
+          and(eq(schema.teamMember.teamId, sub), eq(schema.teamMember.principalId, principalId)),
+        )
+        .returning();
+      if (!gone) continue;
+      await audit(tx, ctx, workspaceId, "team.member_removed", { teamId: sub, principalId });
+      actions.push(
+        { model: MODELS.teamMember, modelId: gone.id, action: "D", syncGroups: [groups.team(sub)] },
+        groupChange(principalId, sub),
+      );
+    }
+    await appendSyncActions(tx, workspaceId, ctx.principalId, actions, ctx.clientTxId ?? null);
   });
 }
 

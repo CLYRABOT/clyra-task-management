@@ -219,6 +219,8 @@ export type SyncedTeam = {
   cycleAutoAddStarted: boolean;
   cycleAutoAddCompleted: boolean;
   cycleRemoveToBacklog: boolean;
+  /** Parent team when this is a sub-team (T20). */
+  parentId: string | null;
   autoCloseParent: boolean;
   autoCloseChildren: boolean;
   joinPolicy: TeamJoinPolicy;

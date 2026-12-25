@@ -14,6 +14,7 @@ import { updateIssue } from "./issues.ts";
 import { MODELS, toSyncedTeam } from "./models.ts";
 import { authorize, loadActor, teamRowGroups } from "./policy.ts";
 import { appendSyncActions } from "./sync.ts";
+import { refuseWithSubTeams } from "./team-hierarchy.ts";
 import { parse } from "./validate.ts";
 
 const OPEN_TYPES = ["triage", "backlog", "unstarted", "started"] as const;
@@ -45,6 +46,7 @@ export async function retireTeam(
   const { openIssues } = parse(retireSchema, input);
   const actor = await loadActor(ctx.db, workspaceId, ctx);
   authorize(actor, "team.manage", { teamId });
+  await refuseWithSubTeams(ctx.db, teamId, "retire");
   if (openIssues === "cancel") {
     const [canceled] = await ctx.db
       .select({ id: schema.workflowState.id })

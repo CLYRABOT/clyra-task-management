@@ -88,6 +88,8 @@ export const createTeamSchema = teamSchema.extend({
   private: z.boolean().optional(),
   timeZone: z.string().min(1).max(64).refine(isTimeZone, "Unknown time zone").optional(),
   copyFromTeamId: z.uuid().nullable().optional(),
+  /** Create it as a sub-team of this team (T20). */
+  parentId: z.uuid().nullable().optional(),
 });
 export type CreateTeamInput = z.infer<typeof createTeamSchema>;
 

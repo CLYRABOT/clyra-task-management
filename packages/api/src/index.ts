@@ -41,6 +41,7 @@ import {
   revokeInvitation,
   searchWorkspace,
   setTeamMemberRole,
+  setTeamParent,
   setTeamVisibility,
   startTeamIssueMove,
   suspendMember,
@@ -458,6 +459,16 @@ export function createApi(deps: {
     return c.json({
       project: await restoreProject(cmd(c), c.req.param("id"), c.req.param("projectId")),
     });
+  });
+
+  api.post("/api/v1/workspaces/:id/teams/:teamId/parent", async (c) => {
+    const team = await setTeamParent(
+      cmd(c),
+      c.req.param("id"),
+      c.req.param("teamId"),
+      await c.req.json(),
+    );
+    return c.json({ team });
   });
 
   api.post("/api/v1/workspaces/:id/teams/:teamId/retire", async (c) => {

@@ -12,6 +12,7 @@ export {
 } from "./archive.ts";
 export { createAttachment, readableAttachment } from "./attachments.ts";
 export { audit, listAuditEntries, pruneAuditEntries, recordAuthEvent } from "./audit.ts";
+export { type Capabilities, capabilities, setCapabilities } from "./capabilities.ts";
 export {
   createComment,
   createCommentReaction,
@@ -175,6 +176,7 @@ export {
   restoreTeam,
   TEAM_RESTORE_DAYS,
 } from "./team-delete.ts";
+export { setTeamParent } from "./team-hierarchy.ts";
 export {
   getTeamIssueMove,
   runTeamIssueMove,
