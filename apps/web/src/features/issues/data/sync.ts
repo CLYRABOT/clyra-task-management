@@ -3,10 +3,24 @@
  * Collections include optimistic changes, so the UI updates instantly and rolls back on rejection.
  */
 
-import { createSyncEngine, type SyncEngine, type SyncStatus } from "@clyra/sync-client";
+import {
+  createSyncEngine,
+  type SyncEngine,
+  SyncRejectedError,
+  type SyncStatus,
+} from "@clyra/sync-client";
 import { toast } from "@clyra/ui/components/sonner";
 import { useSyncExternalStore } from "react";
 import { type IssuesState, issuesStore } from "./store.ts";
+
+// A caller that catches a rejected change shows its own message; one nobody catches gets a toast
+// here. Toasting in onReject as well would show the message twice.
+if (typeof window !== "undefined")
+  window.addEventListener("unhandledrejection", (e) => {
+    if (!(e.reason instanceof SyncRejectedError)) return;
+    e.preventDefault();
+    toast.error(e.reason.message);
+  });
 
 type StoreKey = Exclude<keyof IssuesState, "loaded" | "viewerId">;
 
@@ -44,6 +58,7 @@ const MODEL_TO_KEY = {
   document_member: "documentMembers",
   document_view: "documentViews",
   document_pin: "documentPins",
+  reminder: "reminders",
 } as const satisfies Partial<Record<keyof SyncEngine["collections"], StoreKey>>;
 
 const engines = new Map<string, SyncEngine>();
@@ -84,7 +99,6 @@ export function engineFor(workspaceId: string): SyncEngine {
   if (engine) return engine;
   engine = createSyncEngine({
     workspaceId,
-    onReject: (err) => toast.error(err.message),
     onUnauthorized: () => window.location.assign("/login"),
     onReloadRequired: () => window.location.reload(),
     // The app root sends the user on to another workspace they belong to, or to onboarding.

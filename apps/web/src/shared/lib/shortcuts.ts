@@ -89,7 +89,9 @@ function ensureListener() {
 export function useShortcut(def: ShortcutDef, run: () => void, enabled = true) {
   const latest = useRef(run);
   latest.current = run;
-  const { id, keys, label, group } = def;
+  const { id, label, group } = def;
+  // Key events come in lowercase ("shift+h"), so "Shift+H" must too, or it never matches.
+  const keys = def.keys.toLowerCase();
   useEffect(() => {
     if (!enabled) return;
     ensureListener();

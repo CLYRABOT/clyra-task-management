@@ -32,3 +32,12 @@ pnpm remove cn next-themes   # if the CLI added them
 - Components are owned code: edit them freely, keep the shadcn API shape.
 - Tokens, not raw colors: use `bg-primary`, `text-muted-foreground`, `border-border`, etc.
 - Every interactive component must be keyboard accessible (Radix handles most of it).
+
+## Composition
+
+`src/composition/` holds larger components composed from the primitives above, imported as
+`@clyra/ui/composition/<name>`. Each one is a folder with an `index.ts`, its parts, and
+`__tests__/` (Vitest + jsdom + Testing Library: `pnpm --filter @clyra/ui test`).
+
+- `picker`: the universal "choose from a list" popover (priority, status, assignee, labels…). See
+  `docs/plan/05-composition-picker.md` for the API and what it covers.

@@ -21,10 +21,32 @@ import { cn } from "@clyra/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { Editor } from "@tiptap/react";
-import { ChevronRight, Ellipsis, FileText, Link2, MessageSquare, Plus } from "lucide-react";
+import {
+  ChevronRight,
+  Clipboard,
+  CopyPlus,
+  Download,
+  Ellipsis,
+  FileClock,
+  FilePlus2,
+  FileText,
+  Heading,
+  Link2,
+  MessageSquare,
+  Move,
+  Pencil,
+  Pin,
+  PinOff,
+  Plus,
+  Star,
+  Trash2,
+  UserPen,
+  UserPlus,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   authorColor,
+  CustomReminderDialog,
   createDocument,
   deleteDocument,
   duplicateDocument,
@@ -33,10 +55,13 @@ import {
   LazyDocumentBody,
   moveDocument,
   pinDocument,
+  ReminderBadge,
+  RemindMeMenuItems,
   recordDocumentView,
   resolveDocumentLink,
   setShowAuthors,
   shownAuthors,
+  toggleFavorite,
   unpinDocument,
   updateDocument,
   useDocumentCommentThreads,
@@ -45,6 +70,7 @@ import {
   useDocuments,
   useDocumentTemplates,
   useDocumentViews,
+  useFavoriteFor,
   useIssue,
   useMyTeams,
   useTeams,
@@ -145,6 +171,16 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
     [doc.id],
   );
   const pinned = pins.some((p) => p.documentId === doc.id);
+  const favorite = useFavoriteFor(workspace.id, favoriteTarget);
+  const [shareOpen, setShareOpen] = useState(false);
+  // Share… and Custom reminder open once the menu has closed: the menu hands focus back to its
+  // trigger on close, which would count as a click outside and shut a popover again.
+  const afterMenu = useRef<"share" | "remind" | null>(null);
+  const reminderTarget = useMemo(
+    () => ({ kind: "document" as const, documentId: doc.id }),
+    [doc.id],
+  );
+  const [customReminder, setCustomReminder] = useState(false);
   const children = docs
     .filter((d) => d.parentId === doc.id)
     .sort((a, b) => a.sortOrder - b.sortOrder);
@@ -265,6 +301,18 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
   const url = () => `${window.location.origin}/${workspace.urlKey}/document/${slugOf(doc)}`;
   const copy = (text: string, what: string) =>
     void navigator.clipboard.writeText(text).then(() => toast.success(`Copied ${what}`));
+  // Rich text pastes as a link named by the title; plain text as "Title URL".
+  const copyTitleLink = () => {
+    const title = doc.title || "Untitled";
+    const a = document.createElement("a");
+    a.href = url();
+    a.textContent = title;
+    const item = new ClipboardItem({
+      "text/html": new Blob([a.outerHTML], { type: "text/html" }),
+      "text/plain": new Blob([`${title} ${url()}`], { type: "text/plain" }),
+    });
+    void navigator.clipboard.write([item]).then(() => toast.success("Copied title as link"));
+  };
   const moveTo = (place: DocumentPlace) =>
     void run(moveDocument(workspace.id, doc.id, { parentId: null, place }), "Moved");
   const remove = () => {
@@ -292,6 +340,11 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
       <PageHeader
         actions={
           <div className="flex items-center gap-1">
+            <ReminderBadge
+              workspaceId={workspace.id}
+              target={reminderTarget}
+              onCustom={() => setCustomReminder(true)}
+            />
             <SharePopover
               workspaceId={workspace.id}
               workspaceKey={workspace.urlKey}
@@ -305,6 +358,8 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
               teams={teams}
               myTeams={myTeams}
               onCopyLink={() => copy(url(), "link")}
+              open={shareOpen}
+              onOpenChange={setShareOpen}
             />
             <Button
               variant="ghost"
@@ -372,11 +427,25 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
               <Ellipsis className="size-4" aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-60">
+          <DropdownMenuContent
+            align="start"
+            className="w-64"
+            onCloseAutoFocus={(e) => {
+              const next = afterMenu.current;
+              if (!next) return;
+              afterMenu.current = null;
+              e.preventDefault();
+              if (next === "share") setShareOpen(true);
+              else setCustomReminder(true);
+            }}
+          >
             {canEdit && (
               <>
                 <DropdownMenuSub>
-                  <DropdownMenuSubTrigger>Move to</DropdownMenuSubTrigger>
+                  <DropdownMenuSubTrigger>
+                    <Move aria-hidden="true" />
+                    Move to
+                  </DropdownMenuSubTrigger>
                   <DropdownMenuSubContent>
                     <DropdownMenuItem onSelect={() => moveTo({ container: "personal" })}>
                       My documents
@@ -397,8 +466,13 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
                     ))}
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
-                <DropdownMenuItem onSelect={addPage}>Add document page</DropdownMenuItem>
+                <DropdownMenuItem onSelect={addPage}>
+                  <FilePlus2 aria-hidden="true" />
+                  Add document page
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => setTimeout(() => titleRef.current?.focus(), 0)}>
+                  <Pencil aria-hidden="true" />
                   Rename…
                   <DropdownMenuShortcut>⇧R</DropdownMenuShortcut>
                 </DropdownMenuItem>
@@ -410,22 +484,36 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
                 void navigate(documentPath(workspace.urlKey, { id, title: `${doc.title} (copy)` }));
               }}
             >
+              <CopyPlus aria-hidden="true" />
               Duplicate
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setHistoryOpen(true)}>
-              Version history
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={toggleAuthors}>
-              {showAuthors ? "Hide author names" : "Show author names"}
-              <DropdownMenuShortcut>⇧A</DropdownMenuShortcut>
+            <DropdownMenuItem
+              onSelect={() => {
+                afterMenu.current = "share";
+              }}
+            >
+              <UserPlus aria-hidden="true" />
+              Share…
             </DropdownMenuItem>
             <DropdownMenuSub>
-              <DropdownMenuSubTrigger>Copy</DropdownMenuSubTrigger>
-              <DropdownMenuSubContent>
-                <DropdownMenuItem onSelect={() => copy(url(), "link")}>Link</DropdownMenuItem>
+              <DropdownMenuSubTrigger>
+                <Clipboard aria-hidden="true" />
+                Copy
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-44">
+                <DropdownMenuItem onSelect={() => copy(url(), "link")}>
+                  <Link2 aria-hidden="true" />
+                  Link
+                </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => copy(doc.title || "Untitled", "title")}>
+                  <Heading aria-hidden="true" />
                   Title
                 </DropdownMenuItem>
+                <DropdownMenuItem onSelect={copyTitleLink}>
+                  <FileText aria-hidden="true" />
+                  Title as link
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onSelect={() =>
                     void fetchDocumentMarkdown(workspace.id, doc.id).then(
@@ -434,12 +522,55 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
                     )
                   }
                 >
+                  <FileText aria-hidden="true" />
                   As Markdown
                 </DropdownMenuItem>
               </DropdownMenuSubContent>
             </DropdownMenuSub>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onSelect={() =>
+                void run(
+                  pinned ? unpinDocument(workspace.id, doc.id) : pinDocument(workspace.id, doc.id),
+                )
+              }
+            >
+              {pinned ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />}
+              {pinned ? "Unpin from your Documents page" : "Pin to your Documents page"}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              // Rejections are toasted by the sync engine.
+              onSelect={() => void toggleFavorite(workspace.id, favoriteTarget).catch(() => {})}
+            >
+              <Star
+                aria-hidden="true"
+                className={cn(favorite && "fill-amber-400 text-amber-400")}
+              />
+              {favorite ? "Unfavorite" : "Favorite"}
+              <DropdownMenuShortcut>Alt F</DropdownMenuShortcut>
+            </DropdownMenuItem>
+            <RemindMeMenuItems
+              workspaceId={workspace.id}
+              target={reminderTarget}
+              onCustom={() => {
+                afterMenu.current = "remind";
+              }}
+            />
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => setHistoryOpen(true)}>
+              <FileClock aria-hidden="true" />
+              Show document history
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={toggleAuthors}>
+              <UserPen aria-hidden="true" />
+              {showAuthors ? "Hide author names" : "Show author names"}
+              <DropdownMenuShortcut>⇧A</DropdownMenuShortcut>
+            </DropdownMenuItem>
             <DropdownMenuSub>
-              <DropdownMenuSubTrigger>Download</DropdownMenuSubTrigger>
+              <DropdownMenuSubTrigger>
+                <Download aria-hidden="true" />
+                Download
+              </DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
                 <DropdownMenuItem
                   onSelect={() =>
@@ -456,19 +587,11 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
                 </DropdownMenuItem>
               </DropdownMenuSubContent>
             </DropdownMenuSub>
-            <DropdownMenuItem
-              onSelect={() =>
-                void run(
-                  pinned ? unpinDocument(workspace.id, doc.id) : pinDocument(workspace.id, doc.id),
-                )
-              }
-            >
-              {pinned ? "Unpin from your Documents page" : "Pin to your Documents page"}
-            </DropdownMenuItem>
             {canEdit && (doc.parentId || isOwner) && (
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onSelect={remove}>
+                  <Trash2 aria-hidden="true" />
                   Delete
                 </DropdownMenuItem>
               </>
@@ -476,6 +599,14 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
           </DropdownMenuContent>
         </DropdownMenu>
       </PageHeader>
+      {customReminder && (
+        <CustomReminderDialog
+          open
+          onOpenChange={setCustomReminder}
+          workspaceId={workspace.id}
+          target={reminderTarget}
+        />
+      )}
       <VersionHistoryDialog
         open={historyOpen}
         onOpenChange={setHistoryOpen}

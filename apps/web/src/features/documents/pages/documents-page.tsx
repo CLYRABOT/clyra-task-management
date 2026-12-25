@@ -35,9 +35,11 @@ import {
 } from "#/features/issues/index.ts";
 import { PageHeader } from "#/shared/components/page-header.tsx";
 import { useShortcut } from "#/shared/lib/shortcuts.ts";
+import { setPreferences, usePreferences } from "#/shared/lib/theme.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { DocumentRow } from "../components/document-row.tsx";
+import { PinnedDocuments } from "../components/pinned-documents.tsx";
 import { RecentlyDeletedDialog } from "../components/recently-deleted-dialog.tsx";
 import { importMarkdownFiles } from "../data/markdown-transfer.ts";
 import { documentPath } from "../model/link.ts";
@@ -163,9 +165,14 @@ export function DocumentsPage({ tab }: { tab: DocumentTab }) {
     return { rows: flattenTrees(trees, view.expanded), pinned: pinnedDocs, total: roots.length };
   }, [tab, ctx, docs, pins, view]);
   const pinnedIds = new Set(pins.map((p) => p.documentId));
+  // Recent shows every pin as a card, whatever the filter.
+  const allPinned = pins
+    .map((p) => docs.find((d) => d.id === p.documentId))
+    .filter((d): d is SyncedDocument => !!d && !d.deletedAt);
+  const hintDismissed = usePreferences().documentPinsHintDismissed;
   const [dragged, setDragged] = useState<string | null>(null);
   // Pins reorder by dragging; the dropped pin takes an order between its new neighbours.
-  const pinDrag = (documentId: string) => {
+  const pinDrag = (documentId: string, axis: "x" | "y" = "y") => {
     const pin = pins.find((p) => p.documentId === documentId);
     if (!pin) return undefined;
     return {
@@ -180,7 +187,10 @@ export function DocumentsPage({ tab }: { tab: DocumentTab }) {
         e.preventDefault();
         if (!dragged || dragged === pin.id) return;
         const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
-        const after = e.clientY > box.top + box.height / 2;
+        const after =
+          axis === "x"
+            ? e.clientX > box.left + box.width / 2
+            : e.clientY > box.top + box.height / 2;
         const rest = pins.filter((p) => p.id !== dragged);
         const sortOrder = orderAt(rest, dropIndex(pins, dragged, pin.id, after));
         setDragged(null);
@@ -387,6 +397,21 @@ export function DocumentsPage({ tab }: { tab: DocumentTab }) {
         </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto">
+          {tab === "recent" && (
+            <PinnedDocuments
+              workspaceId={workspace.id}
+              workspaceKey={workspace.urlKey}
+              docs={docs}
+              pinned={allPinned}
+              usersById={usersById}
+              drag={(id) => pinDrag(id, "x")}
+              onDismissHint={
+                hintDismissed
+                  ? undefined
+                  : () => setPreferences({ documentPinsHintDismissed: true })
+              }
+            />
+          )}
           {pinned.length > 0 && (
             <section aria-label="Pinned documents">
               <h2 className="px-4 pt-3 pb-1 text-[12px] font-medium text-muted-foreground">

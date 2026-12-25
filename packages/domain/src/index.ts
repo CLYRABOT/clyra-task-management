@@ -15,6 +15,7 @@ export * from "./notification.ts";
 export * from "./onboarding.ts";
 export * from "./preferences.ts";
 export * from "./project.ts";
+export * from "./reminder.ts";
 export * from "./search/parse.ts";
 export * from "./search/query.ts";
 export * from "./search/rank.ts";

@@ -37,6 +37,7 @@ import type {
   SyncedProjectLabel,
   SyncedProjectUpdate,
   SyncedProjectUpdateReaction,
+  SyncedReminder,
   SyncedSubscription,
   SyncedTeam,
   SyncedTeamMember,
@@ -84,6 +85,7 @@ export const MODELS = {
   documentMember: "document_member",
   documentView: "document_view",
   documentPin: "document_pin",
+  reminder: "reminder",
 } as const;
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
@@ -570,4 +572,15 @@ export const toSyncedDocumentPin = (p: Row<typeof schema.documentPin>): SyncedDo
   userId: p.userId,
   documentId: p.documentId,
   sortOrder: p.sortOrder,
+});
+
+export const toSyncedReminder = (r: Row<typeof schema.reminder>): SyncedReminder => ({
+  id: r.id,
+  workspaceId: r.workspaceId,
+  userId: r.userId,
+  issueId: r.issueId,
+  documentId: r.documentId,
+  remindAt: r.remindAt.toISOString(),
+  createdAt: r.createdAt.toISOString(),
+  updatedAt: r.updatedAt.toISOString(),
 });

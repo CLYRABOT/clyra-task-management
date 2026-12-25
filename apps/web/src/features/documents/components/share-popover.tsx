@@ -88,6 +88,8 @@ export function SharePopover({
   teams,
   myTeams,
   onCopyLink,
+  open,
+  onOpenChange,
 }: {
   workspaceId: string;
   workspaceKey: string;
@@ -101,6 +103,9 @@ export function SharePopover({
   teams: SyncedTeam[];
   myTeams: SyncedTeam[];
   onCopyLink: () => void;
+  /** Controlled open state, so the page's menu can open it too (Share…). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const members = useDocumentMembers(workspaceId).filter((m) => m.documentId === root.id);
   const [adding, setAdding] = useState(false);
@@ -184,7 +189,7 @@ export function SharePopover({
 
   return (
     <>
-      <Popover>
+      <Popover open={open} onOpenChange={onOpenChange}>
         <PopoverTrigger asChild>
           <Button
             variant="ghost"

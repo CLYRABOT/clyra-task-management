@@ -350,17 +350,24 @@ export async function revokeInvitation(
   workspaceId: string,
   invitationId: string,
 ) {
-  await requireRole(ctx.db, workspaceId, ctx, ["owner", "admin"]);
-  const [row] = await ctx.db
-    .update(schema.invitation)
-    .set({ status: "revoked" })
-    .where(
-      and(
-        eq(schema.invitation.id, invitationId),
-        eq(schema.invitation.workspaceId, workspaceId),
-        eq(schema.invitation.status, "pending"),
-      ),
-    )
-    .returning({ id: schema.invitation.id });
-  if (!row) throw new CommandError("not_found", "Invitation not found");
+  return ctx.db.transaction(async (tx) => {
+    await requireRole(tx, workspaceId, ctx, ["owner", "admin"]);
+    const [row] = await tx
+      .update(schema.invitation)
+      .set({ status: "revoked" })
+      .where(
+        and(
+          eq(schema.invitation.id, invitationId),
+          eq(schema.invitation.workspaceId, workspaceId),
+          eq(schema.invitation.status, "pending"),
+        ),
+      )
+      .returning({ id: schema.invitation.id, email: schema.invitation.email });
+    if (!row) throw new CommandError("not_found", "Invitation not found");
+    // Cancelling someone's pending access belongs in the trail as much as granting it.
+    await audit(tx, ctx, workspaceId, "member.invitation_revoked", {
+      invitationId: row.id,
+      email: row.email,
+    });
+  });
 }

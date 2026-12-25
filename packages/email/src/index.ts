@@ -1,4 +1,4 @@
-export { createMailer, type Email, type Mailer, memoryMailer } from "./mailer.ts";
+export { createMailer, type Email, type Mailer, memoryMailer } from "./mailer/index.ts";
 export {
   changeEmailConfirmEmail,
   changeEmailVerifyEmail,
@@ -6,4 +6,4 @@ export {
   resetPasswordEmail,
   signInCodeEmail,
   verifyEmail,
-} from "./templates.ts";
+} from "./templates/index.ts";

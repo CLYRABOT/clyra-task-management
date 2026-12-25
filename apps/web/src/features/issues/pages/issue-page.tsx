@@ -64,6 +64,7 @@ import {
   PriorityPicker,
   ProjectPicker,
   StatusPicker,
+  useIssuePickerShortcuts,
 } from "../components/pickers.tsx";
 import { ProjectIcon } from "../components/project-bits.tsx";
 import { IssueRelations } from "../components/relations.tsx";
@@ -185,6 +186,7 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
   const assignable = useAssignableUsers(workspace.id, issue.teamId);
   const update = (patch: Parameters<typeof updateIssue>[2]) =>
     void updateIssue(workspace.id, issue.id, patch);
+  useIssuePickerShortcuts();
 
   const doneCount = subIssues.filter((i) => i.completedAt).length;
 

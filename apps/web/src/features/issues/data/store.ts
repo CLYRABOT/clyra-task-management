@@ -30,6 +30,7 @@ import type {
   SyncedProjectLabel,
   SyncedProjectUpdate,
   SyncedProjectUpdateReaction,
+  SyncedReminder,
   SyncedSubscription,
   SyncedTeam,
   SyncedTeamMember,
@@ -74,6 +75,7 @@ export type WorkspaceData = {
   documentMembers: SyncedDocumentMember[];
   documentViews: SyncedDocumentView[];
   documentPins: SyncedDocumentPin[];
+  reminders: SyncedReminder[];
 };
 
 export type IssuesState = WorkspaceData & {
@@ -119,4 +121,5 @@ export const issuesStore = new Store<IssuesState>({
   documentMembers: [],
   documentViews: [],
   documentPins: [],
+  reminders: [],
 });

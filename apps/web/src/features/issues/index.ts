@@ -18,6 +18,12 @@ export {
   ProjectStatusIcon,
 } from "./components/project-bits.tsx";
 export { ReactionList } from "./components/reactions.tsx";
+export {
+  CustomReminderDialog,
+  formatReminder,
+  ReminderBadge,
+  RemindMeMenuItems,
+} from "./components/remind-menu.tsx";
 export { RetiredTeamBanner } from "./components/retired-team-banner.tsx";
 export { SubscribeButton } from "./components/subscribe-button.tsx";
 export { JoinTeamButton, LeaveTeamDialog, useExploreTeam } from "./components/team-membership.tsx";
@@ -194,6 +200,7 @@ export {
   updateMilestone,
   updateProject,
 } from "./data/project-mutations.ts";
+export { cancelReminder, setReminder, useReminderFor } from "./data/reminders.ts";
 export {
   createWorkflowState,
   deleteWorkflowState,

@@ -4,6 +4,7 @@ import {
   evaluateFilter,
   type FilterFacts,
   filterSchema,
+  MAX_FILTER_VALUES,
   stateTypesOf,
 } from "./filter.ts";
 
@@ -60,6 +61,24 @@ describe("filter AST", () => {
   it("rejects unknown fields and bad values", () => {
     expect(filterSchema.safeParse({ field: "title", op: "in", value: ["x"] }).success).toBe(false);
     expect(filterSchema.safeParse({ field: "state.type", op: "in", value: ["done"] }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe("filter size limits", () => {
+  it("caps the values one condition may list", () => {
+    const ids = (n: number) => Array.from({ length: n }, () => crypto.randomUUID());
+    expect(
+      filterSchema.safeParse({ field: "label.id", op: "in", value: ids(MAX_FILTER_VALUES) })
+        .success,
+    ).toBe(true);
+    expect(
+      filterSchema.safeParse({ field: "label.id", op: "in", value: ids(MAX_FILTER_VALUES + 1) })
+        .success,
+    ).toBe(false);
+    const many = Array.from({ length: MAX_FILTER_VALUES + 1 }, () => 1);
+    expect(filterSchema.safeParse({ field: "priority", op: "in", value: many }).success).toBe(
       false,
     );
   });

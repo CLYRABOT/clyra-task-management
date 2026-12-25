@@ -12,6 +12,7 @@ import { documentVersionJob } from "./document-versions.ts";
 import { pruneJob } from "./maintenance.ts";
 import { notifyFanoutJob } from "./notify.ts";
 import { startRelay } from "./relay.ts";
+import { reminderFireJob } from "./reminders.ts";
 import { richTextSnapshotJob } from "./richtext.ts";
 import { teamIssueMoveJob } from "./team-move.ts";
 
@@ -26,6 +27,7 @@ export const JOBS: readonly JobDefinition<any>[] = [
   notifyFanoutJob,
   teamIssueMoveJob,
   documentVersionJob,
+  reminderFireJob,
 ];
 
 /**

@@ -64,6 +64,29 @@ module.exports = {
       },
     },
     {
+      name: "package-module-public-api",
+      comment:
+        "Inside a package, a module folder reaches another module only through its index.ts " +
+        "(types/ and shared/ are open to all). packages/ui keeps the shadcn layout.",
+      severity: "error",
+      from: { path: "^packages/(?!ui/)([^/]+)/src/([^/]+)/" },
+      to: {
+        path: "^packages/$1/src/[^/]+/.+",
+        pathNot: [
+          "^packages/$1/src/$2/",
+          "^packages/$1/src/[^/]+/index\\.tsx?$",
+          "^packages/$1/src/(types|shared)/",
+        ],
+      },
+    },
+    {
+      name: "package-shared-is-leaf",
+      comment: "A package's shared/ helpers serve its modules; they must not reach into them.",
+      severity: "error",
+      from: { path: "^packages/([^/]+)/src/shared/" },
+      to: { path: "^packages/$1/src/(?!types/|shared/)[^/]+/" },
+    },
+    {
       name: "core-never-imports-ee",
       comment:
         "AGPL core must not depend on enterprise code (ADR-0004). ee registers itself at boot.",

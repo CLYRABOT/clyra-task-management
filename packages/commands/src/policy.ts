@@ -228,7 +228,11 @@ export function syncGroupsFor(actor: Actor): string[] {
   ];
 }
 
-/** Public teams are listed workspace-wide; a private team's row is visible only to its members. */
-export function teamRowGroups(team: { id: string; workspaceId: string; private: boolean }) {
-  return team.private ? [groups.team(team.id)] : [groups.workspace(team.workspaceId)];
+/**
+ * A team row goes to the team's own group. Everyone who may see the team holds it: members of
+ * the workspace for public teams (loadActor lists them), guests and private-team members only
+ * through team_member. `ws:` would also reach guests, whom bootstrap never shows public teams.
+ */
+export function teamRowGroups(team: { id: string }) {
+  return [groups.team(team.id)];
 }

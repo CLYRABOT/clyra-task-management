@@ -1,6 +1,6 @@
 /**
  * Personal data: rows only their owner sees, synced to the `user:{id}` group (ADR-0011).
- * Favorites live here; notifications and reminders follow.
+ * Favorites and reminders live here; notifications are in notification.ts.
  */
 import { sql } from "drizzle-orm";
 import {
@@ -94,5 +94,36 @@ export const favorite = pgTable(
       "favorite_target_ck",
       sql`num_nonnulls(${t.issueId}, ${t.projectId}, ${t.initiativeId}, ${t.cycleId}, ${t.teamId}, ${t.documentId}) = case when ${t.kind} = 'page' then 0 else 1 end`,
     ),
+  ],
+);
+
+/**
+ * "Remind me" on an issue or a document (exactly one is set), one per person per thing. The
+ * worker's `reminders.fire` job turns a due reminder into an inbox notification and deletes it.
+ */
+export const reminder = pgTable(
+  "reminder",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspace.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => principal.id, { onDelete: "cascade" }),
+    issueId: uuid("issue_id").references(() => issue.id, { onDelete: "cascade" }),
+    documentId: uuid("document_id").references(() => document.id, { onDelete: "cascade" }),
+    remindAt: ts("remind_at").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("reminder_user_idx").on(t.workspaceId, t.userId),
+    // The fire job scans for what's due.
+    index("reminder_due_idx").on(t.remindAt),
+    index("reminder_issue_idx").on(t.issueId).where(sql`${t.issueId} is not null`),
+    index("reminder_document_idx").on(t.documentId).where(sql`${t.documentId} is not null`),
+    uniqueIndex("reminder_target_uq").on(t.userId, sql`coalesce(${t.issueId}, ${t.documentId})`),
+    check("reminder_target_ck", sql`num_nonnulls(${t.issueId}, ${t.documentId}) = 1`),
   ],
 );

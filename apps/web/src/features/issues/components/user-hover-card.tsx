@@ -62,7 +62,7 @@ export function UserHoverCard({
   );
 }
 
-function UserCard({ user }: { user: SyncedUser }) {
+export function UserCard({ user }: { user: SyncedUser }) {
   const status = useSyncStatus(user.workspaceId);
   const viewerId = useSelector(issuesStore, (s) => s.viewerId[user.workspaceId]);
   // You're "here" while connected, even before the first presence message arrives.

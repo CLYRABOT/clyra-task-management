@@ -237,7 +237,7 @@ document plan limits (D16: no limits), and "Report page" for public documents.
     - Copy › link, title, as Markdown
     - Pin to your Documents page
     - Favorite `Alt F`
-    - Remind me `⇧H` (needs notifications branch 4)
+    - Remind me `⇧H` (built: see "Reminders" under DOC9)
     - Show document history (DOC18)
     - Show author names `⇧A` (DOC19)
     - Download › (DOC22)
@@ -252,6 +252,13 @@ document plan limits (D16: no limits), and "Report page" for public documents.
     opened by link when that's the way in. Not yet: Share (DOC11), the bell, the favorite star (DOC10), Move to inside
     another document (only My documents, Workspace and teams for now), `/page` and `/date`, heading links, history,
     author names and download (later tasks).
+  - _Reminders:_ a personal `reminder` row per person per issue or document (`user:` group, ADR-0011),
+    set, moved and cancelled through `create`/`update`/`delete:reminder`. The worker's `reminders.fire` job
+    (every minute) turns a due reminder into a `reminder` inbox notification and deletes it; a reminder about
+    something the person can no longer see, or with inbox reminders turned off, is deleted without one. The
+    menu takes typed times ("4 pm", "2 days", "next fri 9am", parsed by `parseReminderTime` in the domain),
+    quick choices and a Custom… dialog; the header shows a badge ("12 hours from now") with Reschedule and
+    Cancel. Issues have the backend but no UI yet.
 - [x] **DOC10 Favorites, pins and Recent.** The favorites sidebar shows documents. Opening a document records a view,
       debounced to once a minute per document. Pins are reorderable.
   - _Done as:_ a `document` favorite target (checked with `requireDocument`), the star on the document page (Alt+F),
@@ -467,5 +474,5 @@ Branches:
 | DOC4, DOC12    | Batch 3 T1 (team owners) and T2 (team access settings)                |
 | DOC4           | T8, for private-team rules on projects and initiatives                |
 | DOC15          | T14, the team home page                                               |
-| DOC9 Remind me | Notifications plan branch 4 (reminders)                               |
+| DOC9 Remind me | Done: `reminder` table, `reminders.fire` job (see DOC9)               |
 | DOC8           | The M3 filter AST, for "Advanced filter" only; plain filters ship now |

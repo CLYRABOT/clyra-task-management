@@ -78,8 +78,33 @@ spikes/         Throwaway experiments (sync spike results in spikes/sync/RESULTS
   `erasableSyntaxOnly` is on, so no enums, namespaces or constructor parameter properties.
 - ESM only. Strict TS. Biome style: 2 spaces, width 100, double quotes.
 - Comments explain _why_, not _what_. No commented-out code.
-- Tests sit next to the code (`*.test.ts`). Integration tests that need Postgres skip without `DATABASE_URL`.
+- Tests live in the module's `__tests__/` folder (see Package layout). Integration tests that need Postgres
+  skip without `DATABASE_URL`.
 - Don't edit generated files: `apps/web/src/routeTree.gen.ts`, `packages/db/drizzle/meta/*`.
+
+## Package layout
+
+Every package under `packages/` (except `ui`, which keeps the shadcn layout) is split into module folders:
+
+```
+packages/<pkg>/src/
+  index.ts              The package's public API: re-exports only
+  <module>/             One folder per module (engine, replica, hub, mutate…)
+    index.ts            The module's public API: re-exports only
+    <module>.ts         The implementation; split into more files when it grows
+    types.ts errors.ts  Module-local types and error classes, when there are enough to move out
+    __tests__/          <module>.test.ts, plus integration tests (<topic>.test.ts)
+  types/                Types used by several modules (only if needed)
+  shared/               Small helpers used by several modules (only if needed)
+```
+
+- Outside a module, import it only through its `index.ts`; `types/` and `shared/` are open to all.
+  dependency-cruiser enforces this (`package-module-public-api`).
+- Tests import the module through `../index.ts` (or `../<module>.ts` for internals under test).
+- `shared/` must not import module folders, only `types/` and other `shared/` files.
+- Migrated so far: `auth`, `cache`, `collab`, `config`, `email`, `richtext`, `sync`, `sync-client`. Move the
+  others (`api`, `commands`, `db`, `domain`, `jobs`) one package at a time, with no behavior change,
+  and keep their package `index.ts` exports identical.
 
 ## Git
 

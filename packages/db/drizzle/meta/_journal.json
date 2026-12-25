@@ -351,6 +351,13 @@
       "when": 1798213144111,
       "tag": "0049_public_the_call",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798216691975,
+      "tag": "0050_giant_medusa",
+      "breakpoints": true
     }
   ]
 }

@@ -27,19 +27,33 @@ export type FilterCondition =
 export type FilterNode = { and: FilterNode[] } | { or: FilterNode[] } | FilterCondition;
 
 const listOp = z.enum(["in", "nin"]);
+/** Most values one condition lists; keeps a stored or posted filter small. */
+export const MAX_FILTER_VALUES = 100;
 const conditionSchema = z.discriminatedUnion("field", [
   z.object({
     field: z.literal("state.type"),
     op: listOp,
-    value: z.array(z.enum(WORKFLOW_STATE_TYPES)),
+    value: z.array(z.enum(WORKFLOW_STATE_TYPES)).max(MAX_FILTER_VALUES),
   }),
-  z.object({ field: z.literal("state.id"), op: listOp, value: z.array(z.uuid()) }),
-  z.object({ field: z.literal("label.id"), op: listOp, value: z.array(z.uuid()) }),
-  z.object({ field: z.literal("assignee.id"), op: listOp, value: z.array(z.uuid().nullable()) }),
+  z.object({
+    field: z.literal("state.id"),
+    op: listOp,
+    value: z.array(z.uuid()).max(MAX_FILTER_VALUES),
+  }),
+  z.object({
+    field: z.literal("label.id"),
+    op: listOp,
+    value: z.array(z.uuid()).max(MAX_FILTER_VALUES),
+  }),
+  z.object({
+    field: z.literal("assignee.id"),
+    op: listOp,
+    value: z.array(z.uuid().nullable()).max(MAX_FILTER_VALUES),
+  }),
   z.object({
     field: z.literal("priority"),
     op: listOp,
-    value: z.array(z.number().int().min(0).max(4)),
+    value: z.array(z.number().int().min(0).max(4)).max(MAX_FILTER_VALUES),
   }),
   z.object({ field: z.literal("archived"), op: z.literal("eq"), value: z.boolean() }),
 ]);

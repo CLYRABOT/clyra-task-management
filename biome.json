@@ -7,7 +7,12 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/drizzle/meta", "!**/routeTree.gen.ts"]
+    "includes": [
+      "**",
+      "!**/drizzle/meta",
+      "!**/routeTree.gen.ts",
+      "!.claude/skills/react-best-practices"
+    ]
   },
   "formatter": {
     "enabled": true,

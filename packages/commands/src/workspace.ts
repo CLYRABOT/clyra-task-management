@@ -12,6 +12,7 @@ import {
 } from "@clyra/domain";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { isUniqueViolation, requireRole } from "./access.ts";
+import { audit } from "./audit.ts";
 import type { CommandContext, Tx } from "./context.ts";
 import { CommandError } from "./errors.ts";
 import { MODELS, toSyncedLabel, toSyncedState, toSyncedTeam, toSyncedUser } from "./models.ts";
@@ -272,6 +273,12 @@ export async function createTeam(
         ],
         ctx.clientTxId ?? null,
       );
+      await audit(tx, ctx, workspaceId, "team.created", {
+        teamId: id,
+        key: data.key,
+        private: Boolean(isPrivate),
+        parentId,
+      });
       return team;
     });
   } catch (e) {

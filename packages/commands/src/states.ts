@@ -9,7 +9,7 @@ import {
   teamKeySchema,
   WORKFLOW_STATE_TYPES,
 } from "@clyra/domain";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { audit } from "./audit.ts";
 import type { CommandContext, Tx } from "./context.ts";
@@ -296,7 +296,14 @@ export async function joinTeam(ctx: CommandContext, workspaceId: string, teamId:
         subAccess: schema.team.subAccess,
       })
       .from(schema.team)
-      .where(and(eq(schema.team.id, teamId), eq(schema.team.workspaceId, workspaceId)));
+      .where(
+        and(
+          eq(schema.team.id, teamId),
+          eq(schema.team.workspaceId, workspaceId),
+          // A deleted team (T10) is gone until restored: nobody joins it meanwhile.
+          isNull(schema.team.deletedAt),
+        ),
+      );
     if (!team) throw new CommandError("not_found", "Team not found");
     // A restricted sub-team (T21) is open to its parent's members.
     const open =

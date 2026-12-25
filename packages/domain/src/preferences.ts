@@ -44,6 +44,8 @@ export const preferencesSchema = z.object({
   teamOrder: z.array(z.uuid()).max(1000),
   /** Documents (DOC19): colour document text by who wrote it. */
   documentAuthors: z.boolean(),
+  /** Documents (DOC10): the "Pinned documents" explainer on Recent was dismissed. */
+  documentPinsHintDismissed: z.boolean(),
 });
 export type Preferences = z.infer<typeof preferencesSchema>;
 
@@ -56,6 +58,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   fullNames: true,
   teamOrder: [],
   documentAuthors: false,
+  documentPinsHintDismissed: false,
 };
 
 export const preferencesPatchSchema = preferencesSchema.partial();

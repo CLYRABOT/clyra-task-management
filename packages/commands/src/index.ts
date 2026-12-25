@@ -195,6 +195,13 @@ export {
 } from "./projects.ts";
 export { createReaction, deleteReaction } from "./reactions.ts";
 export {
+  cancelReminder,
+  fireDueReminders,
+  reminderEventId,
+  setReminder,
+  updateReminder,
+} from "./reminders.ts";
+export {
   applyDescriptionSnapshot,
   applyDocumentSnapshot,
   loadRichDoc,
