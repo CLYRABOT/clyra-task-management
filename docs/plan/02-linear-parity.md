@@ -409,7 +409,7 @@ requests, Slack/Teams, Download desktop app. The nav shows **only pages that exi
 
 **Quality**
 
-- [ ] **Q1 e2e** (`e2e/settings.spec.ts`), run at desktop and mobile sizes, and checked with the `ui-verifier` agent
+- [x] **Q1 e2e** (`e2e/settings.spec.ts`), run at desktop and mobile sizes, and checked with the `ui-verifier` agent
       against the screenshots:
   - Menu → Workspace settings replaces the sidebar, and Back to app returns to the exact previous page.
   - `G` `K`, `G` `S`, and `Esc` work.

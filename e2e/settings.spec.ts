@@ -72,6 +72,7 @@ test("members: an admin suspends a teammate, who is sent away live, then lets th
     mate.getByText("Only workspace owners and admins can open this page."),
   ).toBeVisible();
   await expect(settingsNav(mate).getByRole("link", { name: "Members" })).toHaveCount(0);
+  await expect(settingsNav(mate).getByRole("heading", { name: "Administration" })).toHaveCount(0);
 });
 
 test("profile and preferences: username, full names, and leaving a workspace", async ({
@@ -529,4 +530,62 @@ test("features: turning initiatives off hides them from the sidebar; cycles list
 
   await page.goto(`/${urlKey}/settings/cycles`);
   await expect(page.getByRole("list", { name: "Cycles by team" }).getByText("Off")).toBeVisible();
+});
+
+test("workspace switcher: create a second workspace, then switch from the submenu and by digit", async ({
+  page,
+}) => {
+  const id = unique();
+  const first = await onboardOwner(page, id);
+  await page.goto(`/${first}/team/ENG/all`);
+  await expect(page.getByRole("heading", { level: 1, name: "Issues" })).toBeVisible();
+
+  const openSwitcher = async () => {
+    await page.getByRole("button", { name: /^Workspace: / }).click();
+    await page.getByRole("menuitem", { name: /Switch workspace/ }).hover();
+  };
+  await openSwitcher();
+  await page.getByRole("menuitem", { name: /Create or join a workspace/ }).click();
+  await page.getByLabel("Workspace name").fill(`Second ${id}`);
+  await expect(page.getByText("is available")).toBeVisible();
+  await page.getByRole("button", { name: "Create workspace" }).click();
+  const second = `second-${id}`;
+  await expect(page).toHaveURL(new RegExp(`/${second}/`));
+
+  // Back to the first one from the submenu…
+  await page.goto(`/${second}/settings/teams`);
+  await page.getByRole("button", { name: "Back to app" }).first().click();
+  await openSwitcher();
+  await page.getByRole("menuitem", { name: new RegExp(`Team ${id}`) }).click();
+  await expect(page).toHaveURL(new RegExp(`/${first}(/|$)`));
+
+  // …and to the second with its digit while the submenu is open.
+  await openSwitcher();
+  const item = page.getByRole("menuitem", { name: new RegExp(`Second ${id}`) });
+  const digit = ((await item.textContent()) ?? "").match(/([1-9])\s*$/)?.[1] ?? "";
+  expect(digit).not.toBe("");
+  await page.keyboard.press(digit);
+  await expect(page).toHaveURL(new RegExp(`/${second}(/|$)`));
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("settings open from the menu button, and pages fit the screen", async ({ page }) => {
+    const id = unique();
+    const urlKey = await onboardOwner(page, id);
+    await page.goto(`/${urlKey}/settings/members`);
+    await expect(page.getByRole("heading", { level: 1, name: "Members" })).toBeVisible();
+    await page.getByRole("button", { name: "Open menu" }).click();
+    await settingsNav(page).getByRole("link", { name: "Labels" }).first().click();
+    await expect(page.getByRole("heading", { level: 1, name: "Issue labels" })).toBeVisible();
+    for (const path of ["members", "teams", "issue-labels", "teams/ENG/workflow"]) {
+      await page.goto(`/${urlKey}/settings/${path}`);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow, path).toBeLessThanOrEqual(0);
+    }
+  });
 });
