@@ -16,6 +16,7 @@ import {
   listWorkspaceTeams,
   removeTeamMember,
   setTeamMemberRole,
+  setTeamVisibility,
   updateTeam,
   updateWorkspaceFeatures,
 } from "./index.ts";
@@ -227,5 +228,58 @@ describe.skipIf(!url)("team owners and access settings (T1, T2)", () => {
     expect((await listWorkspaceTeams(as(owner), ws)).find((t) => t.id === secret)?.joined).toBe(
       true,
     );
+  });
+
+  it("making a team private cuts non-members off, unassigns and unsubscribes them", async () => {
+    const vis = (await createTeam(as(people.ada), ws, { name: "Vision", key: "VIS" }))?.id ?? "";
+    const issue = await createIssue(as(people.ada), ws, {
+      id: newId(),
+      teamId: vis,
+      title: "Bob's task",
+      description: null,
+      stateId: null,
+      assigneeId: people.bob,
+      priority: 0,
+      estimate: null,
+      labelIds: [],
+      parentId: null,
+      dueDate: null,
+    });
+    const subs = (userId: string) =>
+      db
+        .select({ id: schema.subscription.id })
+        .from(schema.subscription)
+        .where(
+          and(eq(schema.subscription.issueId, issue.id), eq(schema.subscription.userId, userId)),
+        );
+    expect((await subs(people.bob)).length).toBe(1);
+    expect(await code(setTeamVisibility(as(people.bob), ws, vis, { private: true }))).toBe(
+      "forbidden",
+    );
+
+    // The workspace owner isn't on the team; converting it makes them a team owner.
+    const team = await setTeamVisibility(as(owner), ws, vis, { private: true });
+    expect(team).toMatchObject({ private: true, joinPolicy: "invite" });
+    const [row] = await db.select().from(schema.issue).where(eq(schema.issue.id, issue.id));
+    expect(row?.assigneeId).toBeNull();
+    expect((await subs(people.bob)).length).toBe(0);
+    const history = await db
+      .select()
+      .from(schema.issueHistory)
+      .where(eq(schema.issueHistory.issueId, issue.id));
+    expect(history.map((h) => h.changes)).toContainEqual({
+      assigneeId: { from: people.bob, to: null },
+    });
+    expect(await code(findIssueByIdentifier(as(people.bob), ws, `VIS-${issue.number}`))).toBe(
+      "not_found",
+    );
+    const [mine] = await db
+      .select({ role: schema.teamMember.role })
+      .from(schema.teamMember)
+      .where(and(eq(schema.teamMember.teamId, vis), eq(schema.teamMember.principalId, owner)));
+    expect(mine?.role).toBe("owner");
+
+    await setTeamVisibility(as(people.ada), ws, vis, { private: false });
+    expect(await code(findIssueByIdentifier(as(people.bob), ws, `VIS-${issue.number}`))).toBe("ok");
   });
 });

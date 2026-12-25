@@ -53,6 +53,7 @@ export type DomainEvent =
       payload: { projectId: string; teamIds: string[]; fields: string[] };
     }
   | { topic: "project.deleted"; payload: { projectId: string; teamIds: string[] } }
+  | { topic: "team.visibility_changed"; payload: { teamId: string; private: boolean } }
   | {
       topic: "project_update.created";
       payload: { updateId: string; projectId: string; health: string };

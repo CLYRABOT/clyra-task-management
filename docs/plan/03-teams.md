@@ -161,13 +161,15 @@ Sources: [teams](https://linear.app/docs/teams) · [private teams](https://linea
 
 ### B. Private teams, done properly
 
-- [ ] **T7 Make private / make public command** (`setTeamVisibility`; workspace owners, admins, and team owners), all in
+- [x] **T7 Make private / make public command** (`setTeamVisibility`; workspace owners, admins, and team owners), all in
       one transaction:
   - Switch the row's sync groups. Removed viewers get a group change so their replicas drop the team.
   - **Unassign non-members** from the team's issues and **unsubscribe** non-members. Record both in issue history.
   - The person converting to private becomes team owner if they aren't one already.
   - Emit `team.visibility_changed`, which the outbox fans out, with an audit entry.
   - Tests: a non-member's open session loses the team live; assignee and subscriber cleanup; search and API visibility.
+  - _Done as:_ `PUT /teams/:id/visibility`, a "Visibility" section on the team's Access page. Going private also
+    makes the team invite-only; going public keeps it invite-only until an owner opens it again.
 - [ ] **T8 Private teams in projects and initiatives.**
   - A project's team chips, its issues, and initiative rollups show private teams only to their members. The project
     counts are computed per viewer.

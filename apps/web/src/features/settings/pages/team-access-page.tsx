@@ -3,6 +3,15 @@
  * remove members, and who may change workflow, labels and cycles. Owners and admins edit it.
  */
 import type { SyncedTeam, TeamJoinPolicy, TeamPermission } from "@clyra/domain";
+import { Button } from "@clyra/ui/components/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@clyra/ui/components/dialog";
 import {
   Select,
   SelectContent,
@@ -11,9 +20,10 @@ import {
   SelectValue,
 } from "@clyra/ui/components/select";
 import { toast } from "@clyra/ui/components/sonner";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { type TeamPatch, type TeamPermissions, updateTeam } from "#/features/issues/index.ts";
 import { SettingsSection } from "#/shared/components/settings-frame.tsx";
+import { ApiError, api } from "#/shared/lib/api.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { TeamSettingsFrame } from "../components/team-settings-frame.tsx";
 
@@ -83,6 +93,7 @@ function Access({ team, can }: { team: SyncedTeam; can: TeamPermissions }) {
           Only owners of {team.name} and workspace admins can change access.
         </p>
       )}
+      <Visibility team={team} disabled={!can.manage} />
       <SettingsSection title="Membership">
         <div className="divide-y rounded-lg border">
           <Row<TeamJoinPolicy>
@@ -123,5 +134,73 @@ function Access({ team, can }: { team: SyncedTeam; can: TeamPermissions }) {
         </div>
       </SettingsSection>
     </>
+  );
+}
+
+/** Make private / make public (T7): the server does the cleanup; sync brings the result back. */
+function Visibility({ team, disabled }: { team: SyncedTeam; disabled: boolean }) {
+  const workspace = useCurrentWorkspace();
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const next = !team.private;
+  const apply = () => {
+    setBusy(true);
+    api(`/api/v1/workspaces/${workspace.id}/teams/${team.id}/visibility`, {
+      method: "PUT",
+      body: { private: next },
+    })
+      .then(() =>
+        toast.success(next ? `${team.name} is now private` : `${team.name} is now public`),
+      )
+      .catch((e) => toast.error(e instanceof ApiError ? e.message : "Couldn't change visibility"))
+      .finally(() => {
+        setBusy(false);
+        setConfirm(false);
+      });
+  };
+  return (
+    <SettingsSection title="Visibility">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] font-medium">{team.private ? "Private team" : "Public team"}</p>
+          <p className="mt-0.5 text-[12px] text-muted-foreground">
+            {team.private
+              ? "Only team members see this team and its issues."
+              : "Everyone in the workspace except guests sees this team and its issues."}
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 text-[13px]"
+          disabled={disabled}
+          onClick={() => setConfirm(true)}
+        >
+          {team.private ? "Make public" : "Make private"}
+        </Button>
+      </div>
+      <Dialog open={confirm} onOpenChange={setConfirm}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {next ? `Make ${team.name} private?` : `Make ${team.name} public?`}
+            </DialogTitle>
+            <DialogDescription>
+              {next
+                ? "Only team members will see the team and its issues. People who aren't on the team are unassigned from its issues and unsubscribed from them, and the team becomes invite-only."
+                : "Everyone in the workspace except guests will see the team and its issues."}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirm(false)}>
+              Cancel
+            </Button>
+            <Button variant={next ? "destructive" : "default"} disabled={busy} onClick={apply}>
+              {next ? "Make private" : "Make public"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </SettingsSection>
   );
 }

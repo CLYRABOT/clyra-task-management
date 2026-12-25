@@ -736,3 +736,33 @@ test("admin teams: owners column, and an admin adds themselves to a team", async
   await owner.getByRole("button", { name: "Back to app" }).first().click();
   await expect(owner.getByRole("button", { name: "Mobile team", exact: true })).toBeVisible();
 });
+
+test("visibility: making a team private takes it away from non-members live", async ({
+  browser,
+}) => {
+  const id = unique();
+  const { owner, mate, urlKey } = await ownerAndMate(browser, id);
+  await owner.goto(`/${urlKey}/settings/new-team`);
+  await owner.getByLabel("Icon & Name").fill("Secret Ops");
+  await owner.getByLabel("Identifier").fill("SOP");
+  await owner.getByRole("button", { name: "Create team" }).click();
+  await expect(owner).toHaveURL(new RegExp(`/${urlKey}/settings/teams/SOP$`));
+
+  await mate.goto(`/${urlKey}/team/SOP/all`);
+  await expect(mate.getByRole("button", { name: "Join team" })).toBeVisible();
+
+  await owner
+    .getByRole("navigation", { name: "Team settings" })
+    .getByRole("link", { name: "Access" })
+    .click();
+  await owner.getByRole("button", { name: "Make private" }).click();
+  await owner.getByRole("dialog").getByRole("button", { name: "Make private" }).click();
+  await expect(owner.getByText("Private team", { exact: true })).toBeVisible();
+  await expect(mate.getByText("Team not found")).toBeVisible();
+
+  await owner.getByRole("button", { name: "Make public" }).click();
+  await owner.getByRole("dialog").getByRole("button", { name: "Make public" }).click();
+  // Back for everyone, but still invite-only until an owner opens it again.
+  await expect(mate.getByRole("button", { name: "Secret Ops notifications" })).toBeVisible();
+  await expect(mate.getByRole("button", { name: "Join team" })).toHaveCount(0);
+});

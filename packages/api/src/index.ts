@@ -31,6 +31,7 @@ import {
   revokeInvitation,
   searchWorkspace,
   setTeamMemberRole,
+  setTeamVisibility,
   suspendMember,
   unsuspendMember,
   updateNotificationPreferences,
@@ -383,6 +384,16 @@ export function createApi(deps: {
 
   api.get("/api/v1/workspaces/:id/admin/teams", async (c) => {
     return c.json({ teams: await listWorkspaceTeams(cmd(c), c.req.param("id")) });
+  });
+
+  api.put("/api/v1/workspaces/:id/teams/:teamId/visibility", async (c) => {
+    const team = await setTeamVisibility(
+      cmd(c),
+      c.req.param("id"),
+      c.req.param("teamId"),
+      await c.req.json(),
+    );
+    return c.json({ team });
   });
 
   api.post("/api/v1/workspaces/:id/teams/:teamId/join", async (c) => {
