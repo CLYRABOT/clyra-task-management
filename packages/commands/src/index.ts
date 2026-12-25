@@ -149,4 +149,5 @@ export {
   updateTeamNotificationSetting,
 } from "./subscriptions.ts";
 export { appendSyncActions, groups, type PendingAction } from "./sync.ts";
+export { listWorkspaceTeams } from "./team-admin.ts";
 export { checkUrlKey, createTeam, createWorkspace } from "./workspace.ts";

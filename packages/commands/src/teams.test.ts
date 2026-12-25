@@ -12,6 +12,8 @@ import {
   findIssueByIdentifier,
   inviteMembers,
   joinTeam,
+  listAuditEntries,
+  listWorkspaceTeams,
   removeTeamMember,
   setTeamMemberRole,
   updateTeam,
@@ -204,6 +206,26 @@ describe.skipIf(!url)("team owners and access settings (T1, T2)", () => {
     expect(await code(createTeam(as(people.ada), ws, { name: "Ada's", key: "ADA" }))).toBe("ok");
     expect(await code(createTeam(as(people.guest), ws, { name: "Guest's", key: "GST" }))).toBe(
       "forbidden",
+    );
+  });
+
+  it("admins list every team, private ones too, and adding themselves is audited", async () => {
+    const secret = (await createTeam(as(people.ada), ws, { name: "Secret", key: "SEC" }))?.id ?? "";
+    await db.update(schema.team).set({ private: true }).where(eq(schema.team.id, secret));
+    expect(await code(listWorkspaceTeams(as(people.ada), ws))).toBe("forbidden");
+    const row = (await listWorkspaceTeams(as(owner), ws)).find((t) => t.id === secret);
+    expect(row).toMatchObject({
+      private: true,
+      joined: false,
+      memberCount: 1,
+      ownerIds: [people.ada],
+    });
+
+    expect(await code(joinTeam(as(owner), ws, secret))).toBe("ok");
+    const { entries } = await listAuditEntries(as(owner), ws, {});
+    expect(entries.some((e) => e.type === "team.admin_joined")).toBe(true);
+    expect((await listWorkspaceTeams(as(owner), ws)).find((t) => t.id === secret)?.joined).toBe(
+      true,
     );
   });
 });

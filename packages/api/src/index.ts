@@ -21,6 +21,7 @@ import {
   listAuditEntries,
   listInvitations,
   listMembers,
+  listWorkspaceTeams,
   loadActor,
   pendingInvitationsFor,
   readableAttachment,
@@ -378,6 +379,10 @@ export function createApi(deps: {
   api.post("/api/v1/workspaces/:id/teams/:teamId/members", async (c) => {
     await addTeamMember(cmd(c), c.req.param("id"), c.req.param("teamId"), await c.req.json());
     return c.body(null, 204);
+  });
+
+  api.get("/api/v1/workspaces/:id/admin/teams", async (c) => {
+    return c.json({ teams: await listWorkspaceTeams(cmd(c), c.req.param("id")) });
   });
 
   api.post("/api/v1/workspaces/:id/teams/:teamId/join", async (c) => {

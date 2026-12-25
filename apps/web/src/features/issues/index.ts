@@ -60,6 +60,7 @@ export {
   useTeamByKey,
   useTeamMemberCounts,
   useTeamMembers,
+  useTeamOwnerIds,
   useTeamSizes,
   useTeams,
   useUsers,

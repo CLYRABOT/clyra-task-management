@@ -18,6 +18,7 @@ export const AUDIT_EVENT_TYPES = {
   "member.unsuspended": "Unsuspended a member",
   "member.left": "Left the workspace",
   "team.member_added": "Added someone to a team",
+  "team.admin_joined": "Added themselves to a private team as an admin",
   "team.member_role_changed": "Changed someone's role in a team",
   "team.member_removed": "Removed someone from a team",
   "team.visibility_changed": "Changed a team's visibility",

@@ -150,11 +150,14 @@ Sources: [teams](https://linear.app/docs/teams) · [private teams](https://linea
       settings store from W1. The `team.create` policy reads it. The UI hides "Create team" when it isn't allowed.
       _Done as:_ stored in `workspace.features` (every member reads it from /me, unlike security settings), set
       under Settings → Security; `canCreateTeam` in the domain is the one rule for the command and the UI.
-- [ ] **T6 Administration → Teams page** (extends the Batch 2 Teams page).
+- [x] **T6 Administration → Teams page** (extends the Batch 2 Teams page).
   - Admins see **all** teams, private ones included, with columns for member count, issue count, visibility, owners,
     and created date.
   - Row menu: Open settings, Add me to the team (warning dialog plus audit entry, D17), Retire, Delete.
   - A "Recently deleted" tab (T10).
+  - _Done as:_ `GET /admin/teams` lists every team with counts and owners. A private team the admin isn't on
+    isn't in their replica, so its settings open after "Add me to the team" (audited as `team.admin_joined`);
+    the server already lets admins change its settings. Retire, Delete and "Recently deleted" arrive with T10/T11.
 
 ### B. Private teams, done properly
 

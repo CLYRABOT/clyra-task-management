@@ -292,6 +292,9 @@ export async function joinTeam(ctx: CommandContext, workspaceId: string, teamId:
       throw new CommandError("forbidden", "This team is invite-only");
     }
     await insertTeamMember(tx, ctx, workspaceId, teamId, ctx.principalId);
+    // An admin opening a private team's issues to themselves is worth a separate trail (D17).
+    if (team.private && !actor.memberOfTeamIds.has(teamId))
+      await audit(tx, ctx, workspaceId, "team.admin_joined", { teamId });
   });
 }
 

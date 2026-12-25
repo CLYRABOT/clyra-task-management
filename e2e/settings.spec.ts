@@ -712,3 +712,27 @@ test("team creation: admins limit it to themselves and members lose the option",
     mate.getByText("Only workspace admins can create teams in this workspace."),
   ).toBeVisible();
 });
+
+test("admin teams: owners column, and an admin adds themselves to a team", async ({ browser }) => {
+  const id = unique();
+  const { owner, mate, urlKey } = await ownerAndMate(browser, id);
+  await mate.goto(`/${urlKey}/settings/new-team`);
+  await mate.getByLabel("Icon & Name").fill("Mobile");
+  await mate.getByLabel("Identifier").fill("MOB");
+  await mate.getByRole("button", { name: "Create team" }).click();
+  await expect(mate).toHaveURL(new RegExp(`/${urlKey}/settings/teams/MOB$`));
+
+  await owner.setViewportSize({ width: 1400, height: 900 });
+  await owner.goto(`/${urlKey}/settings/teams`);
+  const row = owner.getByRole("row", { name: /Mobile/ });
+  await expect(row.getByRole("cell", { name: "Mia Mate" })).toBeVisible();
+  await row.getByRole("button", { name: "Options for Mobile" }).click();
+  await owner.getByRole("menuitem", { name: "Add me to the team" }).click();
+  await owner.getByRole("dialog").getByRole("button", { name: "Add me" }).click();
+  await expect(owner.getByText("You joined Mobile")).toBeVisible();
+  await row.getByRole("button", { name: "Options for Mobile" }).click();
+  await expect(owner.getByRole("menuitem", { name: "Add me to the team" })).toHaveCount(0);
+  await owner.keyboard.press("Escape");
+  await owner.getByRole("button", { name: "Back to app" }).first().click();
+  await expect(owner.getByRole("button", { name: "Mobile team", exact: true })).toBeVisible();
+});

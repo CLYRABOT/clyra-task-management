@@ -334,6 +334,18 @@ export function useTeamMemberCounts(workspaceId: string): Map<string, number> {
   }, [members, workspaceId]);
 }
 
+/** Owner ids per team, for the teams the viewer syncs. */
+export function useTeamOwnerIds(workspaceId: string): Map<string, string[]> {
+  const members = useSelector(issuesStore, (s) => s.teamMembers);
+  return useMemo(() => {
+    const owners = new Map<string, string[]>();
+    for (const m of members)
+      if (m.workspaceId === workspaceId && m.role === "owner")
+        owners.set(m.teamId, [...(owners.get(m.teamId) ?? []), m.principalId]);
+    return owners;
+  }, [members, workspaceId]);
+}
+
 /** Member count per team (teams of this workspace the viewer syncs). */
 export function useTeamSizes(workspaceId: string): Map<string, number> {
   const members = useSelector(issuesStore, (s) => s.teamMembers);

@@ -216,6 +216,15 @@ export type SyncedTeam = {
   createdAt: string;
 };
 
+/** Administration → Teams (T6): every team of the workspace, private ones included, with counts. */
+export type AdminTeamRow = SyncedTeam & {
+  memberCount: number;
+  issueCount: number;
+  ownerIds: string[];
+  /** Whether the viewing admin is on the team (else a private team isn't in their replica). */
+  joined: boolean;
+};
+
 /** The team a key names: its current key, or one it had before a rename. */
 export function teamForKey<T extends Pick<SyncedTeam, "key" | "previousKeys">>(
   teams: readonly T[],

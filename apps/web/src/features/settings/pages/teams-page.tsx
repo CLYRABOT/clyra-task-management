@@ -1,27 +1,41 @@
-import type { SyncedTeam } from "@clyra/domain";
+import type { AdminTeamRow } from "@clyra/domain";
 import { Button } from "@clyra/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@clyra/ui/components/dropdown-menu";
 import { cn } from "@clyra/ui/lib/utils";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, ChevronDown, Search } from "lucide-react";
-import { useState } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  Ellipsis,
+  Search,
+  Settings,
+  UserPlus,
+} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import {
   TeamIcon,
   useIssueCountsByTeam,
   useMyTeams,
+  useTeamOwnerIds,
   useTeamSizes,
   useTeams,
+  useUsers,
 } from "#/features/issues/index.ts";
 import { SettingsFrame } from "#/shared/components/settings-frame.tsx";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
+import { AddMeDialog } from "../components/add-me-dialog.tsx";
 import { AdminOnly } from "../components/admin-only.tsx";
+import { adminTeamsQuery } from "../data/admin-teams.ts";
 import { downloadCsv } from "../lib/csv.ts";
 
 type Filter = "all" | "mine" | "public" | "private";
@@ -42,42 +56,81 @@ const fmt = (iso: string | undefined) => {
   return d.getFullYear() === thisYear ? short.format(d) : long.format(d);
 };
 
-/** Settings → Administration → Teams: every team you can see, in a sortable table. */
+/** Settings → Administration → Teams: every team, private ones included, in a sortable table. */
 export function TeamsPage() {
+  return (
+    <AdminOnly title="Teams">
+      <TeamsTable />
+    </AdminOnly>
+  );
+}
+
+function TeamsTable() {
   const workspace = useCurrentWorkspace();
   const me = useMe();
   const navigate = useNavigate();
   const teams = useTeams(workspace.id);
   const mine = useMyTeams(workspace.id, me.user.id);
   const sizes = useTeamSizes(workspace.id);
-  const members = (id: string) => sizes.get(id) ?? 0;
   const issues = useIssueCountsByTeam(workspace.id);
+  const owners = useTeamOwnerIds(workspace.id);
+  const users = useUsers(workspace.id);
+  const queryClient = useQueryClient();
+  const server = useQuery(adminTeamsQuery(workspace.id)).data;
+  const [addMe, setAddMe] = useState<AdminTeamRow | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "name", dir: 1 });
 
   const mineIds = new Set(mine.map((t) => t.id));
-  const value = (t: SyncedTeam): string | number => {
+  // The server knows every team; the replica keeps the ones you can see live, so it wins for those.
+  const visibleKey = teams.map((t) => t.id).join() + [...mineIds].join();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refetch when visible teams change
+  useEffect(() => {
+    void queryClient.invalidateQueries({ queryKey: adminTeamsQuery(workspace.id).queryKey });
+  }, [visibleKey, queryClient, workspace.id]);
+  const all = useMemo(() => {
+    const byId = new Map((server ?? []).map((t) => [t.id, t]));
+    for (const t of teams) {
+      const s = byId.get(t.id);
+      byId.set(t.id, {
+        ...t,
+        memberCount: sizes.get(t.id) ?? s?.memberCount ?? 0,
+        issueCount: issues.get(t.id) ?? s?.issueCount ?? 0,
+        ownerIds: owners.get(t.id) ?? s?.ownerIds ?? [],
+        joined: mineIds.has(t.id),
+      });
+    }
+    return [...byId.values()];
+  }, [server, teams, sizes, issues, owners, mineIds]);
+  const name = (id: string) => users.find((u) => u.id === id)?.name ?? "Unknown";
+  const ownerText = (t: AdminTeamRow) =>
+    t.ownerIds.length === 0
+      ? "–"
+      : t.ownerIds.length === 1
+        ? name(t.ownerIds[0] ?? "")
+        : `${name(t.ownerIds[0] ?? "")} +${t.ownerIds.length - 1}`;
+  const value = (t: AdminTeamRow): string | number => {
     switch (sort.key) {
       case "name":
         return t.name.toLowerCase();
       case "visibility":
         return t.private ? 1 : 0;
       case "members":
-        return members(t.id);
+        return t.memberCount;
       case "issues":
-        return issues.get(t.id) ?? 0;
+        return t.issueCount;
       case "created":
         return t.createdAt ?? "";
     }
   };
   const q = query.trim().toLowerCase();
-  const rows = teams
+  const rows = all
     .filter(
       (t) =>
         (!q || t.name.toLowerCase().includes(q) || t.key.toLowerCase().includes(q)) &&
         (filter === "all" ||
-          (filter === "mine" && mineIds.has(t.id)) ||
+          (filter === "mine" && t.joined) ||
           (filter === "public" && !t.private) ||
           (filter === "private" && t.private)),
     )
@@ -89,13 +142,14 @@ export function TeamsPage() {
 
   const exportCsv = () =>
     downloadCsv(`${workspace.urlKey}-teams.csv`, [
-      ["Name", "Identifier", "Visibility", "Members", "Issues", "Created"],
-      ...teams.map((t) => [
+      ["Name", "Identifier", "Visibility", "Owners", "Members", "Issues", "Created"],
+      ...all.map((t) => [
         t.name,
         t.key,
         t.private ? "Private" : "Workspace",
-        members(t.id),
-        issues.get(t.id) ?? 0,
+        t.ownerIds.map(name).join("; "),
+        t.memberCount,
+        t.issueCount,
         t.createdAt ?? "",
       ]),
     ]);
@@ -124,7 +178,7 @@ export function TeamsPage() {
   };
 
   return (
-    <AdminOnly title="Teams">
+    <>
       <SettingsFrame
         title="Teams"
         wide
@@ -196,16 +250,22 @@ export function TeamsPage() {
                 <tr>
                   {header("name", "Name", "pl-3")}
                   {header("visibility", "Visibility", "hidden sm:table-cell")}
+                  <th scope="col" className="hidden py-2 pr-3 text-left font-normal lg:table-cell">
+                    Owners
+                  </th>
                   {header("members", "Members")}
                   {header("issues", "Issues", "hidden sm:table-cell")}
                   {header("created", "Created", "hidden md:table-cell")}
+                  <th scope="col" className="w-10">
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
                   <th
                     scope="rowgroup"
-                    colSpan={5}
+                    colSpan={7}
                     className="bg-subtle/70 px-3 py-2 text-left text-[12px] font-medium text-muted-foreground"
                   >
                     {FILTER_LABEL[filter]} <span className="ml-1 font-normal">{rows.length}</span>
@@ -214,31 +274,79 @@ export function TeamsPage() {
                 {rows.map((t) => (
                   <tr key={t.id} className="h-12 hover:[&>td]:bg-subtle/40">
                     <td className="pr-3 pl-3">
-                      <Link
-                        to="/$workspace/settings/teams/$teamKey"
-                        params={{ workspace: workspace.urlKey, teamKey: t.key }}
-                        className="flex min-w-0 items-center gap-2.5 rounded outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                      >
-                        <TeamIcon team={t} />
-                        <span className="truncate font-medium">{t.name}</span>
-                        <span className="text-muted-foreground">{t.key}</span>
-                      </Link>
+                      {/* A private team you aren't on isn't in your replica, so its pages can't open. */}
+                      {t.private && !t.joined ? (
+                        <span className="flex min-w-0 items-center gap-2.5">
+                          <TeamIcon team={t} />
+                          <span className="truncate font-medium">{t.name}</span>
+                          <span className="text-muted-foreground">{t.key}</span>
+                        </span>
+                      ) : (
+                        <Link
+                          to="/$workspace/settings/teams/$teamKey"
+                          params={{ workspace: workspace.urlKey, teamKey: t.key }}
+                          className="flex min-w-0 items-center gap-2.5 rounded outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                        >
+                          <TeamIcon team={t} />
+                          <span className="truncate font-medium">{t.name}</span>
+                          <span className="text-muted-foreground">{t.key}</span>
+                        </Link>
+                      )}
                     </td>
                     <td className="hidden pr-3 text-muted-foreground sm:table-cell">
                       {t.private ? "Private" : "Workspace"}
                     </td>
-                    <td className="pr-3 text-muted-foreground tabular-nums">{members(t.id)}</td>
+                    <td className="hidden max-w-40 truncate pr-3 text-muted-foreground lg:table-cell">
+                      {ownerText(t)}
+                    </td>
+                    <td className="pr-3 text-muted-foreground tabular-nums">{t.memberCount}</td>
                     <td className="hidden pr-3 text-muted-foreground tabular-nums sm:table-cell">
-                      {issues.get(t.id) || "–"}
+                      {t.issueCount || "–"}
                     </td>
                     <td className="hidden pr-3 text-muted-foreground md:table-cell">
                       {fmt(t.createdAt)}
+                    </td>
+                    <td className="pr-2 text-right">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-label={`Options for ${t.name}`}
+                            className="text-muted-foreground"
+                          >
+                            <Ellipsis aria-hidden="true" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-48">
+                          <DropdownMenuItem
+                            className="gap-2 text-[13px]"
+                            disabled={t.private && !t.joined}
+                            onSelect={() =>
+                              void navigate({
+                                to: "/$workspace/settings/teams/$teamKey",
+                                params: { workspace: workspace.urlKey, teamKey: t.key },
+                              })
+                            }
+                          >
+                            <Settings aria-hidden="true" /> Open settings
+                          </DropdownMenuItem>
+                          {!t.joined && (
+                            <DropdownMenuItem
+                              className="gap-2 text-[13px]"
+                              onSelect={() => setAddMe(t)}
+                            >
+                              <UserPlus aria-hidden="true" /> Add me to the team
+                            </DropdownMenuItem>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </td>
                   </tr>
                 ))}
                 {rows.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="py-10 text-center text-muted-foreground">
+                    <td colSpan={7} className="py-10 text-center text-muted-foreground">
                       No teams match.
                     </td>
                   </tr>
@@ -248,6 +356,7 @@ export function TeamsPage() {
           </div>
         </div>
       </SettingsFrame>
-    </AdminOnly>
+      {addMe && <AddMeDialog team={addMe} onClose={() => setAddMe(null)} />}
+    </>
   );
 }
