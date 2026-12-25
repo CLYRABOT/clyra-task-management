@@ -1,6 +1,5 @@
 import { Button } from "@clyra/ui/components/button";
 import { Toaster } from "@clyra/ui/components/sonner";
-import { Spinner } from "@clyra/ui/components/spinner";
 import { TooltipProvider } from "@clyra/ui/components/tooltip";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -11,6 +10,7 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { type ReactNode, useEffect } from "react";
+import { LoadingScreen } from "#/shared/components/loading-screen.tsx";
 import type { Me } from "#/shared/lib/queries.ts";
 import {
   startTheme,
@@ -36,7 +36,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     ],
   }),
   component: RootComponent,
-  pendingComponent: PendingScreen,
+  pendingComponent: LoadingScreen,
   errorComponent: ErrorScreen,
   notFoundComponent: NotFoundScreen,
 });
@@ -80,14 +80,6 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
         <Scripts />
       </body>
     </html>
-  );
-}
-
-function PendingScreen() {
-  return (
-    <div className="flex min-h-dvh items-center justify-center text-muted-foreground">
-      <Spinner className="size-5" />
-    </div>
   );
 }
 

@@ -1,5 +1,4 @@
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@clyra/ui/components/sheet";
-import { Skeleton } from "@clyra/ui/components/skeleton";
 import { cn } from "@clyra/ui/lib/utils";
 import { useRouterState } from "@tanstack/react-router";
 import { type ReactNode, useEffect } from "react";
@@ -9,6 +8,7 @@ import { CreateIssueDialog } from "#/features/issues/index.ts";
 import { CreateProjectDialog } from "#/features/projects/index.ts";
 import { RecentIssuesButton, RecentIssuesPicker, SearchShortcut } from "#/features/search/index.ts";
 import { SettingsSidebar, useBackToApp } from "#/features/settings/index.ts";
+import { AppLoadingScreen } from "#/shared/components/loading-screen.tsx";
 import { FavoriteSlotProvider } from "#/shared/lib/favorite-slot.tsx";
 import { HeaderSlotProvider } from "#/shared/lib/header-slot.tsx";
 import { setShell, useShell } from "#/shared/lib/shell-store.ts";
@@ -106,46 +106,5 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
-/** Placeholder while the workspace loads (layout route pending state). */
-export function ShellSkeleton() {
-  return (
-    <div className="flex h-dvh overflow-hidden bg-sidebar">
-      <div className="hidden w-60 shrink-0 flex-col gap-4 p-3 md:flex">
-        <Skeleton className="h-6 w-36" />
-        <Skeleton className="h-8 w-full" />
-        <div className="flex flex-col gap-2">
-          <Skeleton className="h-5 w-28" />
-          <Skeleton className="h-5 w-24" />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Skeleton className="h-4 w-14" />
-          <Skeleton className="h-5 w-32" />
-          <Skeleton className="ml-4 h-5 w-24" />
-          <Skeleton className="ml-4 h-5 w-20" />
-        </div>
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col bg-background md:my-2 md:mr-2 md:rounded-xl md:border">
-        <div className="flex h-12 items-center border-b px-4">
-          <Skeleton className="h-4 w-40" />
-        </div>
-        <div className="flex h-11 items-center gap-2 border-b px-4">
-          <Skeleton className="h-6 w-20" />
-          <Skeleton className="h-6 w-16" />
-          <Skeleton className="h-6 w-16" />
-        </div>
-        <div className="flex flex-1 gap-3 p-4">
-          {[0, 1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="flex w-[280px] shrink-0 flex-col gap-2 rounded-xl bg-subtle p-2"
-            >
-              <Skeleton className="h-5 w-24" />
-              <Skeleton className="h-20 w-full bg-background" />
-              <Skeleton className="h-20 w-full bg-background" />
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
+/** While the workspace loads (layout route pending state): the frame with the Clyra mark. */
+export const ShellLoading = AppLoadingScreen;

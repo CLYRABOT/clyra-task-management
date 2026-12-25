@@ -4,7 +4,7 @@ import { ensureWorkspaceData } from "#/features/issues/index.ts";
 import {
   AppShell,
   LoginMethodBlocked,
-  ShellSkeleton,
+  ShellLoading,
   WorkspaceNotFound,
 } from "#/features/workspace/index.ts";
 import { stepPath } from "#/shared/lib/queries.ts";
@@ -25,7 +25,7 @@ export const Route = createFileRoute("/$workspace")({
     await ensureWorkspaceData(workspace.id, me);
     return { me, workspace };
   },
-  pendingComponent: ShellSkeleton,
+  pendingComponent: ShellLoading,
   notFoundComponent: WorkspaceNotFound,
   component: WorkspaceLayout,
 });
