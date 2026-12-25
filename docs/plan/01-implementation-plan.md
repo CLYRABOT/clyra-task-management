@@ -110,7 +110,7 @@ runs alone after the suite); offline edit syncs after reconnect and a guest sees
   - [x] Project activity history
   - [x] Subscriptions (bell on projects; lead and creator auto-subscribed)
   - [ ] Later: progress graph over time, update reminders (needs inbox), resources
-        (links and documents)
+        (links and documents; documents are planned in [04-documents.md](04-documents.md))
 - [x] Project updates (health: on track / at risk / off track)
 - [ ] Cycles: per-team schedule, auto-create, carry over unfinished issues, cycle progress
   - [x] Team settings: enable, duration 1–8 weeks, start weekday, cooldown, upcoming count (max 15),
