@@ -330,6 +330,13 @@
       "when": 1798209250838,
       "tag": "0046_useful_hercules",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798210122091,
+      "tag": "0047_massive_doctor_spectrum",
+      "breakpoints": true
     }
   ]
 }

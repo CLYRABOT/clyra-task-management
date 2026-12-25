@@ -2,6 +2,7 @@ import {
   Bell,
   Building2,
   CircleDashed,
+  FileText,
   KeyRound,
   LayoutGrid,
   type LucideIcon,
@@ -33,7 +34,8 @@ export type SettingsPath =
   | "/$workspace/settings/project-labels"
   | "/$workspace/settings/project-statuses"
   | "/$workspace/settings/initiatives"
-  | "/$workspace/settings/cycles";
+  | "/$workspace/settings/cycles"
+  | "/$workspace/settings/document-templates";
 
 type Role = CurrentWorkspace["role"];
 
@@ -92,6 +94,18 @@ export const SETTINGS_NAV: SettingsNavGroup[] = [
         label: "Cycles",
         icon: RefreshCw,
         keywords: ["cycles", "sprints", "iterations"],
+      },
+    ],
+  },
+  {
+    title: "Documents",
+    items: [
+      {
+        to: "/$workspace/settings/document-templates",
+        label: "Templates",
+        icon: FileText,
+        keywords: ["document templates", "templates", "documents"],
+        visible: (role) => role !== "guest",
       },
     ],
   },

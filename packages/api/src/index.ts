@@ -11,9 +11,11 @@ import {
   createApiKey,
   createAttachment,
   createDocument,
+  createDocumentTemplate,
   createTeam,
   createWorkspace,
   deleteDocument,
+  deleteDocumentTemplate,
   deleteTeam,
   findIssueByIdentifier,
   getDocument,
@@ -30,6 +32,7 @@ import {
   listAuditEntries,
   listDocumentSubscribers,
   listDocuments,
+  listDocumentTemplates,
   listInvitations,
   listMembers,
   listWorkspaceTeams,
@@ -64,6 +67,7 @@ import {
   unretireTeam,
   unsuspendMember,
   updateDocument,
+  updateDocumentTemplate,
   updateNotificationPreferences,
   updatePreferences,
   updateProfile,
@@ -477,6 +481,36 @@ export function createApi(deps: {
   // Documents (DOC6): the same commands the sync mutations use, so API keys get the same rules.
   const docBody = async (c: Context<{ Variables: Vars }>) =>
     (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  // Document templates (DOC16): not synced, so the pickers and settings read them here.
+  api.get("/api/v1/workspaces/:id/document-templates", async (c) =>
+    c.json({ templates: await listDocumentTemplates(cmd(c), c.req.param("id")) }),
+  );
+  api.post("/api/v1/workspaces/:id/document-templates", async (c) =>
+    c.json(
+      {
+        template: await createDocumentTemplate(
+          cmd(c),
+          c.req.param("id"),
+          (await docBody(c)) as Parameters<typeof createDocumentTemplate>[2],
+        ),
+      },
+      201,
+    ),
+  );
+  api.patch("/api/v1/workspaces/:id/document-templates/:tid", async (c) =>
+    c.json({
+      template: await updateDocumentTemplate(
+        cmd(c),
+        c.req.param("id"),
+        c.req.param("tid"),
+        await docBody(c),
+      ),
+    }),
+  );
+  api.delete("/api/v1/workspaces/:id/document-templates/:tid", async (c) => {
+    await deleteDocumentTemplate(cmd(c), c.req.param("id"), c.req.param("tid"));
+    return c.body(null, 204);
+  });
   api.get("/api/v1/workspaces/:id/documents", async (c) =>
     c.json({
       documents: await listDocuments(cmd(c), c.req.param("id"), {

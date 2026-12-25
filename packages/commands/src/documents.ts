@@ -16,11 +16,18 @@ import {
   type UpdateDocumentInput,
   updateDocumentSchema,
 } from "@clyra/domain";
-import { jsonToYUpdate, stripCommentThreads, yStateToJSON } from "@clyra/richtext";
+import {
+  type JSONContent,
+  jsonToMarkdown,
+  jsonToYUpdate,
+  stripCommentThreads,
+  yStateToJSON,
+} from "@clyra/richtext";
 import { and, eq, inArray, isNull, lt, max, sql } from "drizzle-orm";
 import { audit } from "./audit.ts";
 import { autoSubscribe } from "./auto-subscribe.ts";
 import type { CommandContext, Tx } from "./context.ts";
+import { readableTemplate } from "./document-templates.ts";
 import {
   announceTree,
   containerAccess,
@@ -129,6 +136,7 @@ export async function createDocument(
   const data = parse(createDocumentSchema, input);
   return ctx.db.transaction(async (tx) => {
     const actor = await loadActor(tx, workspaceId, ctx);
+    const template = data.templateId ? await readableTemplate(tx, actor, data.templateId) : null;
     let values: typeof schema.document.$inferInsert;
     if (data.parentId) {
       const { doc: parent, root } = await requireDocument(tx, actor, data.parentId, "edit");
@@ -167,6 +175,21 @@ export async function createDocument(
         ownerId: ctx.principalId,
         creatorId: ctx.principalId,
       };
+    }
+    if (template) {
+      // The template's body becomes the first state of the new body (DOC16); its icon too, unless
+      // the document brings its own.
+      const body = stripCommentThreads(template.body as JSONContent);
+      values.icon = values.icon ?? template.icon;
+      values.contentMd = jsonToMarkdown(body);
+      await tx
+        .insert(schema.richDoc)
+        .values({
+          name: `document:${data.id}:body`,
+          workspaceId,
+          state: Buffer.from(jsonToYUpdate(body)),
+        })
+        .onConflictDoNothing();
     }
     const [row] = await tx.insert(schema.document).values(values).returning();
     if (!row) throw new Error("insert failed");

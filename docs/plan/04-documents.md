@@ -319,11 +319,20 @@ document plan limits (D16: no limits), and "Report page" for public documents.
     (`?tab=documents`), and on the issue page above Activity once the issue has documents; the issue `···` menu has
     "Create document". The server already placed and scoped these containers (DOC4); a DB test now covers issue and
     initiative documents.
-- [ ] **DOC16 Templates.**
+- [x] **DOC16 Templates.**
   - `document_template` table: workspace or team, name, and the body as Tiptap JSON.
   - Settings → Documents → Templates, and Team settings → Templates: create, edit (the same editor, without collab),
     duplicate and delete.
   - A "Use template" picker when creating a document in a project, team or issue, and on an empty document's body.
+  - _Done as:_ migration 0047 (`document_template`: workspace, optional team, name, icon, body jsonb). Commands in
+    `document-templates.ts`: workspace templates for members (not guests), a team's for those who can see it and
+    changed by those who can write its issues. Templates aren't synced; the pickers and settings read
+    `GET …/document-templates`. `createDocument` takes `templateId`: the body becomes the new rich doc's first state
+    (and `content_md`), and the template's icon is used when none is given. Settings → Documents → Templates and the
+    team Templates tab share `DocumentTemplateList` (edit dialog with the rich editor, duplicate, delete). The
+    Documents section's `+` becomes a Blank/template menu when templates exist, the issue `···` menu has "Create
+    document from template", and an empty body offers the viewer's templates (applied in the editor, so collab
+    carries it).
 
 ### E. Collaboration depth
 

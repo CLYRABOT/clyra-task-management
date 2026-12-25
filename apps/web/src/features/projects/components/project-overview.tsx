@@ -137,6 +137,7 @@ export function ProjectOverview({
         workspaceId={ws}
         workspaceKey={workspaceKey}
         place={{ container: "project", projectId: project.id }}
+        teamIds={project.teamIds}
         canCreate={canEdit}
         className="mt-10"
       />

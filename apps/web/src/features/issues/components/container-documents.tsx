@@ -3,11 +3,24 @@
  * newest edit first, and a `+` that creates one there and opens it. It lives in the issues feature
  * (with the document data hooks) so projects, initiatives and team home can use it without a cycle.
  */
-import { type DocumentPlace, documentSlug, type SyncedDocument } from "@clyra/domain";
+import {
+  type DocumentPlace,
+  type DocumentTemplate,
+  documentSlug,
+  type SyncedDocument,
+} from "@clyra/domain";
 import { Button } from "@clyra/ui/components/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@clyra/ui/components/dropdown-menu";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { FileText, Plus } from "lucide-react";
-import { createDocument, useDocuments } from "../data/documents.ts";
+import { createDocument, useDocuments, useDocumentTemplates } from "../data/documents.ts";
 import { relativeTime } from "../lib/format.ts";
 
 /** Is this a top-level document of that container? Pages follow their root. */
@@ -35,6 +48,7 @@ export function ContainerDocuments({
   place,
   canCreate,
   hideWhenEmpty = false,
+  teamIds = [],
   className,
 }: {
   workspaceId: string;
@@ -43,17 +57,20 @@ export function ContainerDocuments({
   canCreate: boolean;
   /** An issue shows the section only once it has documents (they're made from its menu). */
   hideWhenEmpty?: boolean;
+  /** Whose team templates the `+` offers, beside the workspace's (DOC16). */
+  teamIds?: string[];
   className?: string;
 }) {
   const all = useDocuments(workspaceId);
+  const templates = useDocumentTemplates(workspaceId, teamIds);
   const navigate = useNavigate();
   const docs = all
     .filter((d) => inPlace(d, place))
     .sort((a, b) => lastTouched(b).localeCompare(lastTouched(a)));
   if (hideWhenEmpty && docs.length === 0) return null;
 
-  const create = () => {
-    const { id } = createDocument(workspaceId, { place });
+  const create = (template: DocumentTemplate | null = null) => {
+    const { id } = createDocument(workspaceId, { place, template });
     void navigate({
       to: "/$workspace/document/$slugId",
       params: { workspace: workspaceKey, slugId: documentSlug({ id, title: "" }) },
@@ -66,16 +83,47 @@ export function ContainerDocuments({
         <h2 id={`documents-${place.container}`} className="text-[13px] font-semibold">
           Documents
         </h2>
-        {canCreate && (
+        {canCreate && templates.length === 0 && (
           <Button
             variant="ghost"
             size="icon-sm"
             className="size-6 text-muted-foreground"
             aria-label="New document here"
-            onClick={create}
+            onClick={() => create()}
           >
             <Plus className="size-3.5" aria-hidden="true" />
           </Button>
+        )}
+        {canCreate && templates.length > 0 && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="size-6 text-muted-foreground"
+                aria-label="New document here"
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-56">
+              <DropdownMenuItem onSelect={() => create()}>
+                <FileText aria-hidden="true" /> Blank document
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel className="text-[12px] font-normal text-muted-foreground">
+                Use template
+              </DropdownMenuLabel>
+              {templates.map((t) => (
+                <DropdownMenuItem key={t.id} onSelect={() => create(t)}>
+                  <span className="flex w-4 justify-center" aria-hidden="true">
+                    {t.icon ?? <FileText />}
+                  </span>
+                  <span className="truncate">{t.name}</span>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
       </div>
       {docs.length ? (

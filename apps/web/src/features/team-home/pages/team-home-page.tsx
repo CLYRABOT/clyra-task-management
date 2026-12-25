@@ -114,6 +114,7 @@ export function TeamHomePage({ teamKey, tab }: { teamKey: string; tab: TeamHomeT
               workspaceId={workspace.id}
               workspaceKey={workspace.urlKey}
               place={{ container: "team", teamId: team.id }}
+              teamIds={[team.id]}
               canCreate={workspace.role !== "guest"}
             />
           ) : (

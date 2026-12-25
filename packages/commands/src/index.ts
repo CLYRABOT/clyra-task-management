@@ -24,6 +24,12 @@ export {
 export type { CommandContext, RequestInfo } from "./context.ts";
 export { advanceCycles, updateCycle, updateCycleSettings } from "./cycles.ts";
 export {
+  createDocumentTemplate,
+  deleteDocumentTemplate,
+  listDocumentTemplates,
+  updateDocumentTemplate,
+} from "./document-templates.ts";
+export {
   createDocument,
   DOCUMENT_TRASH_DAYS,
   deleteDocument,

@@ -20,4 +20,5 @@ export { TeamMembersPage } from "./pages/team-members-page.tsx";
 export { TeamOverviewPage } from "./pages/team-overview-page.tsx";
 export { TeamWorkflowPage } from "./pages/team-workflow-page.tsx";
 export { TeamsPage } from "./pages/teams-page.tsx";
+export { DocumentTemplatesSettingsPage, TeamTemplatesPage } from "./pages/templates-pages.tsx";
 export { WorkspaceSettingsPage } from "./pages/workspace-page.tsx";

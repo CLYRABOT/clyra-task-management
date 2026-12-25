@@ -13,6 +13,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@clyra/ui/components/dropdown-menu";
 import { toast } from "@clyra/ui/components/sonner";
@@ -68,7 +71,7 @@ import { SubIssueComposer } from "../components/sub-issue-composer.tsx";
 import { SubscribeButton } from "../components/subscribe-button.tsx";
 import { archiveIssue } from "../data/archive.ts";
 import { useCycle, useTeamCycles } from "../data/cycles.ts";
-import { createDocument } from "../data/documents.ts";
+import { createDocument, useDocumentTemplates } from "../data/documents.ts";
 import {
   useAssignableUsers,
   useIssue,
@@ -184,6 +187,19 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
     void updateIssue(workspace.id, issue.id, patch);
 
   const doneCount = subIssues.filter((i) => i.completedAt).length;
+
+  // Documents of this issue (DOC15), optionally from a template (DOC16).
+  const templates = useDocumentTemplates(workspace.id, [issue.teamId]);
+  const newDocument = (template: (typeof templates)[number] | null = null) => {
+    const { id } = createDocument(workspace.id, {
+      place: { container: "issue", issueId: issue.id },
+      template,
+    });
+    void navigate({
+      to: "/$workspace/document/$slugId",
+      params: { workspace: workspace.urlKey, slugId: documentSlug({ id, title: "" }) },
+    });
+  };
 
   // Opens the copy once the server has numbered it; a rejection already shows a toast.
   const duplicate = async (withSubIssues: boolean) => {
@@ -413,23 +429,30 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
                     <CopyPlus aria-hidden="true" /> Duplicate with sub-issues
                   </DropdownMenuItem>
                 )}
-                <DropdownMenuItem
-                  className="text-[13px]"
-                  onSelect={() => {
-                    const { id } = createDocument(workspace.id, {
-                      place: { container: "issue", issueId: issue.id },
-                    });
-                    void navigate({
-                      to: "/$workspace/document/$slugId",
-                      params: {
-                        workspace: workspace.urlKey,
-                        slugId: documentSlug({ id, title: "" }),
-                      },
-                    });
-                  }}
-                >
+                <DropdownMenuItem className="text-[13px]" onSelect={() => newDocument()}>
                   <FilePlus aria-hidden="true" /> Create document
                 </DropdownMenuItem>
+                {templates.length > 0 && (
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger className="text-[13px]">
+                      <FilePlus aria-hidden="true" /> Create document from template
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent className="w-56">
+                      {templates.map((t) => (
+                        <DropdownMenuItem
+                          key={t.id}
+                          className="text-[13px]"
+                          onSelect={() => newDocument(t)}
+                        >
+                          <span className="w-4 text-center" aria-hidden="true">
+                            {t.icon ?? "·"}
+                          </span>
+                          <span className="truncate">{t.name}</span>
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   className="text-[13px]"
@@ -585,6 +608,7 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
               workspaceId={workspace.id}
               workspaceKey={workspace.urlKey}
               place={{ container: "issue", issueId: issue.id }}
+              teamIds={[issue.teamId]}
               canCreate
               hideWhenEmpty
               className="mt-10"

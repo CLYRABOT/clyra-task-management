@@ -36,6 +36,8 @@ export {
 export {
   createDocument,
   deleteDocument,
+  deleteDocumentTemplate,
+  documentTemplatesQuery,
   duplicateDocument,
   fetchDeletedDocuments,
   fetchDocumentMarkdown,
@@ -46,6 +48,7 @@ export {
   recordDocumentView,
   resolveDocumentLink,
   restoreDocument,
+  saveDocumentTemplate,
   setDocumentLinkAccess,
   setDocumentSubscriber,
   shareDocument,
@@ -55,6 +58,7 @@ export {
   useDocumentMembers,
   useDocumentPins,
   useDocuments,
+  useDocumentTemplates,
   useDocumentViews,
 } from "./data/documents.ts";
 export {

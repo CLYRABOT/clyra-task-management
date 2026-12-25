@@ -17,12 +17,13 @@ const TABS = [
   { label: "Members", to: "/$workspace/settings/teams/$teamKey/members" },
   { label: "Workflow", to: "/$workspace/settings/teams/$teamKey/workflow" },
   { label: "Labels", to: "/$workspace/settings/teams/$teamKey/labels" },
+  { label: "Templates", to: "/$workspace/settings/teams/$teamKey/templates" },
   { label: "Access", to: "/$workspace/settings/teams/$teamKey/access" },
 ] as const;
 
 /**
  * The frame of a team's settings pages: the team as the title and the Overview, General, Members,
- * Workflow, Labels and Access tabs. `children` gets the team and what the viewer may change.
+ * Workflow, Labels, Templates and Access tabs. `children` gets the team and what the viewer may change.
  */
 export function TeamSettingsFrame({
   teamKey,

@@ -164,3 +164,23 @@ test("documents: an inline comment on selected text shows in the comments", asyn
   );
   await expect(body.locator("[data-comment-thread]")).toHaveText("Ship it on Friday");
 });
+
+test("documents: a workspace template is offered on a team's Documents tab", async ({ page }) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await page.goto(`/${urlKey}/settings/document-templates`);
+  await page.getByRole("button", { name: "New template" }).click();
+  await page.getByRole("textbox", { name: "Template name" }).fill("Decision record");
+  await page.getByRole("textbox", { name: "Template body" }).click();
+  await page.keyboard.type("Context and decision");
+  await page.getByRole("button", { name: "Create template" }).click();
+  await expect(page.getByRole("list", { name: "Templates" })).toContainText("Decision record");
+
+  await page.goto(`/${urlKey}/team/ENG?tab=documents`);
+  await page.getByRole("button", { name: "New document here" }).click();
+  await page.getByRole("menuitem", { name: "Decision record" }).click();
+  await expect(page.getByRole("textbox", { name: "Document body" })).toContainText(
+    "Context and decision",
+  );
+});

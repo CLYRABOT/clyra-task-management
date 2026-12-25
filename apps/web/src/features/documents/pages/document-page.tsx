@@ -41,6 +41,7 @@ import {
   useDocumentMembers,
   useDocumentPins,
   useDocuments,
+  useDocumentTemplates,
   useDocumentViews,
   useMyTeams,
   useTeams,
@@ -154,6 +155,26 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
     // Anchored now so it moves with edits while the comment is written; cancel takes it out.
     editor.chain().setMark("commentThread", { threadId: id }).run();
     setDraft({ id, text });
+  };
+  // An empty body offers the viewer's templates (DOC16): the workspace's and their teams'.
+  const templates = useDocumentTemplates(
+    workspace.id,
+    myTeams.map((t) => t.id),
+  );
+  const [bodyEmpty, setBodyEmpty] = useState(false);
+  useEffect(() => {
+    if (!editor) return;
+    const check = () => setBodyEmpty(!editor.isDestroyed && editor.isEmpty);
+    check();
+    editor.on("update", check);
+    return () => {
+      editor.off("update", check);
+    };
+  }, [editor]);
+  const applyTemplate = (t: (typeof templates)[number]) => {
+    if (!editor?.isEmpty) return;
+    editor.commands.setContent(t.body);
+    if (!doc.icon && t.icon) void updateDocument(workspace.id, doc.id, { icon: t.icon });
   };
   const draftDone = (saved: boolean) => {
     if (!saved && editor && draft) removeAnchor(editor, draft.id);
@@ -460,6 +481,27 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
                 onComment={startComment}
                 onEditor={setEditor}
               />
+              {canEdit && bodyEmpty && templates.length > 0 && (
+                <div className="mt-4 flex flex-wrap items-center gap-1.5 text-[13px]">
+                  <span className="text-muted-foreground">Start from a template:</span>
+                  {templates.slice(0, 6).map((t) => (
+                    <Button
+                      key={t.id}
+                      variant="outline"
+                      size="xs"
+                      className="gap-1.5"
+                      onClick={() => applyTemplate(t)}
+                    >
+                      {t.icon ? (
+                        <span aria-hidden="true">{t.icon}</span>
+                      ) : (
+                        <FileText aria-hidden="true" />
+                      )}
+                      {t.name}
+                    </Button>
+                  ))}
+                </div>
+              )}
             </div>
             {railOpen && !wide && rail(false)}
           </article>

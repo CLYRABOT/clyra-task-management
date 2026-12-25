@@ -39,6 +39,7 @@ import { Route as WorkspaceSettingsIndexRouteImport } from './routes/$workspace/
 import { Route as WorkspaceSettingsAccountSecurityRouteImport } from './routes/$workspace/settings/account-security'
 import { Route as WorkspaceSettingsAuditLogRouteImport } from './routes/$workspace/settings/audit-log'
 import { Route as WorkspaceSettingsCyclesRouteImport } from './routes/$workspace/settings/cycles'
+import { Route as WorkspaceSettingsDocumentTemplatesRouteImport } from './routes/$workspace/settings/document-templates'
 import { Route as WorkspaceSettingsInitiativesRouteImport } from './routes/$workspace/settings/initiatives'
 import { Route as WorkspaceSettingsIssueLabelsRouteImport } from './routes/$workspace/settings/issue-labels'
 import { Route as WorkspaceSettingsJoinTeamRouteImport } from './routes/$workspace/settings/join-team'
@@ -66,6 +67,7 @@ import { Route as WorkspaceSettingsTeamsTeamKeyAccessRouteImport } from './route
 import { Route as WorkspaceSettingsTeamsTeamKeyGeneralRouteImport } from './routes/$workspace/settings/teams/$teamKey/general'
 import { Route as WorkspaceSettingsTeamsTeamKeyLabelsRouteImport } from './routes/$workspace/settings/teams/$teamKey/labels'
 import { Route as WorkspaceSettingsTeamsTeamKeyMembersRouteImport } from './routes/$workspace/settings/teams/$teamKey/members'
+import { Route as WorkspaceSettingsTeamsTeamKeyTemplatesRouteImport } from './routes/$workspace/settings/teams/$teamKey/templates'
 import { Route as WorkspaceSettingsTeamsTeamKeyWorkflowRouteImport } from './routes/$workspace/settings/teams/$teamKey/workflow'
 import { Route as WorkspaceTeamTeamKeyCycleNumberRouteImport } from './routes/$workspace/team/$teamKey/cycle/$number'
 
@@ -223,6 +225,12 @@ const WorkspaceSettingsCyclesRoute = WorkspaceSettingsCyclesRouteImport.update({
   path: '/cycles',
   getParentRoute: () => WorkspaceSettingsRouteRoute,
 } as any)
+const WorkspaceSettingsDocumentTemplatesRoute =
+  WorkspaceSettingsDocumentTemplatesRouteImport.update({
+    id: '/document-templates',
+    path: '/document-templates',
+    getParentRoute: () => WorkspaceSettingsRouteRoute,
+  } as any)
 const WorkspaceSettingsInitiativesRoute =
   WorkspaceSettingsInitiativesRouteImport.update({
     id: '/initiatives',
@@ -385,6 +393,12 @@ const WorkspaceSettingsTeamsTeamKeyMembersRoute =
     path: '/teams/$teamKey/members',
     getParentRoute: () => WorkspaceSettingsRouteRoute,
   } as any)
+const WorkspaceSettingsTeamsTeamKeyTemplatesRoute =
+  WorkspaceSettingsTeamsTeamKeyTemplatesRouteImport.update({
+    id: '/teams/$teamKey/templates',
+    path: '/teams/$teamKey/templates',
+    getParentRoute: () => WorkspaceSettingsRouteRoute,
+  } as any)
 const WorkspaceSettingsTeamsTeamKeyWorkflowRoute =
   WorkspaceSettingsTeamsTeamKeyWorkflowRouteImport.update({
     id: '/teams/$teamKey/workflow',
@@ -428,6 +442,7 @@ export interface FileRoutesByFullPath {
   '/$workspace/settings/account-security': typeof WorkspaceSettingsAccountSecurityRoute
   '/$workspace/settings/audit-log': typeof WorkspaceSettingsAuditLogRoute
   '/$workspace/settings/cycles': typeof WorkspaceSettingsCyclesRoute
+  '/$workspace/settings/document-templates': typeof WorkspaceSettingsDocumentTemplatesRoute
   '/$workspace/settings/initiatives': typeof WorkspaceSettingsInitiativesRoute
   '/$workspace/settings/issue-labels': typeof WorkspaceSettingsIssueLabelsRoute
   '/$workspace/settings/join-team': typeof WorkspaceSettingsJoinTeamRoute
@@ -455,6 +470,7 @@ export interface FileRoutesByFullPath {
   '/$workspace/settings/teams/$teamKey/general': typeof WorkspaceSettingsTeamsTeamKeyGeneralRoute
   '/$workspace/settings/teams/$teamKey/labels': typeof WorkspaceSettingsTeamsTeamKeyLabelsRoute
   '/$workspace/settings/teams/$teamKey/members': typeof WorkspaceSettingsTeamsTeamKeyMembersRoute
+  '/$workspace/settings/teams/$teamKey/templates': typeof WorkspaceSettingsTeamsTeamKeyTemplatesRoute
   '/$workspace/settings/teams/$teamKey/workflow': typeof WorkspaceSettingsTeamsTeamKeyWorkflowRoute
   '/$workspace/team/$teamKey/cycle/$number': typeof WorkspaceTeamTeamKeyCycleNumberRoute
   '/$workspace/settings/teams/$teamKey/': typeof WorkspaceSettingsTeamsTeamKeyIndexRoute
@@ -486,6 +502,7 @@ export interface FileRoutesByTo {
   '/$workspace/settings/account-security': typeof WorkspaceSettingsAccountSecurityRoute
   '/$workspace/settings/audit-log': typeof WorkspaceSettingsAuditLogRoute
   '/$workspace/settings/cycles': typeof WorkspaceSettingsCyclesRoute
+  '/$workspace/settings/document-templates': typeof WorkspaceSettingsDocumentTemplatesRoute
   '/$workspace/settings/initiatives': typeof WorkspaceSettingsInitiativesRoute
   '/$workspace/settings/issue-labels': typeof WorkspaceSettingsIssueLabelsRoute
   '/$workspace/settings/join-team': typeof WorkspaceSettingsJoinTeamRoute
@@ -513,6 +530,7 @@ export interface FileRoutesByTo {
   '/$workspace/settings/teams/$teamKey/general': typeof WorkspaceSettingsTeamsTeamKeyGeneralRoute
   '/$workspace/settings/teams/$teamKey/labels': typeof WorkspaceSettingsTeamsTeamKeyLabelsRoute
   '/$workspace/settings/teams/$teamKey/members': typeof WorkspaceSettingsTeamsTeamKeyMembersRoute
+  '/$workspace/settings/teams/$teamKey/templates': typeof WorkspaceSettingsTeamsTeamKeyTemplatesRoute
   '/$workspace/settings/teams/$teamKey/workflow': typeof WorkspaceSettingsTeamsTeamKeyWorkflowRoute
   '/$workspace/team/$teamKey/cycle/$number': typeof WorkspaceTeamTeamKeyCycleNumberRoute
   '/$workspace/settings/teams/$teamKey': typeof WorkspaceSettingsTeamsTeamKeyIndexRoute
@@ -548,6 +566,7 @@ export interface FileRoutesById {
   '/$workspace/settings/account-security': typeof WorkspaceSettingsAccountSecurityRoute
   '/$workspace/settings/audit-log': typeof WorkspaceSettingsAuditLogRoute
   '/$workspace/settings/cycles': typeof WorkspaceSettingsCyclesRoute
+  '/$workspace/settings/document-templates': typeof WorkspaceSettingsDocumentTemplatesRoute
   '/$workspace/settings/initiatives': typeof WorkspaceSettingsInitiativesRoute
   '/$workspace/settings/issue-labels': typeof WorkspaceSettingsIssueLabelsRoute
   '/$workspace/settings/join-team': typeof WorkspaceSettingsJoinTeamRoute
@@ -575,6 +594,7 @@ export interface FileRoutesById {
   '/$workspace/settings/teams/$teamKey/general': typeof WorkspaceSettingsTeamsTeamKeyGeneralRoute
   '/$workspace/settings/teams/$teamKey/labels': typeof WorkspaceSettingsTeamsTeamKeyLabelsRoute
   '/$workspace/settings/teams/$teamKey/members': typeof WorkspaceSettingsTeamsTeamKeyMembersRoute
+  '/$workspace/settings/teams/$teamKey/templates': typeof WorkspaceSettingsTeamsTeamKeyTemplatesRoute
   '/$workspace/settings/teams/$teamKey/workflow': typeof WorkspaceSettingsTeamsTeamKeyWorkflowRoute
   '/$workspace/team/$teamKey/cycle/$number': typeof WorkspaceTeamTeamKeyCycleNumberRoute
   '/$workspace/settings/teams/$teamKey/': typeof WorkspaceSettingsTeamsTeamKeyIndexRoute
@@ -611,6 +631,7 @@ export interface FileRouteTypes {
     | '/$workspace/settings/account-security'
     | '/$workspace/settings/audit-log'
     | '/$workspace/settings/cycles'
+    | '/$workspace/settings/document-templates'
     | '/$workspace/settings/initiatives'
     | '/$workspace/settings/issue-labels'
     | '/$workspace/settings/join-team'
@@ -638,6 +659,7 @@ export interface FileRouteTypes {
     | '/$workspace/settings/teams/$teamKey/general'
     | '/$workspace/settings/teams/$teamKey/labels'
     | '/$workspace/settings/teams/$teamKey/members'
+    | '/$workspace/settings/teams/$teamKey/templates'
     | '/$workspace/settings/teams/$teamKey/workflow'
     | '/$workspace/team/$teamKey/cycle/$number'
     | '/$workspace/settings/teams/$teamKey/'
@@ -669,6 +691,7 @@ export interface FileRouteTypes {
     | '/$workspace/settings/account-security'
     | '/$workspace/settings/audit-log'
     | '/$workspace/settings/cycles'
+    | '/$workspace/settings/document-templates'
     | '/$workspace/settings/initiatives'
     | '/$workspace/settings/issue-labels'
     | '/$workspace/settings/join-team'
@@ -696,6 +719,7 @@ export interface FileRouteTypes {
     | '/$workspace/settings/teams/$teamKey/general'
     | '/$workspace/settings/teams/$teamKey/labels'
     | '/$workspace/settings/teams/$teamKey/members'
+    | '/$workspace/settings/teams/$teamKey/templates'
     | '/$workspace/settings/teams/$teamKey/workflow'
     | '/$workspace/team/$teamKey/cycle/$number'
     | '/$workspace/settings/teams/$teamKey'
@@ -730,6 +754,7 @@ export interface FileRouteTypes {
     | '/$workspace/settings/account-security'
     | '/$workspace/settings/audit-log'
     | '/$workspace/settings/cycles'
+    | '/$workspace/settings/document-templates'
     | '/$workspace/settings/initiatives'
     | '/$workspace/settings/issue-labels'
     | '/$workspace/settings/join-team'
@@ -757,6 +782,7 @@ export interface FileRouteTypes {
     | '/$workspace/settings/teams/$teamKey/general'
     | '/$workspace/settings/teams/$teamKey/labels'
     | '/$workspace/settings/teams/$teamKey/members'
+    | '/$workspace/settings/teams/$teamKey/templates'
     | '/$workspace/settings/teams/$teamKey/workflow'
     | '/$workspace/team/$teamKey/cycle/$number'
     | '/$workspace/settings/teams/$teamKey/'
@@ -986,6 +1012,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspaceSettingsCyclesRouteImport
       parentRoute: typeof WorkspaceSettingsRouteRoute
     }
+    '/$workspace/settings/document-templates': {
+      id: '/$workspace/settings/document-templates'
+      path: '/document-templates'
+      fullPath: '/$workspace/settings/document-templates'
+      preLoaderRoute: typeof WorkspaceSettingsDocumentTemplatesRouteImport
+      parentRoute: typeof WorkspaceSettingsRouteRoute
+    }
     '/$workspace/settings/initiatives': {
       id: '/$workspace/settings/initiatives'
       path: '/initiatives'
@@ -1175,6 +1208,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspaceSettingsTeamsTeamKeyMembersRouteImport
       parentRoute: typeof WorkspaceSettingsRouteRoute
     }
+    '/$workspace/settings/teams/$teamKey/templates': {
+      id: '/$workspace/settings/teams/$teamKey/templates'
+      path: '/teams/$teamKey/templates'
+      fullPath: '/$workspace/settings/teams/$teamKey/templates'
+      preLoaderRoute: typeof WorkspaceSettingsTeamsTeamKeyTemplatesRouteImport
+      parentRoute: typeof WorkspaceSettingsRouteRoute
+    }
     '/$workspace/settings/teams/$teamKey/workflow': {
       id: '/$workspace/settings/teams/$teamKey/workflow'
       path: '/teams/$teamKey/workflow'
@@ -1196,6 +1236,7 @@ interface WorkspaceSettingsRouteRouteChildren {
   WorkspaceSettingsAccountSecurityRoute: typeof WorkspaceSettingsAccountSecurityRoute
   WorkspaceSettingsAuditLogRoute: typeof WorkspaceSettingsAuditLogRoute
   WorkspaceSettingsCyclesRoute: typeof WorkspaceSettingsCyclesRoute
+  WorkspaceSettingsDocumentTemplatesRoute: typeof WorkspaceSettingsDocumentTemplatesRoute
   WorkspaceSettingsInitiativesRoute: typeof WorkspaceSettingsInitiativesRoute
   WorkspaceSettingsIssueLabelsRoute: typeof WorkspaceSettingsIssueLabelsRoute
   WorkspaceSettingsJoinTeamRoute: typeof WorkspaceSettingsJoinTeamRoute
@@ -1214,6 +1255,7 @@ interface WorkspaceSettingsRouteRouteChildren {
   WorkspaceSettingsTeamsTeamKeyGeneralRoute: typeof WorkspaceSettingsTeamsTeamKeyGeneralRoute
   WorkspaceSettingsTeamsTeamKeyLabelsRoute: typeof WorkspaceSettingsTeamsTeamKeyLabelsRoute
   WorkspaceSettingsTeamsTeamKeyMembersRoute: typeof WorkspaceSettingsTeamsTeamKeyMembersRoute
+  WorkspaceSettingsTeamsTeamKeyTemplatesRoute: typeof WorkspaceSettingsTeamsTeamKeyTemplatesRoute
   WorkspaceSettingsTeamsTeamKeyWorkflowRoute: typeof WorkspaceSettingsTeamsTeamKeyWorkflowRoute
   WorkspaceSettingsTeamsTeamKeyIndexRoute: typeof WorkspaceSettingsTeamsTeamKeyIndexRoute
 }
@@ -1224,6 +1266,8 @@ const WorkspaceSettingsRouteRouteChildren: WorkspaceSettingsRouteRouteChildren =
       WorkspaceSettingsAccountSecurityRoute,
     WorkspaceSettingsAuditLogRoute: WorkspaceSettingsAuditLogRoute,
     WorkspaceSettingsCyclesRoute: WorkspaceSettingsCyclesRoute,
+    WorkspaceSettingsDocumentTemplatesRoute:
+      WorkspaceSettingsDocumentTemplatesRoute,
     WorkspaceSettingsInitiativesRoute: WorkspaceSettingsInitiativesRoute,
     WorkspaceSettingsIssueLabelsRoute: WorkspaceSettingsIssueLabelsRoute,
     WorkspaceSettingsJoinTeamRoute: WorkspaceSettingsJoinTeamRoute,
@@ -1247,6 +1291,8 @@ const WorkspaceSettingsRouteRouteChildren: WorkspaceSettingsRouteRouteChildren =
       WorkspaceSettingsTeamsTeamKeyLabelsRoute,
     WorkspaceSettingsTeamsTeamKeyMembersRoute:
       WorkspaceSettingsTeamsTeamKeyMembersRoute,
+    WorkspaceSettingsTeamsTeamKeyTemplatesRoute:
+      WorkspaceSettingsTeamsTeamKeyTemplatesRoute,
     WorkspaceSettingsTeamsTeamKeyWorkflowRoute:
       WorkspaceSettingsTeamsTeamKeyWorkflowRoute,
     WorkspaceSettingsTeamsTeamKeyIndexRoute:

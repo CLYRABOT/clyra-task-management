@@ -1,12 +1,14 @@
 /** Documents (Batch 4): reads over the synced store and optimistic writes through the engine. */
 import {
   type DocumentPlace,
+  type DocumentTemplate,
   newId,
   type SyncedDocument,
   type SyncedDocumentMember,
   type SyncedDocumentPin,
   type SyncedDocumentView,
 } from "@clyra/domain";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useSelector } from "@tanstack/react-store";
 import { useMemo } from "react";
 import { api } from "#/shared/lib/api.ts";
@@ -66,7 +68,13 @@ function placeColumns(place: DocumentPlace) {
  */
 export function createDocument(
   workspaceId: string,
-  input: { title?: string; parentId?: string | null; place?: DocumentPlace } = {},
+  input: {
+    title?: string;
+    parentId?: string | null;
+    place?: DocumentPlace;
+    /** Start from a template (DOC16): its body arrives with the server's first save. */
+    template?: DocumentTemplate | null;
+  } = {},
 ): { id: string; done: Promise<void> } {
   const engine = engineFor(workspaceId);
   const s = issuesStore.state;
@@ -82,7 +90,7 @@ export function createDocument(
     id,
     workspaceId,
     title: input.title ?? "",
-    icon: null,
+    icon: input.template?.icon ?? null,
     parentId: parent?.id ?? null,
     rootId: root?.id ?? id,
     depth: parent ? parent.depth + 1 : 1,
@@ -110,6 +118,7 @@ export function createDocument(
     id,
     title: row.title,
     ...(parent ? { parentId: parent.id } : { place: input.place ?? { container: "personal" } }),
+    ...(input.template && { templateId: input.template.id }),
   };
   const done = engine.mutate([{ op: "create", model: "document", data }], () => {
     engine.collections.document.insert(row);
@@ -300,4 +309,54 @@ export function setDocumentSubscriber(
     [{ op: "subscriber", model: "document", id, data: { userId, subscribed } }],
     () => {},
   );
+}
+
+/** Templates the viewer can use (DOC16). They aren't synced, so this is a query. */
+export const documentTemplatesQuery = (workspaceId: string) =>
+  queryOptions({
+    queryKey: ["documents", workspaceId, "templates"],
+    staleTime: 60_000,
+    queryFn: async () =>
+      (
+        await api<{ templates: DocumentTemplate[] }>(
+          `/api/v1/workspaces/${workspaceId}/document-templates`,
+        )
+      ).templates,
+  });
+
+/** The workspace's templates and the given teams', for a picker. */
+export function useDocumentTemplates(workspaceId: string, teamIds: string[] = []) {
+  const { data = [] } = useQuery(documentTemplatesQuery(workspaceId));
+  // Callers pass a fresh array each render; the ids as a string keep the memo stable.
+  const key = teamIds.join(",");
+  return useMemo(() => {
+    const teams = new Set(key.split(","));
+    return data.filter((t) => t.teamId === null || teams.has(t.teamId));
+  }, [data, key]);
+}
+
+export async function saveDocumentTemplate(
+  workspaceId: string,
+  template: Pick<DocumentTemplate, "name" | "icon" | "body"> & {
+    id?: string;
+    teamId: string | null;
+  },
+): Promise<DocumentTemplate> {
+  const res = template.id
+    ? await api<{ template: DocumentTemplate }>(
+        `/api/v1/workspaces/${workspaceId}/document-templates/${template.id}`,
+        {
+          method: "PATCH",
+          body: { name: template.name, icon: template.icon, body: template.body },
+        },
+      )
+    : await api<{ template: DocumentTemplate }>(
+        `/api/v1/workspaces/${workspaceId}/document-templates`,
+        { method: "POST", body: { ...template, id: newId() } },
+      );
+  return res.template;
+}
+
+export async function deleteDocumentTemplate(workspaceId: string, id: string): Promise<void> {
+  await api(`/api/v1/workspaces/${workspaceId}/document-templates/${id}`, { method: "DELETE" });
 }

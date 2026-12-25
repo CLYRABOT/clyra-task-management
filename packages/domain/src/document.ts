@@ -3,6 +3,7 @@
  * and the server. Access lives on the root of each tree; pages resolve it through `rootId`.
  */
 import { z } from "zod";
+import { docBodySchema } from "./doc.ts";
 
 export const DOCUMENT_CONTAINERS = [
   "personal",
@@ -42,6 +43,8 @@ export const createDocumentSchema = z.object({
   parentId: z.uuid().nullable().optional(),
   /** Where a top-level document goes; personal ("My documents") when left out. */
   place: documentPlaceSchema.optional(),
+  /** Start from this template's body (and icon, when none is given) (DOC16). */
+  templateId: z.uuid().nullish(),
 });
 export type CreateDocumentInput = z.input<typeof createDocumentSchema>;
 
@@ -184,3 +187,36 @@ export function documentSlug(doc: { id: string; title: string }): string {
 export function documentSlugId(slug: string): string {
   return slug.slice(slug.lastIndexOf("-") + 1);
 }
+
+/** A document template (DOC16): the workspace's when `teamId` is null, else that team's. */
+export type DocumentTemplate = {
+  id: string;
+  workspaceId: string;
+  teamId: string | null;
+  name: string;
+  icon: string | null;
+  body: Record<string, unknown>;
+  creatorId: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+const templateName = z
+  .string()
+  .trim()
+  .min(1, "Give the template a name")
+  .max(80, "At most 80 characters");
+
+export const createDocumentTemplateSchema = z.object({
+  id: z.uuid(),
+  teamId: z.uuid().nullable().default(null),
+  name: templateName,
+  icon: icon.optional(),
+  body: docBodySchema,
+});
+export type CreateDocumentTemplateInput = z.input<typeof createDocumentTemplateSchema>;
+
+export const updateDocumentTemplateSchema = z
+  .object({ name: templateName, icon, body: docBodySchema })
+  .partial();
+export type UpdateDocumentTemplateInput = z.input<typeof updateDocumentTemplateSchema>;

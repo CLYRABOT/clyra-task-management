@@ -11,6 +11,7 @@ import {
   doublePrecision,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   text,
@@ -171,4 +172,26 @@ export const documentPin = pgTable(
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("document_pin_uq").on(t.userId, t.documentId)],
+);
+
+/**
+ * A starting body for new documents (DOC16): the workspace's (no team) or one team's. The body is
+ * Tiptap JSON checked against the shared schema; it's copied into a new document's rich doc.
+ */
+export const documentTemplate = pgTable(
+  "document_template",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspace.id, { onDelete: "cascade" }),
+    teamId: uuid("team_id").references(() => team.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    icon: text("icon"),
+    body: jsonb("body").notNull(),
+    creatorId: uuid("creator_id").references(() => principal.id, { onDelete: "set null" }),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("document_template_workspace_idx").on(t.workspaceId, t.teamId)],
 );
