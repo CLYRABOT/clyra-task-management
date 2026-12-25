@@ -9,6 +9,7 @@ import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { TeamIcon } from "../components/bits.tsx";
 import { EmptyState } from "../components/empty-state.tsx";
 import { IssueBoard, IssueList } from "../components/issue-views.tsx";
+import { RetiredTeamBanner } from "../components/retired-team-banner.tsx";
 import { JoinTeamButton, useExploreTeam } from "../components/team-membership.tsx";
 import { TeamNotificationsMenu } from "../components/team-notifications-menu.tsx";
 import {
@@ -115,6 +116,7 @@ export function TeamIssuesPage({
         <h1 className="truncate text-muted-foreground">Issues</h1>
         <FavoriteButton target={{ kind: "team_issues", teamId: team.id, view }} />
       </PageHeader>
+      <RetiredTeamBanner team={team} />
       <Toolbar
         actions={
           <>

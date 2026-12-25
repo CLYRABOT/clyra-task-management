@@ -121,3 +121,42 @@ test("move all issues to another team, with progress, keeping old identifiers", 
   await expect(page.getByText("PLT-1").first()).toBeVisible();
   await expect(page.getByText("Travel with me").first()).toBeVisible();
 });
+
+test("retire a team: open issues cancelled, out of the sidebar, banner, then restore", async ({
+  page,
+}) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  await page.goto(`/${urlKey}/settings/new-team`);
+  await page.getByLabel("Icon & Name").fill("Legacy");
+  await page.getByLabel("Identifier").fill("LEG");
+  await page.getByRole("button", { name: "Create team" }).click();
+  await expect(page).toHaveURL(new RegExp(`/${urlKey}/settings/teams/LEG$`));
+
+  await page.goto(`/${urlKey}/team/LEG/all`);
+  await expect(page.getByText("No issues yet")).toBeVisible();
+  await page.keyboard.press("c");
+  const create = page.getByRole("dialog", { name: "New issue" });
+  await create.getByLabel("Issue title", { exact: true }).fill("Old work");
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(create).toBeHidden();
+  const sidebarTeam = page.getByRole("button", { name: "Legacy team", exact: true });
+  await expect(sidebarTeam).toBeVisible();
+
+  await page.goto(`/${urlKey}/settings/teams/LEG`);
+  await page.getByRole("button", { name: /Retire team/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Retire Legacy?" });
+  await expect(dialog.getByText("1 issue is still open.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Retire team" }).click();
+  await expect(page.getByText("This team is retired.")).toBeVisible();
+  await expect(sidebarTeam).toHaveCount(0);
+
+  // Still reachable by link, read-only.
+  await page.goto(`/${urlKey}/issue/LEG-1`);
+  await expect(page.getByText("Old work").first()).toBeVisible();
+  await page.goto(`/${urlKey}/team/LEG/all`);
+  await expect(page.getByText("This team is retired.")).toBeVisible();
+  await page.getByRole("button", { name: "Restore team" }).click();
+  await expect(page.getByText("This team is retired.")).toHaveCount(0);
+  await expect(sidebarTeam).toBeVisible();
+});

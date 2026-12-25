@@ -18,7 +18,7 @@ import {
 } from "@clyra/ui/components/select";
 import { toast } from "@clyra/ui/components/sonner";
 import { useEffect, useState } from "react";
-import { TeamIcon, useTeams } from "#/features/issues/index.ts";
+import { TeamIcon, useActiveTeams } from "#/features/issues/index.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { getIssueMove, startIssueMove, type TeamIssueMove } from "../data/admin-teams.ts";
 
@@ -36,7 +36,7 @@ export function MoveIssuesDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const workspace = useCurrentWorkspace();
-  const teams = useTeams(workspace.id).filter((t) => t.id !== team.id);
+  const teams = useActiveTeams(workspace.id).filter((t) => t.id !== team.id);
   const [target, setTarget] = useState("");
   const [move, setMove] = useState<TeamIssueMove | null>(null);
   const [busy, setBusy] = useState(false);

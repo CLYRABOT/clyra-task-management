@@ -36,9 +36,9 @@ import {
   ProjectStatusIcon,
   type RichEditorHandle,
   TeamIcon,
+  useActiveTeams,
   useProjectLabels,
   useProjects,
-  useTeams,
   useUsers,
 } from "#/features/issues/index.ts";
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
@@ -69,7 +69,7 @@ export function CreateProjectDialog() {
   const defaultTeamId = useProjectsUi((s) => s.create.teamId);
   const { teamKey } = useParams({ strict: false });
   const workspace = useCurrentWorkspace();
-  const teams = useTeams(workspace.id);
+  const teams = useActiveTeams(workspace.id);
   const routeTeam = teams.find((t) => t.key.toLowerCase() === teamKey?.toLowerCase());
 
   useShortcut({ id: "new-project", keys: "n p", label: "New project", group: "Create" }, () =>
@@ -91,7 +91,7 @@ export function CreateProjectDialog() {
 }
 
 function CreateProjectForm({ workspaceId, teamId }: { workspaceId: string; teamId: string }) {
-  const teams = useTeams(workspaceId);
+  const teams = useActiveTeams(workspaceId);
   const users = useUsers(workspaceId);
   const labels = useProjectLabels(workspaceId);
   const projects = useProjects(workspaceId);

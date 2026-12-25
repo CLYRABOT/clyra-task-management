@@ -214,6 +214,8 @@ export type SyncedTeam = {
   joinPolicy: TeamJoinPolicy;
   memberManage: TeamPermission;
   settingsManage: TeamPermission;
+  /** Set while the team is retired (T11): read-only and hidden from pickers. */
+  retiredAt: string | null;
   createdAt: string;
 };
 

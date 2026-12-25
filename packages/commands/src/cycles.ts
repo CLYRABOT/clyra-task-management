@@ -413,6 +413,8 @@ export async function advanceCycles(
       and(
         eq(schema.team.cyclesEnabled, true),
         isNull(schema.team.deletedAt),
+        // A retired team is frozen: no new cycles, no rollovers.
+        isNull(schema.team.retiredAt),
         opts.teamIds ? inArray(schema.team.id, opts.teamIds) : undefined,
       ),
     );

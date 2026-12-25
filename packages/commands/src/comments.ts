@@ -23,7 +23,7 @@ import type { CommandContext, Tx } from "./context.ts";
 import { CommandError } from "./errors.ts";
 import { MODELS, toSyncedComment, toSyncedCommentReaction } from "./models.ts";
 import { emit } from "./outbox.ts";
-import { type Actor, can, loadActor } from "./policy.ts";
+import { type Actor, can, loadActor, refuseRetired } from "./policy.ts";
 import { appendSyncActions, groups, type PendingAction } from "./sync.ts";
 import { parse } from "./validate.ts";
 
@@ -60,6 +60,7 @@ async function visibleIssue(tx: Tx, actor: Actor, workspaceId: string, issueId: 
     .for("share");
   if (!issue || !can(actor, "issue.read", { teamId: issue.teamId }))
     throw new CommandError("not_found", "Issue not found");
+  refuseRetired(actor, issue.teamId);
   return issue;
 }
 
@@ -79,6 +80,7 @@ async function visibleComment(tx: Tx, actor: Actor, workspaceId: string, comment
     .for("share", { of: schema.issue });
   if (!row || !can(actor, "issue.read", { teamId: row.teamId }))
     throw new CommandError("not_found", "Comment not found");
+  refuseRetired(actor, row.teamId);
   return row;
 }
 

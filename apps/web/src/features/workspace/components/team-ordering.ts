@@ -7,7 +7,15 @@ import { moveTeam, orderTeams } from "../lib/team-order.ts";
 export function useOrderedTeams(workspaceId: string, principalId: string) {
   const mine = useMyTeams(workspaceId, principalId);
   const order = usePreferences().teamOrder;
-  const teams = useMemo(() => orderTeams(mine, order), [mine, order]);
+  // Retired teams (T11) leave the sidebar; links and search still reach them.
+  const teams = useMemo(
+    () =>
+      orderTeams(
+        mine.filter((t) => !t.retiredAt),
+        order,
+      ),
+    [mine, order],
+  );
   const move = (id: string, beforeId: string | null) => {
     const ids = teams.map((t) => t.id);
     const here = new Set(ids);

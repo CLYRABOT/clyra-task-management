@@ -162,6 +162,7 @@ export {
   startTeamIssueMove,
   type TeamIssueMove,
 } from "./team-issue-move.ts";
+export { retireTeam, unretireTeam } from "./team-retire.ts";
 export { MAX_TEAM_RESOURCES, pinTeamResource, unpinTeamResource } from "./team-resources.ts";
 export { setTeamVisibility } from "./team-visibility.ts";
 export { checkUrlKey, createTeam, createWorkspace } from "./workspace.ts";

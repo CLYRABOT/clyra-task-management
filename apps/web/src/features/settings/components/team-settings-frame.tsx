@@ -51,7 +51,7 @@ export function TeamSettingsFrame({
     <SettingsFrame
       title={team.name}
       wide={wide}
-      actions={actions?.(team, can)}
+      actions={actions?.(team, team.retiredAt ? { ...can, manage: false, settings: false } : can)}
       description={
         <span className="inline-flex items-center gap-1.5">
           <TeamIcon team={team} />
@@ -80,14 +80,20 @@ export function TeamSettingsFrame({
             </Link>
           ))}
         </nav>
-        {!can.settings && (
+        {team.retiredAt ? (
           <p className="rounded-lg border bg-subtle px-4 py-3 text-[13px] text-muted-foreground">
-            {can.role
-              ? `Only owners of ${team.name} and workspace admins can change these settings.`
-              : `Only admins and members of ${team.name} can change these settings.`}
+            {team.name} is retired. Restore it from the team's overview to change its settings.
           </p>
+        ) : (
+          !can.settings && (
+            <p className="rounded-lg border bg-subtle px-4 py-3 text-[13px] text-muted-foreground">
+              {can.role
+                ? `Only owners of ${team.name} and workspace admins can change these settings.`
+                : `Only admins and members of ${team.name} can change these settings.`}
+            </p>
+          )
         )}
-        {children(team, can)}
+        {children(team, team.retiredAt ? { ...can, manage: false, settings: false } : can)}
       </div>
     </SettingsFrame>
   );

@@ -26,6 +26,8 @@ export type Actor = {
   teamRules: ReadonlyMap<string, TeamRules>;
   /** Every team in this workspace, visible or not. Ids from other workspaces are never in it. */
   workspaceTeamIds: ReadonlySet<string>;
+  /** Retired teams (T11): readable, but nothing in them may change. */
+  retiredTeamIds?: ReadonlySet<string>;
 };
 
 export type TeamRules = { memberManage: TeamPermission; settingsManage: TeamPermission };
@@ -53,6 +55,7 @@ export async function loadActor(db: Db, workspaceId: string, who: Who): Promise<
     .select({
       id: schema.team.id,
       private: schema.team.private,
+      retiredAt: schema.team.retiredAt,
       memberManage: schema.team.memberManage,
       settingsManage: schema.team.settingsManage,
     })
@@ -88,15 +91,56 @@ export async function loadActor(db: Db, workspaceId: string, who: Who): Promise<
       teams.map((t) => [t.id, { memberManage: t.memberManage, settingsManage: t.settingsManage }]),
     ),
     workspaceTeamIds: new Set(teams.map((t) => t.id)),
+    retiredTeamIds: new Set(teams.filter((t) => t.retiredAt).map((t) => t.id)),
   };
 }
+
+/**
+ * Actions that change a team or its work. Membership (team.members) isn't one: people may still
+ * leave a retired team, and admins tidy its roster.
+ */
+const WRITES: ReadonlySet<Action> = new Set([
+  "team.manage",
+  "workflow.manage",
+  "label.manage",
+  "issue.write",
+  "project.write",
+  "project.create",
+]);
+
+/** Whether a write is refused because its team is retired (projects: all their teams). */
+function retiredWrite(actor: Actor, action: Action, resource: Resource): boolean {
+  const retired = actor.retiredTeamIds;
+  if (!retired?.size || !WRITES.has(action)) return false;
+  if (resource.teamId) return retired.has(resource.teamId);
+  const ids = resource.teamIds ?? [];
+  if (ids.length === 0) return false;
+  // A new project can't go into a retired team; an existing one is frozen once all its teams are.
+  return action === "project.create"
+    ? ids.some((t) => retired.has(t))
+    : ids.every((t) => retired.has(t));
+}
+
+/** For writes checked without authorize (comments, reactions): a retired team is read-only. */
+export function refuseRetired(actor: Actor, teamId: string) {
+  if (actor.retiredTeamIds?.has(teamId)) throw new CommandError("conflict", "Team is retired");
+}
+
+/** Options for a check: `allowRetired` for the few commands that act on a retired team itself. */
+export type CheckOptions = { allowRetired?: boolean };
 
 const isAdmin = (a: Actor) => a.role === "owner" || a.role === "admin";
 
 /** What an action is checked against: a team, or (projects) the teams a project belongs to. */
 export type Resource = { teamId?: string | null; teamIds?: readonly string[] };
 
-export function can(actor: Actor, action: Action, resource: Resource = {}): boolean {
+export function can(
+  actor: Actor,
+  action: Action,
+  resource: Resource = {},
+  opts: CheckOptions = {},
+): boolean {
+  if (!opts.allowRetired && retiredWrite(actor, action, resource)) return false;
   const teamId = resource.teamId ?? null;
   const sees = teamId !== null && actor.teamIds.has(teamId);
   switch (action) {
@@ -142,8 +186,19 @@ export function can(actor: Actor, action: Action, resource: Resource = {}): bool
 }
 
 /** Throws `not_found` when the team is invisible to the actor (don't leak it), else `forbidden`. */
-export function authorize(actor: Actor, action: Action, resource: Resource = {}) {
-  if (can(actor, action, resource)) return;
+export function authorize(
+  actor: Actor,
+  action: Action,
+  resource: Resource = {},
+  opts: CheckOptions = {},
+) {
+  if (can(actor, action, resource, opts)) return;
+  if (
+    !opts.allowRetired &&
+    retiredWrite(actor, action, resource) &&
+    can(actor, action, resource, { allowRetired: true })
+  )
+    throw new CommandError("conflict", "Team is retired");
   if (resource.teamId && !actor.teamIds.has(resource.teamId))
     throw new CommandError("not_found", "Team not found");
   throw new CommandError("forbidden", "You don't have permission to do this");

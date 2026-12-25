@@ -37,7 +37,8 @@ export async function deleteTeam(
   const { confirmKey } = parse(z.object({ confirmKey: z.string().trim() }), input);
   return ctx.db.transaction(async (tx) => {
     const actor = await loadActor(tx, workspaceId, ctx);
-    authorize(actor, "team.manage", { teamId });
+    // A retired team can still be deleted.
+    authorize(actor, "team.manage", { teamId }, { allowRetired: true });
     // Serializes with other deletes in the workspace, so two can't each leave "one other" team.
     await tx.execute(sql`select 1 from workspace where id = ${workspaceId} for update`);
     const [team] = await tx

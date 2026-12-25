@@ -23,6 +23,7 @@ import { useMemo, useState } from "react";
 import {
   JoinTeamButton,
   ProjectIcon,
+  RetiredTeamBanner,
   TeamIcon,
   updateTeam,
   useExploreTeam,
@@ -71,6 +72,7 @@ export function TeamHomePage({ teamKey, tab }: { teamKey: string; tab: TeamHomeT
         <TeamIcon team={team} />
         <h1 className="truncate font-medium">{team.name}</h1>
       </PageHeader>
+      <RetiredTeamBanner team={team} />
       <div className="flex h-11 shrink-0 items-center gap-1 border-b px-3 md:px-4">
         <nav aria-label="Team" className="flex items-center gap-0.5">
           <Link

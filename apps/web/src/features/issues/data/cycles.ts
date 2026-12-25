@@ -122,15 +122,16 @@ export function useTeamPermissions(team: SyncedTeam | undefined, role: string): 
   return useMemo(() => {
     const myRole = mine?.role ?? null;
     if (!team) return { manage: false, members: false, settings: false, role: myRole };
+    // A retired team (T11) is read-only; `manage` stays so its owners can restore or delete it.
     if (role === "owner" || role === "admin")
-      return { manage: true, members: true, settings: true, role: myRole };
+      return { manage: true, members: true, settings: !team.retiredAt, role: myRole };
     if (role === "guest" || !myRole)
       return { manage: false, members: false, settings: false, role: myRole };
     const owner = myRole === "owner";
     return {
       manage: owner,
       members: owner || team.memberManage === "members",
-      settings: owner || team.settingsManage === "members",
+      settings: !team.retiredAt && (owner || team.settingsManage === "members"),
       role: myRole,
     };
   }, [team, role, mine]);

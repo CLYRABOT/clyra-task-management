@@ -13,7 +13,7 @@ import {
 } from "@clyra/ui/components/command";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useState } from "react";
-import { TeamIcon, useTeamByKey, useTeams } from "#/features/issues/index.ts";
+import { TeamIcon, useActiveTeams, useTeamByKey } from "#/features/issues/index.ts";
 import { useShortcut } from "#/shared/lib/shortcuts.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
@@ -26,7 +26,7 @@ export function TeamShortcuts() {
   const { teamKey } = useParams({ strict: false });
   const inUrl = useTeamByKey(workspace.id, teamKey ?? "");
   const { teams: mine } = useOrderedTeams(workspace.id, me.user.id);
-  const all = useTeams(workspace.id);
+  const all = useActiveTeams(workspace.id);
   const [open, setOpen] = useState(false);
   const current = inUrl ?? mine[0];
 

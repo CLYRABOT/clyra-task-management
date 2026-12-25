@@ -13,9 +13,9 @@ import {
   canSelfJoin,
   joinTeam,
   TeamIcon,
+  useActiveTeams,
   useMyTeams,
   useTeamSizes,
-  useTeams,
 } from "#/features/issues/index.ts";
 import { SettingsFrame } from "#/shared/components/settings-frame.tsx";
 import { ApiError } from "#/shared/lib/api.ts";
@@ -25,7 +25,7 @@ import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 export function JoinTeamPage() {
   const workspace = useCurrentWorkspace();
   const me = useMe();
-  const teams = useTeams(workspace.id);
+  const teams = useActiveTeams(workspace.id);
   const mine = new Set(useMyTeams(workspace.id, me.user.id).map((t) => t.id));
   const sizes = useTeamSizes(workspace.id);
   const [query, setQuery] = useState("");

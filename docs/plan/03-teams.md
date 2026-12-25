@@ -190,13 +190,14 @@ Sources: [teams](https://linear.app/docs/teams) · [private teams](https://linea
   - The prune job purges after 30 days (D19).
   - A workspace must always keep one active team.
   - Done: access (`loadActor`) ignores deleted teams, so every surface and the sync replicas drop them through group changes; Delete lives in the team settings Danger zone and Restore under Administration → Teams → Recently deleted. A project shared only with a purged team is left with no teams and stays hidden.
-- [ ] **T11 Retire and restore a team.**
+- [x] **T11 Retire and restore a team.**
   - Add `team.retired_at`. The retire wizard: choose what happens to active and backlog issues (move them to another team,
     which reassigns identifiers via aliases, or cancel them), and re-parent or retire any sub-teams.
   - While retired, every command that writes to the team or its issues returns `CommandError("conflict", "Team is retired")`.
     Projects whose teams are **all** retired become read-only too.
   - The team is hidden from the sidebar and pickers but reachable through links and search. Show a banner saying "This
     team is retired", with a "Restore team" button for owners and admins.
+  - Done: `authorize` refuses writes on a retired team with `conflict` (`can` too, so rich-text editing turns off); membership changes and delete still work. The retire dialog cancels or keeps open issues, or sends you to Move all issues first. Sub-team handling waits for T20.
 - [x] **T12 Move all issues to another team** (used by T10 and T11, and also offered as its own Danger-zone action). A
       batch job with progress. Each issue gets a new identifier plus an alias. Map states by type, and labels by name, or
       drop the label.

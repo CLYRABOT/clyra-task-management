@@ -32,6 +32,7 @@ import {
   removeTeamMember,
   resolveApiKey,
   restoreTeam,
+  retireTeam,
   revokeApiKey,
   revokeInvitation,
   searchWorkspace,
@@ -40,6 +41,7 @@ import {
   startTeamIssueMove,
   suspendMember,
   unpinTeamResource,
+  unretireTeam,
   unsuspendMember,
   updateNotificationPreferences,
   updatePreferences,
@@ -426,6 +428,21 @@ export function createApi(deps: {
     return c.json({
       move: await getTeamIssueMove(cmd(c), c.req.param("id"), c.req.param("moveId")),
     });
+  });
+
+  api.post("/api/v1/workspaces/:id/teams/:teamId/retire", async (c) => {
+    const team = await retireTeam(
+      cmd(c),
+      c.req.param("id"),
+      c.req.param("teamId"),
+      await c.req.json(),
+    );
+    return c.json({ team });
+  });
+
+  api.post("/api/v1/workspaces/:id/teams/:teamId/unretire", async (c) => {
+    const team = await unretireTeam(cmd(c), c.req.param("id"), c.req.param("teamId"));
+    return c.json({ team });
   });
 
   api.post("/api/v1/workspaces/:id/teams/:teamId/delete", async (c) => {

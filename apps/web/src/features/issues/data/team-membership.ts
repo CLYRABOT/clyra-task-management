@@ -22,3 +22,10 @@ export const joinTeamLabel = (workspace: {
   features: { teamCreation: TeamCreation };
 }): string =>
   canCreateTeam(workspace.role, workspace.features) ? "Join or create a team" : "Join a team";
+
+/** Retire (T11) and restore a team; the team row change comes back through sync. */
+export const retireTeam = (workspaceId: string, teamId: string, openIssues: "cancel" | "keep") =>
+  api(`/api/v1/workspaces/${workspaceId}/teams/${teamId}/retire`, { body: { openIssues } });
+
+export const unretireTeam = (workspaceId: string, teamId: string) =>
+  api(`/api/v1/workspaces/${workspaceId}/teams/${teamId}/unretire`, { method: "POST" });

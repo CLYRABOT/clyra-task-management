@@ -43,9 +43,9 @@ import { FormAlert, toErrors, useAppForm } from "#/shared/form/index.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { useCycle, useTeamCycles } from "../data/cycles.ts";
 import {
+  useActiveTeams,
   useAssignableUsers,
   useLabels,
-  useTeams,
   useUsers,
   useWorkflowStates,
 } from "../data/hooks.ts";
@@ -96,7 +96,7 @@ export function CreateIssueDialog() {
   const defaults = useIssuesUi((s) => s.create.defaults);
   const { teamKey } = useParams({ strict: false });
   const workspace = useCurrentWorkspace();
-  const teams = useTeams(workspace.id);
+  const teams = useActiveTeams(workspace.id);
   const routeTeam = teams.find((t) => t.key.toLowerCase() === teamKey?.toLowerCase());
 
   useEffect(() => {
@@ -161,7 +161,7 @@ function CreateIssueForm({
   onExpandedChange: (expanded: boolean) => void;
 }) {
   const navigate = useNavigate();
-  const teams = useTeams(workspaceId);
+  const teams = useActiveTeams(workspaceId);
   const users = useUsers(workspaceId);
   const labels = useLabels(workspaceId);
   const projects = useProjects(workspaceId);

@@ -5,7 +5,7 @@ import { isUniqueViolation } from "./access.ts";
 import type { CommandContext } from "./context.ts";
 import { CommandError } from "./errors.ts";
 import { MODELS, toSyncedReaction } from "./models.ts";
-import { authorize, loadActor } from "./policy.ts";
+import { authorize, loadActor, refuseRetired } from "./policy.ts";
 import { appendSyncActions, groups } from "./sync.ts";
 import { parse } from "./validate.ts";
 
@@ -33,6 +33,7 @@ export async function createReaction(
         .for("share");
       if (!issue) throw new CommandError("not_found", "Issue not found");
       authorize(actor, "issue.read", { teamId: issue.teamId });
+      refuseRetired(actor, issue.teamId);
       const [row] = await tx
         .insert(schema.issueReaction)
         .values({ ...data, workspaceId, userId: ctx.principalId })

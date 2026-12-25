@@ -17,6 +17,7 @@ export {
   ProjectStatusIcon,
 } from "./components/project-bits.tsx";
 export { ReactionList } from "./components/reactions.tsx";
+export { RetiredTeamBanner } from "./components/retired-team-banner.tsx";
 export { SubscribeButton } from "./components/subscribe-button.tsx";
 export { JoinTeamButton, LeaveTeamDialog, useExploreTeam } from "./components/team-membership.tsx";
 export {
@@ -48,6 +49,7 @@ export {
   type IssuesQuery,
   pickableUsers,
   type ReactionGroup,
+  useActiveTeams,
   useIssue,
   useIssueByIdentifier,
   useIssueCountsByTeam,
@@ -163,7 +165,14 @@ export {
   useTeamNotificationSetting,
 } from "./data/subscriptions.ts";
 export { disposeEngines, useSyncStatus } from "./data/sync.ts";
-export { canSelfJoin, joinTeam, joinTeamLabel, leaveTeam } from "./data/team-membership.ts";
+export {
+  canSelfJoin,
+  joinTeam,
+  joinTeamLabel,
+  leaveTeam,
+  retireTeam,
+  unretireTeam,
+} from "./data/team-membership.ts";
 export { EmojiPanel, EmojiPicker } from "./editor/emoji-picker.tsx";
 export {
   LazyInitiativeDescription,

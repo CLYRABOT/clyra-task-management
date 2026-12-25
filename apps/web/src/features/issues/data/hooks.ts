@@ -39,6 +39,12 @@ export function useTeams(workspaceId: string): SyncedTeam[] {
   );
 }
 
+/** Teams that aren't retired (T11): the ones pickers and the sidebar offer. */
+export function useActiveTeams(workspaceId: string): SyncedTeam[] {
+  const teams = useTeams(workspaceId);
+  return useMemo(() => teams.filter((t) => !t.retiredAt), [teams]);
+}
+
 export function useTeamByKey(workspaceId: string, key: string): SyncedTeam | undefined {
   const teams = useSelector(issuesStore, (s) => s.teams);
   // Old keys (from before a rename) keep team links working.

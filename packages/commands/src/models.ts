@@ -103,6 +103,7 @@ export const toSyncedTeam = (t: Row<typeof schema.team>): SyncedTeam => ({
   joinPolicy: t.joinPolicy,
   memberManage: t.memberManage,
   settingsManage: t.settingsManage,
+  retiredAt: t.retiredAt?.toISOString() ?? null,
   createdAt: t.createdAt.toISOString(),
 });
 
