@@ -10,6 +10,8 @@ import {
   createDocumentSchema,
   type DocumentPlace,
   documentDepthProblem,
+  type ImportDocumentsInput,
+  importDocumentsSchema,
   type MoveDocumentInput,
   moveDocumentSchema,
   newId,
@@ -20,6 +22,7 @@ import {
   type JSONContent,
   jsonToMarkdown,
   jsonToYUpdate,
+  markdownToJSON,
   stripCommentThreads,
   yStateToJSON,
 } from "@clyra/richtext";
@@ -856,5 +859,61 @@ export async function updateDocumentPin(
       },
     ]);
     return toSyncedDocumentPin(row);
+  });
+}
+
+/**
+ * Markdown import (DOC22): create the pages in My documents, nested as given, in one
+ * transaction, each with its markdown as the first body. The client unpacks zips and uploads
+ * images first; this only checks the tree (parents come first, at most five levels).
+ */
+export async function importDocuments(
+  ctx: CommandContext,
+  workspaceId: string,
+  input: ImportDocumentsInput,
+): Promise<{ rootIds: string[]; count: number }> {
+  const { pages } = parse(importDocumentsSchema, input);
+  const depth = new Map<string, number>();
+  for (const p of pages) {
+    if (depth.has(p.key)) throw new CommandError("validation", "Duplicate page in import", "pages");
+    const parentDepth = p.parent === null ? 0 : depth.get(p.parent);
+    if (parentDepth === undefined)
+      throw new CommandError("validation", "A page's parent must come before it", "pages");
+    const problem = documentDepthProblem(parentDepth, 0);
+    if (problem) throw new CommandError("validation", problem, "pages");
+    depth.set(p.key, parentDepth + 1);
+  }
+  return ctx.db.transaction(async (tx) => {
+    // Each page is created by the ordinary command, as a savepoint of this transaction.
+    const inner: CommandContext = { ...ctx, db: tx as unknown as Database };
+    const idOf = new Map<string, string>();
+    const rootIds: string[] = [];
+    for (const p of pages) {
+      const id = newId();
+      const parentId = p.parent === null ? null : (idOf.get(p.parent) ?? null);
+      await createDocument(inner, workspaceId, {
+        id,
+        title: p.title,
+        parentId,
+        place: { container: "personal" },
+      });
+      idOf.set(p.key, id);
+      if (!parentId) rootIds.push(id);
+      if (!p.markdown.trim()) continue;
+      const json = markdownToJSON(p.markdown);
+      await tx
+        .insert(schema.richDoc)
+        .values({
+          name: `document:${id}:body`,
+          workspaceId,
+          state: Buffer.from(jsonToYUpdate(json)),
+        })
+        .onConflictDoNothing();
+      await tx
+        .update(schema.document)
+        .set({ contentMd: jsonToMarkdown(json) })
+        .where(eq(schema.document.id, id));
+    }
+    return { rootIds, count: pages.length };
   });
 }

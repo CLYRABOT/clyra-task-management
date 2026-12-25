@@ -26,6 +26,7 @@ import {
   getSecuritySettings,
   getTeamArchive,
   getTeamIssueMove,
+  importDocuments,
   inviteMembers,
   joinTeam,
   labelUsage,
@@ -536,6 +537,24 @@ export function createApi(deps: {
       document: await getPublicDocument(db, c.req.param("workspace"), c.req.param("slugId")),
     });
   });
+  // Markdown import (DOC22): the client unpacks files and uploads images; this creates the pages.
+  api.post(
+    "/api/v1/workspaces/:id/documents/import",
+    bodyLimit({
+      maxSize: 60 * 1024 * 1024,
+      onError: (c) =>
+        c.json({ error: { code: "validation", message: "This import is too large" } }, 413),
+    }),
+    async (c) =>
+      c.json(
+        await importDocuments(
+          cmd(c),
+          c.req.param("id"),
+          (await docBody(c)) as Parameters<typeof importDocuments>[2],
+        ),
+        201,
+      ),
+  );
   // A team's document link policy (DOC12): team owners and admins.
   api.patch("/api/v1/workspaces/:id/teams/:teamId/document-sharing", async (c) =>
     c.json({

@@ -43,6 +43,7 @@
     "@tiptap/react": "3.35.3",
     "@tiptap/suggestion": "3.35.3",
     "better-auth": "^1.7.31",
+    "fflate": "^0.8.4",
     "katex": "^0.19.1",
     "lucide-react": "^1.95.0",
     "react": "^19.3.1",

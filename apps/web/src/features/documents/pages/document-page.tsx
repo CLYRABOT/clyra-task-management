@@ -66,6 +66,7 @@ import {
 import { SharePopover } from "../components/share-popover.tsx";
 import { SubscribersMenu } from "../components/subscribers-menu.tsx";
 import { VersionHistoryDialog } from "../components/version-history.tsx";
+import { exportDocumentMarkdown } from "../data/markdown-transfer.ts";
 import { canEditDocument, containerLabel } from "../model/access.ts";
 import { documentPath } from "../model/link.ts";
 import { PublicDocumentView } from "./public-document-page.tsx";
@@ -437,6 +438,24 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
                 </DropdownMenuItem>
               </DropdownMenuSubContent>
             </DropdownMenuSub>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>Download</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
+                <DropdownMenuItem
+                  onSelect={() =>
+                    void exportDocumentMarkdown(workspace.id, doc.id, docs).catch(() =>
+                      toast.error("Couldn't export the document"),
+                    )
+                  }
+                >
+                  Markdown
+                </DropdownMenuItem>
+                {/* Printing lets the browser save a PDF; the print stylesheet keeps only the page. */}
+                <DropdownMenuItem onSelect={() => setTimeout(() => window.print(), 0)}>
+                  PDF
+                </DropdownMenuItem>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
             <DropdownMenuItem
               onSelect={() =>
                 void run(
@@ -468,7 +487,7 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full justify-center gap-10 px-6">
-          <article className="w-full max-w-3xl min-w-0 pt-10 pb-24">
+          <article data-print-root className="w-full max-w-3xl min-w-0 pt-10 pb-24">
             {linkPaused && (
               <p
                 role="status"

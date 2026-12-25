@@ -9,3 +9,34 @@
 
 /* Scan this app's files for Tailwind classes (the UI package scans its own). */
 @source "./";
+
+/* Download › PDF prints the document page: only its article, on white, without app chrome. */
+@media print {
+  /* The app shell scrolls inside fixed-height panes; let long documents run onto more pages. */
+  body:has([data-print-root]) * {
+    visibility: hidden;
+    /* biome-ignore lint/complexity/noImportantStyles: has to beat Tailwind overflow utilities */
+    overflow: visible !important;
+  }
+  html:has([data-print-root]),
+  body:has([data-print-root]) {
+    /* biome-ignore lint/complexity/noImportantStyles: has to beat Tailwind height utilities */
+    height: auto !important;
+  }
+  body:has([data-print-root]) [data-print-root],
+  body:has([data-print-root]) [data-print-root] * {
+    visibility: visible;
+  }
+  body:has([data-print-root]) [data-print-root] {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    max-width: none;
+    padding: 0;
+    color: black;
+    background: white;
+  }
+  body:has([data-print-root]) [data-print-root] button {
+    display: none;
+  }
+}

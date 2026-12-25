@@ -422,10 +422,16 @@ document plan limits (D16: no limits), and "Report page" for public documents.
     document" otherwise). Breadcrumbs and sub-pages come from the same tree. The document route's head sets
     `robots: noindex`. Uploaded images and files in a public page need a session today, so they don't load for
     visitors. e2e written, not run.
-- [ ] **DOC22 Import and export** (D22).
+- [x] **DOC22 Import and export** (D22).
   - Download › Markdown (sub-pages as a `.zip` of folders) and › PDF (a print stylesheet, then the browser's PDF).
   - Import from the Documents page `···` menu: `.md` or `.zip` files, imported into My documents. Folders become nested
     pages. Anything deeper than 5 levels moves up, and the final summary lists it. Images inside the zip are uploaded.
+  - _Done as:_ zips are built and read in the browser with fflate, so the server only sees markdown. The layout logic
+    (`features/documents/model/markdown-io.ts`, unit-tested) maps `Title.md` plus a `Title/` folder to a page and its
+    sub-pages, both ways. Images in a zip go through `POST /api/v1/uploads` and their references are rewritten to the
+    uploaded URLs. `POST …/documents/import` (`importDocuments`) creates the whole tree in My documents in one
+    transaction, at most 500 pages. PDF is `window.print()` with an `@media print` stylesheet that keeps only the
+    article marked `data-print-root`. A single page downloads as one `.md`.
 
 ### G. Quality
 

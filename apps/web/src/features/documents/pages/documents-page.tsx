@@ -16,11 +16,12 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@clyra/ui/components/dropdown-menu";
+import { toast } from "@clyra/ui/components/sonner";
 import { cn } from "@clyra/ui/lib/utils";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { Ellipsis, FileText, ListFilter, Plus, SlidersHorizontal } from "lucide-react";
-import { type DragEvent, useMemo, useState } from "react";
+import { type ChangeEvent, type DragEvent, useMemo, useRef, useState } from "react";
 import { dropIndex, orderAt } from "#/features/favorites/index.ts";
 import {
   createDocument,
@@ -38,6 +39,7 @@ import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { DocumentRow } from "../components/document-row.tsx";
 import { RecentlyDeletedDialog } from "../components/recently-deleted-dialog.tsx";
+import { importMarkdownFiles } from "../data/markdown-transfer.ts";
 import { documentPath } from "../model/link.ts";
 import {
   ancestorTitles,
@@ -93,6 +95,37 @@ export function DocumentsPage({ tab }: { tab: DocumentTab }) {
   const teams = useTeams(workspace.id);
   const view = useSelector(documentsView, (s) => s);
   const [deletedOpen, setDeletedOpen] = useState(false);
+  const importInput = useRef<HTMLInputElement>(null);
+
+  const onImport = (e: ChangeEvent<HTMLInputElement>) => {
+    const files = [...(e.target.files ?? [])];
+    e.target.value = "";
+    if (files.length === 0) return;
+    const done = importMarkdownFiles(workspace.id, files).then((r) => {
+      void navigate({
+        to: "/$workspace/documents",
+        params: { workspace: workspace.urlKey },
+        search: { tab: "mine" },
+      });
+      return r;
+    });
+    toast.promise(done, {
+      loading: "Importing…",
+      success: (r) => ({
+        message: `Imported ${r.count} ${r.count === 1 ? "page" : "pages"} to My documents`,
+        description:
+          [
+            r.movedUp.length > 0 &&
+              `Moved up to fit five levels: ${r.movedUp.slice(0, 5).join(", ")}${r.movedUp.length > 5 ? "…" : ""}`,
+            r.skippedImages > 0 &&
+              `${r.skippedImages} ${r.skippedImages === 1 ? "image" : "images"} couldn't be uploaded`,
+          ]
+            .filter(Boolean)
+            .join(". ") || undefined,
+      }),
+      error: (err: unknown) => (err instanceof Error ? err.message : "Import failed"),
+    });
+  };
   const usersById = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
 
   const ctx = useMemo(
@@ -218,6 +251,9 @@ export function DocumentsPage({ tab }: { tab: DocumentTab }) {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
+            <DropdownMenuItem onSelect={() => importInput.current?.click()}>
+              Import Markdown…
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setDeletedOpen(true)}>
               View recently deleted documents
             </DropdownMenuItem>
@@ -390,6 +426,15 @@ export function DocumentsPage({ tab }: { tab: DocumentTab }) {
           </ul>
         </div>
       )}
+      <input
+        ref={importInput}
+        type="file"
+        multiple
+        accept=".md,.markdown,.zip,text/markdown,application/zip"
+        aria-label="Import Markdown files"
+        className="hidden"
+        onChange={onImport}
+      />
       <RecentlyDeletedDialog
         workspaceId={workspace.id}
         open={deletedOpen}

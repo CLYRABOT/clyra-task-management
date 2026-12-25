@@ -53,6 +53,7 @@ export {
   deleteDocument,
   duplicateDocument,
   getDocument,
+  importDocuments,
   listDocuments,
   moveDocument,
   pinDocument,

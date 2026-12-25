@@ -264,3 +264,26 @@ export const teamDocumentSharingSchema = z.object({
   docLinkSharers: z.enum(TEAM_PERMISSIONS).optional(),
 });
 export type TeamDocumentSharingInput = z.infer<typeof teamDocumentSharingSchema>;
+
+/** Most pages one import may create (DOC22), and the longest markdown body each may bring. */
+export const MAX_IMPORT_PAGES = 500;
+export const MAX_IMPORT_MARKDOWN = 100_000;
+
+/**
+ * Markdown import (DOC22): pages in creation order, each naming its parent by `key` (an earlier
+ * page) or none for a new top-level document in My documents.
+ */
+export const importDocumentsSchema = z.object({
+  pages: z
+    .array(
+      z.object({
+        key: z.string().min(1).max(1000),
+        parent: z.string().min(1).max(1000).nullable(),
+        title,
+        markdown: z.string().max(MAX_IMPORT_MARKDOWN),
+      }),
+    )
+    .min(1, "Nothing to import")
+    .max(MAX_IMPORT_PAGES, `At most ${MAX_IMPORT_PAGES} pages per import`),
+});
+export type ImportDocumentsInput = z.infer<typeof importDocumentsSchema>;

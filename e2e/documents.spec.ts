@@ -318,3 +318,33 @@ test("documents: a team can turn off sharing its documents by link", async ({ pa
     page.getByRole("combobox", { name: "Who can share workspace links" }),
   ).toBeDisabled();
 });
+
+test("documents: import Markdown into My documents and download it back", async ({ page }) => {
+  const id = unique();
+  await onboardOwner(page, id);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Documents" })
+    .click();
+
+  // Two loose files become two pages; a zip would keep its folder nesting.
+  await page.getByLabel("Import Markdown files").setInputFiles([
+    { name: "Guide.md", mimeType: "text/markdown", buffer: Buffer.from("# Guide\n\nStart here.") },
+    { name: "Setup.md", mimeType: "text/markdown", buffer: Buffer.from("# Setup\n\nInstall it.") },
+  ]);
+  await expect(page.getByText(/Imported 2 pages to My documents/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "My documents" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await page.getByRole("link", { name: "Guide" }).first().click();
+  await expect(page.getByText("Start here.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Document actions" }).click();
+  await page.getByRole("menuitem", { name: "Download" }).hover();
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: "Markdown", exact: true }).click();
+  const file = await downloading;
+  expect(file.suggestedFilename()).toBe("Guide.md");
+});
