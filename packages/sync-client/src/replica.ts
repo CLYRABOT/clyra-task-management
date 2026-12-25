@@ -12,6 +12,7 @@ export type Row = { id: string } & Record<string, unknown>;
 export const STORED_MODELS = [
   "team",
   "team_member",
+  "team_resource",
   "workflow_state",
   "user",
   "label",
@@ -154,7 +155,15 @@ export class Replica {
     const teams = new Set(teamIds);
     const batches: Batches = new Map();
     const removedIssues = new Set<string>();
-    for (const m of ["team", "team_member", "workflow_state", "label", "cycle", "issue"] as const) {
+    for (const m of [
+      "team",
+      "team_member",
+      "team_resource",
+      "workflow_state",
+      "label",
+      "cycle",
+      "issue",
+    ] as const) {
       const table = this.rows.get(m);
       for (const row of [...(table?.values() ?? [])]) {
         const teamId = m === "team" ? row.id : (row.teamId as string | null | undefined);

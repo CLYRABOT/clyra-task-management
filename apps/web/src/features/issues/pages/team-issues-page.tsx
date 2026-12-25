@@ -103,8 +103,14 @@ export function TeamIssuesPage({
           </>
         }
       >
-        <TeamIcon team={team} />
-        <span className="truncate font-medium">{team.name}</span>
+        <Link
+          to="/$workspace/team/$teamKey"
+          params={{ workspace: workspace.urlKey, teamKey: team.key }}
+          className="flex min-w-0 items-center gap-2 rounded-sm outline-none hover:text-foreground/80 focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          <TeamIcon team={team} />
+          <span className="truncate font-medium">{team.name}</span>
+        </Link>
         <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/60" aria-hidden="true" />
         <h1 className="truncate text-muted-foreground">Issues</h1>
         <FavoriteButton target={{ kind: "team_issues", teamId: team.id, view }} />

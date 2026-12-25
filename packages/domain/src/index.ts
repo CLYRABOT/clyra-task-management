@@ -19,4 +19,5 @@ export * from "./search/query.ts";
 export * from "./search/rank.ts";
 export * from "./security.ts";
 export * from "./sync-protocol.ts";
+export * from "./team-resource.ts";
 export * from "./user-agent.ts";

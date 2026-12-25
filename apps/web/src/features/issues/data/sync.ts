@@ -29,6 +29,7 @@ const MODEL_TO_KEY = {
   project_update_reaction: "projectUpdateReactions",
   cycle: "cycles",
   team_member: "teamMembers",
+  team_resource: "teamResources",
   initiative: "initiatives",
   initiative_parent: "initiativeParents",
   initiative_project: "initiativeProjects",

@@ -480,6 +480,7 @@ export type TeamPatch = Partial<
     SyncedTeam,
     | "name"
     | "key"
+    | "description"
     | "icon"
     | "color"
     | "autoCloseParent"

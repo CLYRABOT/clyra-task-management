@@ -9,6 +9,7 @@ import type {
   SyncedLabel,
   SyncedTeam,
   SyncedTeamMember,
+  SyncedTeamResource,
   SyncedUser,
   SyncedWorkflowState,
   WorkflowStateType,
@@ -321,6 +322,15 @@ export function useMyTeams(workspaceId: string, principalId: string): SyncedTeam
 export function useTeamMembers(teamId: string | undefined): SyncedTeamMember[] {
   const members = useSelector(issuesStore, (s) => s.teamMembers);
   return useMemo(() => members.filter((m) => m.teamId === teamId), [members, teamId]);
+}
+
+/** What a team pinned to its home page, in pin order. */
+export function useTeamResources(teamId: string | undefined): SyncedTeamResource[] {
+  const resources = useSelector(issuesStore, (s) => s.teamResources);
+  return useMemo(
+    () => resources.filter((r) => r.teamId === teamId).sort((a, b) => a.sortOrder - b.sortOrder),
+    [resources, teamId],
+  );
 }
 
 /** How many of the visible teams each person is on, for the members table. */

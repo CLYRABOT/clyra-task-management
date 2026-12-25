@@ -53,12 +53,14 @@ import { Route as WorkspaceProjectProjectIdIndexRouteImport } from './routes/$wo
 import { Route as WorkspaceProjectProjectIdActivityRouteImport } from './routes/$workspace/project/$projectId/activity'
 import { Route as WorkspaceProjectProjectIdIssuesRouteImport } from './routes/$workspace/project/$projectId/issues'
 import { Route as WorkspaceSettingsTeamsIndexRouteImport } from './routes/$workspace/settings/teams/index'
+import { Route as WorkspaceTeamTeamKeyIndexRouteImport } from './routes/$workspace/team/$teamKey/index'
 import { Route as WorkspaceTeamTeamKeyViewRouteImport } from './routes/$workspace/team/$teamKey/$view'
 import { Route as WorkspaceTeamTeamKeyCyclesRouteImport } from './routes/$workspace/team/$teamKey/cycles'
 import { Route as WorkspaceTeamTeamKeyProjectsRouteImport } from './routes/$workspace/team/$teamKey/projects'
 import { Route as WorkspaceTeamTeamKeySettingsRouteImport } from './routes/$workspace/team/$teamKey/settings'
 import { Route as WorkspaceSettingsTeamsTeamKeyIndexRouteImport } from './routes/$workspace/settings/teams/$teamKey/index'
 import { Route as WorkspaceSettingsTeamsTeamKeyAccessRouteImport } from './routes/$workspace/settings/teams/$teamKey/access'
+import { Route as WorkspaceSettingsTeamsTeamKeyGeneralRouteImport } from './routes/$workspace/settings/teams/$teamKey/general'
 import { Route as WorkspaceSettingsTeamsTeamKeyLabelsRouteImport } from './routes/$workspace/settings/teams/$teamKey/labels'
 import { Route as WorkspaceSettingsTeamsTeamKeyMembersRouteImport } from './routes/$workspace/settings/teams/$teamKey/members'
 import { Route as WorkspaceSettingsTeamsTeamKeyWorkflowRouteImport } from './routes/$workspace/settings/teams/$teamKey/workflow'
@@ -304,6 +306,12 @@ const WorkspaceSettingsTeamsIndexRoute =
     path: '/teams/',
     getParentRoute: () => WorkspaceSettingsRouteRoute,
   } as any)
+const WorkspaceTeamTeamKeyIndexRoute =
+  WorkspaceTeamTeamKeyIndexRouteImport.update({
+    id: '/team/$teamKey/',
+    path: '/team/$teamKey/',
+    getParentRoute: () => WorkspaceRouteRoute,
+  } as any)
 const WorkspaceTeamTeamKeyViewRoute =
   WorkspaceTeamTeamKeyViewRouteImport.update({
     id: '/team/$teamKey/$view',
@@ -338,6 +346,12 @@ const WorkspaceSettingsTeamsTeamKeyAccessRoute =
   WorkspaceSettingsTeamsTeamKeyAccessRouteImport.update({
     id: '/teams/$teamKey/access',
     path: '/teams/$teamKey/access',
+    getParentRoute: () => WorkspaceSettingsRouteRoute,
+  } as any)
+const WorkspaceSettingsTeamsTeamKeyGeneralRoute =
+  WorkspaceSettingsTeamsTeamKeyGeneralRouteImport.update({
+    id: '/teams/$teamKey/general',
+    path: '/teams/$teamKey/general',
     getParentRoute: () => WorkspaceSettingsRouteRoute,
   } as any)
 const WorkspaceSettingsTeamsTeamKeyLabelsRoute =
@@ -414,7 +428,9 @@ export interface FileRoutesByFullPath {
   '/$workspace/team/$teamKey/settings': typeof WorkspaceTeamTeamKeySettingsRoute
   '/$workspace/project/$projectId/': typeof WorkspaceProjectProjectIdIndexRoute
   '/$workspace/settings/teams/': typeof WorkspaceSettingsTeamsIndexRoute
+  '/$workspace/team/$teamKey/': typeof WorkspaceTeamTeamKeyIndexRoute
   '/$workspace/settings/teams/$teamKey/access': typeof WorkspaceSettingsTeamsTeamKeyAccessRoute
+  '/$workspace/settings/teams/$teamKey/general': typeof WorkspaceSettingsTeamsTeamKeyGeneralRoute
   '/$workspace/settings/teams/$teamKey/labels': typeof WorkspaceSettingsTeamsTeamKeyLabelsRoute
   '/$workspace/settings/teams/$teamKey/members': typeof WorkspaceSettingsTeamsTeamKeyMembersRoute
   '/$workspace/settings/teams/$teamKey/workflow': typeof WorkspaceSettingsTeamsTeamKeyWorkflowRoute
@@ -467,7 +483,9 @@ export interface FileRoutesByTo {
   '/$workspace/team/$teamKey/settings': typeof WorkspaceTeamTeamKeySettingsRoute
   '/$workspace/project/$projectId': typeof WorkspaceProjectProjectIdIndexRoute
   '/$workspace/settings/teams': typeof WorkspaceSettingsTeamsIndexRoute
+  '/$workspace/team/$teamKey': typeof WorkspaceTeamTeamKeyIndexRoute
   '/$workspace/settings/teams/$teamKey/access': typeof WorkspaceSettingsTeamsTeamKeyAccessRoute
+  '/$workspace/settings/teams/$teamKey/general': typeof WorkspaceSettingsTeamsTeamKeyGeneralRoute
   '/$workspace/settings/teams/$teamKey/labels': typeof WorkspaceSettingsTeamsTeamKeyLabelsRoute
   '/$workspace/settings/teams/$teamKey/members': typeof WorkspaceSettingsTeamsTeamKeyMembersRoute
   '/$workspace/settings/teams/$teamKey/workflow': typeof WorkspaceSettingsTeamsTeamKeyWorkflowRoute
@@ -524,7 +542,9 @@ export interface FileRoutesById {
   '/$workspace/team/$teamKey/settings': typeof WorkspaceTeamTeamKeySettingsRoute
   '/$workspace/project/$projectId/': typeof WorkspaceProjectProjectIdIndexRoute
   '/$workspace/settings/teams/': typeof WorkspaceSettingsTeamsIndexRoute
+  '/$workspace/team/$teamKey/': typeof WorkspaceTeamTeamKeyIndexRoute
   '/$workspace/settings/teams/$teamKey/access': typeof WorkspaceSettingsTeamsTeamKeyAccessRoute
+  '/$workspace/settings/teams/$teamKey/general': typeof WorkspaceSettingsTeamsTeamKeyGeneralRoute
   '/$workspace/settings/teams/$teamKey/labels': typeof WorkspaceSettingsTeamsTeamKeyLabelsRoute
   '/$workspace/settings/teams/$teamKey/members': typeof WorkspaceSettingsTeamsTeamKeyMembersRoute
   '/$workspace/settings/teams/$teamKey/workflow': typeof WorkspaceSettingsTeamsTeamKeyWorkflowRoute
@@ -582,7 +602,9 @@ export interface FileRouteTypes {
     | '/$workspace/team/$teamKey/settings'
     | '/$workspace/project/$projectId/'
     | '/$workspace/settings/teams/'
+    | '/$workspace/team/$teamKey/'
     | '/$workspace/settings/teams/$teamKey/access'
+    | '/$workspace/settings/teams/$teamKey/general'
     | '/$workspace/settings/teams/$teamKey/labels'
     | '/$workspace/settings/teams/$teamKey/members'
     | '/$workspace/settings/teams/$teamKey/workflow'
@@ -635,7 +657,9 @@ export interface FileRouteTypes {
     | '/$workspace/team/$teamKey/settings'
     | '/$workspace/project/$projectId'
     | '/$workspace/settings/teams'
+    | '/$workspace/team/$teamKey'
     | '/$workspace/settings/teams/$teamKey/access'
+    | '/$workspace/settings/teams/$teamKey/general'
     | '/$workspace/settings/teams/$teamKey/labels'
     | '/$workspace/settings/teams/$teamKey/members'
     | '/$workspace/settings/teams/$teamKey/workflow'
@@ -691,7 +715,9 @@ export interface FileRouteTypes {
     | '/$workspace/team/$teamKey/settings'
     | '/$workspace/project/$projectId/'
     | '/$workspace/settings/teams/'
+    | '/$workspace/team/$teamKey/'
     | '/$workspace/settings/teams/$teamKey/access'
+    | '/$workspace/settings/teams/$teamKey/general'
     | '/$workspace/settings/teams/$teamKey/labels'
     | '/$workspace/settings/teams/$teamKey/members'
     | '/$workspace/settings/teams/$teamKey/workflow'
@@ -1021,6 +1047,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspaceSettingsTeamsIndexRouteImport
       parentRoute: typeof WorkspaceSettingsRouteRoute
     }
+    '/$workspace/team/$teamKey/': {
+      id: '/$workspace/team/$teamKey/'
+      path: '/team/$teamKey'
+      fullPath: '/$workspace/team/$teamKey/'
+      preLoaderRoute: typeof WorkspaceTeamTeamKeyIndexRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
+    }
     '/$workspace/team/$teamKey/$view': {
       id: '/$workspace/team/$teamKey/$view'
       path: '/team/$teamKey/$view'
@@ -1061,6 +1094,13 @@ declare module '@tanstack/react-router' {
       path: '/teams/$teamKey/access'
       fullPath: '/$workspace/settings/teams/$teamKey/access'
       preLoaderRoute: typeof WorkspaceSettingsTeamsTeamKeyAccessRouteImport
+      parentRoute: typeof WorkspaceSettingsRouteRoute
+    }
+    '/$workspace/settings/teams/$teamKey/general': {
+      id: '/$workspace/settings/teams/$teamKey/general'
+      path: '/teams/$teamKey/general'
+      fullPath: '/$workspace/settings/teams/$teamKey/general'
+      preLoaderRoute: typeof WorkspaceSettingsTeamsTeamKeyGeneralRouteImport
       parentRoute: typeof WorkspaceSettingsRouteRoute
     }
     '/$workspace/settings/teams/$teamKey/labels': {
@@ -1113,6 +1153,7 @@ interface WorkspaceSettingsRouteRouteChildren {
   WorkspaceSettingsIndexRoute: typeof WorkspaceSettingsIndexRoute
   WorkspaceSettingsTeamsIndexRoute: typeof WorkspaceSettingsTeamsIndexRoute
   WorkspaceSettingsTeamsTeamKeyAccessRoute: typeof WorkspaceSettingsTeamsTeamKeyAccessRoute
+  WorkspaceSettingsTeamsTeamKeyGeneralRoute: typeof WorkspaceSettingsTeamsTeamKeyGeneralRoute
   WorkspaceSettingsTeamsTeamKeyLabelsRoute: typeof WorkspaceSettingsTeamsTeamKeyLabelsRoute
   WorkspaceSettingsTeamsTeamKeyMembersRoute: typeof WorkspaceSettingsTeamsTeamKeyMembersRoute
   WorkspaceSettingsTeamsTeamKeyWorkflowRoute: typeof WorkspaceSettingsTeamsTeamKeyWorkflowRoute
@@ -1142,6 +1183,8 @@ const WorkspaceSettingsRouteRouteChildren: WorkspaceSettingsRouteRouteChildren =
     WorkspaceSettingsTeamsIndexRoute: WorkspaceSettingsTeamsIndexRoute,
     WorkspaceSettingsTeamsTeamKeyAccessRoute:
       WorkspaceSettingsTeamsTeamKeyAccessRoute,
+    WorkspaceSettingsTeamsTeamKeyGeneralRoute:
+      WorkspaceSettingsTeamsTeamKeyGeneralRoute,
     WorkspaceSettingsTeamsTeamKeyLabelsRoute:
       WorkspaceSettingsTeamsTeamKeyLabelsRoute,
     WorkspaceSettingsTeamsTeamKeyMembersRoute:
@@ -1175,6 +1218,7 @@ interface WorkspaceRouteRouteChildren {
   WorkspaceTeamTeamKeyProjectsRoute: typeof WorkspaceTeamTeamKeyProjectsRoute
   WorkspaceTeamTeamKeySettingsRoute: typeof WorkspaceTeamTeamKeySettingsRoute
   WorkspaceProjectProjectIdIndexRoute: typeof WorkspaceProjectProjectIdIndexRoute
+  WorkspaceTeamTeamKeyIndexRoute: typeof WorkspaceTeamTeamKeyIndexRoute
   WorkspaceTeamTeamKeyCycleNumberRoute: typeof WorkspaceTeamTeamKeyCycleNumberRoute
 }
 
@@ -1197,6 +1241,7 @@ const WorkspaceRouteRouteChildren: WorkspaceRouteRouteChildren = {
   WorkspaceTeamTeamKeyProjectsRoute: WorkspaceTeamTeamKeyProjectsRoute,
   WorkspaceTeamTeamKeySettingsRoute: WorkspaceTeamTeamKeySettingsRoute,
   WorkspaceProjectProjectIdIndexRoute: WorkspaceProjectProjectIdIndexRoute,
+  WorkspaceTeamTeamKeyIndexRoute: WorkspaceTeamTeamKeyIndexRoute,
   WorkspaceTeamTeamKeyCycleNumberRoute: WorkspaceTeamTeamKeyCycleNumberRoute,
 }
 

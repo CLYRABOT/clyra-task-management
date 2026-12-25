@@ -205,12 +205,13 @@ Sources: [teams](https://linear.app/docs/teams) · [private teams](https://linea
 - [x] **T13 Sidebar: joined teams and Exploring.** "Your teams" shows only teams you're a member of, ordered by a per-user
       drag order stored in preferences. Opening a public team you haven't joined adds it to a temporary "Exploring"
       section (local, cleared on reload) with a Join button.
-- [ ] **T14 Team home page** (`/$workspace/team/$teamKey`, which today goes straight to issues). Tabs:
+- [x] **T14 Team home page** (`/$workspace/team/$teamKey`, which today goes straight to issues). Tabs:
   - **Overview:** description, pinned resources (links, issues, projects, and documents later), member avatars, and quick
     links to Issues, Projects, Cycles, Triage, Views, and Settings. Pin and unpin through commands on a `team_resource`
     table synced to `team:`.
   - **Members:** list with roles, plus Add and Remove when allowed.
   - **Documents:** added when documents exist (a later batch).
+  - Done: the home page has Overview (an editable description, pinned links, issues and projects, member avatars, and quick links to Issues, Projects, Cycles and Settings) and Members tabs. Triage and Views links wait for those features. Members are added and removed in team settings. Team settings now open on an overview of every area with its current value; General moved to `settings/teams/$teamKey/general`.
 - [x] **T15 Default pages and their filters.** Write each default page as a filter AST constant in `@clyra/domain`, so
       the M3 views engine reuses it: Issues (not archived or deleted, all state types), Active (unstarted + started),
       Backlog (backlog type). Add a "Backlog" state group setting so teams can have more than one backlog state ("Icebox").

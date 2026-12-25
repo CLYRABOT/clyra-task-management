@@ -64,7 +64,7 @@ function General({ team, can }: { team: SyncedTeam; can: TeamPermissions }) {
     // The URL follows the key; the old one still resolves, but would look stale.
     const goTo = (teamKey: string) =>
       void navigate({
-        to: "/$workspace/settings/teams/$teamKey",
+        to: "/$workspace/settings/teams/$teamKey/general",
         params: { workspace: workspace.urlKey, teamKey },
         replace: true,
       });

@@ -19,6 +19,10 @@ test("sub-issues: inherit the parent's priority and close the parent by team rul
   // The rule is off until the team turns it on.
   await page.getByRole("link", { name: "Team settings" }).click();
   await expect(page).toHaveURL(new RegExp(`/${urlKey}/settings/teams/ENG$`));
+  await page
+    .getByRole("region", { name: "Team setup" })
+    .getByRole("link", { name: "General", exact: true })
+    .click();
   const rule = page.getByRole("switch", {
     name: "Close the parent when all its sub-issues are done",
   });

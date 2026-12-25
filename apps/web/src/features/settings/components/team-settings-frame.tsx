@@ -12,7 +12,8 @@ import { SettingsFrame } from "#/shared/components/settings-frame.tsx";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 
 const TABS = [
-  { label: "General", to: "/$workspace/settings/teams/$teamKey" },
+  { label: "Overview", to: "/$workspace/settings/teams/$teamKey" },
+  { label: "General", to: "/$workspace/settings/teams/$teamKey/general" },
   { label: "Members", to: "/$workspace/settings/teams/$teamKey/members" },
   { label: "Workflow", to: "/$workspace/settings/teams/$teamKey/workflow" },
   { label: "Labels", to: "/$workspace/settings/teams/$teamKey/labels" },
@@ -20,7 +21,7 @@ const TABS = [
 ] as const;
 
 /**
- * The frame of a team's settings pages: the team as the title and the General, Members,
+ * The frame of a team's settings pages: the team as the title and the Overview, General, Members,
  * Workflow, Labels and Access tabs. `children` gets the team and what the viewer may change.
  */
 export function TeamSettingsFrame({

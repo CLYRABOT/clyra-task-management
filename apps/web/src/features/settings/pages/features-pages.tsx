@@ -75,7 +75,7 @@ export function CyclesSettingsPage() {
           {teams.map((t) => (
             <li key={t.id}>
               <Link
-                to="/$workspace/settings/teams/$teamKey"
+                to="/$workspace/settings/teams/$teamKey/general"
                 params={{ workspace: workspace.urlKey, teamKey: t.key }}
                 className="flex items-center gap-3 px-4 py-2.5 text-[13px] hover:bg-accent/50"
               >

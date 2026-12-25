@@ -30,6 +30,7 @@ import {
   toSyncedTeam,
   toSyncedTeamMember,
   toSyncedTeamNotificationSetting,
+  toSyncedTeamResource,
   toSyncedUser,
   type Who,
 } from "@clyra/commands";
@@ -220,6 +221,11 @@ export async function bootstrap(
           .from(schema.cycle)
           .where(inArray(schema.cycle.teamId, teamIds));
         for (const c of cycles) out.push(line("cycle", toSyncedCycle(c)));
+        const resources = await tx
+          .select()
+          .from(schema.teamResource)
+          .where(inArray(schema.teamResource.teamId, teamIds));
+        for (const r of resources) out.push(line("team_resource", toSyncedTeamResource(r)));
 
         // Projects shared with any visible team, with all their links (a team id the viewer
         // can't see is only an id), milestones and dependencies.

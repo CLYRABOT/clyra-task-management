@@ -37,6 +37,7 @@ import type {
   SyncedTeam,
   SyncedTeamMember,
   SyncedTeamNotificationSetting,
+  SyncedTeamResource,
   SyncedUser,
   SyncedWorkflowState,
 } from "@clyra/domain";
@@ -47,6 +48,7 @@ type Row<T extends { $inferSelect: unknown }> = T["$inferSelect"];
 export const MODELS = {
   team: "team",
   teamMember: "team_member",
+  teamResource: "team_resource",
   workflowState: "workflow_state",
   user: "user",
   label: "label",
@@ -84,6 +86,7 @@ export const toSyncedTeam = (t: Row<typeof schema.team>): SyncedTeam => ({
   name: t.name,
   key: t.key,
   previousKeys: t.previousKeys,
+  description: t.description,
   icon: t.icon,
   color: t.color,
   private: t.private,
@@ -101,6 +104,19 @@ export const toSyncedTeam = (t: Row<typeof schema.team>): SyncedTeam => ({
   memberManage: t.memberManage,
   settingsManage: t.settingsManage,
   createdAt: t.createdAt.toISOString(),
+});
+
+export const toSyncedTeamResource = (r: Row<typeof schema.teamResource>): SyncedTeamResource => ({
+  id: r.id,
+  workspaceId: r.workspaceId,
+  teamId: r.teamId,
+  kind: r.kind,
+  url: r.url,
+  title: r.title,
+  targetId: r.targetId,
+  sortOrder: r.sortOrder,
+  createdBy: r.createdBy,
+  createdAt: r.createdAt.toISOString(),
 });
 
 export const toSyncedCycle = (c: Row<typeof schema.cycle>): SyncedCycle => ({

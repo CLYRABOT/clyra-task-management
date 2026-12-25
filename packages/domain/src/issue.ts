@@ -197,6 +197,7 @@ export type SyncedTeam = {
   key: string;
   /** Keys from before a rename; ENG-12 still opens the issue after ENG became PLAT. */
   previousKeys: string[];
+  description: string | null;
   icon: string | null;
   color: string | null;
   private: boolean;

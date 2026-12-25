@@ -82,6 +82,8 @@ export const team = pgTable(
     key: text("key").notNull(),
     /** Keys the team had before: old identifiers keep resolving, and nobody else may take them. */
     previousKeys: text("previous_keys").array().notNull().default(sql`'{}'::text[]`),
+    /** One or two sentences on what the team does, shown on its home page. */
+    description: text("description"),
     icon: text("icon"),
     color: text("color"),
     private: boolean("private").notNull().default(false),
@@ -131,6 +133,34 @@ export const teamMember = pgTable(
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("team_member_team_principal_uq").on(t.teamId, t.principalId)],
+);
+
+/** What a pinned team resource points at. */
+export const teamResourceKind = pgEnum("team_resource_kind", ["link", "issue", "project"]);
+
+/** A link, issue or project pinned to a team's home page (Batch 3 T14). */
+export const teamResource = pgTable(
+  "team_resource",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: uuid("workspace_id").notNull(),
+    teamId: uuid("team_id")
+      .notNull()
+      .references(() => team.id, { onDelete: "cascade" }),
+    kind: teamResourceKind("kind").notNull(),
+    /** For links: the address and an optional label. */
+    url: text("url"),
+    title: text("title"),
+    /** Issue or project ids are plain uuids; a deleted target just hides the pin. */
+    targetId: uuid("target_id"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdBy: uuid("created_by").references(() => principal.id, { onDelete: "set null" }),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("team_resource_team_idx").on(t.teamId),
+    uniqueIndex("team_resource_target_uq").on(t.teamId, t.targetId),
+  ],
 );
 
 export const workflowStateType = pgEnum("workflow_state_type", [

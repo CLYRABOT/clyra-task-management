@@ -246,6 +246,13 @@
       "when": 1798184851455,
       "tag": "0034_blue_steve_rogers",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798193017853,
+      "tag": "0035_smart_rocket_racer",
+      "breakpoints": true
     }
   ]
 }

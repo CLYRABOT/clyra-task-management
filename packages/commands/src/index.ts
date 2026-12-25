@@ -150,5 +150,6 @@ export {
 } from "./subscriptions.ts";
 export { appendSyncActions, groups, type PendingAction } from "./sync.ts";
 export { listWorkspaceTeams } from "./team-admin.ts";
+export { MAX_TEAM_RESOURCES, pinTeamResource, unpinTeamResource } from "./team-resources.ts";
 export { setTeamVisibility } from "./team-visibility.ts";
 export { checkUrlKey, createTeam, createWorkspace } from "./workspace.ts";

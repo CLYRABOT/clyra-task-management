@@ -30,6 +30,7 @@ import type {
   SyncedTeam,
   SyncedTeamMember,
   SyncedTeamNotificationSetting,
+  SyncedTeamResource,
   SyncedUser,
   SyncedWorkflowState,
 } from "@clyra/domain";
@@ -54,6 +55,7 @@ export type WorkspaceData = {
   projectUpdateReactions: SyncedProjectUpdateReaction[];
   cycles: SyncedCycle[];
   teamMembers: SyncedTeamMember[];
+  teamResources: SyncedTeamResource[];
   initiatives: SyncedInitiative[];
   initiativeParents: SyncedInitiativeParent[];
   initiativeProjects: SyncedInitiativeProject[];
@@ -94,6 +96,7 @@ export const issuesStore = new Store<IssuesState>({
   projectUpdateReactions: [],
   cycles: [],
   teamMembers: [],
+  teamResources: [],
   initiatives: [],
   initiativeParents: [],
   initiativeProjects: [],

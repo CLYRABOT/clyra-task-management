@@ -418,6 +418,12 @@ test("team settings: old URL redirects, tabs, members, a new status, and a team 
   const urlKey = await onboardOwner(page, id);
   await page.goto(`/${urlKey}/team/ENG/settings`);
   await expect(page).toHaveURL(new RegExp(`/${urlKey}/settings/teams/ENG$`));
+  // The overview lists each area with its current value.
+  const setup = page.getByRole("region", { name: "Team setup" });
+  await expect(setup.getByRole("link", { name: "Members: 1 member" })).toBeVisible();
+  await expect(setup.getByRole("link", { name: "Access and permissions: Public" })).toBeVisible();
+  await setup.getByRole("link", { name: "General", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/teams\/ENG\/general$/);
   const tabs = page.getByRole("navigation", { name: "Team settings" });
   await expect(tabs.getByRole("link", { name: "General" })).toHaveAttribute("aria-current", "page");
 
@@ -633,13 +639,13 @@ test("team key: renaming the identifier renames issues and old links keep workin
   await page.keyboard.press("ControlOrMeta+Enter");
   await expect(dialog).toBeHidden();
 
-  await page.goto(`/${urlKey}/settings/teams/ENG`);
+  await page.goto(`/${urlKey}/settings/teams/ENG/general`);
   const key = page.getByLabel("Identifier");
   await key.fill("plat");
   await key.press("Enter");
   await expect(page.getByText(/Issues are numbered PLAT-123/)).toBeVisible();
   await expect(page.getByText(/old links keep working \(ENG\)/)).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`/${urlKey}/settings/teams/PLAT`));
+  await expect(page).toHaveURL(new RegExp(`/${urlKey}/settings/teams/PLAT/general$`));
 
   await page.goto(`/${urlKey}/issue/ENG-1`);
   await expect(page.getByText("PLAT-1").first()).toBeVisible();
@@ -751,10 +757,7 @@ test("visibility: making a team private takes it away from non-members live", as
   await mate.goto(`/${urlKey}/team/SOP/all`);
   await expect(mate.getByRole("button", { name: "Join team" })).toBeVisible();
 
-  await owner
-    .getByRole("navigation", { name: "Team settings" })
-    .getByRole("link", { name: "Access" })
-    .click();
+  await owner.getByRole("link", { name: "Access and permissions: Public" }).click();
   await owner.getByRole("button", { name: "Make private" }).click();
   await owner.getByRole("dialog").getByRole("button", { name: "Make private" }).click();
   await expect(owner.getByText("Private team", { exact: true })).toBeVisible();
@@ -848,6 +851,11 @@ test("create team: icon from the set, private access, time zone, settings copied
   await page.getByRole("button", { name: "Create team" }).click();
   await expect(page).toHaveURL(new RegExp(`/${urlKey}/settings/teams/PLO$`));
 
+  await expect(page.getByRole("link", { name: "Access and permissions: Private" })).toBeVisible();
+  await page
+    .getByRole("region", { name: "Team setup" })
+    .getByRole("link", { name: "General", exact: true })
+    .click();
   await expect(page.getByRole("combobox", { name: /Time zone/i })).toContainText("Tashkent");
   await page
     .getByRole("navigation", { name: "Team settings" })

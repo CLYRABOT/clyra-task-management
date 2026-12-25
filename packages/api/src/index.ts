@@ -24,6 +24,7 @@ import {
   listWorkspaceTeams,
   loadActor,
   pendingInvitationsFor,
+  pinTeamResource,
   readableAttachment,
   removeTeamMember,
   resolveApiKey,
@@ -33,6 +34,7 @@ import {
   setTeamMemberRole,
   setTeamVisibility,
   suspendMember,
+  unpinTeamResource,
   unsuspendMember,
   updateNotificationPreferences,
   updatePreferences,
@@ -394,6 +396,26 @@ export function createApi(deps: {
       await c.req.json(),
     );
     return c.json({ team });
+  });
+
+  api.post("/api/v1/workspaces/:id/teams/:teamId/resources", async (c) => {
+    const resource = await pinTeamResource(
+      cmd(c),
+      c.req.param("id"),
+      c.req.param("teamId"),
+      await c.req.json(),
+    );
+    return c.json({ resource }, 201);
+  });
+
+  api.delete("/api/v1/workspaces/:id/teams/:teamId/resources/:resourceId", async (c) => {
+    await unpinTeamResource(
+      cmd(c),
+      c.req.param("id"),
+      c.req.param("teamId"),
+      c.req.param("resourceId"),
+    );
+    return c.body(null, 204);
   });
 
   api.post("/api/v1/workspaces/:id/teams/:teamId/join", async (c) => {
