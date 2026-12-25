@@ -176,6 +176,9 @@ export {
   joinTeamLabel,
   leaveTeam,
   retireTeam,
+  setTeamInheritance,
+  setTeamParent,
+  setTeamSubAccess,
   unretireTeam,
 } from "./data/team-membership.ts";
 export { EmojiPanel, EmojiPicker } from "./editor/emoji-picker.tsx";

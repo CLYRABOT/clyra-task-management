@@ -17,10 +17,11 @@ import {
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 import { type ReactNode, useId, useMemo, useState } from "react";
-import { TeamIcon, useTeams } from "#/features/issues/index.ts";
+import { TeamIcon, useMyTeams, useTeams } from "#/features/issues/index.ts";
 import { ProjectIconPicker } from "#/features/projects/index.ts";
 import { ApiError, api } from "#/shared/lib/api.ts";
 import { browserTimeZone, timeZoneOptions } from "#/shared/lib/time-zones.ts";
+import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 
 const NO_COPY = "none";
@@ -90,6 +91,12 @@ export function NewTeamPage() {
   const [isPrivate, setPrivate] = useState(false);
   const [timeZone, setTimeZone] = useState(browserTimeZone);
   const [copyFrom, setCopyFrom] = useState(NO_COPY);
+  const [parentTeam, setParentTeam] = useState(NO_COPY);
+  const me = useMe();
+  // A sub-team's creator must be on its parent, and Community nests one level (T20).
+  const parents = useMyTeams(workspace.id, me.user.id).filter((t) => !t.parentId && !t.retiredAt);
+  const parentPrivate = teams.find((t) => t.id === parentTeam)?.private ?? false;
+  const parentId = useId();
   const [errors, setErrors] = useState<{ name?: string; key?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
   const nameId = useId();
@@ -116,9 +123,10 @@ export function NewTeamPage() {
       key: shownKey,
       icon,
       color,
-      private: isPrivate,
+      private: isPrivate || parentPrivate,
       timeZone,
       copyFromTeamId: copyFrom === NO_COPY ? null : copyFrom,
+      parentId: parentTeam === NO_COPY ? null : parentTeam,
     });
     if (!parsed.success) {
       const out: typeof errors = {};
@@ -267,6 +275,29 @@ export function NewTeamPage() {
                 {zones.map((z) => (
                   <SelectItem key={z.value} value={z.value}>
                     {z.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Row>
+        </Section>
+
+        <Section
+          title="Team hierarchy"
+          description="Make it a sub-team. Its members must be on the parent team, and a private parent keeps it private."
+        >
+          <Row label="Parent team" labelId={parentId}>
+            <Select value={parentTeam} onValueChange={setParentTeam}>
+              <SelectTrigger aria-labelledby={parentId} className="w-56 text-[13px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NO_COPY}>No parent team</SelectItem>
+                {parents.map((t) => (
+                  <SelectItem key={t.id} value={t.id}>
+                    <TeamIcon team={t} />
+                    {t.name}
+                    <span className="text-muted-foreground">{t.key}</span>
                   </SelectItem>
                 ))}
               </SelectContent>

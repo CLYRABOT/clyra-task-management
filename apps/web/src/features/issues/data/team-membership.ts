@@ -27,5 +27,21 @@ export const joinTeamLabel = (workspace: {
 export const retireTeam = (workspaceId: string, teamId: string, openIssues: "cancel" | "keep") =>
   api(`/api/v1/workspaces/${workspaceId}/teams/${teamId}/retire`, { body: { openIssues } });
 
+/** Sub-teams (T20–T22): parent, visibility to the parent's members, inheritance. */
+export const setTeamParent = (workspaceId: string, teamId: string, parentId: string | null) =>
+  api(`/api/v1/workspaces/${workspaceId}/teams/${teamId}/parent`, { body: { parentId } });
+
+export const setTeamSubAccess = (
+  workspaceId: string,
+  teamId: string,
+  subAccess: "restricted" | "private",
+) => api(`/api/v1/workspaces/${workspaceId}/teams/${teamId}/sub-access`, { body: { subAccess } });
+
+export const setTeamInheritance = (
+  workspaceId: string,
+  teamId: string,
+  flags: { inheritStates?: boolean; inheritEstimates?: boolean },
+) => api(`/api/v1/workspaces/${workspaceId}/teams/${teamId}/inheritance`, { body: flags });
+
 export const unretireTeam = (workspaceId: string, teamId: string) =>
   api(`/api/v1/workspaces/${workspaceId}/teams/${teamId}/unretire`, { method: "POST" });

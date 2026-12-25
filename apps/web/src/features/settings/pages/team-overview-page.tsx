@@ -36,6 +36,7 @@ import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { DeleteTeamDialog } from "../components/delete-team-dialog.tsx";
 import { MoveIssuesDialog } from "../components/move-issues-dialog.tsx";
 import { RetireTeamDialog } from "../components/retire-team-dialog.tsx";
+import { TeamHierarchySection } from "../components/team-hierarchy-section.tsx";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -127,6 +128,7 @@ function Overview({ team }: { team: SyncedTeam }) {
                 value={team.private ? "Private" : "Public"}
               />
             </Group>
+            <TeamHierarchySection team={team} canManage={can.manage} />
             <Group title="Issues">
               <Row
                 to="/$workspace/settings/teams/$teamKey/labels"

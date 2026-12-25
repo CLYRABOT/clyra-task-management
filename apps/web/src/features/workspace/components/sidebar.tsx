@@ -557,25 +557,42 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
         >
           {/* Drag a team onto another to put it there; the team menu has Move up/down too. */}
           <ul aria-label="Your teams" className="flex flex-col gap-px">
-            {teams.map((team) => (
-              <li
-                key={team.id}
-                draggable
-                onDragStart={(e) => {
-                  e.dataTransfer.setData(TEAM_DRAG, team.id);
-                  e.dataTransfer.effectAllowed = "move";
-                }}
-                onDragOver={(e) => {
-                  if (e.dataTransfer.types.includes(TEAM_DRAG)) e.preventDefault();
-                }}
-                onDrop={(e) => {
-                  const id = e.dataTransfer.getData(TEAM_DRAG);
-                  if (id && id !== team.id) move(id, team.id);
-                }}
-              >
-                <TeamNav team={team} workspace={workspace} />
-              </li>
-            ))}
+            {/* Sub-teams (T25) sit under their parent when you're on both. */}
+            {teams
+              .filter((t) => !t.parentId || !teams.some((p) => p.id === t.parentId))
+              .map((team) => (
+                <li
+                  key={team.id}
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData(TEAM_DRAG, team.id);
+                    e.dataTransfer.effectAllowed = "move";
+                  }}
+                  onDragOver={(e) => {
+                    if (e.dataTransfer.types.includes(TEAM_DRAG)) e.preventDefault();
+                  }}
+                  onDrop={(e) => {
+                    const id = e.dataTransfer.getData(TEAM_DRAG);
+                    if (id && id !== team.id) move(id, team.id);
+                  }}
+                >
+                  <TeamNav team={team} workspace={workspace} />
+                  {teams.some((t) => t.parentId === team.id) && (
+                    <ul
+                      aria-label={`${team.name} sub-teams`}
+                      className="ml-3 flex flex-col gap-px border-l pl-1"
+                    >
+                      {teams
+                        .filter((t) => t.parentId === team.id)
+                        .map((sub) => (
+                          <li key={sub.id}>
+                            <TeamNav team={sub} workspace={workspace} />
+                          </li>
+                        ))}
+                    </ul>
+                  )}
+                </li>
+              ))}
           </ul>
           {teams.length === 0 && workspace.role !== "guest" && (
             <NavLink

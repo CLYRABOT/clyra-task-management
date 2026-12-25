@@ -281,8 +281,13 @@ Sources: [teams](https://linear.app/docs/teams) · [private teams](https://linea
       plan before applying it in one transaction.
 - [ ] **T24 Un-nest.** "No parent team" + warning. Inherited states and labels that the sub-team uses become team-owned
       copies, and unused ones are dropped. Its issues remap to the copies.
-- [ ] **T25 Hierarchy UI.** "Team hierarchy" section in team settings. The sidebar nests sub-teams under their parent,
+- [x] **T25 Hierarchy UI.** "Team hierarchy" section in team settings. The sidebar nests sub-teams under their parent,
       the create-team dialog gets a "Parent team" picker, and the Administration → Teams list shows the tree.
+      _Done as:_ the team settings overview has a "Team hierarchy" group: a parent picker that offers only valid parents,
+      a "Use the parent's statuses" switch, "Visible to <parent> members" for private sub-teams, and the sub-team list.
+      The create-team page offers parents you're on, and a private parent makes the new team private. The sidebar nests
+      sub-teams under their parent, and Administration → Teams indents them under theirs. The spec in
+      `e2e/sub-teams.spec.ts` is written but hasn't been run.
 
 ### F. Enterprise (`ee/`, after E0)
 

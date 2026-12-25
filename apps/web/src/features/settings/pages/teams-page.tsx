@@ -143,6 +143,18 @@ function TeamsTable() {
       return (x < y ? -1 : x > y ? 1 : 0) * sort.dir;
     });
 
+  // Sub-teams sit right under their parent (T25), in the chosen order within each level.
+  const tree = (() => {
+    const ids = new Set(rows.map((t) => t.id));
+    const out: { team: AdminTeamRow; depth: number }[] = [];
+    const add = (t: AdminTeamRow, depth: number) => {
+      out.push({ team: t, depth });
+      for (const c of rows) if (c.parentId === t.id) add(c, depth + 1);
+    };
+    for (const t of rows) if (!t.parentId || !ids.has(t.parentId)) add(t, 0);
+    return out;
+  })();
+
   const exportCsv = () =>
     downloadCsv(`${workspace.urlKey}-teams.csv`, [
       ["Name", "Identifier", "Visibility", "Owners", "Members", "Issues", "Created"],
@@ -274,9 +286,16 @@ function TeamsTable() {
                     {FILTER_LABEL[filter]} <span className="ml-1 font-normal">{rows.length}</span>
                   </th>
                 </tr>
-                {rows.map((t) => (
-                  <tr key={t.id} className="h-12 hover:[&>td]:bg-subtle/40">
-                    <td className="pr-3 pl-3">
+                {tree.map(({ team: t, depth }) => (
+                  <tr
+                    key={t.id}
+                    className="h-12 hover:[&>td]:bg-subtle/40"
+                    data-depth={depth || undefined}
+                  >
+                    <td
+                      className="pr-3 pl-3"
+                      style={depth ? { paddingLeft: 12 + depth * 24 } : undefined}
+                    >
                       {/* A private team you aren't on isn't in your replica, so its pages can't open. */}
                       {t.private && !t.joined ? (
                         <span className="flex min-w-0 items-center gap-2.5">
