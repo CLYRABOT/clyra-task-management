@@ -1,7 +1,8 @@
 /** The project page's right column: properties, milestones, progress and recent activity. */
 import type { SyncedProject } from "@clyra/domain";
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { type ProgressCounts, useMilestones } from "#/features/issues/index.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { currentMilestone, MilestoneIcon } from "./milestones.tsx";
@@ -115,6 +116,18 @@ export function ProjectSidebar({
   );
 }
 
+const COLLAPSED_KEY = "clyra.projectPanels.collapsed";
+
+function readCollapsed(): string[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "[]");
+    return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** A collapsible panel; every panel starts open, and what you collapse stays so in this browser. */
 function Panel({
   title,
   action,
@@ -124,13 +137,41 @@ function Panel({
   action?: ReactNode;
   children: ReactNode;
 }) {
+  const [open, setOpen] = useState(() => !readCollapsed().includes(title));
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    const rest = readCollapsed().filter((t) => t !== title);
+    try {
+      localStorage.setItem(COLLAPSED_KEY, JSON.stringify(next ? rest : [...rest, title]));
+    } catch {
+      // Storage may be full or blocked; the panel still toggles for this visit.
+    }
+  };
+  const bodyId = `project-panel-${title.toLowerCase()}`;
   return (
     <section aria-label={title} className="rounded-lg border bg-background p-3 shadow-xs">
-      <div className="mb-2 flex items-center">
-        <h2 className="text-[12px] font-medium text-muted-foreground">{title}</h2>
-        <div className="ml-auto">{action}</div>
+      <div className={open ? "mb-2 flex items-center" : "flex items-center"}>
+        <h2>
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={bodyId}
+            onClick={toggle}
+            className="-ml-1 flex items-center gap-1 rounded px-1 text-[12px] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            {title}
+            <ChevronRight
+              aria-hidden="true"
+              className={`size-3.5 transition-transform ${open ? "rotate-90" : ""}`}
+            />
+          </button>
+        </h2>
+        {open && <div className="ml-auto">{action}</div>}
       </div>
-      {children}
+      <div id={bodyId} hidden={!open}>
+        {children}
+      </div>
     </section>
   );
 }

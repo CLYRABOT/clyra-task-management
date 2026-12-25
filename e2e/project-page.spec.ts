@@ -28,6 +28,18 @@ test("project page: edit properties, post an update, milestones, activity, issue
   await expect(overview.getByRole("button", { name: "Priority: High" })).toBeVisible();
   const details = page.getByRole("complementary", { name: "Project details" });
   await expect(details.getByRole("button", { name: "Priority: High" })).toBeVisible();
+  // The details panels start open and fold away from their headers, staying folded on reload.
+  const progressToggle = details.getByRole("button", { name: "Progress" });
+  await expect(progressToggle).toHaveAttribute("aria-expanded", "true");
+  await progressToggle.click();
+  await expect(details.getByText(/% complete/)).toBeHidden();
+  await page.reload();
+  await expect(details.getByRole("button", { name: "Progress" })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  await details.getByRole("button", { name: "Progress" }).click();
+  await expect(details.getByText(/% complete/)).toBeVisible();
   await page.getByLabel("Summary").fill("Map every service");
   await page.getByLabel("Summary").press("Enter");
 
