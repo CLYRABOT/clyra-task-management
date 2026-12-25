@@ -1,6 +1,6 @@
-# Clyra Linear-parity backlog: Batch 6, views and dashboards
+# Clyra Linear-parity backlog: Batch 6, views, dashboards and timeline
 
-**Status:** Draft for founder review. Decisions D29–D36 below are proposals until confirmed.
+**Status:** Draft for founder review. Decisions D29–D38 below are proposals until confirmed.
 **Date:** 2026-12-25
 **Part of:** the [Linear-parity backlog](02-linear-parity.md). The same rules apply: stable task IDs, the definition of done,
 and ticking boxes when a task is finished. It also closes the M3 item "Views: … saved views (personal, team, workspace)" in
@@ -8,7 +8,9 @@ the [implementation plan](01-implementation-plan.md).
 
 Sources: [dashboards](https://linear.app/docs/dashboards), [insights](https://linear.app/docs/insights),
 [custom views](https://linear.app/docs/custom-views), [display options](https://linear.app/docs/display-options) and
-[filters](https://linear.app/docs/filters). The founder's screenshots will refine the UI sections before work starts.
+[filters](https://linear.app/docs/filters), [timeline](https://linear.app/docs/timeline),
+[project milestones](https://linear.app/docs/project-milestones) and
+[project dependencies](https://linear.app/docs/project-dependencies). The founder's screenshots will refine the UI sections before work starts.
 
 ---
 
@@ -91,6 +93,28 @@ Sources: [dashboards](https://linear.app/docs/dashboards), [insights](https://li
 - Not documented: units, the full Slice and Segment lists, segment colours or an "Other" bucket, labels for empty values,
   CSV columns, what a copied link keeps, and how sub-issues or unestimated issues count.
 
+**Timeline** (a layout of project views: Display → "Timeline")
+
+- **Projects only**, on purpose: issues stay in list and board, so the timeline is for planning, not implementation.
+  Initiative and team project views show it too.
+- **Zoom:** week, month, quarter or year (the docs also mention days). Projects can be grouped by initiative or other
+  properties; the bars can show milestones, dependencies, lead, members, priority, status and health.
+- **Cycles:** a team's cycles can be laid over the timeline.
+- **Milestones** are diamonds on their project's bar, with completion percentage; the next unfinished one is yellow.
+  Hover or click for details, double-click to open the project filtered to that milestone. Right-click a date on the
+  bar to add a milestone there; drag diamonds to move them (Shift or multi-select moves several);
+  `⌘/Ctrl+Backspace` deletes the selected one.
+- **Dependencies** are end → start only. Hover a bar's end for a handle and drag it onto another project to say "this
+  blocks that" (or use the project menu: "Blocked by…" / "Blocking…"). Lines run from the blocker's target end (or
+  predicted end) to the blocked project's start: **blue** when fine, **red** when violated. Clicking a line jumps to a
+  project or removes the dependency.
+- **Moving projects:** dragging a project pushes later backlog or planned projects in its chain along; hold
+  `⌘/Ctrl` to leave the chain where it is, or `Shift` to move the whole chain whatever its status.
+- **Filters:** "Project has dependencies", "… has blocking dependency", "… has blocked by dependency", "… has violated
+  dependencies"; the overview and properties show "Blocked by" and "Blocking".
+- Not documented: what a bar looks like, resizing by its ends, how undated projects show, a Today button, grouping
+  details and limits. The founder's screenshots will settle those.
+
 **Dashboards**
 
 - A page of insights from across teams and projects: each one shown as a **chart**, **metric block** or **table**.
@@ -129,6 +153,8 @@ Sources: [dashboards](https://linear.app/docs/dashboards), [insights](https://li
 | D33 | Display options of a saved view         | **Stored on the view** (layout, grouping, ordering, properties) and applied for everyone; a viewer's tweaks are temporary until they "Save" (owner/editors) or are reset. Team pages keep today's per-browser options.                  |
 | D34 | "Current user" / "My teams" filters     | Allowed in **views** (relative, like Linear); on **dashboards** they're frozen to concrete ids when saved, as Linear does, so a shared dashboard means the same for everyone.                                                           |
 | D35 | Dashboard layout                        | A **12-column grid**; widgets have a width (1/3, 1/2, 2/3, full) and a height (S/M/L), reordered by drag. Not freeform x/y resizing. Refined by the founder's screenshots.                                                              |
+| D37 | Timeline: library or our own?           | **Our own**, built on the same date maths as the planned-date picker: a virtualised row list, a scrollable time axis, SVG for dependency lines. Gantt libraries are either paid or don't fit the look.                                  |
+| D38 | Undated projects on the timeline        | Listed in their group with no bar and a "Set dates" hint; dragging across the row draws a bar and sets start and target. Dates snap to the zoom (day in week view, week in month view, month in quarter and year views).                |
 | D36 | Slack for view notifications            | **Deferred**, as for teams; the subscribe menu shows the Slack row disabled ("Coming soon").                                                                                                                                            |
 
 ## 6.4 Tasks
@@ -224,17 +250,43 @@ Sources: [dashboards](https://linear.app/docs/dashboards), [insights](https://li
       teams the viewer's replica doesn't hold, so workspace dashboards cover archived work. Needs the SQL compiler for
       the filter AST (M3) with property tests that it matches `evaluateFilter`.
 
-### E. Quality
+### E. Timeline
+
+- [ ] **V17 Timeline layout.** "Timeline" in the Display options of the projects list, a team's projects, an
+      initiative's projects and saved project views (`?layout=timeline`). Left: the project rows (icon, name, lead),
+      grouped like the list with sticky, collapsible group headers. Right: the time axis at week / month / quarter / year,
+      a Today line and a "Today" button, horizontal scroll and `←`/`→` to pan. Bars from start to target date with
+      status colour and progress fill; a hover card (name, status, health, lead, dates, progress). Virtualised rows.
+- [ ] **V18 Editing dates.** Drag a bar to move it, drag its ends to change start or target, draw a bar on an undated
+      row (D38). Dates snap to the zoom and keep their resolution (month / quarter / half / year dates stay coarse).
+      Changes go through `updateProject`; `⌘/Ctrl+Z` undoes the last drag. Read-only for people who can't edit.
+- [ ] **V19 Milestones on bars.** Diamonds at milestone target dates with completion percentage; the next unfinished one
+      highlighted; hover card; double-click opens the project's issues filtered to that milestone. Right-click a date on
+      the bar → "Add milestone here"; drag diamonds (Shift / multi-select moves several); `⌘/Ctrl+Backspace` deletes.
+- [ ] **V20 Dependencies.** Lines from the blocker's target end (or predicted end) to the blocked project's start,
+      blue when fine and red when the blocked project starts before its blocker ends. Drag from the handle at a bar's
+      end onto another bar to add one (`createProjectDependency`); click a line to open either project or remove it.
+      Dragging a project pushes later backlog/planned projects in its chain (`⌘/Ctrl` keeps them, `Shift` moves the
+      whole chain) in one undoable change. Filters: has dependencies / blocking / blocked by / violated.
+- [ ] **V21 Display options for the timeline.** Zoom, grouping (initiative, team, lead, status, health, none), shown
+      properties (milestones, dependencies, lead, members, priority, status, health), completed window, and "Show
+      cycles" for a chosen team as shaded bands with cycle numbers. Saved with the view (D33).
+
+### F. Quality
 
 - [ ] **V16 e2e and a ui-verifier pass**: save a filtered team list as a view, edit and favorite it, a teammate sees a
       workspace view but not a personal one; subscribe and get a notification when an issue joins the view; build a
-      dashboard with a chart, a metric and a table, filter it, click through to issues; desktop and mobile, light and dark.
+      dashboard with a chart, a metric and a table, filter it, click through to issues; on the timeline, drag a project's
+      dates, add a milestone and a dependency and see a violation turn red; desktop and mobile, light and dark.
 
 ## 6.5 Suggested order
 
-V1 → V2 → V3 → V4 → V5 → V6 → V7 → V7a → V9 → V10 → V10a → V11 → V12 → V13 → V14 → V8 → V16 → V15
+V1 → V2 → V3 → V4 → V5 → V6 → V7 → V7a → V17 → V18 → V19 → V20 → V21 → V9 → V10 → V10a → V11 → V12 → V13 → V14 → V8 →
+V16 → V15
 
-Views first (they're the data source for everything else), then the chart kit and insights, then dashboards on top.
+Views first (they're the data source for everything else), then the timeline (a layout of project views, using data
+that already exists), then the chart kit and insights, then dashboards on top. The timeline doesn't depend on saved
+views, so it can also go first if planning is more urgent.
 V8 waits until the server-side evaluator from V1 is settled; V15 is last and can slip to a later batch.
 
 ## 6.6 Branches
@@ -243,4 +295,5 @@ V8 waits until the server-side evaluator from V1 is settled; V15 is last and can
 - `feat/views-ui`: V4–V7a
 - `feat/insights-v2`: V9, V10, V10a, V11
 - `feat/dashboards`: V12–V14
+- `feat/timeline`: V17–V21
 - `feat/view-subscriptions`: V8, then V16
