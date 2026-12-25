@@ -280,3 +280,24 @@ export function setDocumentLinkAccess(
     });
   });
 }
+
+/** People following a document (the bell lists them; rows are personal, so this is a read). */
+export async function fetchDocumentSubscribers(workspaceId: string, id: string): Promise<string[]> {
+  const res = await api<{ userIds: string[] }>(
+    `/api/v1/workspaces/${workspaceId}/documents/${id}/subscribers`,
+  );
+  return res.userIds;
+}
+
+/** Subscribe or unsubscribe yourself or a teammate. */
+export function setDocumentSubscriber(
+  workspaceId: string,
+  id: string,
+  userId: string,
+  subscribed: boolean,
+): Promise<void> {
+  return engineFor(workspaceId).mutate(
+    [{ op: "subscriber", model: "document", id, data: { userId, subscribed } }],
+    () => {},
+  );
+}

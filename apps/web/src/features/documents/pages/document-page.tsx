@@ -49,6 +49,7 @@ import { useShortcut } from "#/shared/lib/shortcuts.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { SharePopover } from "../components/share-popover.tsx";
+import { SubscribersMenu } from "../components/subscribers-menu.tsx";
 import { canEditDocument, containerLabel } from "../model/access.ts";
 import { documentPath } from "../model/link.ts";
 
@@ -198,6 +199,12 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
             >
               <Link2 className="size-4" aria-hidden="true" />
             </Button>
+            <SubscribersMenu
+              workspaceId={workspace.id}
+              documentId={doc.id}
+              viewerId={me.user.id}
+              users={users}
+            />
           </div>
         }
       >

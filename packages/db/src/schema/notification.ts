@@ -115,6 +115,11 @@ export const notificationType = pgEnum("notification_type", [
   "project_update",
   "initiative_update",
   "reminder",
+  "document_comment",
+  "document_comment_reply",
+  "document_mentioned",
+  "document_shared",
+  "document_changed",
 ]);
 
 /**
@@ -171,6 +176,7 @@ export const notification = pgTable(
     index("notification_initiative_update_idx")
       .on(t.initiativeUpdateId)
       .where(sql`${t.initiativeUpdateId} is not null`),
+    index("notification_document_idx").on(t.documentId).where(sql`${t.documentId} is not null`),
     // The age pass of the daily prune.
     index("notification_created_idx").on(t.createdAt),
   ],

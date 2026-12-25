@@ -41,6 +41,7 @@ export type NotificationCandidate = {
   initiativeId?: string | null;
   projectUpdateId?: string | null;
   initiativeUpdateId?: string | null;
+  documentId?: string | null;
   data?: Record<string, unknown>;
 };
 
@@ -61,6 +62,7 @@ function targetOf(c: NotificationCandidate): SubscriptionTarget | null {
   if (c.issueId) return { kind: "issue", issueId: c.issueId };
   if (c.projectId) return { kind: "project", projectId: c.projectId };
   if (c.initiativeId) return { kind: "initiative", initiativeId: c.initiativeId };
+  if (c.documentId) return { kind: "document", documentId: c.documentId };
   return null;
 }
 
@@ -139,6 +141,7 @@ export async function createNotifications(
         initiativeId: chosen.initiativeId ?? null,
         projectUpdateId: chosen.projectUpdateId ?? null,
         initiativeUpdateId: chosen.initiativeUpdateId ?? null,
+        documentId: chosen.documentId ?? null,
         data: chosen.data ?? {},
         sourceEventId: input.sourceEventId,
         ...(input.createdAt && { createdAt: input.createdAt }),

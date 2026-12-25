@@ -9,6 +9,7 @@ export const subscriptionTargetSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("issue"), issueId: z.uuid() }),
   z.object({ kind: z.literal("project"), projectId: z.uuid() }),
   z.object({ kind: z.literal("initiative"), initiativeId: z.uuid() }),
+  z.object({ kind: z.literal("document"), documentId: z.uuid() }),
 ]);
 export type SubscriptionTarget = z.infer<typeof subscriptionTargetSchema>;
 
@@ -39,6 +40,7 @@ export type SyncedSubscription = {
   issueId: string | null;
   projectId: string | null;
   initiativeId: string | null;
+  documentId: string | null;
   reason: SubscriptionReason;
   active: boolean;
   createdAt: string;
@@ -53,6 +55,8 @@ export function subscriptionMatches(s: SyncedSubscription, target: SubscriptionT
       return s.projectId === target.projectId;
     case "initiative":
       return s.initiativeId === target.initiativeId;
+    case "document":
+      return s.documentId === target.documentId;
   }
 }
 
@@ -95,6 +99,11 @@ export const NOTIFICATION_TYPES = [
   "project_update",
   "initiative_update",
   "reminder",
+  "document_comment",
+  "document_comment_reply",
+  "document_mentioned",
+  "document_shared",
+  "document_changed",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -122,6 +131,12 @@ export const NOTIFICATION_CATEGORY: Record<NotificationType, NotificationCategor
   project_update: "updates",
   initiative_update: "updates",
   reminder: "reminders",
+  // Documents reuse the existing categories, so settings keep one toggle per kind of news.
+  document_comment: "comments",
+  document_comment_reply: "comments",
+  document_mentioned: "mentions",
+  document_shared: "assignments",
+  document_changed: "changes",
 };
 
 /**
@@ -131,7 +146,9 @@ export const NOTIFICATION_CATEGORY: Record<NotificationType, NotificationCategor
 export const NOTIFICATION_PRECEDENCE: readonly NotificationType[] = [
   "reminder",
   "issue_mentioned",
+  "document_mentioned",
   "issue_assigned",
+  "document_shared",
   "issue_comment_reply",
   "issue_comment",
   "issue_status",
@@ -140,6 +157,9 @@ export const NOTIFICATION_PRECEDENCE: readonly NotificationType[] = [
   "team_issue_added",
   "project_update",
   "initiative_update",
+  "document_comment_reply",
+  "document_comment",
+  "document_changed",
 ];
 
 export type SyncedNotification = {
@@ -154,6 +174,7 @@ export type SyncedNotification = {
   initiativeId: string | null;
   projectUpdateId: string | null;
   initiativeUpdateId: string | null;
+  documentId: string | null;
   data: Record<string, unknown>;
   readAt: string | null;
   snoozedUntil: string | null;

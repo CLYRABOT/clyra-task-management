@@ -110,4 +110,21 @@ describe("notification rules", () => {
       ),
     ).toEqual(["ann:project_update", "bob:project_update"]);
   });
+
+  it("tells people about documents: mentions, shares and significant edits", () => {
+    const saved = event({
+      topic: "richdoc.saved",
+      payload: { name: "document:d:body", documentId: "d", mentionedUserIds: ["dan"] },
+    });
+    expect(summary(notificationCandidates(saved, NO_FACTS))).toEqual(["dan:document_mentioned"]);
+    const shared = event({
+      topic: "document.shared",
+      payload: { documentId: "d", principalId: "eve" },
+    });
+    expect(summary(notificationCandidates(shared, NO_FACTS))).toEqual(["eve:document_shared"]);
+    const changed = event({ topic: "document.changed", payload: { documentId: "d" } });
+    expect(
+      summary(notificationCandidates(changed, { ...NO_FACTS, subscribers: ["ann", "bob"] })),
+    ).toEqual(["ann:document_changed", "bob:document_changed"]);
+  });
 });

@@ -17,6 +17,7 @@ import {
   markNotificationsRead,
   relativeTime,
   snoozeNotifications,
+  useDocuments,
   useInitiatives,
   useIssueLookups,
   useIssues,
@@ -56,6 +57,7 @@ export function InboxPage({ selected }: { selected?: string | undefined }) {
   const issues = useIssues({ workspaceId: workspace.id });
   const projects = useProjects(workspace.id);
   const initiatives = useInitiatives(workspace.id);
+  const documents = useDocuments(workspace.id);
   const [snoozeOpen, setSnoozeOpen] = useState(false);
   const listPane = useRef<HTMLElement>(null);
 
@@ -63,6 +65,7 @@ export function InboxPage({ selected }: { selected?: string | undefined }) {
   const rows = useMemo(() => {
     const projectIds = new Set(projects.map((p) => p.id));
     const initiativeIds = new Set(initiatives.map((i) => i.id));
+    const documentIds = new Set(documents.map((d) => d.id));
     return buildInboxRows(notifications, {
       ...view,
       now,
@@ -73,9 +76,11 @@ export function InboxPage({ selected }: { selected?: string | undefined }) {
           ? issueById.has(s.id)
           : s.kind === "project"
             ? projectIds.has(s.id)
-            : initiativeIds.has(s.id),
+            : s.kind === "document"
+              ? documentIds.has(s.id)
+              : initiativeIds.has(s.id),
     });
-  }, [notifications, view, now, issueById, projects, initiatives, selected]);
+  }, [notifications, view, now, issueById, projects, initiatives, documents, selected]);
 
   const current = rows.find((r) => r.key === selected);
   const select = useCallback(
@@ -119,7 +124,9 @@ export function InboxPage({ selected }: { selected?: string | undefined }) {
           : "Issue"
         : row.subject.kind === "project"
           ? (projects.find((p) => p.id === row.subject.id)?.name ?? "Project")
-          : (initiatives.find((i) => i.id === row.subject.id)?.name ?? "Initiative");
+          : row.subject.kind === "document"
+            ? documents.find((d) => d.id === row.subject.id)?.title || "Untitled"
+            : (initiatives.find((i) => i.id === row.subject.id)?.name ?? "Initiative");
     const detail = describeNotification(
       row.latest,
       {

@@ -13,7 +13,8 @@ import {
 export type InboxSubject =
   | { kind: "issue"; id: string }
   | { kind: "project"; id: string }
-  | { kind: "initiative"; id: string };
+  | { kind: "initiative"; id: string }
+  | { kind: "document"; id: string };
 
 export type InboxRow = {
   /** `issue:<id>` and so on: stable while new notifications arrive. */
@@ -44,6 +45,7 @@ export function subjectOf(n: SyncedNotification): InboxSubject | null {
   if (n.issueId) return { kind: "issue", id: n.issueId };
   if (n.projectId) return { kind: "project", id: n.projectId };
   if (n.initiativeId) return { kind: "initiative", id: n.initiativeId };
+  if (n.documentId) return { kind: "document", id: n.documentId };
   return null;
 }
 
@@ -126,6 +128,16 @@ export function describeNotification(
       return `${actor} posted an initiative update`;
     case "reminder":
       return "Reminder";
+    case "document_comment":
+      return `${actor} commented`;
+    case "document_comment_reply":
+      return `${actor} replied in a thread`;
+    case "document_mentioned":
+      return `${actor} mentioned you`;
+    case "document_shared":
+      return `${actor} shared the document with you`;
+    case "document_changed":
+      return `${actor} edited the document`;
   }
 }
 

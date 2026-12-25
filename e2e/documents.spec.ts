@@ -78,3 +78,23 @@ test("documents: share popover sets link access and moves the document", async (
   await page.getByRole("button", { name: "Move" }).click();
   await expect(page.getByRole("navigation", { name: "Breadcrumbs" })).toContainText("Workspace");
 });
+
+test("documents: the creator is subscribed and can unsubscribe from the bell", async ({ page }) => {
+  const id = unique();
+  await onboardOwner(page, id);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await nav.getByRole("link", { name: "Documents" }).click();
+  await page.getByRole("button", { name: "New document" }).first().click();
+  const title = page.getByRole("textbox", { name: "Document title" });
+  await title.fill("Followed spec");
+  await title.press("Enter");
+
+  await page.getByRole("button", { name: "Subscribed: change subscribers" }).click();
+  const me = page.getByRole("menuitemcheckbox", { name: "You" });
+  await expect(me).toHaveAttribute("aria-checked", "true");
+  await me.click();
+  await expect(me).toHaveAttribute("aria-checked", "false");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Subscribe" })).toBeVisible();
+});

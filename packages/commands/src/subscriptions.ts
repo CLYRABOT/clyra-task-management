@@ -66,7 +66,9 @@ export async function createSubscription(
               ? eq(schema.subscription.issueId, cols.issueId)
               : cols.projectId
                 ? eq(schema.subscription.projectId, cols.projectId)
-                : eq(schema.subscription.initiativeId, cols.initiativeId ?? ""),
+                : cols.documentId
+                  ? eq(schema.subscription.documentId, cols.documentId)
+                  : eq(schema.subscription.initiativeId, cols.initiativeId ?? ""),
           ),
         )
         .for("update");
@@ -130,7 +132,9 @@ export async function updateSubscription(
         ? { kind: "issue", issueId: prev.issueId }
         : prev.projectId
           ? { kind: "project", projectId: prev.projectId }
-          : { kind: "initiative", initiativeId: prev.initiativeId ?? "" };
+          : prev.documentId
+            ? { kind: "document", documentId: prev.documentId }
+            : { kind: "initiative", initiativeId: prev.initiativeId ?? "" };
       await assertVisible(tx, actor, target);
     }
     const [row] = await tx

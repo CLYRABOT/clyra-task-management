@@ -70,8 +70,17 @@ export type DomainEvent =
        * issue documents so events queued by older servers still work.
        */
       topic: "richdoc.saved";
-      payload: { name: string; issueId?: string; mentionedUserIds?: string[] };
-    };
+      payload: {
+        name: string;
+        issueId?: string;
+        documentId?: string;
+        mentionedUserIds?: string[];
+      };
+    }
+  /** Someone was added to a document tree (DOC13: they're told). */
+  | { topic: "document.shared"; payload: { documentId: string; principalId: string } }
+  /** A document page changed significantly since its subscribers were last told. */
+  | { topic: "document.changed"; payload: { documentId: string } };
 
 export type EventTopic = DomainEvent["topic"];
 

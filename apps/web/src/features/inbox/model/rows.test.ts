@@ -17,6 +17,7 @@ const n = (over: Partial<SyncedNotification>): SyncedNotification => {
     initiativeId: null,
     projectUpdateId: null,
     initiativeUpdateId: null,
+    documentId: null,
     data: {},
     readAt: null,
     snoozedUntil: null,

@@ -316,6 +316,13 @@
       "when": 1798200963942,
       "tag": "0044_famous_pestilence",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1798203283835,
+      "tag": "0045_volatile_sugar_man",
+      "breakpoints": true
     }
   ]
 }

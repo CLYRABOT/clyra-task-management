@@ -18,6 +18,7 @@ import {
 } from "@clyra/domain";
 import { and, eq, inArray, isNull, lt, max, sql } from "drizzle-orm";
 import { audit } from "./audit.ts";
+import { autoSubscribe } from "./auto-subscribe.ts";
 import type { CommandContext, Tx } from "./context.ts";
 import {
   announceTree,
@@ -168,7 +169,17 @@ export async function createDocument(
     const [row] = await tx.insert(schema.document).values(values).returning();
     if (!row) throw new Error("insert failed");
     const root = row.rootId === row.id ? row : (await requireRoot(tx, row.rootId)).root;
-    await sync(tx, ctx, workspaceId, [insertAction(row, await documentGroups(tx, root))]);
+    // The creator follows what they start (DOC13).
+    const subscribe = await autoSubscribe(
+      tx,
+      workspaceId,
+      { kind: "document", documentId: row.id },
+      [{ userId: ctx.principalId, reason: "creator" }],
+    );
+    await sync(tx, ctx, workspaceId, [
+      insertAction(row, await documentGroups(tx, root)),
+      ...subscribe,
+    ]);
     return toSyncedDocument(row);
   });
 }

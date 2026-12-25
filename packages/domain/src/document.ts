@@ -64,6 +64,10 @@ export const shareDocumentSchema = z.object({
 });
 export type ShareDocumentInput = z.infer<typeof shareDocumentSchema>;
 
+/** Subscribe someone (yourself or a teammate) to a document, or unsubscribe them. */
+export const documentSubscriberSchema = z.object({ userId: z.uuid(), subscribed: z.boolean() });
+export type DocumentSubscriberInput = z.infer<typeof documentSubscriberSchema>;
+
 export const documentLinkAccessSchema = z.object({ linkAccess: z.enum(DOCUMENT_LINK_ACCESS) });
 
 export type SyncedDocument = {

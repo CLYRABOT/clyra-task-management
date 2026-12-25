@@ -66,6 +66,7 @@ export function toggleSubscription(workspaceId: string, target: SubscriptionTarg
     issueId: target.kind === "issue" ? target.issueId : null,
     projectId: target.kind === "project" ? target.projectId : null,
     initiativeId: target.kind === "initiative" ? target.initiativeId : null,
+    documentId: target.kind === "document" ? target.documentId : null,
     reason: "manual",
     active: true,
     createdAt: now,

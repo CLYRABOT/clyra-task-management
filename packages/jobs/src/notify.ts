@@ -12,9 +12,11 @@ const TOPICS = [
   "richdoc.saved",
   "project_update.created",
   "initiative_update.created",
+  "document.shared",
+  "document.changed",
 ] as const;
 
-type Target = { issueId?: string; projectId?: string; initiativeId?: string };
+type Target = { issueId?: string; projectId?: string; initiativeId?: string; documentId?: string };
 
 async function subscribers(db: Database, t: Target): Promise<string[]> {
   const where = t.issueId
@@ -23,7 +25,9 @@ async function subscribers(db: Database, t: Target): Promise<string[]> {
       ? eq(schema.subscription.projectId, t.projectId)
       : t.initiativeId
         ? eq(schema.subscription.initiativeId, t.initiativeId)
-        : null;
+        : t.documentId
+          ? eq(schema.subscription.documentId, t.documentId)
+          : null;
   if (!where) return [];
   const rows = await db
     .select({ userId: schema.subscription.userId })
@@ -108,6 +112,8 @@ async function loadFacts(db: Database, event: OutboxEvent): Promise<NotifyFacts>
       facts.initiativeOwner = initiative?.ownerId ?? null;
       return facts;
     }
+    case "document.changed":
+      return { ...facts, subscribers: await subscribers(db, event.payload) };
     default:
       return facts;
   }

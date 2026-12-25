@@ -73,6 +73,10 @@ export const document = pgTable(
     contentMd: text("content_md"),
     lastEditedAt: ts("last_edited_at"),
     lastEditedBy: uuid("last_edited_by").references(() => principal.id, { onDelete: "set null" }),
+    /** Characters changed since subscribers were last told (DOC13: about 200 is significant). */
+    changeChars: integer("change_chars").notNull().default(0),
+    /** When subscribers were last told about an edit; at most one such notice per 30 minutes. */
+    changeNotifiedAt: ts("change_notified_at"),
     deletedAt: ts("deleted_at"),
     deletedBy: uuid("deleted_by").references(() => principal.id, { onDelete: "set null" }),
     createdAt: ts("created_at").notNull().defaultNow(),

@@ -1,5 +1,6 @@
-/** The right pane: the issue, project or initiative a row is about, as its own page shows it. */
+/** The right pane: the issue, project, initiative or document a row is about, as its page shows it. */
 import { issueIdentifier } from "@clyra/domain";
+import { DocumentPage } from "#/features/documents/index.ts";
 import { InitiativePage } from "#/features/initiatives/index.ts";
 import { IssuePage, useIssue, useTeams } from "#/features/issues/index.ts";
 import { ProjectPage } from "#/features/projects/index.ts";
@@ -22,5 +23,8 @@ export function InboxDetail({ subject }: { subject: InboxSubject }) {
       return <ProjectPage key={subject.id} projectId={subject.id} tab="overview" />;
     case "initiative":
       return <InitiativePage key={subject.id} initiativeId={subject.id} />;
+    case "document":
+      // The page finds a document by the id's short tail, as its URL does.
+      return <DocumentPage key={subject.id} slugId={subject.id.replace(/-/g, "").slice(-12)} />;
   }
 }

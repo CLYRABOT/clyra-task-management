@@ -116,6 +116,20 @@ async function documentBodyAccess(
   }
 }
 
+/** About this many changed characters make an edit worth telling subscribers about (DOC13). */
+export const SIGNIFICANT_EDIT_CHARS = 200;
+const SIGNIFICANT_EDIT_WINDOW_MS = 30 * 60_000;
+
+/** Characters that differ between two texts: what's left once the common start and end go. */
+export function changedChars(a: string, b: string): number {
+  let start = 0;
+  const min = Math.min(a.length, b.length);
+  while (start < min && a[start] === b[start]) start++;
+  let end = 0;
+  while (end < min - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end++;
+  return Math.max(a.length - start - end, b.length - start - end);
+}
+
 /** Edits closer together than this by the same person update "last edited" only once. */
 const LAST_EDITED_EVERY_MS = 60_000;
 
@@ -156,12 +170,41 @@ export async function applyDocumentSnapshot(
   documentId: string,
   markdown: string,
 ): Promise<boolean> {
-  const rows = await ctx.db
-    .update(schema.document)
-    .set({ contentMd: markdown === "" ? null : markdown })
-    .where(and(eq(schema.document.id, documentId), eq(schema.document.workspaceId, workspaceId)))
-    .returning({ id: schema.document.id });
-  return rows.length > 0;
+  return ctx.db.transaction(async (tx) => {
+    const [doc] = await tx
+      .select({
+        contentMd: schema.document.contentMd,
+        changeChars: schema.document.changeChars,
+        changeNotifiedAt: schema.document.changeNotifiedAt,
+        lastEditedBy: schema.document.lastEditedBy,
+      })
+      .from(schema.document)
+      .where(and(eq(schema.document.id, documentId), eq(schema.document.workspaceId, workspaceId)))
+      .for("update");
+    if (!doc) return false;
+    const next = markdown === "" ? null : markdown;
+    if ((doc.contentMd ?? null) === next) return false;
+    // Edits add up until they're significant; subscribers hear at most once per window.
+    const total = doc.changeChars + changedChars(doc.contentMd ?? "", markdown);
+    const now = new Date();
+    const quiet =
+      !doc.changeNotifiedAt ||
+      now.getTime() - doc.changeNotifiedAt.getTime() >= SIGNIFICANT_EDIT_WINDOW_MS;
+    const notify = total >= SIGNIFICANT_EDIT_CHARS && quiet;
+    await tx
+      .update(schema.document)
+      .set({
+        contentMd: next,
+        changeChars: notify ? 0 : total,
+        ...(notify && { changeNotifiedAt: now }),
+      })
+      .where(eq(schema.document.id, documentId));
+    if (notify)
+      await emit(tx, workspaceId, doc.lastEditedBy ?? ctx.principalId, [
+        { topic: "document.changed", payload: { documentId } },
+      ]);
+    return true;
+  });
 }
 
 export async function loadRichDoc(db: Database, name: string): Promise<Uint8Array | null> {
@@ -200,7 +243,7 @@ export async function saveRichDoc(
   await ctx.db.transaction(async (tx) => {
     // Read before the upsert: only the mentions this save adds subscribe people.
     const [previous] =
-      ref.kind === "issue"
+      ref.kind === "issue" || ref.kind === "document"
         ? await tx
             .select({ state: schema.richDoc.state })
             .from(schema.richDoc)
@@ -224,7 +267,16 @@ export async function saveRichDoc(
             previous?.state ?? null,
             input.state,
           )
-        : [];
+        : ref.kind === "document"
+          ? await subscribeDocumentMentions(
+              tx,
+              ctx.principalId,
+              input.workspaceId,
+              ref.id,
+              previous?.state ?? null,
+              input.state,
+            )
+          : [];
     if (ref.kind === "document")
       await touchDocument(tx, ctx.principalId, input.workspaceId, ref.id);
     await emit(tx, input.workspaceId, ctx.principalId, [
@@ -233,11 +285,47 @@ export async function saveRichDoc(
         payload: {
           name: input.name,
           ...(ref.kind === "issue" && { issueId: ref.id, mentionedUserIds: mentioned }),
-          ...(ref.kind === "document" && { documentId: ref.id }),
+          ...(ref.kind === "document" && { documentId: ref.id, mentionedUserIds: mentioned }),
         },
       },
     ]);
   });
+}
+
+/**
+ * Subscribe the people newly @mentioned in a document page and return them for the fan-out. Only
+ * people who can open the document count: a mention doesn't share it.
+ */
+async function subscribeDocumentMentions(
+  tx: Tx,
+  principalId: string,
+  workspaceId: string,
+  documentId: string,
+  before: Uint8Array | null,
+  after: Uint8Array,
+): Promise<string[]> {
+  const old = mentionsIn(before);
+  const added = [...mentionsIn(after)].filter((id) => id !== principalId && !old.has(id));
+  if (added.length === 0) return [];
+  const found = await loadDocument(tx, workspaceId, documentId);
+  if (!found) return [];
+  const people: string[] = [];
+  for (const userId of added) {
+    try {
+      const actor = await loadActor(tx, workspaceId, userId);
+      if ((await documentAccessOf(tx, actor, found.root)) !== "none") people.push(userId);
+    } catch {
+      // Not a member of the workspace: a stale mention.
+    }
+  }
+  const actions = await autoSubscribe(
+    tx,
+    workspaceId,
+    { kind: "document", documentId },
+    people.map((userId) => ({ userId, reason: "mentioned" as const })),
+  );
+  await appendSyncActions(tx, workspaceId, principalId, actions);
+  return people;
 }
 
 function mentionsIn(state: Uint8Array | null): Set<string> {

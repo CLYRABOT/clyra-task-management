@@ -273,17 +273,27 @@ document plan limits (D16: no limits), and "Report page" for public documents.
     lose every way in get deletes. Sync ops `share` / `linkAccess`, REST `POST …/documents/:id/members` and
     `…/link-access`, audit `document.shared`, `document.unshared`, `document.link_access_changed`. The popover is
     `features/documents/components/share-popover.tsx`; the location switch (owner only) offers Private documents,
-    the workspace and the viewer's teams (projects come with DOC13). New members start as Can edit, and the member row
+    the workspace and the viewer's teams (projects come later). New members start as Can edit, and the member row
     appears once the server confirms it.
 - [ ] **DOC12 Team link policy** (needs T2). Team settings → Access & permissions gets two settings: "Share documents by
       link" (on/off) and "Who can share workspace links" (owners / members). Turning it off makes link access to the
       team's documents stop working, and the page shows a warning.
-- [ ] **DOC13 Subscriptions and notifications.**
+- [x] **DOC13 Subscriptions and notifications.**
   - The bell popover lists subscribers with checkboxes, and you can subscribe a teammate. Creators are auto-subscribed.
   - New notification types, sent through `notify.fanout`, with inbox rendering and email categories:
     - `document_comment`, `document_comment_reply` and `document_mentioned`.
     - `document_shared` (you were added).
     - `document_changed` (a significant edit, meaning more than about 200 changed characters in a 30-minute window).
+  - _Done as:_ migration 0045 (five notification types, `document.change_chars` / `change_notified_at`), subscriptions
+    and notifications gain `document_id`. `createDocument` subscribes the creator; body mentions subscribe people who
+    can open the doc. `applyDocumentSnapshot` adds up changed characters (common prefix/suffix diff) and emits
+    `document.changed` at 200+ when no notice went out in the last 30 minutes; sharing emits `document.shared`.
+    `notify-rules.ts` maps them to `document_mentioned`, `document_shared`, `document_changed`; categories: comment
+    types → comments, mentioned → mentions, shared → assignments, changed → changes. The comment types fire once
+    DOC17 adds document comments, and no email goes out until notifications branch 4. The bell is
+    `features/documents/components/subscribers-menu.tsx`: the list is read over REST
+    (`GET …/documents/:id/subscribers`), changes go through sync op `subscriber`. The inbox opens documents in its
+    right pane.
 - [ ] **DOC14 References and search.**
   - `@` in any editor suggests documents. The mention node links to the document, and its preview respects access.
   - The search page gets its Documents tab and a `d ` prefix, indexing titles and `content_md`.

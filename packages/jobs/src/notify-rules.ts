@@ -7,7 +7,7 @@
 import type { NotificationCandidate, OutboxEvent } from "@clyra/commands";
 
 export type NotifyFacts = {
-  /** People actively subscribed to the issue, project or initiative. */
+  /** People actively subscribed to the issue, project, initiative or document. */
   subscribers: readonly string[];
   /** People whose team bell asks for new issues (on the issue's current team). */
   teamIssueAdded: readonly string[];
@@ -87,8 +87,20 @@ export function notificationCandidates(
       break;
     }
     case "richdoc.saved": {
-      const { issueId, mentionedUserIds } = event.payload;
+      const { issueId, documentId, mentionedUserIds } = event.payload;
       if (issueId && mentionedUserIds) add(mentionedUserIds, { type: "issue_mentioned", issueId });
+      if (documentId && mentionedUserIds)
+        add(mentionedUserIds, { type: "document_mentioned", documentId });
+      break;
+    }
+    case "document.shared": {
+      const { documentId, principalId } = event.payload;
+      add([principalId], { type: "document_shared", documentId });
+      break;
+    }
+    case "document.changed": {
+      const { documentId } = event.payload;
+      add(facts.subscribers, { type: "document_changed", documentId });
       break;
     }
     case "project_update.created": {

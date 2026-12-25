@@ -86,7 +86,11 @@ describe.skipIf(!url)("documents", () => {
     const since = await head();
     const d = await doc(member, { id: newId(), title: "Notes" });
     expect(d).toMatchObject({ container: "personal", ownerId: member, depth: 1, rootId: d.id });
-    expect(await actionsSince(since)).toEqual([`document:I:user:${member}`]);
+    // The document, and the creator following it.
+    expect(await actionsSince(since)).toEqual([
+      `document:I:user:${member}`,
+      `subscription:I:user:${member}`,
+    ]);
     expect((await visible(member)).has(d.id)).toBe(true);
     expect((await visible(owner)).has(d.id)).toBe(false);
     await expect(updateDocument(as(owner), ws, d.id, { title: "x" })).rejects.toMatchObject({

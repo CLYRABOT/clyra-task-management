@@ -14,6 +14,7 @@ export function targetColumns(target: SubscriptionTarget) {
     issueId: target.kind === "issue" ? target.issueId : null,
     projectId: target.kind === "project" ? target.projectId : null,
     initiativeId: target.kind === "initiative" ? target.initiativeId : null,
+    documentId: target.kind === "document" ? target.documentId : null,
   };
 }
 

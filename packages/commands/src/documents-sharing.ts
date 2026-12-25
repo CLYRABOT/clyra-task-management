@@ -26,6 +26,7 @@ import {
 } from "./documents-access.ts";
 import { CommandError } from "./errors.ts";
 import { MODELS, toSyncedDocumentMember } from "./models.ts";
+import { emit } from "./outbox.ts";
 import { type Actor, loadActor } from "./policy.ts";
 import { appendSyncActions, type PendingAction } from "./sync.ts";
 import { parse } from "./validate.ts";
@@ -147,6 +148,9 @@ export async function shareDocument(
     });
     // Someone who couldn't see the tree before gets all of it through their own group.
     if (!hadAccess) actions.push(...(await announceTree(tx, root, [data.principalId])));
+    await emit(tx, workspaceId, ctx.principalId, [
+      { topic: "document.shared", payload: { documentId: root.id, principalId: data.principalId } },
+    ]);
     await audit(tx, ctx, workspaceId, "document.shared", {
       documentId: root.id,
       principalId: data.principalId,

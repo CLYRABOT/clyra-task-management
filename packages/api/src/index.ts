@@ -28,6 +28,7 @@ import {
   leaveWorkspace,
   listApiKeys,
   listAuditEntries,
+  listDocumentSubscribers,
   listDocuments,
   listInvitations,
   listMembers,
@@ -509,6 +510,11 @@ export function createApi(deps: {
     await deleteDocument(cmd(c), c.req.param("id"), c.req.param("docId"));
     return c.body(null, 204);
   });
+  api.get("/api/v1/workspaces/:id/documents/:docId/subscribers", async (c) =>
+    c.json({
+      userIds: await listDocumentSubscribers(cmd(c), c.req.param("id"), c.req.param("docId")),
+    }),
+  );
   api.post("/api/v1/workspaces/:id/documents/:docId/members", async (c) => {
     const body = (await docBody(c)) as ShareDocumentInput;
     const member = await shareDocument(cmd(c), c.req.param("id"), c.req.param("docId"), body);
