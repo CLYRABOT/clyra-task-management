@@ -149,8 +149,9 @@ async function deleteCycle(
   c: CycleRow,
   actorId: string | null,
   actions: PendingAction[],
+  to: string | null = null,
 ) {
-  await moveIssues(tx, team, c.id, null, false, actorId, actions);
+  await moveIssues(tx, team, c.id, to, false, actorId, actions);
   await tx.delete(schema.cycle).where(eq(schema.cycle.id, c.id));
   actions.push({
     model: MODELS.cycle,
@@ -283,6 +284,8 @@ async function stopCycles(
   today: string,
   actorId: string | null,
   actions: PendingAction[],
+  /** Where unfinished and upcoming work goes; none by default. */
+  to: string | null = null,
 ) {
   const open = await tx
     .select()
@@ -291,17 +294,17 @@ async function stopCycles(
     .orderBy(asc(schema.cycle.startsOn));
   for (const c of open) {
     if (c.startsOn > today) {
-      await deleteCycle(tx, team, c, actorId, actions);
+      await deleteCycle(tx, team, c, actorId, actions, to);
       continue;
     }
     // Started today: nothing happened in it yet, and it can't end on the day it starts.
     if (c.startsOn === today) {
-      await deleteCycle(tx, team, c, actorId, actions);
+      await deleteCycle(tx, team, c, actorId, actions, to);
       continue;
     }
     const endsOn = c.endsOn > today ? today : c.endsOn;
     await completeCycle(tx, team, c, endsOn !== c.endsOn ? { endsOn } : {}, actions);
-    await moveIssues(tx, team, c.id, null, true, actorId, actions);
+    await moveIssues(tx, team, c.id, to, true, actorId, actions);
   }
 }
 
@@ -527,4 +530,38 @@ export async function openCycle(
     .orderBy(asc(schema.cycle.startsOn))
     .limit(1);
   return next?.id ?? null;
+}
+
+/**
+ * A team joining a parent that runs cycles (T23): its running cycle closes, its upcoming ones go,
+ * and their unfinished work moves to `to` (the parent's open cycle). Past cycles stay as history.
+ * Turns the team's own cycles off. Returns how many open cycles it folded.
+ */
+export async function foldTeamCycles(
+  tx: Tx,
+  teamId: string,
+  to: string | null,
+  actorId: string | null,
+  actions: PendingAction[],
+  now = new Date(),
+): Promise<number> {
+  const [team] = await tx
+    .update(schema.team)
+    .set({ cyclesEnabled: false, updatedAt: now })
+    .where(eq(schema.team.id, teamId))
+    .returning();
+  if (!team) throw new CommandError("not_found", "Team not found");
+  const open = await tx.$count(
+    schema.cycle,
+    and(eq(schema.cycle.teamId, teamId), isNull(schema.cycle.completedAt)),
+  );
+  await stopCycles(tx, team, todayIn(team.timeZone, now), actorId, actions, to);
+  actions.push({
+    model: MODELS.team,
+    modelId: teamId,
+    action: "U",
+    syncGroups: teamRowGroups(team),
+    data: { cyclesEnabled: false },
+  });
+  return open;
 }

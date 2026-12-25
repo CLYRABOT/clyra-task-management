@@ -28,6 +28,7 @@ import {
   useTeams,
 } from "#/features/issues/index.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
+import { ConvertTeamDialog } from "./convert-team-dialog.tsx";
 
 const NONE = "none";
 const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
@@ -42,6 +43,7 @@ export function TeamHierarchySection({
   const workspace = useCurrentWorkspace();
   const teams = useTeams(workspace.id);
   const [busy, setBusy] = useState(false);
+  const [converting, setConverting] = useState<string | null>(null);
   const parentId = useId();
   const inheritId = useId();
   const accessId = useId();
@@ -90,6 +92,8 @@ export function TeamHierarchySection({
             disabled={!canManage || busy || subTeams.length > 0}
             onValueChange={(v) => {
               const next = v === NONE ? null : v;
+              // A top-level team becoming a sub-team has conflicts to resolve first (T23).
+              if (next && !team.parentId) return setConverting(next);
               const name = teams.find((t) => t.id === next)?.name;
               void run(
                 setTeamParent(workspace.id, team.id, next),
@@ -186,6 +190,11 @@ export function TeamHierarchySection({
           )}
         </div>
       </div>
+      <ConvertTeamDialog
+        team={team}
+        parentId={converting}
+        onOpenChange={(open) => !open && setConverting(null)}
+      />
     </section>
   );
 }

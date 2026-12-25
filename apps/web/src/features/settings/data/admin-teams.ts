@@ -1,4 +1,4 @@
-import type { AdminTeamRow } from "@clyra/domain";
+import type { AdminTeamRow, ConvertToSubTeamInput, SubTeamPlan } from "@clyra/domain";
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "#/shared/lib/api.ts";
 
@@ -38,3 +38,20 @@ export const getIssueMove = (workspaceId: string, moveId: string) =>
   api<{ move: TeamIssueMove }>(`/api/v1/workspaces/${workspaceId}/issue-moves/${moveId}`).then(
     (r) => r.move,
   );
+
+/** The dry run for making a team a sub-team (T23): conflicts to resolve, nothing changed. */
+export const subTeamPlanQuery = (workspaceId: string, teamId: string, parentId: string) =>
+  queryOptions({
+    queryKey: ["sub-team-plan", workspaceId, teamId, parentId],
+    queryFn: () =>
+      api<SubTeamPlan>(
+        `/api/v1/workspaces/${workspaceId}/teams/${teamId}/convert-plan?parentId=${encodeURIComponent(parentId)}`,
+      ),
+    staleTime: 0,
+  });
+
+export const convertToSubTeam = (
+  workspaceId: string,
+  teamId: string,
+  input: ConvertToSubTeamInput,
+) => api(`/api/v1/workspaces/${workspaceId}/teams/${teamId}/convert`, { body: input });

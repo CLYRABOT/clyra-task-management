@@ -115,3 +115,32 @@ export function teamParentProblem(
       : `Teams nest at most ${maxDepth} levels deep`;
   return null;
 }
+
+/** Converting a team into a sub-team (T23): what to do with each conflict the plan lists. */
+export const convertToSubTeamSchema = z.object({
+  parentId: z.uuid(),
+  inheritStates: z.boolean(),
+  /** Own state id → parent state id, when inheriting. Unlisted states map by kind. */
+  stateMap: z.record(z.uuid(), z.uuid()).default({}),
+  /** Team label id → merge into the parent's label of that name, or rename to keep both. */
+  labels: z.record(z.uuid(), z.enum(["merge", "rename"])).default({}),
+  /** Put team members who aren't on the parent onto it. */
+  addMembers: z.boolean().default(false),
+});
+export type ConvertToSubTeamInput = z.input<typeof convertToSubTeamSchema>;
+
+export interface SubTeamPlan {
+  parent: { id: string; name: string; private: boolean; cyclesEnabled: boolean };
+  /** Problems no choice in the wizard fixes; converting is refused while there are any. */
+  blockers: string[];
+  missingMembers: { principalId: string; name: string }[];
+  states: { id: string; name: string; type: string; issueCount: number; suggestedId: string }[];
+  parentStates: { id: string; name: string; type: string }[];
+  labels: { id: string; name: string; parentLabelId: string; issueCount: number }[];
+  cycles: {
+    /** The team's open cycles that close or go away. */
+    open: { id: string; number: number; name: string | null; issueCount: number }[];
+    /** The parent cycle their unfinished issues join, if any. */
+    target: { id: string; number: number; name: string | null } | null;
+  } | null;
+}

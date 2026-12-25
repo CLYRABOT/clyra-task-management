@@ -275,10 +275,16 @@ Sources: [teams](https://linear.app/docs/teams) · [private teams](https://linea
     ancestors and the workspace. The team issues views take "Show sub-team issues" from Display, with sub-team states as
     extra columns. Known gaps: `inherit_estimates` is stored but teams have no estimate settings yet; templates don't
     exist yet; a guest on a sub-team without parent access doesn't receive the parent's states or cycles.
-- [ ] **T23 Convert into a sub-team (wizard).** Pick a parent, then step through conflicts: map each state to a parent
+- [x] **T23 Convert into a sub-team (wizard).** Pick a parent, then step through conflicts: map each state to a parent
       state if `inherit_states` is on, merge or rename duplicate labels, and merge cycles (past cycles stay, the current
       one closes, and upcoming issues move to the nearest parent cycle). The server dry-runs first and the UI shows the
       plan before applying it in one transaction.
+      _Done as:_ GET `/teams/:id/convert-plan?parentId=` (`planSubTeamConversion`, read-only) lists blockers (depth,
+      loops, a public team under a private parent), members missing from the parent, each status with a suggested parent
+      status, team labels named like the parent's, and the open cycles plus the parent cycle that takes their work.
+      POST `/teams/:id/convert` (`convertToSubTeam`) re-plans under the tree lock and applies the choices in one
+      transaction: - adds the missing members to the parent; - sets the parent and inheritance, and maps statuses; - merges duplicate labels, or keeps both with " (KEY)" added to the name; - closes the current cycle and drops upcoming ones, sending unfinished work to the parent's cycle (`foldTeamCycles`).
+      Picking a parent for a top-level team in Team hierarchy opens the wizard.
 - [ ] **T24 Un-nest.** "No parent team" + warning. Inherited states and labels that the sub-team uses become team-owned
       copies, and unused ones are dropped. Its issues remap to the copies.
 - [x] **T25 Hierarchy UI.** "Team hierarchy" section in team settings. The sidebar nests sub-teams under their parent,

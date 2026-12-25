@@ -7,6 +7,7 @@ import {
   changeMemberRole,
   checkUrlKey,
   checkUsername,
+  convertToSubTeam,
   createApiKey,
   createAttachment,
   createTeam,
@@ -30,6 +31,7 @@ import {
   loadActor,
   pendingInvitationsFor,
   pinTeamResource,
+  planSubTeamConversion,
   readableAttachment,
   removeTeamMember,
   resolveApiKey,
@@ -491,6 +493,19 @@ export function createApi(deps: {
       await c.req.json(),
     );
     return c.json({ team });
+  });
+
+  api.get("/api/v1/workspaces/:id/teams/:teamId/convert-plan", async (c) => {
+    const parentId = c.req.query("parentId") ?? "";
+    return c.json(
+      await planSubTeamConversion(cmd(c), c.req.param("id"), c.req.param("teamId"), parentId),
+    );
+  });
+
+  api.post("/api/v1/workspaces/:id/teams/:teamId/convert", async (c) => {
+    return c.json(
+      await convertToSubTeam(cmd(c), c.req.param("id"), c.req.param("teamId"), await c.req.json()),
+    );
   });
 
   api.post("/api/v1/workspaces/:id/teams/:teamId/retire", async (c) => {

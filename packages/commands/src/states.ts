@@ -315,7 +315,7 @@ export async function joinTeam(ctx: CommandContext, workspaceId: string, teamId:
 }
 
 /** Add the team_member row (no-op when it exists) and move the person into the team's sync group. */
-async function insertTeamMember(
+export async function insertTeamMember(
   tx: Tx,
   ctx: CommandContext,
   workspaceId: string,

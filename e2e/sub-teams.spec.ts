@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { onboardOwner, unique } from "./helpers.ts";
 
-test("sub-teams: create under a parent, nest in the sidebar, inherit statuses, un-nest", async ({
+test("sub-teams: create under a parent, nest in the sidebar, inherit statuses, un-nest, convert back", async ({
   page,
 }) => {
   const urlKey = await onboardOwner(page, unique());
@@ -36,4 +36,12 @@ test("sub-teams: create under a parent, nest in the sidebar, inherit statuses, u
   await page.getByRole("option", { name: "No parent team" }).click();
   await expect(page.getByText("Mobile has no parent team")).toBeVisible();
   await expect(nested).toHaveCount(0);
+  // Converting a top-level team goes through the wizard (T23).
+  await hierarchy.getByRole("combobox", { name: "Parent team" }).click();
+  await page.getByRole("option", { name: /Engineering/ }).click();
+  const wizard = page.getByRole("dialog", { name: /Make Mobile a sub-team of Engineering/ });
+  await expect(wizard.getByRole("region", { name: "Statuses" })).toBeVisible();
+  await wizard.getByRole("button", { name: "Convert to sub-team" }).click();
+  await expect(page.getByText("Mobile is now a sub-team of Engineering")).toBeVisible();
+  await expect(nested.getByRole("button", { name: "Mobile team", exact: true })).toBeVisible();
 });

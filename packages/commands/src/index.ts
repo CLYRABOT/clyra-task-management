@@ -170,6 +170,7 @@ export {
 } from "./subscriptions.ts";
 export { appendSyncActions, groups, type PendingAction } from "./sync.ts";
 export { listWorkspaceTeams } from "./team-admin.ts";
+export { convertToSubTeam, planSubTeamConversion } from "./team-convert.ts";
 export {
   deleteTeam,
   purgeDeletedTeams,
