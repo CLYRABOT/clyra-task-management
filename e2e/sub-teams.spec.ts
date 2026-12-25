@@ -34,6 +34,10 @@ test("sub-teams: create under a parent, nest in the sidebar, inherit statuses, u
   await page.goto(`/${urlKey}/settings/teams/MOB`);
   await hierarchy.getByRole("combobox", { name: "Parent team" }).click();
   await page.getByRole("option", { name: "No parent team" }).click();
+  await page
+    .getByRole("dialog", { name: "Remove Mobile from Engineering?" })
+    .getByRole("button", { name: "Remove from parent" })
+    .click();
   await expect(page.getByText("Mobile has no parent team")).toBeVisible();
   await expect(nested).toHaveCount(0);
   // Converting a top-level team goes through the wizard (T23).

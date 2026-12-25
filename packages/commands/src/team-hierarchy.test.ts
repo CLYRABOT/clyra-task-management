@@ -247,4 +247,50 @@ describe.skipIf(!url)("sub-teams (T20)", () => {
     expect(top.inheritStates).toBe(false);
     expect((await stateRow((await issueRow(after.id))?.stateId ?? ""))?.teamId).toBe(mob);
   });
+  it("un-nesting copies parent labels its issues use and takes issues out of parent cycles", async () => {
+    const ops = (await createTeam(as(owner), ws, { name: "Ops", key: "OPX" })).id;
+    const sre = (await createTeam(as(owner), ws, { name: "SRE", key: "SRE", parentId: ops })).id;
+    await updateCycleSettings(as(owner), ws, ops, { enabled: true, timeZone: "UTC" });
+    const [cycle] = await db
+      .select()
+      .from(schema.cycle)
+      .where(eq(schema.cycle.teamId, ops))
+      .orderBy(schema.cycle.number);
+    if (!cycle) throw new Error("no cycle");
+    const pager = await createLabel(as(owner), ws, {
+      id: newId(),
+      name: "Pager",
+      color: "#00ff00",
+      teamId: ops,
+    });
+    const issue = await createIssue(as(owner), ws, {
+      id: newId(),
+      teamId: sre,
+      title: "Rotate keys",
+      description: null,
+      stateId: null,
+      assigneeId: null,
+      priority: 0,
+      estimate: null,
+      labelIds: [pager.id],
+      parentId: null,
+      dueDate: null,
+    });
+    await updateIssue(as(owner), ws, issue.id, { cycleId: cycle.id });
+
+    await setTeamParent(as(owner), ws, sre, { parentId: null });
+    const links = await db
+      .select({ label: schema.label })
+      .from(schema.issueLabel)
+      .innerJoin(schema.label, eq(schema.label.id, schema.issueLabel.labelId))
+      .where(eq(schema.issueLabel.issueId, issue.id));
+    expect(links.map((l) => [l.label.name, l.label.teamId])).toEqual([["Pager", sre]]);
+    expect(
+      (await db.select().from(schema.issue).where(eq(schema.issue.id, issue.id)))[0]?.cycleId,
+    ).toBeNull();
+    // The parent's label is untouched.
+    expect(
+      (await db.select().from(schema.label).where(eq(schema.label.id, pager.id)))[0]?.teamId,
+    ).toBe(ops);
+  });
 });

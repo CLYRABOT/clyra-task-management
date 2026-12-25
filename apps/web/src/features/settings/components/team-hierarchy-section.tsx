@@ -8,6 +8,15 @@ import {
   teamDescendants,
   teamParentProblem,
 } from "@clyra/domain";
+import { Button } from "@clyra/ui/components/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@clyra/ui/components/dialog";
 import { Label } from "@clyra/ui/components/label";
 import {
   Select,
@@ -44,6 +53,7 @@ export function TeamHierarchySection({
   const teams = useTeams(workspace.id);
   const [busy, setBusy] = useState(false);
   const [converting, setConverting] = useState<string | null>(null);
+  const [unnesting, setUnnesting] = useState(false);
   const parentId = useId();
   const inheritId = useId();
   const accessId = useId();
@@ -94,6 +104,8 @@ export function TeamHierarchySection({
               const next = v === NONE ? null : v;
               // A top-level team becoming a sub-team has conflicts to resolve first (T23).
               if (next && !team.parentId) return setConverting(next);
+              // Leaving the parent changes statuses, labels and cycles: confirm first (T24).
+              if (!next) return setUnnesting(true);
               const name = teams.find((t) => t.id === next)?.name;
               void run(
                 setTeamParent(workspace.id, team.id, next),
@@ -190,6 +202,47 @@ export function TeamHierarchySection({
           )}
         </div>
       </div>
+      <Dialog open={unnesting} onOpenChange={setUnnesting}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              Remove {team.name} from {parent?.name ?? "its parent"}?
+            </DialogTitle>
+            <DialogDescription>
+              {team.name} becomes a top-level team. Its members stay on both teams.
+            </DialogDescription>
+          </DialogHeader>
+          <ul
+            aria-label="What changes"
+            className="list-disc pl-5 text-[13px] text-muted-foreground"
+          >
+            {team.inheritStates && (
+              <li>Issues move from {parent?.name}'s statuses to the team's own, by kind.</li>
+            )}
+            <li>
+              {parent?.name}'s labels on its issues become labels of {team.name}.
+            </li>
+            <li>Unfinished issues in {parent?.name}'s cycles leave them.</li>
+          </ul>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setUnnesting(false)} disabled={busy}>
+              Cancel
+            </Button>
+            <Button
+              disabled={busy}
+              onClick={() => {
+                setUnnesting(false);
+                void run(
+                  setTeamParent(workspace.id, team.id, null),
+                  `${team.name} has no parent team`,
+                );
+              }}
+            >
+              Remove from parent
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <ConvertTeamDialog
         team={team}
         parentId={converting}

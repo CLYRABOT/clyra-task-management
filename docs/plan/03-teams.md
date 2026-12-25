@@ -285,8 +285,12 @@ Sources: [teams](https://linear.app/docs/teams) · [private teams](https://linea
       POST `/teams/:id/convert` (`convertToSubTeam`) re-plans under the tree lock and applies the choices in one
       transaction: - adds the missing members to the parent; - sets the parent and inheritance, and maps statuses; - merges duplicate labels, or keeps both with " (KEY)" added to the name; - closes the current cycle and drops upcoming ones, sending unfinished work to the parent's cycle (`foldTeamCycles`).
       Picking a parent for a top-level team in Team hierarchy opens the wizard.
-- [ ] **T24 Un-nest.** "No parent team" + warning. Inherited states and labels that the sub-team uses become team-owned
+- [x] **T24 Un-nest.** "No parent team" + warning. Inherited states and labels that the sub-team uses become team-owned
       copies, and unused ones are dropped. Its issues remap to the copies.
+      _Done as:_ choosing "No parent team" opens a warning that lists what changes. `setTeamParent` then: - resets inheritance and maps issues back to the team's own statuses by kind (a sub-team keeps its own status rows,
+      so it needs no status copies); - copies parent labels that its issues use into team labels, reusing a team label with the same name, and relinks
+      the issues; - takes unfinished issues out of cycles that are no longer on its schedule; completed cycles keep their history.
+      Unused parent labels are never copied. The same clean-up runs when a team moves to another parent.
 - [x] **T25 Hierarchy UI.** "Team hierarchy" section in team settings. The sidebar nests sub-teams under their parent,
       the create-team dialog gets a "Parent team" picker, and the Administration → Teams list shows the tree.
       _Done as:_ the team settings overview has a "Team hierarchy" group: a parent picker that offers only valid parents,

@@ -5,6 +5,7 @@
 import { schema } from "@clyra/db";
 import {
   cyclesTeamId,
+  newId,
   setTeamParentSchema,
   statesTeamId,
   TEAM_SUB_ACCESS,
@@ -17,7 +18,7 @@ import { audit } from "./audit.ts";
 import { capabilities } from "./capabilities.ts";
 import type { CommandContext, Tx } from "./context.ts";
 import { CommandError } from "./errors.ts";
-import { MODELS, toSyncedTeam } from "./models.ts";
+import { MODELS, toSyncedIssueLabel, toSyncedLabel, toSyncedTeam } from "./models.ts";
 import { authorize, loadActor, teamRowGroups } from "./policy.ts";
 import { appendSyncActions, groups, type PendingAction } from "./sync.ts";
 import { parse } from "./validate.ts";
@@ -206,6 +207,8 @@ export async function setTeamParent(
     const statesAfter = await effectiveStatesTeam(tx, teamId);
     if (statesAfter !== statesBefore)
       actions.push(...(await remapStates(tx, teamId, statesBefore, statesAfter)));
+    // Labels and cycles from teams no longer above it stop applying (T24).
+    actions.push(...(await detachFromFormerParents(tx, workspaceId, teamId)));
     // A restricted sub-team follows its parent's members, so who sees it may have changed.
     if (team.private && team.subAccess === "restricted")
       actions.push(...(await everyoneRegroups(tx, workspaceId, teamId)));
@@ -474,5 +477,103 @@ async function remapStates(tx: Tx, teamId: string, fromTeam: string, toTeam: str
         data: { stateId: target.id },
       });
   }
+  return actions;
+}
+
+/**
+ * After a team leaves a parent (T24): labels from teams no longer above it that its issues use
+ * become team-owned copies (reusing a team label of the same name), and its unfinished issues
+ * leave cycles that aren't on its schedule any more. Completed cycles keep their history.
+ */
+async function detachFromFormerParents(tx: Tx, workspaceId: string, teamId: string) {
+  const actions: PendingAction[] = [];
+  const allowed = await labelTeamIds(tx, teamId);
+  const used = await tx
+    .select({ link: schema.issueLabel, label: schema.label })
+    .from(schema.issueLabel)
+    .innerJoin(schema.issue, eq(schema.issue.id, schema.issueLabel.issueId))
+    .innerJoin(schema.label, eq(schema.label.id, schema.issueLabel.labelId))
+    .where(and(eq(schema.issue.teamId, teamId), sql`${schema.label.teamId} is not null`));
+  const foreign = used.filter((u) => u.label.teamId && !allowed.includes(u.label.teamId));
+  if (foreign.length) {
+    const own = await tx
+      .select()
+      .from(schema.label)
+      .where(and(eq(schema.label.teamId, teamId), eq(schema.label.isGroup, false)));
+    const copies = new Map<string, string>();
+    for (const { label } of foreign) {
+      if (copies.has(label.id)) continue;
+      const same = own.find((l) => l.name.toLowerCase() === label.name.toLowerCase());
+      if (same) {
+        copies.set(label.id, same.id);
+        continue;
+      }
+      const [copy] = await tx
+        .insert(schema.label)
+        .values({
+          id: newId(),
+          workspaceId,
+          teamId,
+          name: label.name,
+          color: label.color,
+          description: label.description,
+        })
+        .returning();
+      if (!copy) continue;
+      own.push(copy);
+      copies.set(label.id, copy.id);
+      actions.push({
+        model: MODELS.label,
+        modelId: copy.id,
+        action: "I",
+        syncGroups: [groups.team(teamId)],
+        data: toSyncedLabel(copy),
+      });
+    }
+    const g = [groups.team(teamId)];
+    const have = new Set(used.map((u) => `${u.link.issueId}:${u.link.labelId}`));
+    for (const { link, label } of foreign) {
+      await tx.delete(schema.issueLabel).where(eq(schema.issueLabel.id, link.id));
+      actions.push({ model: MODELS.issueLabel, modelId: link.id, action: "D", syncGroups: g });
+      const to = copies.get(label.id);
+      if (!to || have.has(`${link.issueId}:${to}`)) continue;
+      have.add(`${link.issueId}:${to}`);
+      const row = { id: newId(), workspaceId, issueId: link.issueId, labelId: to };
+      await tx.insert(schema.issueLabel).values(row);
+      actions.push({
+        model: MODELS.issueLabel,
+        modelId: row.id,
+        action: "I",
+        syncGroups: g,
+        data: toSyncedIssueLabel(row),
+      });
+    }
+  }
+
+  const schedule = await effectiveCyclesTeam(tx, teamId);
+  const stranded = await tx
+    .update(schema.issue)
+    .set({ cycleId: null, updatedAt: new Date() })
+    .where(
+      and(
+        eq(schema.issue.teamId, teamId),
+        inArray(
+          schema.issue.cycleId,
+          tx
+            .select({ id: schema.cycle.id })
+            .from(schema.cycle)
+            .where(and(ne(schema.cycle.teamId, schedule), isNull(schema.cycle.completedAt))),
+        ),
+      ),
+    )
+    .returning({ id: schema.issue.id });
+  for (const { id } of stranded)
+    actions.push({
+      model: MODELS.issue,
+      modelId: id,
+      action: "U",
+      syncGroups: [groups.team(teamId)],
+      data: { cycleId: null },
+    });
   return actions;
 }
