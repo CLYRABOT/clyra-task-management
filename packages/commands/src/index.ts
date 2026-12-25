@@ -33,6 +33,7 @@ export {
   pinDocument,
   purgeDocument,
   recordDocumentView,
+  resolveDocumentLink,
   restoreDocument,
   unpinDocument,
   updateDocument,

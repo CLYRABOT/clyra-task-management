@@ -6,7 +6,7 @@ const SURFACE = "min-h-16 text-[14px] leading-relaxed text-foreground/90";
 
 export type DescriptionEditorProps = {
   workspaceId: string;
-  kind: "project" | "initiative";
+  kind: "project" | "initiative" | "document";
   id: string;
   /** The markdown copy, shown until the document is ready or if access is refused. */
   fallback: string | null;
@@ -21,11 +21,16 @@ export function DescriptionEditor({
   fallback,
   label,
 }: DescriptionEditorProps) {
-  const doc = useCollabDoc(richDocName({ kind, id, field: "description" }));
+  const doc = useCollabDoc(
+    kind === "document"
+      ? richDocName({ kind, id, field: "body" })
+      : richDocName({ kind, id, field: "description" }),
+  );
+  const empty = kind === "document" ? "Start writing…" : "Add a description…";
   if (doc.status !== "ready") {
     return (
       <div className={`${SURFACE} whitespace-pre-wrap`} aria-busy={doc.status === "loading"}>
-        {fallback || <span className="text-muted-foreground/60">Add a description…</span>}
+        {fallback || <span className="text-muted-foreground/60">{empty}</span>}
       </div>
     );
   }
@@ -37,7 +42,7 @@ export function DescriptionEditor({
         canEdit={doc.canEdit}
         workspaceId={workspaceId}
         label={label}
-        placeholder="Add a description… Type / for blocks, @ to mention"
+        placeholder={`${empty} Type / for blocks, @ to mention`}
         className={SURFACE}
       />
       {!doc.live && doc.canEdit && (

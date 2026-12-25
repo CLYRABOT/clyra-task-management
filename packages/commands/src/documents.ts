@@ -681,3 +681,38 @@ export async function getDocument(ctx: CommandContext, workspaceId: string, id: 
   const { doc, access } = await requireDocument(ctx.db, actor, id, "view");
   return { document: toSyncedDocument(doc), contentMd: doc.contentMd ?? "", access };
 }
+
+/**
+ * The document a URL slug's short id names (the last 12 hex characters of its id). Members also
+ * get documents shared by link that they haven't opened yet (D28); everyone else only what they
+ * can already open, so short ids can't be probed.
+ */
+export async function resolveDocumentLink(
+  ctx: CommandContext,
+  workspaceId: string,
+  slugId: string,
+) {
+  const short = slugId.toLowerCase();
+  if (!/^[0-9a-f]{12}$/.test(short)) throw new CommandError("not_found", "Document not found");
+  const actor = await loadActor(ctx.db, workspaceId, ctx);
+  const rows = await ctx.db
+    .select({ id: schema.document.id })
+    .from(schema.document)
+    .where(
+      and(
+        eq(schema.document.workspaceId, workspaceId),
+        isNull(schema.document.deletedAt),
+        sql`replace(${schema.document.id}::text, '-', '') like ${`%${short}`}`,
+      ),
+    )
+    .limit(2);
+  for (const row of rows) {
+    const found = await loadDocument(ctx.db, workspaceId, row.id);
+    if (!found) continue;
+    const access = await documentAccessOf(ctx.db, actor, found.root);
+    if (access !== "none") return { id: row.id, viaLink: false };
+    if (found.root.linkAccess !== "none" && actor.role !== "guest")
+      return { id: row.id, viaLink: true };
+  }
+  throw new CommandError("not_found", "Document not found");
+}

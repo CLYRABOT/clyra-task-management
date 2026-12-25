@@ -40,6 +40,7 @@ import {
   readableAttachment,
   removeTeamMember,
   resolveApiKey,
+  resolveDocumentLink,
   restoreDocument,
   restoreIssue,
   restoreProject,
@@ -477,6 +478,9 @@ export function createApi(deps: {
         deleted: c.req.query("deleted") === "1",
       }),
     }),
+  );
+  api.get("/api/v1/workspaces/:id/documents/resolve/:slugId", async (c) =>
+    c.json(await resolveDocumentLink(cmd(c), c.req.param("id"), c.req.param("slugId"))),
   );
   api.get("/api/v1/workspaces/:id/documents/:docId", async (c) =>
     c.json(await getDocument(cmd(c), c.req.param("id"), c.req.param("docId"))),

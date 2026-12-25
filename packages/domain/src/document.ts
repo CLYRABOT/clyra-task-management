@@ -66,7 +66,7 @@ export type ShareDocumentInput = z.infer<typeof shareDocumentSchema>;
 
 export const documentLinkAccessSchema = z.object({ linkAccess: z.enum(DOCUMENT_LINK_ACCESS) });
 
-export interface SyncedDocument {
+export type SyncedDocument = {
   id: string;
   workspaceId: string;
   title: string;
@@ -89,32 +89,32 @@ export interface SyncedDocument {
   deletedAt: string | null;
   createdAt: string;
   updatedAt: string;
-}
+};
 
-export interface SyncedDocumentMember {
+export type SyncedDocumentMember = {
   id: string;
   workspaceId: string;
   documentId: string;
   principalId: string;
   role: DocumentMemberRole;
-}
+};
 
-export interface SyncedDocumentView {
+export type SyncedDocumentView = {
   id: string;
   workspaceId: string;
   userId: string;
   documentId: string;
   viewedAt: string;
   viaLink: boolean;
-}
+};
 
-export interface SyncedDocumentPin {
+export type SyncedDocumentPin = {
   id: string;
   workspaceId: string;
   userId: string;
   documentId: string;
   sortOrder: number;
-}
+};
 
 export type DocumentAccess = "owner" | "edit" | "view" | "none";
 const RANK: Record<DocumentAccess, number> = { none: 0, view: 1, edit: 2, owner: 3 };

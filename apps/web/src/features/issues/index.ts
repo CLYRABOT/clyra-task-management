@@ -33,6 +33,25 @@ export {
   useTeamPermissions,
 } from "./data/cycles.ts";
 export {
+  createDocument,
+  deleteDocument,
+  duplicateDocument,
+  fetchDeletedDocuments,
+  fetchDocumentMarkdown,
+  moveDocument,
+  pinDocument,
+  recordDocumentView,
+  resolveDocumentLink,
+  restoreDocument,
+  unpinDocument,
+  updateDocument,
+  useDocument,
+  useDocumentMembers,
+  useDocumentPins,
+  useDocuments,
+  useDocumentViews,
+} from "./data/documents.ts";
+export {
   addFavorite,
   createFavoriteFolder,
   deleteFavoriteFolder,
@@ -183,6 +202,7 @@ export {
 } from "./data/team-membership.ts";
 export { EmojiPanel, EmojiPicker } from "./editor/emoji-picker.tsx";
 export {
+  LazyDocumentBody,
   LazyInitiativeDescription,
   LazyProjectDescription,
 } from "./editor/lazy-project-description.tsx";

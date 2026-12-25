@@ -31,6 +31,7 @@ import {
   ChevronDown,
   ChevronRight,
   Ellipsis,
+  FileText,
   Inbox,
   Layers,
   LogOut,
@@ -499,6 +500,12 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
             icon={<UserRound className="size-4 shrink-0" aria-hidden="true" />}
             label="My issues"
             count={mine.length}
+          />
+          <NavLink
+            to="/$workspace/documents"
+            params={ws}
+            icon={<FileText className="size-4 shrink-0" aria-hidden="true" />}
+            label="Documents"
           />
         </div>
 

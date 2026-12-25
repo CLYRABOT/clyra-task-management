@@ -1,0 +1,51 @@
+import { expect, test } from "@playwright/test";
+import { onboardOwner, unique } from "./helpers.ts";
+
+test("documents: create, rename, add a page, pin, delete and restore", async ({ page }) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await nav.getByRole("link", { name: "Documents" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Documents" })).toBeVisible();
+  await page.getByRole("link", { name: "My documents" }).click();
+  await expect(page.getByText("No documents yet")).toBeVisible();
+
+  // A new document opens on its own page; the title saves on Enter.
+  await page.getByRole("button", { name: "New document" }).first().click();
+  const title = page.getByRole("textbox", { name: "Document title" });
+  await title.fill("Launch plan");
+  await title.press("Enter");
+  await expect(page.getByRole("navigation", { name: "Breadcrumbs" })).toContainText("Launch plan");
+
+  // A sub-page shows under its parent and in the breadcrumbs.
+  await page.getByRole("button", { name: "Add page" }).click();
+  await title.fill("Checklist");
+  await title.press("Enter");
+  const crumbs = page.getByRole("navigation", { name: "Breadcrumbs" });
+  await expect(crumbs.getByRole("link", { name: "Launch plan" })).toBeVisible();
+  await crumbs.getByRole("link", { name: "Launch plan" }).click();
+  await expect(page.getByRole("list", { name: "Pages" })).toContainText("Checklist");
+
+  // Pin it, then find it first on My documents with its page folded under it.
+  await page.getByRole("button", { name: "Document actions" }).click();
+  await page.getByRole("menuitem", { name: "Pin to your Documents page" }).click();
+  await page.goto(`/${urlKey}/documents?tab=mine`);
+  await expect(page.getByRole("region", { name: "Pinned documents" })).toContainText("Launch plan");
+  const list = page.getByRole("list", { name: "Documents" });
+  await list.getByRole("button", { name: "Expand Launch plan" }).click();
+  await expect(list).toContainText("Checklist");
+
+  // Delete the tree, then bring it back from Recently deleted.
+  await list.getByRole("link", { name: /Launch plan/ }).click();
+  await page.getByRole("button", { name: "Document actions" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Documents" })).toBeVisible();
+  await page.getByRole("button", { name: "Documents options" }).click();
+  await page.getByRole("menuitem", { name: "View recently deleted documents" }).click();
+  await page.getByRole("button", { name: "Restore Launch plan" }).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "My documents" }).click();
+  await expect(page.getByRole("list", { name: "Documents" })).toContainText("Launch plan");
+});

@@ -202,7 +202,7 @@ document plan limits (D16: no limits), and "Report page" for public documents.
 
 ### B. Documents page and document page
 
-- [ ] **DOC8 Documents page** (`features/documents/`, route `/$workspace/documents`, sidebar item "Documents").
+- [x] **DOC8 Documents page** (`features/documents/`, route `/$workspace/documents`, sidebar item "Documents").
   - Header: the title, a `···` menu with "View recently deleted documents" (a dialog with Restore), and "+ New document".
     New documents are created in My documents.
   - Pill tabs: Recent, My documents, Shared with me, Workspace (D25).
@@ -213,7 +213,11 @@ document plan limits (D16: no limits), and "Report page" for public documents.
   - **Display options:** "Show viewed documents" and "Show non-matching parent documents". The second keeps a parent row
     when only a child matches.
   - Empty states per tab, as in the screenshot.
-- [ ] **DOC9 Document page** (`/$workspace/document/$slugId`; the URL is a title slug plus a short id).
+  - _Done as:_ `features/documents/` (model in `model/rows.ts`, tested). The sidebar item sits after My issues. The
+    filter covers Team, Creator, Owner and Visibility; Project, Initiative, Issue and Dates wait for DOC13 (documents
+    in work). Shared with me lists personal trees shared directly or opened by link ("Show viewed documents" adds the
+    ones only viewed). `e2e/documents.spec.ts` written, not run.
+- [x] **DOC9 Document page** (`/$workspace/document/$slugId`; the URL is a title slug plus a short id).
   - Header:
     - Breadcrumbs from the container through the parents, a favorite star, and the `···` menu.
     - On the right: Share, copy link, and the bell.
@@ -240,6 +244,11 @@ document plan limits (D16: no limits), and "Report page" for public documents.
     - `/date` inserts a date.
     - A "Copy link" button on headings. Opening a `#heading` link scrolls to it.
   - View-only access shows a read-only editor and hides edit actions.
+  - _Done as:_ `features/documents/pages/document-page.tsx`; the body reuses the live description editor
+    (`LazyDocumentBody`). A slug whose document isn't synced is resolved by `GET …/documents/resolve/:slugId`, and
+    opened by link when that's the way in. Not yet: Share (DOC11), the bell, the favorite star (DOC10), Move to inside
+    another document (only My documents, Workspace and teams for now), `/page` and `/date`, heading links, history,
+    author names and download (later tasks).
 - [ ] **DOC10 Favorites, pins and Recent.** The favorites sidebar shows documents. Opening a document records a view,
       debounced to once a minute per document. Pins are reorderable.
 
