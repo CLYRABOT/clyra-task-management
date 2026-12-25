@@ -386,6 +386,19 @@ export const documentVersionQuery = (workspaceId: string, documentId: string, ve
       ).version,
   });
 
+/** Publish a tree to the web (DOC21); the change itself arrives through sync. */
+export async function publishDocument(workspaceId: string, documentId: string): Promise<void> {
+  await api(`/api/v1/workspaces/${workspaceId}/documents/${documentId}/publish`, {
+    method: "POST",
+  });
+}
+
+export async function unpublishDocument(workspaceId: string, documentId: string): Promise<void> {
+  await api(`/api/v1/workspaces/${workspaceId}/documents/${documentId}/publish`, {
+    method: "DELETE",
+  });
+}
+
 /** Keeps the current body as a version server-side and returns the old body to apply. */
 export async function restoreDocumentVersion(
   workspaceId: string,

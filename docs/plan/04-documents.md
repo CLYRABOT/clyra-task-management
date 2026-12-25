@@ -396,13 +396,23 @@ document plan limits (D16: no limits), and "Report page" for public documents.
     paused, not revoked, when its policy is Nobody or its tree stops being visible to everyone (`publicLinkPause`,
     for DOC21's route). Admins can revoke from the list even without access to the document. The Public links
     table shows Live or Paused with the reason. e2e written, not run.
-- [ ] **DOC21 Public pages.**
+- [x] **DOC21 Public pages.**
   - "Anyone with the link" → View, behind a confirm dialog. It's allowed only when every workspace member can see the
     document, so not for personal or private-team documents.
   - A public read-only route at the document's own URL, rendered from the Yjs body. It serves `noindex` and is
     rate-limited. The page shows title, body and public sub-pages, with no comments, no people and no workspace data.
   - Policy pauses make the link stop working, and it works again when the pause lifts. Revoking and publishing again
     reuses the URL.
+  - _Done as:_ the server doesn't serve the SPA (Vite does in dev), so the public view is a route state, not
+    server-rendered HTML. The `$workspace` guard lets visitors and other workspaces' members through on document
+    URLs only (`outsider`), and the document route then renders `PublicDocumentView` with a Sign in bar; members
+    who can't open a document fall back to the same view. Data comes from `GET /api/public/:workspace/documents/:slugId`
+    (no session, 120 requests a minute per IP per server, `X-Robots-Tag: noindex`), which answers only for live public
+    trees (`publicLinkPause`) and 404s otherwise. The body is built from the Yjs state with comment anchors removed,
+    people mentions reduced to "@label", and mentions of documents linked only when those are public too ("Private
+    document" otherwise). Breadcrumbs and sub-pages come from the same tree. The document route's head sets
+    `robots: noindex`. Uploaded images and files in a public page need a session today, so they don't load for
+    visitors. e2e written, not run.
 - [ ] **DOC22 Import and export** (D22).
   - Download › Markdown (sub-pages as a `.zip` of folders) and › PDF (a print stylesheet, then the browser's PDF).
   - Import from the Documents page `···` menu: `.md` or `.zip` files, imported into My documents. Folders become nested

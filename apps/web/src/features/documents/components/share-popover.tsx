@@ -2,7 +2,14 @@
  * The Share popover (DOC11): people with direct access and their roles, general (link) access,
  * where the tree lives, and Copy link. Sharing is set on the tree's root; a page links there.
  */
-import type { DocumentPlace, SyncedDocument, SyncedTeam, SyncedUser } from "@clyra/domain";
+import {
+  canPublishUnder,
+  type DocumentPlace,
+  publishPolicyFor,
+  type SyncedDocument,
+  type SyncedTeam,
+  type SyncedUser,
+} from "@clyra/domain";
 import { Button } from "@clyra/ui/components/button";
 import {
   Command,
@@ -31,15 +38,18 @@ import {
 } from "@clyra/ui/components/select";
 import { toast } from "@clyra/ui/components/sonner";
 import { Link } from "@tanstack/react-router";
-import { Building2, Link2, Lock, LockOpen, Users } from "lucide-react";
+import { Building2, Globe, Link2, Lock, LockOpen, Users } from "lucide-react";
 import { useState } from "react";
 import {
   moveDocument,
+  publishDocument,
   setDocumentLinkAccess,
   shareDocument,
+  unpublishDocument,
   useDocumentMembers,
 } from "#/features/issues/index.ts";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
+import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { documentPath } from "../model/link.ts";
 
 type Role = "editor" | "viewer";
@@ -96,6 +106,31 @@ export function SharePopover({
   const isOwner = root.ownerId === viewerId;
   // Guests can't change sharing on documents they don't own.
   const canShare = canEdit && (viewerRole !== "guest" || isOwner);
+  const [confirmPublish, setConfirmPublish] = useState(false);
+  // Publishing (DOC20/21): the workspace policy, and whether every member can see the tree.
+  // Project and issue documents are checked by the server; it explains a refusal.
+  const { features } = useCurrentWorkspace();
+  const policy = publishPolicyFor(features, root.container);
+  const teamOf = teams.find((t) => t.id === root.teamId);
+  const unpublishable =
+    root.container === "personal"
+      ? "Move it to a team or the workspace to publish it."
+      : root.container === "team" && teamOf?.private
+        ? "Documents in a private team can't be published."
+        : null;
+  const canPublish = !unpublishable && canPublishUnder(policy, viewerRole, canShare);
+  const published = root.publicAccess === "view";
+  const paused = published && (policy === "nobody" || unpublishable !== null);
+  const publishHint = paused
+    ? "Paused: the link won't work until publishing is allowed again."
+    : published
+      ? "Anyone with the link can view this document and its pages, without signing in."
+      : (unpublishable ??
+        (policy === "nobody"
+          ? "Publishing is turned off in Settings → Document sharing."
+          : policy === "admins" && !canPublish
+            ? "Only workspace admins can publish this document."
+            : "Not public."));
   const userById = new Map(users.map((u) => [u.id, u]));
   const owner = userById.get(root.ownerId);
   const taken = new Set([root.ownerId, ...members.map((m) => m.principalId)]);
@@ -269,6 +304,30 @@ export function SharePopover({
                   </SelectContent>
                 </Select>
               </div>
+              <div className="flex h-8 items-center gap-2.5 text-[14px]">
+                <Globe className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate font-medium">
+                  Anyone on the web with the link
+                </span>
+                <Select
+                  value={published ? "view" : "none"}
+                  // Anyone who may edit can stop publishing; starting needs the policy.
+                  disabled={published ? !canShare : !canPublish}
+                  onValueChange={(v) => {
+                    if (v === "view") setConfirmPublish(true);
+                    else run(unpublishDocument(workspaceId, root.id));
+                  }}
+                >
+                  <SelectTrigger size="sm" className={GHOST_SELECT} aria-label="Public access">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent align="end">
+                    <SelectItem value="none">No access</SelectItem>
+                    <SelectItem value="view">Can view</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <p className="pl-6.5 text-[12px] text-muted-foreground">{publishHint}</p>
             </section>
           </div>
 
@@ -310,6 +369,40 @@ export function SharePopover({
           </div>
         </PopoverContent>
       </Popover>
+
+      <Dialog open={confirmPublish} onOpenChange={setConfirmPublish}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Publish to the web?</DialogTitle>
+            <DialogDescription asChild>
+              <div className="space-y-1">
+                <p>
+                  Anyone with the link will be able to read “{root.title || "Untitled"}” and its
+                  pages without signing in.
+                </p>
+                <p>Comments, people and other workspace data stay private.</p>
+              </div>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmPublish(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                setConfirmPublish(false);
+                run(
+                  publishDocument(workspaceId, root.id).then(() =>
+                    toast.success("Published. Copy the link to share it."),
+                  ),
+                );
+              }}
+            >
+              Publish
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={pendingPlace !== null} onOpenChange={(o) => !o && setPendingPlace(null)}>
         <DialogContent className="sm:max-w-md">

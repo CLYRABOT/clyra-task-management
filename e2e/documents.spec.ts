@@ -253,3 +253,51 @@ test("documents: admins set who can publish in Settings → Document sharing", a
   await page.reload();
   await expect(page.getByRole("combobox", { name: "Workspace documents" })).toHaveText("Nobody");
 });
+
+test("documents: a published document opens for visitors without signing in", async ({
+  page,
+  browser,
+}) => {
+  const id = unique();
+  await onboardOwner(page, id);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Documents" })
+    .click();
+  await page.getByRole("link", { name: "Workspace" }).click();
+  await page.getByRole("button", { name: "New document" }).first().click();
+  const title = page.getByRole("textbox", { name: "Document title" });
+  await title.fill("Public handbook");
+  await title.press("Enter");
+  await page.getByRole("textbox", { name: "Document body" }).click();
+  await page.keyboard.type("Welcome, visitor");
+
+  await page.getByRole("button", { name: "Share" }).click();
+  await page.getByRole("combobox", { name: "Public access" }).click();
+  await page.getByRole("option", { name: "Can view" }).click();
+  await page
+    .getByRole("dialog", { name: "Publish to the web?" })
+    .getByRole("button", { name: "Publish" })
+    .click();
+  await expect(page.getByText("Published. Copy the link to share it.")).toBeVisible();
+  const url = page.url();
+
+  // A visitor with no session sees the page read-only, with a way to sign in and nothing else.
+  const visitor = await browser.newContext();
+  const anon = await visitor.newPage();
+  await anon.goto(url);
+  await expect(anon.getByRole("heading", { level: 1, name: "Public handbook" })).toBeVisible();
+  await expect(anon.getByRole("document", { name: "Document body" })).toContainText(
+    "Welcome, visitor",
+  );
+  await expect(anon.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await expect(anon.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+
+  // Stopping publishing makes the same link a dead end.
+  await page.getByRole("combobox", { name: "Public access" }).click();
+  await page.getByRole("option", { name: "No access" }).click();
+  await anon.reload();
+  await expect(anon.getByText(/isn't public/)).toBeVisible();
+  await visitor.close();
+});

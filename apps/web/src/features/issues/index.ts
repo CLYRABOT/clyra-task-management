@@ -48,6 +48,7 @@ export {
   moveDocument,
   moveDocumentPin,
   pinDocument,
+  publishDocument,
   recordDocumentView,
   resolveDocumentLink,
   restoreDocument,
@@ -57,6 +58,7 @@ export {
   setDocumentSubscriber,
   shareDocument,
   unpinDocument,
+  unpublishDocument,
   updateDocument,
   useDocument,
   useDocumentMembers,
@@ -224,6 +226,7 @@ export {
   LazyInitiativeDescription,
   LazyProjectDescription,
 } from "./editor/lazy-project-description.tsx";
+export { LazyReadOnlyRichText } from "./editor/lazy-read-only-rich-text.tsx";
 export { LazyRichEditor, type RichEditorHandle } from "./editor/lazy-rich-editor.tsx";
 export { clearLocalDocs } from "./editor/local-docs.ts";
 export { relativeTime, shortDate } from "./lib/format.ts";

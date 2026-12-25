@@ -1,13 +1,16 @@
 import { createDb, runMigrations, schema } from "@clyra/db";
-import { type DocumentPlace, newId } from "@clyra/domain";
+import { type DocumentPlace, documentSlug, documentSlugId, newId } from "@clyra/domain";
+import { jsonToYUpdate } from "@clyra/richtext";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   createDocument,
   createTeam,
   createWorkspace,
+  getPublicDocument,
   listPublicDocuments,
   publishDocument,
+  saveRichDoc,
   unpublishDocument,
   updateDocumentSharing,
 } from "./index.ts";
@@ -139,5 +142,81 @@ describe.skipIf(!url)("document publishing", () => {
         ),
       );
     expect(types).toBeDefined();
+  });
+
+  it("visitors get a published page without people, comments or private links", async () => {
+    const key = `pub-${tag}`;
+    const shortOf = (id: string) => documentSlugId(documentSlug({ id, title: "" }));
+    const root = await doc(member, { container: "team", teamId: open }, "Guide");
+    const secretDoc = await doc(owner, { container: "team", teamId: secret }, "Hush");
+    const page = (
+      await createDocument(as(member), ws, {
+        id: newId(),
+        title: "Chapter",
+        place: { container: "team", teamId: open },
+        parentId: root,
+      })
+    ).id;
+    await saveRichDoc(as(member), {
+      name: `document:${root}:body`,
+      workspaceId: ws,
+      state: jsonToYUpdate({
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [
+              {
+                type: "text",
+                text: "Ask ",
+                marks: [{ type: "commentThread", attrs: { threadId: newId() } }],
+              },
+              { type: "mention", attrs: { id: owner, label: "owner" } },
+              { type: "text", text: " or see " },
+              { type: "documentMention", attrs: { id: secretDoc, label: "Hush", href: "/x" } },
+              { type: "text", text: " and " },
+              { type: "documentMention", attrs: { id: page, label: "Chapter", href: "/y" } },
+            ],
+          },
+        ],
+      }),
+    });
+    await expect(getPublicDocument(db, key, shortOf(root))).rejects.toMatchObject({
+      code: "not_found",
+    });
+    await publishDocument(as(member), ws, root);
+
+    const pub = await getPublicDocument(db, key, shortOf(root));
+    expect(pub).toMatchObject({
+      title: "Guide",
+      ancestors: [],
+      pages: [{ id: page, title: "Chapter" }],
+    });
+    const text = JSON.stringify(pub.body);
+    expect(text).not.toContain("commentThread");
+    expect(text).not.toContain(owner);
+    expect(text).not.toContain("Hush");
+    expect(text).toContain("@owner");
+    expect(text).toContain("Private document");
+    expect(text).toContain(`/${key}/document/chapter-`);
+    expect((await getPublicDocument(db, key, shortOf(page))).ancestors).toEqual([
+      { id: root, title: "Guide", icon: null },
+    ]);
+    await expect(getPublicDocument(db, "nope", shortOf(root))).rejects.toMatchObject({
+      code: "not_found",
+    });
+
+    // A paused policy hides it; revoking and publishing again brings the same URL back.
+    await updateDocumentSharing(as(owner), ws, { documentPublish: "nobody" });
+    await expect(getPublicDocument(db, key, shortOf(page))).rejects.toMatchObject({
+      code: "not_found",
+    });
+    await updateDocumentSharing(as(owner), ws, { documentPublish: "editors" });
+    await unpublishDocument(as(member), ws, root);
+    await expect(getPublicDocument(db, key, shortOf(root))).rejects.toMatchObject({
+      code: "not_found",
+    });
+    await publishDocument(as(member), ws, root);
+    expect((await getPublicDocument(db, key, shortOf(root))).id).toBe(root);
   });
 });

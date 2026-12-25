@@ -8,13 +8,21 @@
 import { schema } from "@clyra/db";
 import {
   canPublishUnder,
+  documentSlug,
+  type PublicDocument,
   type PublicDocumentLink,
   publishPolicyFor,
   readWorkspaceFeatures,
   updateDocumentSharingSchema,
   type WorkspaceFeatures,
 } from "@clyra/domain";
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import {
+  type JSONContent,
+  markdownToJSON,
+  stripCommentThreads,
+  yStateToJSON,
+} from "@clyra/richtext";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { requireRole } from "./access.ts";
 import { audit } from "./audit.ts";
 import type { CommandContext, Tx } from "./context.ts";
@@ -27,6 +35,7 @@ import {
 import { CommandError } from "./errors.ts";
 import { MODELS } from "./models.ts";
 import { loadActor } from "./policy.ts";
+import { loadRichDoc } from "./rich-docs.ts";
 import { appendSyncActions } from "./sync.ts";
 import { parse } from "./validate.ts";
 
@@ -256,4 +265,129 @@ export async function listPublicDocuments(
       paused: await publicLinkPause(ctx.db, r, features),
     });
   return out;
+}
+
+type Json = {
+  type?: string;
+  attrs?: Record<string, unknown>;
+  content?: Json[];
+  [k: string]: unknown;
+};
+
+/**
+ * The body as a visitor may see it: comment anchors dropped, people mentions reduced to their
+ * label, and a mention of another document kept as a link only when that document is public too.
+ */
+function publicBody(
+  json: JSONContent,
+  linkOf: (documentId: string) => string | null,
+): Record<string, unknown> {
+  const walk = (node: Json): Json => {
+    if (node.type === "mention")
+      return { type: "text", text: `@${String(node.attrs?.label ?? "someone")}` };
+    if (node.type === "documentMention") {
+      const href = linkOf(String(node.attrs?.id ?? ""));
+      return href
+        ? {
+            type: "text",
+            text: String(node.attrs?.label ?? "Document"),
+            marks: [{ type: "link", attrs: { href } }],
+          }
+        : { type: "text", text: "Private document" };
+    }
+    return node.content ? { ...node, content: node.content.map(walk) } : node;
+  };
+  return walk(stripCommentThreads(json) as Json) as Record<string, unknown>;
+}
+
+/**
+ * A page of a published tree for anyone with the link (DOC21). Paused, unpublished, deleted and
+ * unknown pages all answer `not_found`, so a link can't tell them apart.
+ */
+export async function getPublicDocument(
+  db: CommandContext["db"],
+  workspaceKey: string,
+  slugId: string,
+): Promise<PublicDocument> {
+  const short = slugId.toLowerCase();
+  const missing = () => new CommandError("not_found", "Document not found");
+  if (!/^[0-9a-f]{12}$/.test(short)) throw missing();
+  const [ws] = await db
+    .select({ id: schema.workspace.id })
+    .from(schema.workspace)
+    .where(eq(schema.workspace.urlKey, workspaceKey));
+  if (!ws) throw missing();
+  const rows = await db
+    .select({ id: schema.document.id })
+    .from(schema.document)
+    .where(
+      and(
+        eq(schema.document.workspaceId, ws.id),
+        isNull(schema.document.deletedAt),
+        sql`replace(${schema.document.id}::text, '-', '') like ${`%${short}`}`,
+      ),
+    )
+    .limit(2);
+  const features = await workspaceFeatures(db, ws.id);
+  for (const row of rows) {
+    const found = await loadDocument(db, ws.id, row.id);
+    if (!found || (await publicLinkPause(db, found.root, features))) continue;
+    const { doc } = found;
+    const tree = await db
+      .select({
+        id: schema.document.id,
+        title: schema.document.title,
+        icon: schema.document.icon,
+        parentId: schema.document.parentId,
+        sortOrder: schema.document.sortOrder,
+      })
+      .from(schema.document)
+      .where(and(eq(schema.document.rootId, found.root.id), isNull(schema.document.deletedAt)));
+    const byId = new Map(tree.map((t) => [t.id, t]));
+    const ancestors: PublicDocument["ancestors"] = [];
+    for (let at = doc.parentId ? byId.get(doc.parentId) : undefined; at; ) {
+      ancestors.unshift({ id: at.id, title: at.title, icon: at.icon });
+      at = at.parentId ? byId.get(at.parentId) : undefined;
+    }
+    const pages = tree
+      .filter((t) => t.parentId === doc.id)
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((t) => ({ id: t.id, title: t.title, icon: t.icon }));
+
+    const state = await loadRichDoc(db, `document:${doc.id}:body`);
+    const json = state ? yStateToJSON(state) : markdownToJSON(doc.contentMd ?? "");
+    // Mentioned documents outside this tree are linked only when they're public themselves.
+    const linkable = new Map<string, string | null>();
+    for (const t of tree) linkable.set(t.id, `/${workspaceKey}/document/${documentSlug(t)}`);
+    for (const id of documentMentionIds(json)) {
+      if (linkable.has(id)) continue;
+      const other = await loadDocument(db, ws.id, id);
+      linkable.set(
+        id,
+        other && !(await publicLinkPause(db, other.root, features))
+          ? `/${workspaceKey}/document/${documentSlug(other.doc)}`
+          : null,
+      );
+    }
+    return {
+      id: doc.id,
+      title: doc.title,
+      icon: doc.icon,
+      body: publicBody(json, (id) => linkable.get(id) ?? null),
+      ancestors,
+      pages,
+      updatedAt: (doc.lastEditedAt ?? doc.updatedAt).toISOString(),
+    };
+  }
+  throw missing();
+}
+
+function documentMentionIds(json: JSONContent): string[] {
+  const out = new Set<string>();
+  const walk = (n: JSONContent) => {
+    if (n.type === "documentMention" && typeof n.attrs?.id === "string") out.add(n.attrs.id);
+    for (const c of n.content ?? []) walk(c);
+  };
+  walk(json);
+  return [...out];
 }

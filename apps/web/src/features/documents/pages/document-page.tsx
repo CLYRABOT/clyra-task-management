@@ -67,6 +67,7 @@ import { SubscribersMenu } from "../components/subscribers-menu.tsx";
 import { VersionHistoryDialog } from "../components/version-history.tsx";
 import { canEditDocument, containerLabel } from "../model/access.ts";
 import { documentPath } from "../model/link.ts";
+import { PublicDocumentView } from "./public-document-page.tsx";
 
 const short = (id: string) => id.replace(/-/g, "");
 
@@ -92,11 +93,23 @@ export function DocumentPage({ slugId }: { slugId: string }) {
         <PageHeader>
           <h1 className="font-medium">Document</h1>
         </PageHeader>
-        <div className="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
-          {resolved.isError
-            ? "This document doesn't exist or you don't have access to it."
-            : "Loading…"}
-        </div>
+        {resolved.isError ? (
+          // Not theirs to open, but it may be published: show what anyone with the link sees.
+          <PublicDocumentView
+            workspaceKey={workspace.urlKey}
+            slugId={slugId}
+            chrome={false}
+            fallback={
+              <div className="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
+                This document doesn't exist or you don't have access to it.
+              </div>
+            }
+          />
+        ) : (
+          <div className="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
+            Loading…
+          </div>
+        )}
       </div>
     );
   }

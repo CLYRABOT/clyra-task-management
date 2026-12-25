@@ -22,6 +22,7 @@ import {
   getDocumentVersion,
   getInvitationByToken,
   getNotificationPreferences,
+  getPublicDocument,
   getSecuritySettings,
   getTeamArchive,
   getTeamIssueMove,
@@ -113,6 +114,7 @@ import { bodyLimit } from "hono/body-limit";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { keyMayCall } from "./api-key-access.ts";
 import { type FileStore, MAX_IMAGE_BYTES, sniffImageType } from "./files.ts";
+import { fixedWindowLimiter } from "./rate-limit.ts";
 import { requestInfo } from "./request-info.ts";
 import { sessionRoutes } from "./sessions.ts";
 
@@ -517,6 +519,21 @@ export function createApi(deps: {
   api.delete("/api/v1/workspaces/:id/document-templates/:tid", async (c) => {
     await deleteDocumentTemplate(cmd(c), c.req.param("id"), c.req.param("tid"));
     return c.body(null, 204);
+  });
+  // Public pages (DOC21): no session. Rate-limited per IP and kept out of search engines; only
+  // live public trees answer, everything else is the same 404.
+  const publicLimit = fixedWindowLimiter({ limit: 120, windowMs: 60_000 });
+  api.get("/api/public/:workspace/documents/:slugId", async (c) => {
+    c.header("X-Robots-Tag", "noindex, nofollow");
+    const { ok, retryAfterS } = publicLimit(requestInfo(c).ip ?? "unknown");
+    if (!ok) {
+      c.header("Retry-After", String(retryAfterS));
+      return c.json({ error: { code: "rate_limited", message: "Too many requests" } }, 429);
+    }
+    c.header("Cache-Control", "no-store");
+    return c.json({
+      document: await getPublicDocument(db, c.req.param("workspace"), c.req.param("slugId")),
+    });
   });
   // Document sharing (DOC20): the publish policy (read by everyone through /me), the public links
   // list for admins, and publishing a tree to the web or stopping it.

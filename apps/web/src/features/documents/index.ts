@@ -5,3 +5,4 @@ export { DocumentTemplateList } from "./components/template-list.tsx";
 export { DOCUMENT_TABS, type DocumentTab } from "./model/rows.ts";
 export { DocumentPage } from "./pages/document-page.tsx";
 export { DocumentsPage } from "./pages/documents-page.tsx";
+export { PublicDocumentView } from "./pages/public-document-page.tsx";

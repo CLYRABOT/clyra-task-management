@@ -243,3 +243,16 @@ export type PublicDocumentLink = {
   /** Why the link doesn't work right now (policy or visibility), or null when it does. */
   paused: string | null;
 };
+
+/** What an anonymous visitor gets for a published page (DOC21): no people, no workspace data. */
+export type PublicDocument = {
+  id: string;
+  title: string;
+  icon: string | null;
+  /** Editor JSON, with comment anchors, mentions and links to private documents taken out. */
+  body: Record<string, unknown>;
+  /** The pages above this one in the published tree, root first. */
+  ancestors: { id: string; title: string; icon: string | null }[];
+  pages: { id: string; title: string; icon: string | null }[];
+  updatedAt: string;
+};
