@@ -180,5 +180,7 @@ describe("parseDisplay", () => {
     expect(d.grouping).toBe("assignee");
     expect(d.ordering).toBe(DEFAULT_DISPLAY.ordering);
     expect(d.properties).toEqual(["id"]);
+    expect(d.hiddenColumns).toEqual([]);
+    expect(parseDisplay({ hiddenColumns: ["status:a", 3] }).hiddenColumns).toEqual(["status:a"]);
   });
 });

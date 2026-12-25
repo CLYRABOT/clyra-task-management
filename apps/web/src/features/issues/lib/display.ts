@@ -95,6 +95,8 @@ export type IssueDisplay = {
   showSubIssues: boolean;
   showEmptyGroups: boolean;
   properties: DisplayProperty[];
+  /** Board columns hidden from view, by group key ("status:<id>"), so each grouping keeps its own. */
+  hiddenColumns: string[];
 };
 
 export const DEFAULT_DISPLAY: IssueDisplay = {
@@ -108,6 +110,7 @@ export const DEFAULT_DISPLAY: IssueDisplay = {
   showSubIssues: true,
   showEmptyGroups: false,
   properties: ["id", "status", "assignee", "priority", "project", "dueDate", "labels", "created"],
+  hiddenColumns: [],
 };
 
 const pick = <T extends string>(v: unknown, allowed: readonly { value: T }[], fallback: T): T =>
@@ -135,6 +138,9 @@ export function parseDisplay(raw: unknown): IssueDisplay {
     showSubIssues: bool("showSubIssues"),
     showEmptyGroups: bool("showEmptyGroups"),
     properties,
+    hiddenColumns: Array.isArray(r.hiddenColumns)
+      ? r.hiddenColumns.filter((k): k is string => typeof k === "string")
+      : [],
   };
 }
 

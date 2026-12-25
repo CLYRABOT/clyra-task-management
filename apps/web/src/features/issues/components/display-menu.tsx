@@ -23,6 +23,7 @@ import { type ReactNode, useId } from "react";
 import {
   COMPLETED_WINDOWS,
   type CompletedWindow,
+  DEFAULT_DISPLAY,
   DISPLAY_PROPERTIES,
   GROUPINGS,
   type Grouping,
@@ -132,12 +133,22 @@ export function DisplayMenu({
 }) {
   const d = useDisplay();
   const isList = layout !== "board";
+  // Hidden columns and layout aside, anything off the defaults marks the button, as in Linear.
+  const { hiddenColumns: _h, ...rest } = d;
+  const { hiddenColumns: _dh, ...defaults } = DEFAULT_DISPLAY;
+  const changed = JSON.stringify(rest) !== JSON.stringify(defaults);
   const sortedUp = d.orderReversed;
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <ToolbarIconButton label="Display options">
+        <ToolbarIconButton label={changed ? "Display options (changed)" : "Display options"}>
           <SlidersHorizontal aria-hidden="true" />
+          {changed && (
+            <span
+              aria-hidden="true"
+              className="absolute -top-px -right-px size-2 rounded-full bg-primary ring-2 ring-background"
+            />
+          )}
         </ToolbarIconButton>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[340px] p-0">
@@ -285,6 +296,18 @@ export function DisplayMenu({
             })}
           </ul>
         </div>
+        {changed && (
+          <div className="flex justify-end border-t px-3 py-2">
+            <Button
+              variant="ghost"
+              size="xs"
+              className="text-[12px] text-muted-foreground"
+              onClick={() => setDisplay({ ...DEFAULT_DISPLAY, hiddenColumns: d.hiddenColumns })}
+            >
+              Reset to default
+            </Button>
+          </div>
+        )}
       </PopoverContent>
     </Popover>
   );

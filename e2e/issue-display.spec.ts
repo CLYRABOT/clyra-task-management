@@ -23,6 +23,16 @@ test("issue view: display options, insights and details panels", async ({ page }
     await expect(dialog).toBeHidden();
   }
 
+  // Board: hide a column, then bring it back from "Hidden columns".
+  const board = page.getByTestId("issue-board");
+  const backlog = board.getByRole("region", { name: "Backlog", exact: true });
+  await backlog.hover();
+  await backlog.getByRole("button", { name: "Backlog column options" }).click();
+  await page.getByRole("menuitem", { name: "Hide column" }).click();
+  await expect(backlog).toBeHidden();
+  await board.getByRole("button", { name: "Show column Backlog" }).click();
+  await expect(backlog).toBeVisible();
+
   // List layout, grouped by priority, without the ID column.
   await page.getByRole("button", { name: "Display options" }).click();
   await page.getByRole("radio", { name: "List" }).click();

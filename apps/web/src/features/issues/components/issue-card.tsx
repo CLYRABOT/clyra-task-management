@@ -1,7 +1,7 @@
 import { issueIdentifier, PRIORITIES, type SyncedIssue } from "@clyra/domain";
 import { cn } from "@clyra/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
-import { Diamond } from "lucide-react";
+import { Diamond, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
@@ -96,6 +96,8 @@ export function IssueCard({ issue, lookups, workspaceKey }: Props) {
     <PropertyChips issue={issue} lookups={lookups} workspaceKey={workspaceKey} shown={shown} />
   );
 
+  const dated = shown("created") || shown("updated");
+
   return (
     <Link
       to="/$workspace/issue/$identifier"
@@ -107,44 +109,59 @@ export function IssueCard({ issue, lookups, workspaceKey }: Props) {
       }}
       aria-label={`${identifier} ${issue.title}`}
       data-testid="issue-card"
-      className="group flex flex-col gap-2 rounded-lg border bg-background p-3 shadow-xs transition-[box-shadow,border-color] outline-none hover:border-foreground/15 hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring/50 active:cursor-grabbing"
+      // Lighter than its column in both themes, so the card reads as lifted off the board.
+      className="group/card flex flex-col gap-1.5 rounded-lg border border-border/70 bg-background px-3 pt-2.5 pb-3 shadow-xs transition-[background-color,border-color,box-shadow] outline-none hover:border-border hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring/50 active:cursor-grabbing dark:bg-accent/45 dark:hover:bg-accent/60"
     >
-      <div className="flex items-center gap-2">
-        {shown("id") && (
-          <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
-            {identifier}
-          </span>
-        )}
-        {shown("assignee") && assignee && (
-          <UserAvatar
-            id={assignee.id}
-            name={assignee.name}
-            image={assignee.image}
-            className="ml-auto size-4"
-          />
-        )}
-      </div>
+      {(shown("id") || shown("assignee")) && (
+        <div className="flex h-5 items-center gap-2">
+          {shown("id") && (
+            <span className="text-[12px] text-muted-foreground tabular-nums">{identifier}</span>
+          )}
+          {shown("assignee") && (
+            <span className="ml-auto flex shrink-0">
+              {assignee ? (
+                <UserAvatar
+                  id={assignee.id}
+                  name={assignee.name}
+                  image={assignee.image}
+                  className="size-5"
+                />
+              ) : (
+                <span
+                  title="No assignee"
+                  className="flex size-5 items-center justify-center rounded-full border border-dashed border-muted-foreground/50 text-muted-foreground"
+                >
+                  <UserRound className="size-3" aria-hidden="true" />
+                </span>
+              )}
+            </span>
+          )}
+        </div>
+      )}
       <div className="flex items-start gap-2">
-        {shown("status") && <StateIcon state={state} states={states} className="mt-0.5" />}
+        {shown("status") && <StateIcon state={state} states={states} className="mt-[3px]" />}
         <p
           className={cn(
-            "line-clamp-2 text-[13px] leading-snug font-medium text-foreground",
+            "line-clamp-2 text-[13px] leading-5 font-medium text-foreground",
             issue.canceledAt && "text-muted-foreground line-through",
           )}
         >
           {issue.title}
         </p>
       </div>
-      <div className="flex flex-wrap items-center gap-1 empty:hidden">
-        {shown("priority") && issue.priority !== 0 && (
-          <span title={priorityLabel(issue)} className={cn(chipClass, "px-1.5")}>
-            <PriorityIcon level={issue.priority} className="text-muted-foreground" />
+      <div className="mt-1 flex flex-wrap items-center gap-1 empty:hidden">
+        {shown("priority") && (
+          <span
+            title={priorityLabel(issue)}
+            className="inline-flex h-5 w-6 shrink-0 items-center justify-center rounded-md border bg-background/60"
+          >
+            <PriorityIcon level={issue.priority} className="size-3 text-muted-foreground" />
           </span>
         )}
         {chips}
       </div>
-      {(shown("created") || shown("updated")) && (
-        <p className="text-[11px] text-muted-foreground">
+      {dated && (
+        <p className="mt-0.5 text-[12px] text-muted-foreground">
           {shown("created") && <span>Created {shortDate(issue.createdAt)}</span>}
           {shown("created") && shown("updated") && " · "}
           {shown("updated") && <span>Updated {relativeTime(issue.updatedAt)}</span>}
