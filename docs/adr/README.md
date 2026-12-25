@@ -16,3 +16,4 @@ Format: context → decision → consequences. An accepted ADR is changed only b
 | [0010](0010-initiatives-in-core.md)             | Initiatives in the AGPL core; multi-parent nesting up to 5 levels; hidden from guests | Accepted                       |
 | [0011](0011-personal-data-and-notifications.md) | Personal data syncs to the user group; notifications fanned out by the worker         | Accepted                       |
 | [0012](0012-audit-log-and-member-lifecycle.md)  | Audit log via commands and one auth-hook command; member suspension; usernames        | Accepted                       |
+| [0013](0013-documents.md)                       | Documents organised by work; access on the root of each tree; Yjs comment anchors     | Accepted                       |

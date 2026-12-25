@@ -4,6 +4,7 @@ export * from "./attachment.ts";
 export * from "./audit.ts";
 export * from "./comment.ts";
 export * from "./cycle.ts";
+export * from "./document.ts";
 export * from "./favorite.ts";
 export * from "./features.ts";
 export * from "./filter.ts";

@@ -121,9 +121,9 @@ document plan limits (D16: no limits), and "Report page" for public documents.
 
 ### A. Foundation
 
-- [ ] **DOC1 ADR-0013 "Documents"** (`adr` skill). Records D20, D24, D26 and D27. Update the system design's §1.2 non-goal
+- [x] **DOC1 ADR-0013 "Documents"** (`adr` skill). Records D20, D24, D26 and D27. Update the system design's §1.2 non-goal
       and the ER diagram (DOCUMENT can belong to a workspace, team, project, initiative or issue, or be personal).
-- [ ] **DOC2 Schema** (`db-migration` skill, additive only):
+- [x] **DOC2 Schema** (`db-migration` skill, additive only):
   - **`document`:**
     - Identity and tree: id, workspace_id, title, icon (emoji or null), `parent_id` (self FK), `root_id`, `depth` (1–5),
       `sort_order` (fractional rank, as issues use).
@@ -144,13 +144,18 @@ document plan limits (D16: no limits), and "Report page" for public documents.
     - Add `subscription.document_id`, and widen its CHECK.
     - Add `notification.document_id`.
   - The body is stored as `rich_doc` `document:<id>:body`.
-- [ ] **DOC3 Domain** (`@clyra/domain/src/document.ts`):
+  - _Done as:_ migration 0044. `document_view` has its own id plus a unique (user, document), because sync actions
+    address rows by id. Pages copy the root's container columns so filters stay cheap; access still reads the root.
+- [x] **DOC3 Domain** (`@clyra/domain/src/document.ts`):
   - Zod schemas: create, update, move, share and publish. `MAX_DOCUMENT_DEPTH = 5`.
   - `SyncedDocument`, `SyncedDocumentMember`, `SyncedDocumentView` and `SyncedDocumentPin` types.
   - A pure `documentAccess(doc, viewer, ctx)` that returns `owner | edit | view | none`, so the browser and server
     decide access the same way. It's unit-tested across the matrix: container × workspace role × team membership ×
     direct role × link access.
   - Bump `SYNC_SCHEMA_VERSION`.
+  - _Done as:_ `packages/domain/src/document.ts` also has `documentPlaceSchema` (container plus id),
+    `documentDepthProblem` and slug helpers (`documentSlug` / `documentSlugId`, title plus the id's last 12 hex
+    characters). `documentAccess` takes the container's visibility from the caller, so it stays pure. Sync schema 20.
 - [ ] **DOC4 Policy and sync groups** (`policy.ts`). Reading and editing resolve through the root (D24):
   - The owner can do everything.
   - A direct member gets their role.

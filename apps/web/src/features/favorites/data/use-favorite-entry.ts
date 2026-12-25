@@ -117,6 +117,9 @@ export function useFavoriteEntry(favorite: SyncedFavorite): FavoriteEntry | null
           },
         };
       }
+      // Documents show up here once they sync (Batch 4 DOC10).
+      case "document":
+        return null;
       case "page": {
         const view = favorite.view ?? "my_issues";
         if (view === "initiatives" && workspace.role === "guest") return null;

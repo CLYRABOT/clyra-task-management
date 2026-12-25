@@ -16,6 +16,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { comment } from "./comment.ts";
+import { document } from "./document.ts";
 import { initiative, initiativeUpdate } from "./initiative.ts";
 import { issue } from "./issue.ts";
 import { project, projectUpdate } from "./project.ts";
@@ -49,6 +50,7 @@ export const subscription = pgTable(
     issueId: uuid("issue_id").references(() => issue.id, { onDelete: "cascade" }),
     projectId: uuid("project_id").references(() => project.id, { onDelete: "cascade" }),
     initiativeId: uuid("initiative_id").references(() => initiative.id, { onDelete: "cascade" }),
+    documentId: uuid("document_id").references(() => document.id, { onDelete: "cascade" }),
     reason: subscriptionReason("reason").notNull(),
     active: boolean("active").notNull().default(true),
     createdAt: ts("created_at").notNull().defaultNow(),
@@ -62,13 +64,14 @@ export const subscription = pgTable(
     index("subscription_initiative_idx")
       .on(t.initiativeId)
       .where(sql`${t.initiativeId} is not null`),
+    index("subscription_document_idx").on(t.documentId).where(sql`${t.documentId} is not null`),
     uniqueIndex("subscription_target_uq").on(
       t.userId,
-      sql`coalesce(${t.issueId}, ${t.projectId}, ${t.initiativeId})`,
+      sql`coalesce(${t.issueId}, ${t.projectId}, ${t.initiativeId}, ${t.documentId})`,
     ),
     check(
       "subscription_target_ck",
-      sql`num_nonnulls(${t.issueId}, ${t.projectId}, ${t.initiativeId}) = 1`,
+      sql`num_nonnulls(${t.issueId}, ${t.projectId}, ${t.initiativeId}, ${t.documentId}) = 1`,
     ),
   ],
 );
@@ -141,6 +144,7 @@ export const notification = pgTable(
     initiativeUpdateId: uuid("initiative_update_id").references(() => initiativeUpdate.id, {
       onDelete: "set null",
     }),
+    documentId: uuid("document_id").references(() => document.id, { onDelete: "cascade" }),
     /** Facts for the text, e.g. a status change's from/to state ids. */
     data: jsonb("data").notNull().default({}),
     sourceEventId: uuid("source_event_id").notNull(),

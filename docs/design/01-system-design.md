@@ -36,7 +36,8 @@ The research reduced the product to three promises. The architecture serves them
 
 - Native mobile apps. A PWA comes in v1, native apps later.
 - A plugin marketplace.
-- Mixing in general-purpose wiki or chat (Huly's lesson: all-in-one scope kills focus). Documents stay attached to projects.
+- Mixing in general-purpose wiki or chat (Huly's lesson: all-in-one scope kills focus). Documents are organised by
+  work: personal, workspace, team, project, initiative or issue, nested up to 5 levels (ADR-0013), not a free-form wiki.
 - **Any AI features**: no LLM calls, embeddings, credits ledger, agents or MCP server. These are Phase 2 (§8).
 - Hosted coding-agent sandboxes.
 - Multi-region active-active cloud.
@@ -186,6 +187,10 @@ erDiagram
   PROJECT ||--o{ PROJECT_MILESTONE : has
   PROJECT ||--o{ PROJECT_UPDATE : posts
   PROJECT ||--o{ DOCUMENT : has
+  TEAM ||--o{ DOCUMENT : has
+  INITIATIVE ||--o{ DOCUMENT : has
+  ISSUE ||--o{ DOCUMENT : has
+  DOCUMENT ||--o{ DOCUMENT : "sub-page"
   INITIATIVE }o--o{ INITIATIVE : "initiative_parent"
   INITIATIVE }o--o{ PROJECT : groups
   MEMBER ||--|| PRINCIPAL : is

@@ -64,12 +64,14 @@ export type SyncedFavorite = {
   userId: string;
   folderId: string | null;
   sortOrder: number;
-  kind: FavoriteKind;
+  /** "document" favorites arrive with Batch 4 (DOC10). */
+  kind: FavoriteKind | "document";
   issueId: string | null;
   projectId: string | null;
   initiativeId: string | null;
   cycleId: string | null;
   teamId: string | null;
+  documentId: string | null;
   view: string | null;
   createdAt: string;
 };
