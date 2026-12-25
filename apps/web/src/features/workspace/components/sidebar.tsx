@@ -22,7 +22,9 @@ import { Kbd } from "@clyra/ui/components/kbd";
 import { cn } from "@clyra/ui/lib/utils";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import {
+  ArrowDown,
   ArrowLeftRight,
+  ArrowUp,
   Box,
   Check,
   ChevronDown,
@@ -52,7 +54,6 @@ import {
   openCreateIssue,
   TeamIcon,
   useIssues,
-  useMyTeams,
   useUnreadNotificationCount,
 } from "#/features/issues/index.ts";
 import { activeClass, NavLink, navItemClass, Section } from "#/shared/components/sidebar-nav.tsx";
@@ -62,6 +63,8 @@ import { formatShortcut, useShortcut } from "#/shared/lib/shortcuts.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { type CurrentWorkspace, useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { useSignOut } from "../use-sign-out.ts";
+import { ExploringNav } from "./exploring-nav.tsx";
+import { useOrderedTeams } from "./team-ordering.ts";
 
 function WorkspaceLogo({
   workspace,
@@ -261,11 +264,16 @@ function WorkspaceMenu() {
   );
 }
 
-/** The team's ··· menu in the sidebar: settings, and leaving the team. */
+const TEAM_DRAG = "application/x-clyra-team";
+
+/** The team's ··· menu in the sidebar: settings, order, and leaving the team. */
 function TeamMenu({ team, workspace }: { team: SyncedTeam; workspace: CurrentWorkspace }) {
   const navigate = useNavigate();
   const [leaving, setLeaving] = useState(false);
   const joinLabel = joinTeamLabel(workspace);
+  const me = useMe();
+  const order = useOrderedTeams(workspace.id, me.user.id);
+  const at = order.teams.findIndex((t) => t.id === team.id);
   const params = { workspace: workspace.urlKey, teamKey: team.key };
   return (
     <>
@@ -297,6 +305,21 @@ function TeamMenu({ team, workspace }: { team: SyncedTeam; workspace: CurrentWor
             }
           >
             <UserPlus aria-hidden="true" /> {joinLabel}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            className="gap-2 text-[13px]"
+            disabled={at <= 0}
+            onSelect={() => order.move(team.id, order.teams[at - 1]?.id ?? null)}
+          >
+            <ArrowUp aria-hidden="true" /> Move up
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="gap-2 text-[13px]"
+            disabled={at < 0 || at >= order.teams.length - 1}
+            onSelect={() => order.move(team.id, order.teams[at + 2]?.id ?? null)}
+          >
+            <ArrowDown aria-hidden="true" /> Move down
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem className="gap-2 text-[13px]" onSelect={() => setLeaving(true)}>
@@ -400,7 +423,7 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
   const me = useMe();
   const workspace = useCurrentWorkspace();
   // Like Linear, the sidebar lists the teams you're on; others are a join away.
-  const teams = useMyTeams(workspace.id, me.user.id);
+  const { teams, move } = useOrderedTeams(workspace.id, me.user.id);
   const mine = useIssues({
     workspaceId: workspace.id,
     assigneeId: me.user.id,
@@ -489,9 +512,28 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
             )
           }
         >
-          {teams.map((team) => (
-            <TeamNav key={team.id} team={team} workspace={workspace} />
-          ))}
+          {/* Drag a team onto another to put it there; the team menu has Move up/down too. */}
+          <ul aria-label="Your teams" className="flex flex-col gap-px">
+            {teams.map((team) => (
+              <li
+                key={team.id}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData(TEAM_DRAG, team.id);
+                  e.dataTransfer.effectAllowed = "move";
+                }}
+                onDragOver={(e) => {
+                  if (e.dataTransfer.types.includes(TEAM_DRAG)) e.preventDefault();
+                }}
+                onDrop={(e) => {
+                  const id = e.dataTransfer.getData(TEAM_DRAG);
+                  if (id && id !== team.id) move(id, team.id);
+                }}
+              >
+                <TeamNav team={team} workspace={workspace} />
+              </li>
+            ))}
+          </ul>
           {teams.length === 0 && workspace.role !== "guest" && (
             <NavLink
               to="/$workspace/settings/join-team"
@@ -501,6 +543,8 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
             />
           )}
         </Section>
+
+        <ExploringNav />
 
         <Section title="Workspace">
           <NavLink

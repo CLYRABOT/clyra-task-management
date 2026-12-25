@@ -8,7 +8,7 @@ import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { TeamIcon } from "../components/bits.tsx";
 import { EmptyState } from "../components/empty-state.tsx";
 import { IssueBoard, IssueList } from "../components/issue-views.tsx";
-import { JoinTeamButton } from "../components/team-membership.tsx";
+import { JoinTeamButton, useExploreTeam } from "../components/team-membership.tsx";
 import { TeamNotificationsMenu } from "../components/team-notifications-menu.tsx";
 import {
   ActiveFilters,
@@ -66,6 +66,7 @@ export function TeamIssuesPage({
   useEffect(() => {
     if (teamId) clearFilters();
   }, [teamId]);
+  useExploreTeam(team);
 
   if (!team) {
     return (

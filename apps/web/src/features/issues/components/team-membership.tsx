@@ -11,14 +11,28 @@ import {
 } from "@clyra/ui/components/dialog";
 import { toast } from "@clyra/ui/components/sonner";
 import { UserPlus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ApiError } from "#/shared/lib/api.ts";
+import { exploreTeam, stopExploring } from "#/shared/lib/exploring-store.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { useTeamMembers } from "../data/hooks.ts";
 import { canSelfJoin, joinTeam, leaveTeam } from "../data/team-membership.ts";
 
 const errorText = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong");
+
+/** Opening a team you aren't on lists it under "Exploring" in the sidebar until you join or reload. */
+export function useExploreTeam(team: SyncedTeam | undefined) {
+  const me = useMe();
+  const members = useTeamMembers(team?.id);
+  const member = members.some((m) => m.principalId === me.user.id);
+  const teamId = team?.id;
+  useEffect(() => {
+    if (!teamId) return;
+    if (member) stopExploring(teamId);
+    else exploreTeam(teamId);
+  }, [teamId, member]);
+}
 
 /** "Join team", shown to people who can see a team but aren't on it and may join it. */
 export function JoinTeamButton({ team }: { team: SyncedTeam }) {

@@ -18,7 +18,7 @@ export {
 } from "./components/project-bits.tsx";
 export { ReactionList } from "./components/reactions.tsx";
 export { SubscribeButton } from "./components/subscribe-button.tsx";
-export { JoinTeamButton, LeaveTeamDialog } from "./components/team-membership.tsx";
+export { JoinTeamButton, LeaveTeamDialog, useExploreTeam } from "./components/team-membership.tsx";
 export {
   type TeamCycles,
   type TeamPermissions,

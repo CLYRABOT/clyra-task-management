@@ -40,6 +40,8 @@ export const preferencesSchema = z.object({
   font: z.enum(FONTS),
   /** Show people by full name (true) or by username. */
   fullNames: z.boolean(),
+  /** Your order of "Your teams" in the sidebar (T13), by team id; teams not listed follow by name. */
+  teamOrder: z.array(z.uuid()).max(1000),
 });
 export type Preferences = z.infer<typeof preferencesSchema>;
 
@@ -50,6 +52,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   layout: "modern",
   font: "inter",
   fullNames: true,
+  teamOrder: [],
 };
 
 export const preferencesPatchSchema = preferencesSchema.partial();

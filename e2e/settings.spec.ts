@@ -766,3 +766,38 @@ test("visibility: making a team private takes it away from non-members live", as
   await expect(mate.getByRole("button", { name: "Secret Ops notifications" })).toBeVisible();
   await expect(mate.getByRole("button", { name: "Join team" })).toHaveCount(0);
 });
+
+test("sidebar: your own team order, and teams you open show under Exploring", async ({
+  browser,
+}) => {
+  const id = unique();
+  const { owner, mate, urlKey } = await ownerAndMate(browser, id);
+  await owner.goto(`/${urlKey}/settings/new-team`);
+  await owner.getByLabel("Icon & Name").fill("Alpha Ops");
+  await owner.getByLabel("Identifier").fill("ALP");
+  await owner.getByRole("button", { name: "Create team" }).click();
+  await expect(owner).toHaveURL(new RegExp(`/${urlKey}/settings/teams/ALP$`));
+
+  await owner.goto(`/${urlKey}/my-issues`);
+  const yourTeams = owner.getByRole("list", { name: "Your teams" });
+  const names = () =>
+    yourTeams
+      .getByRole("button", { name: / team$/ })
+      .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+  await expect.poll(names).toEqual(["Alpha Ops team", "Engineering team"]);
+  await owner.getByRole("button", { name: "Engineering team", exact: true }).hover();
+  await owner.getByRole("button", { name: "Team options for Engineering" }).click();
+  await owner.getByRole("menuitem", { name: "Move up" }).click();
+  await expect.poll(names).toEqual(["Engineering team", "Alpha Ops team"]);
+  // Saved to the account (the save is debounced), so it survives a reload.
+  await owner.waitForTimeout(800);
+  await owner.reload();
+  await expect.poll(names).toEqual(["Engineering team", "Alpha Ops team"]);
+
+  await mate.goto(`/${urlKey}/team/ALP/all`);
+  const exploring = mate.getByRole("button", { name: "Exploring", exact: true });
+  await expect(exploring).toBeVisible();
+  await mate.getByRole("button", { name: "Join Alpha Ops" }).click();
+  await expect(exploring).toHaveCount(0);
+  await expect(mate.getByRole("button", { name: "Alpha Ops team", exact: true })).toBeVisible();
+});

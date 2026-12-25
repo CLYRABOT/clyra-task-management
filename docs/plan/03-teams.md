@@ -202,7 +202,7 @@ Sources: [teams](https://linear.app/docs/teams) · [private teams](https://linea
 
 ### D. Team pages and navigation
 
-- [ ] **T13 Sidebar: joined teams and Exploring.** "Your teams" shows only teams you're a member of, ordered by a per-user
+- [x] **T13 Sidebar: joined teams and Exploring.** "Your teams" shows only teams you're a member of, ordered by a per-user
       drag order stored in preferences. Opening a public team you haven't joined adds it to a temporary "Exploring"
       section (local, cleared on reload) with a Join button.
 - [ ] **T14 Team home page** (`/$workspace/team/$teamKey`, which today goes straight to issues). Tabs:
