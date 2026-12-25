@@ -48,6 +48,7 @@ import { FavoriteButton } from "#/shared/lib/favorite-slot.tsx";
 import { useShortcut } from "#/shared/lib/shortcuts.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
+import { SharePopover } from "../components/share-popover.tsx";
 import { canEditDocument, containerLabel } from "../model/access.ts";
 import { documentPath } from "../model/link.ts";
 
@@ -173,15 +174,31 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         actions={
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="size-7 text-muted-foreground"
-            aria-label="Copy link"
-            onClick={() => copy(url(), "link")}
-          >
-            <Link2 className="size-4" aria-hidden="true" />
-          </Button>
+          <div className="flex items-center gap-1">
+            <SharePopover
+              workspaceId={workspace.id}
+              workspaceKey={workspace.urlKey}
+              workspaceName={workspace.name}
+              doc={doc}
+              root={root}
+              viewerId={me.user.id}
+              viewerRole={workspace.role}
+              canEdit={canEdit}
+              users={users}
+              teams={teams}
+              myTeams={myTeams}
+              onCopyLink={() => copy(url(), "link")}
+            />
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="size-7 text-muted-foreground"
+              aria-label="Copy link"
+              onClick={() => copy(url(), "link")}
+            >
+              <Link2 className="size-4" aria-hidden="true" />
+            </Button>
+          </div>
         }
       >
         <nav aria-label="Breadcrumbs" className="flex min-w-0 items-center gap-1 text-[13px]">

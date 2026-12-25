@@ -241,3 +241,42 @@ export async function fetchDocumentMarkdown(workspaceId: string, id: string): Pr
   const res = await api<{ contentMd: string }>(`/api/v1/workspaces/${workspaceId}/documents/${id}`);
   return res.contentMd;
 }
+
+/** Add someone to a tree, change their role, or (null) remove them; the server confirms the row. */
+export function shareDocument(
+  workspaceId: string,
+  id: string,
+  principalId: string,
+  role: "editor" | "viewer" | null,
+): Promise<void> {
+  const engine = engineFor(workspaceId);
+  const existing = issuesStore.state.documentMembers.filter(
+    (m) => m.documentId === id && m.principalId === principalId,
+  );
+  return engine.mutate(
+    [{ op: "share", model: "document", id, data: { principalId, role } }],
+    () => {
+      for (const m of existing) {
+        if (role === null) engine.collections.document_member.delete(m.id);
+        else
+          engine.collections.document_member.update(m.id, (d: Draft) => {
+            d.role = role;
+          });
+      }
+    },
+  );
+}
+
+/** "Anyone in the workspace with the link": none, view or edit. */
+export function setDocumentLinkAccess(
+  workspaceId: string,
+  id: string,
+  linkAccess: "none" | "view" | "edit",
+): Promise<void> {
+  const engine = engineFor(workspaceId);
+  return engine.mutate([{ op: "linkAccess", model: "document", id, data: { linkAccess } }], () => {
+    engine.collections.document.update(id, (d: Draft) => {
+      d.linkAccess = linkAccess;
+    });
+  });
+}

@@ -49,11 +49,13 @@ import {
   revokeApiKey,
   revokeInvitation,
   searchWorkspace,
+  setDocumentLinkAccess,
   setTeamInheritance,
   setTeamMemberRole,
   setTeamParent,
   setTeamSubAccess,
   setTeamVisibility,
+  shareDocument,
   startTeamIssueMove,
   suspendMember,
   unarchiveIssue,
@@ -77,6 +79,7 @@ import {
   type CreateApiKeyInput,
   type CreateDocumentInput,
   cleanFileName,
+  type DocumentLinkAccess,
   INLINE_IMAGE_TYPES,
   loginMethodAllowed,
   loginMethodSchema,
@@ -88,6 +91,7 @@ import {
   readPreferences,
   readWorkspaceFeatures,
   readWorkspaceSecurity,
+  type ShareDocumentInput,
   type TimeZoneInput,
 } from "@clyra/domain";
 import { invitationEmail, type Mailer } from "@clyra/email";
@@ -504,6 +508,17 @@ export function createApi(deps: {
   api.delete("/api/v1/workspaces/:id/documents/:docId", async (c) => {
     await deleteDocument(cmd(c), c.req.param("id"), c.req.param("docId"));
     return c.body(null, 204);
+  });
+  api.post("/api/v1/workspaces/:id/documents/:docId/members", async (c) => {
+    const body = (await docBody(c)) as ShareDocumentInput;
+    const member = await shareDocument(cmd(c), c.req.param("id"), c.req.param("docId"), body);
+    return c.json({ member });
+  });
+  api.post("/api/v1/workspaces/:id/documents/:docId/link-access", async (c) => {
+    const body = (await docBody(c)) as { linkAccess: DocumentLinkAccess };
+    return c.json(
+      await setDocumentLinkAccess(cmd(c), c.req.param("id"), c.req.param("docId"), body),
+    );
   });
   api.post("/api/v1/workspaces/:id/documents/:docId/restore", async (c) => {
     return c.json({

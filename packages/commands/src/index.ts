@@ -49,6 +49,7 @@ export {
   requireDocument,
   visibleDocumentRootIds,
 } from "./documents-access.ts";
+export { setDocumentLinkAccess, shareDocument } from "./documents-sharing.ts";
 export { CommandError, type CommandErrorCode } from "./errors.ts";
 export {
   createFavorite,

@@ -44,6 +44,8 @@ export {
   recordDocumentView,
   resolveDocumentLink,
   restoreDocument,
+  setDocumentLinkAccess,
+  shareDocument,
   unpinDocument,
   updateDocument,
   useDocument,

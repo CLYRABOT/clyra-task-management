@@ -58,7 +58,9 @@ import {
   removeInitiativeProject,
   resolveCommentThread,
   restoreDocument,
+  setDocumentLinkAccess,
   setIssueLabels,
+  shareDocument,
   unpinDocument,
   updateComment,
   updateCycle,
@@ -203,6 +205,10 @@ async function apply(ctx: CommandContext, workspaceId: string, op: MutateOp) {
       return recordDocumentView(ctx, workspaceId, (op as { id: string }).id, d ?? {});
     case "pin:document":
       return pinDocument(ctx, workspaceId, (op as { id: string }).id, d);
+    case "share:document":
+      return shareDocument(ctx, workspaceId, (op as { id: string }).id, d);
+    case "linkAccess:document":
+      return setDocumentLinkAccess(ctx, workspaceId, (op as { id: string }).id, d);
     case "unpin:document":
       return unpinDocument(ctx, workspaceId, (op as { id: string }).id);
     case "create:project":
@@ -272,6 +278,8 @@ const opSchema = z.object({
     "view",
     "pin",
     "unpin",
+    "share",
+    "linkAccess",
   ]),
   model: z.string().max(32),
   id: z.uuid().optional(),

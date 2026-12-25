@@ -259,7 +259,7 @@ document plan limits (D16: no limits), and "Report page" for public documents.
 
 ### C. Sharing and notifications
 
-- [ ] **DOC11 Share popover.**
+- [x] **DOC11 Share popover.**
   - "Add people…" searches members and guests. Rows show a role select (Can edit / Can view / Remove) and the owner shows
     "Owner".
   - General access: "Anyone in the workspace with the link", set to No access / Can view / Can edit.
@@ -268,6 +268,13 @@ document plan limits (D16: no limits), and "Report page" for public documents.
   - Copy link. Guests can't change sharing on documents they don't own.
   - Commands: `shareDocument` (add, change or remove a member), `setDocumentLinkAccess`, and `moveDocument` for the
     container.
+  - _Done as:_ `packages/commands/src/documents-sharing.ts` (editors share; guests only what they own; the owner can't
+    be added; only active workspace members). New members and returning link openers get the tree sent; people who
+    lose every way in get deletes. Sync ops `share` / `linkAccess`, REST `POST …/documents/:id/members` and
+    `…/link-access`, audit `document.shared`, `document.unshared`, `document.link_access_changed`. The popover is
+    `features/documents/components/share-popover.tsx`; the location switch (owner only) offers Private documents,
+    the workspace and the viewer's teams (projects come with DOC13). New members start as Can edit, and the member row
+    appears once the server confirms it.
 - [ ] **DOC12 Team link policy** (needs T2). Team settings → Access & permissions gets two settings: "Share documents by
       link" (on/off) and "Who can share workspace links" (owners / members). Turning it off makes link access to the
       team's documents stop working, and the page shows a warning.

@@ -53,3 +53,28 @@ test("documents: create, rename, add a page, pin, delete and restore", async ({ 
   await page.getByRole("link", { name: "My documents" }).click();
   await expect(page.getByRole("list", { name: "Documents" })).toContainText("Launch plan");
 });
+
+test("documents: share popover sets link access and moves the document", async ({ page }) => {
+  const id = unique();
+  await onboardOwner(page, id);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await nav.getByRole("link", { name: "Documents" }).click();
+  await page.getByRole("button", { name: "New document" }).first().click();
+  const title = page.getByRole("textbox", { name: "Document title" });
+  await title.fill("Shared spec");
+  await title.press("Enter");
+
+  await page.getByRole("button", { name: "Share" }).click();
+  await expect(page.getByRole("list", { name: "People with access" })).toContainText("Owner");
+  await page.getByRole("combobox", { name: "General access" }).click();
+  await page.getByRole("option", { name: "Can view" }).click();
+  await expect(page.getByRole("combobox", { name: "General access" })).toHaveText(/Can view/);
+
+  // Moving it to the workspace asks first and says who gains access.
+  await page.getByRole("combobox", { name: "Document location" }).click();
+  await page.getByRole("option").nth(1).click();
+  await expect(page.getByRole("dialog")).toContainText("Gains access");
+  await page.getByRole("button", { name: "Move" }).click();
+  await expect(page.getByRole("navigation", { name: "Breadcrumbs" })).toContainText("Workspace");
+});

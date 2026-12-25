@@ -172,7 +172,14 @@ export type MutateOp =
   | { op: "duplicate"; model: "document"; id: string; data: { id: string } }
   | { op: "view"; model: "document"; id: string; data: { viaLink?: boolean } }
   | { op: "pin"; model: "document"; id: string; data: { id: string } }
-  | { op: "unpin"; model: "document"; id: string };
+  | { op: "unpin"; model: "document"; id: string }
+  | {
+      op: "share";
+      model: "document";
+      id: string;
+      data: { principalId: string; role: "editor" | "viewer" | null };
+    }
+  | { op: "linkAccess"; model: "document"; id: string; data: { linkAccess: string } };
 
 export type MutateTx = { clientTxId: string; ops: MutateOp[] };
 export type MutateRequest = { workspaceId: string; transactions: MutateTx[] };
