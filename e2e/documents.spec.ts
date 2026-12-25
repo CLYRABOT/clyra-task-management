@@ -301,3 +301,20 @@ test("documents: a published document opens for visitors without signing in", as
   await expect(anon.getByText(/isn't public/)).toBeVisible();
   await visitor.close();
 });
+
+test("documents: a team can turn off sharing its documents by link", async ({ page }) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await page.goto(`/${urlKey}/settings/teams/ENG/access`);
+  const sharing = page.getByRole("combobox", { name: "Share documents by link" });
+  await expect(sharing).toHaveText("Allowed");
+  await sharing.click();
+  await page.getByRole("option", { name: "Turned off" }).click();
+  await expect(page.getByRole("combobox", { name: "Share documents by link" })).toHaveText(
+    "Turned off",
+  );
+  await expect(
+    page.getByRole("combobox", { name: "Who can share workspace links" }),
+  ).toBeDisabled();
+});

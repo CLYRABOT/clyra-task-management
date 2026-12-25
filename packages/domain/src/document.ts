@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import { docBodySchema } from "./doc.ts";
+import { TEAM_PERMISSIONS } from "./issue.ts";
 
 export const DOCUMENT_CONTAINERS = [
   "personal",
@@ -256,3 +257,10 @@ export type PublicDocument = {
   pages: { id: string; title: string; icon: string | null }[];
   updatedAt: string;
 };
+
+/** Team settings → Access & permissions → documents (DOC12). A field left out keeps its value. */
+export const teamDocumentSharingSchema = z.object({
+  docLinkSharing: z.boolean().optional(),
+  docLinkSharers: z.enum(TEAM_PERMISSIONS).optional(),
+});
+export type TeamDocumentSharingInput = z.infer<typeof teamDocumentSharingSchema>;

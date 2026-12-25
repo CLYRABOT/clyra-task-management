@@ -34,6 +34,7 @@ import {
   type DocumentRow,
   documentAccessOf,
   documentGroups,
+  effectiveLinkAccess,
   loadDocument,
   requireDocument,
   treeComments,
@@ -621,7 +622,7 @@ export async function recordDocumentView(
     const found = await loadDocument(tx, workspaceId, documentId);
     if (!found) throw new CommandError("not_found", "Document not found");
     const before = await documentAccessOf(tx, actor, found.root);
-    const linkOpens = viaLink && found.root.linkAccess !== "none";
+    const linkOpens = viaLink && (await effectiveLinkAccess(tx, found.root)) !== "none";
     if (before === "none" && !linkOpens) throw new CommandError("not_found", "Document not found");
     const [prev] = await tx
       .select()
@@ -817,7 +818,7 @@ export async function resolveDocumentLink(
     if (!found) continue;
     const access = await documentAccessOf(ctx.db, actor, found.root);
     if (access !== "none") return { id: row.id, viaLink: false };
-    if (found.root.linkAccess !== "none" && actor.role !== "guest")
+    if (actor.role !== "guest" && (await effectiveLinkAccess(ctx.db, found.root)) !== "none")
       return { id: row.id, viaLink: true };
   }
   throw new CommandError("not_found", "Document not found");

@@ -11,8 +11,9 @@ import {
   newId,
   type ShareDocumentInput,
   shareDocumentSchema,
+  teamDocumentSharingSchema,
 } from "@clyra/domain";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { activeRole } from "./access.ts";
 import { audit } from "./audit.ts";
 import type { CommandContext, Tx } from "./context.ts";
@@ -22,12 +23,13 @@ import {
   documentAccessOf,
   documentGroups,
   requireDocument,
+  teamLinkRules,
   withdrawTree,
 } from "./documents-access.ts";
 import { CommandError } from "./errors.ts";
-import { MODELS, toSyncedDocumentMember } from "./models.ts";
+import { MODELS, toSyncedDocumentMember, toSyncedTeam } from "./models.ts";
 import { emit } from "./outbox.ts";
-import { type Actor, loadActor } from "./policy.ts";
+import { type Actor, authorize, can, loadActor, teamRowGroups } from "./policy.ts";
 import { appendSyncActions, type PendingAction } from "./sync.ts";
 import { parse } from "./validate.ts";
 
@@ -173,6 +175,12 @@ export async function setDocumentLinkAccess(
     const actor = await loadActor(tx, workspaceId, ctx);
     const root = await requireSharable(tx, actor, id);
     if (root.linkAccess === linkAccess) return { linkAccess };
+    // The team's link policy (DOC12): whether links work at all, and who may set them.
+    const rules = await teamLinkRules(tx, root);
+    if (rules && !rules.on && linkAccess !== "none")
+      throw new CommandError("forbidden", "This team has turned off sharing documents by link");
+    if (rules?.sharers === "owners" && !can(actor, "team.manage", { teamId: rules.teamId }))
+      throw new CommandError("forbidden", "Only team owners can change link access here");
     const before = await documentGroups(tx, root);
     const now = new Date();
     const [next] = await tx
@@ -204,5 +212,98 @@ export async function setDocumentLinkAccess(
     });
     await appendSyncActions(tx, workspaceId, ctx.principalId, actions, ctx.clientTxId ?? null);
     return { linkAccess };
+  });
+}
+
+/**
+ * Team settings → Access & permissions → documents (DOC12): turn link sharing of the team's
+ * documents (team and issue documents) on or off, and choose who may set link access. Team owners
+ * and workspace admins. Turning sharing off withdraws the documents from people who had them only
+ * through a link; turning it back on returns them, since the stored link access is kept.
+ */
+export async function updateTeamDocumentSharing(
+  ctx: CommandContext,
+  workspaceId: string,
+  teamId: string,
+  input: unknown,
+) {
+  const patch = parse(teamDocumentSharingSchema, input);
+  return ctx.db.transaction(async (tx) => {
+    const actor = await loadActor(tx, workspaceId, ctx);
+    authorize(actor, "team.manage", { teamId });
+    const [prev] = await tx
+      .select()
+      .from(schema.team)
+      .where(and(eq(schema.team.id, teamId), eq(schema.team.workspaceId, workspaceId)))
+      .for("update");
+    if (!prev) throw new CommandError("not_found", "Team not found");
+    const changed = (Object.keys(patch) as (keyof typeof patch)[]).filter(
+      (k) => patch[k] !== undefined && patch[k] !== prev[k],
+    );
+    if (changed.length === 0) return toSyncedTeam(prev);
+
+    // Trees whose link viewers come or go with the switch: linked team and issue documents.
+    const roots =
+      patch.docLinkSharing !== undefined && patch.docLinkSharing !== prev.docLinkSharing
+        ? await tx
+            .select()
+            .from(schema.document)
+            .where(
+              and(
+                eq(schema.document.workspaceId, workspaceId),
+                isNull(schema.document.parentId),
+                isNull(schema.document.deletedAt),
+                ne(schema.document.linkAccess, "none"),
+                or(
+                  and(eq(schema.document.container, "team"), eq(schema.document.teamId, teamId)),
+                  and(
+                    eq(schema.document.container, "issue"),
+                    inArray(
+                      schema.document.issueId,
+                      tx
+                        .select({ id: schema.issue.id })
+                        .from(schema.issue)
+                        .where(eq(schema.issue.teamId, teamId)),
+                    ),
+                  ),
+                ),
+              ),
+            )
+        : [];
+    const before = new Map<string, string[]>();
+    for (const r of roots) before.set(r.id, await documentGroups(tx, r));
+
+    const [team] = await tx
+      .update(schema.team)
+      .set({ ...patch, updatedAt: new Date() })
+      .where(eq(schema.team.id, teamId))
+      .returning();
+    if (!team) throw new Error("update failed");
+    const actions: PendingAction[] = [
+      {
+        model: MODELS.team,
+        modelId: teamId,
+        action: "U",
+        syncGroups: teamRowGroups(team),
+        data: Object.fromEntries(changed.map((k) => [k, team[k]])),
+      },
+    ];
+    const userOf = (g: string) => (g.startsWith("user:") ? g.slice(5) : null);
+    const present = (ids: (string | null)[]) => ids.filter((p): p is string => !!p);
+    for (const r of roots) {
+      const was = before.get(r.id) ?? [];
+      const now = await documentGroups(tx, r);
+      const gained = present(now.filter((g) => !was.includes(g)).map(userOf));
+      const lost = present(was.filter((g) => !now.includes(g)).map(userOf));
+      actions.push(...(await announceTree(tx, r, gained)));
+      actions.push(...(await withdrawTree(tx, r, lost, reaches(tx, r))));
+    }
+    await audit(tx, ctx, workspaceId, "team.updated", {
+      teamId,
+      from: Object.fromEntries(changed.map((k) => [k, prev[k]])),
+      to: Object.fromEntries(changed.map((k) => [k, team[k]])),
+    });
+    await appendSyncActions(tx, workspaceId, ctx.principalId, actions, ctx.clientTxId ?? null);
+    return toSyncedTeam(team);
   });
 }

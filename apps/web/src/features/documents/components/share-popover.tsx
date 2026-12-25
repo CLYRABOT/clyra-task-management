@@ -47,6 +47,8 @@ import {
   shareDocument,
   unpublishDocument,
   useDocumentMembers,
+  useIssue,
+  useTeamPermissions,
 } from "#/features/issues/index.ts";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
@@ -131,6 +133,22 @@ export function SharePopover({
           : policy === "admins" && !canPublish
             ? "Only workspace admins can publish this document."
             : "Not public."));
+  // The team's link policy (DOC12), for team and issue documents.
+  const linkIssue = useIssue(root.container === "issue" ? root.issueId : null);
+  const linkTeam =
+    root.container === "team"
+      ? teamOf
+      : root.container === "issue"
+        ? teams.find((t) => t.id === linkIssue?.teamId)
+        : undefined;
+  const linkTeamCan = useTeamPermissions(linkTeam, viewerRole);
+  const linksOff = linkTeam ? !linkTeam.docLinkSharing : false;
+  const linkLocked = linkTeam?.docLinkSharers === "owners" && !linkTeamCan.manage;
+  const linkHint = linksOff
+    ? `${linkTeam?.name ?? "This team"} has turned off sharing documents by link, so this link doesn't work for people outside the team.`
+    : linkLocked
+      ? `Only owners of ${linkTeam?.name ?? "the team"} can change link access.`
+      : null;
   const userById = new Map(users.map((u) => [u.id, u]));
   const owner = userById.get(root.ownerId);
   const taken = new Set([root.ownerId, ...members.map((m) => m.principalId)]);
@@ -289,7 +307,7 @@ export function SharePopover({
                 </span>
                 <Select
                   value={root.linkAccess}
-                  disabled={!canShare}
+                  disabled={!canShare || linksOff || linkLocked}
                   onValueChange={(v) =>
                     run(setDocumentLinkAccess(workspaceId, root.id, v as "none" | "view" | "edit"))
                   }
@@ -304,6 +322,11 @@ export function SharePopover({
                   </SelectContent>
                 </Select>
               </div>
+              {linkHint && (
+                <p className="mb-1 pl-6.5 text-[12px] text-amber-600 dark:text-amber-400">
+                  {linkHint}
+                </p>
+              )}
               <div className="flex h-8 items-center gap-2.5 text-[14px]">
                 <Globe className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate font-medium">

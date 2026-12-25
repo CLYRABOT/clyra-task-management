@@ -229,6 +229,9 @@ export type SyncedTeam = {
   joinPolicy: TeamJoinPolicy;
   memberManage: TeamPermission;
   settingsManage: TeamPermission;
+  /** Documents (DOC12): link sharing of the team's documents, and who may set it. */
+  docLinkSharing: boolean;
+  docLinkSharers: TeamPermission;
   /** Set while the team is retired (T11): read-only and hidden from pickers. */
   retiredAt: string | null;
   createdAt: string;

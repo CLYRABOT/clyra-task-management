@@ -275,9 +275,18 @@ document plan limits (D16: no limits), and "Report page" for public documents.
     `features/documents/components/share-popover.tsx`; the location switch (owner only) offers Private documents,
     the workspace and the viewer's teams (projects come later). New members start as Can edit, and the member row
     appears once the server confirms it.
-- [ ] **DOC12 Team link policy** (needs T2). Team settings → Access & permissions gets two settings: "Share documents by
+- [x] **DOC12 Team link policy** (needs T2). Team settings → Access & permissions gets two settings: "Share documents by
       link" (on/off) and "Who can share workspace links" (owners / members). Turning it off makes link access to the
       team's documents stop working, and the page shows a warning.
+  - _Done as:_ migration 0049 adds `team.doc_link_sharing` (default on) and `team.doc_link_sharers` (owners · members,
+    default members), synced on the team row. The policy covers team and issue documents. `effectiveLinkAccess` reads
+    as `none` while sharing is off and is used wherever link access grants anything (access checks, sync groups,
+    bootstrap visibility, link resolution, recording a link view); the stored value is kept, so turning sharing back on
+    restores each document's setting. `updateTeamDocumentSharing` (`PATCH …/teams/:id/document-sharing`, team owners
+    and admins, audited as `team.updated`) withdraws or re-announces the affected trees for link viewers. It's a
+    command of its own rather than part of `updateTeam`. `setDocumentLinkAccess` refuses to raise link access while
+    sharing is off, and with "owners" only team owners and admins may change it. The Share popover and the document
+    page explain both states. e2e written, not run.
 - [x] **DOC13 Subscriptions and notifications.**
   - The bell popover lists subscribers with checkboxes, and you can subscribe a teammate. Creators are auto-subscribed.
   - New notification types, sent through `notify.fanout`, with inbox rendering and email categories:

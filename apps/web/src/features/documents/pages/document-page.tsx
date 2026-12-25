@@ -46,6 +46,7 @@ import {
   useDocuments,
   useDocumentTemplates,
   useDocumentViews,
+  useIssue,
   useMyTeams,
   useTeams,
   useUsers,
@@ -152,6 +153,15 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
     at = at.parentId ? byId.get(at.parentId) : undefined;
   }
   const teamName = teams.find((t) => t.id === root.teamId)?.name;
+  // A team that turned off link sharing (DOC12) makes this document's link stop working.
+  const rootIssue = useIssue(root.container === "issue" ? root.issueId : null);
+  const policyTeam = teams.find(
+    (t) => t.id === (root.container === "issue" ? rootIssue?.teamId : root.teamId),
+  );
+  const linkPaused =
+    root.linkAccess !== "none" &&
+    (root.container === "team" || root.container === "issue") &&
+    policyTeam?.docLinkSharing === false;
   const userName = (id: string | null) => users.find((u) => u.id === id)?.name ?? "Someone";
 
   useEffect(() => recordDocumentView(workspace.id, doc.id), [workspace.id, doc.id]);
@@ -459,6 +469,15 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full justify-center gap-10 px-6">
           <article className="w-full max-w-3xl min-w-0 pt-10 pb-24">
+            {linkPaused && (
+              <p
+                role="status"
+                className="mb-4 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[13px] text-amber-700 dark:text-amber-300"
+              >
+                {policyTeam?.name} has turned off sharing documents by link. People outside the team
+                can't open this document from its link until it's turned back on.
+              </p>
+            )}
             {canEdit ? (
               <EmojiPicker
                 label="Document icon"

@@ -73,7 +73,11 @@ export {
   requireDocument,
   visibleDocumentRootIds,
 } from "./documents-access.ts";
-export { setDocumentLinkAccess, shareDocument } from "./documents-sharing.ts";
+export {
+  setDocumentLinkAccess,
+  shareDocument,
+  updateTeamDocumentSharing,
+} from "./documents-sharing.ts";
 export { listDocumentSubscribers, setDocumentSubscriber } from "./documents-subscribers.ts";
 export { CommandError, type CommandErrorCode } from "./errors.ts";
 export {

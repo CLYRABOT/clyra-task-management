@@ -125,6 +125,10 @@ export const team = pgTable(
     memberManage: teamPermission("member_manage").notNull().default("members"),
     /** Who may change workflow, labels and cycles besides team owners and workspace admins. */
     settingsManage: teamPermission("settings_manage").notNull().default("members"),
+    /** Documents (DOC12): whether the team's documents may be opened by workspace link at all. */
+    docLinkSharing: boolean("doc_link_sharing").notNull().default(true),
+    /** Who may change link access on the team's documents: team owners, or any member who edits. */
+    docLinkSharers: teamPermission("doc_link_sharers").notNull().default("members"),
     /** Retired (T11): read-only, out of the sidebar and pickers, still reachable by link. */
     retiredAt: ts("retired_at"),
     /** Soft delete (T10): hidden everywhere, restorable for 30 days, then purged. */

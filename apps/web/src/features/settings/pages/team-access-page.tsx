@@ -133,7 +133,53 @@ function Access({ team, can }: { team: SyncedTeam; can: TeamPermissions }) {
           />
         </div>
       </SettingsSection>
+      <TeamDocuments team={team} disabled={!can.manage} />
     </>
+  );
+}
+
+/**
+ * The team's document link policy (DOC12). Saved on the server, which also withdraws documents
+ * from people who had them only by link; the team row comes back through sync.
+ */
+function TeamDocuments({ team, disabled }: { team: SyncedTeam; disabled: boolean }) {
+  const workspace = useCurrentWorkspace();
+  const save = (body: { docLinkSharing?: boolean; docLinkSharers?: TeamPermission }) =>
+    void api(`/api/v1/workspaces/${workspace.id}/teams/${team.id}/document-sharing`, {
+      method: "PATCH",
+      body,
+    }).catch((e: unknown) => toast.error(e instanceof ApiError ? e.message : "Couldn't save"));
+  return (
+    <SettingsSection title="Documents">
+      <div className="divide-y rounded-lg border">
+        <Row<"on" | "off">
+          label="Share documents by link"
+          hint={
+            team.docLinkSharing
+              ? "Workspace members outside the team can open a team document from its link, when the document allows it."
+              : "Links to the team's documents don't work. Turning this back on restores each document's link setting."
+          }
+          value={team.docLinkSharing ? "on" : "off"}
+          options={[
+            { value: "on", label: "Allowed" },
+            { value: "off", label: "Turned off" },
+          ]}
+          disabled={disabled}
+          onChange={(v) => save({ docLinkSharing: v === "on" })}
+        />
+        <Row<TeamPermission>
+          label="Who can share workspace links"
+          hint="Who may change a team document's link access. Workspace admins always can."
+          value={team.docLinkSharers}
+          options={[
+            { value: "members", label: "Anyone who can edit" },
+            { value: "owners", label: "Team owners and admins" },
+          ]}
+          disabled={disabled || !team.docLinkSharing}
+          onChange={(docLinkSharers) => save({ docLinkSharers })}
+        />
+      </div>
+    </SettingsSection>
   );
 }
 

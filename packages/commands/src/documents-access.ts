@@ -95,6 +95,49 @@ async function projectTeamIds(db: Db, projectIds: string[]): Promise<Map<string,
   return out;
 }
 
+/** The team whose link policy governs a tree (DOC12): team documents and issue documents. */
+async function policyTeamId(db: Db, root: DocumentRow): Promise<string | null> {
+  if (root.container === "team") return root.teamId;
+  if (root.container !== "issue" || !root.issueId) return null;
+  const [issue] = await db
+    .select({ teamId: schema.issue.teamId })
+    .from(schema.issue)
+    .where(eq(schema.issue.id, root.issueId));
+  return issue?.teamId ?? null;
+}
+
+/**
+ * Link access as it works right now: `none` when the team turned off sharing its documents by link
+ * (DOC12). The stored value is kept, so turning sharing back on restores it.
+ */
+export async function effectiveLinkAccess(
+  db: Db,
+  root: DocumentRow,
+): Promise<DocumentRow["linkAccess"]> {
+  if (root.linkAccess === "none") return "none";
+  const teamId = await policyTeamId(db, root);
+  if (!teamId) return root.linkAccess;
+  const [team] = await db
+    .select({ on: schema.team.docLinkSharing })
+    .from(schema.team)
+    .where(eq(schema.team.id, teamId));
+  return team && !team.on ? "none" : root.linkAccess;
+}
+
+/** The team's link rules for a tree, or null outside team and issue documents. */
+export async function teamLinkRules(
+  db: Db,
+  root: DocumentRow,
+): Promise<{ teamId: string; on: boolean; sharers: "owners" | "members" } | null> {
+  const teamId = await policyTeamId(db, root);
+  if (!teamId) return null;
+  const [team] = await db
+    .select({ on: schema.team.docLinkSharing, sharers: schema.team.docLinkSharers })
+    .from(schema.team)
+    .where(eq(schema.team.id, teamId));
+  return team ? { teamId, ...team } : null;
+}
+
 /** The actor's access to a tree, from its root. */
 export async function documentAccessOf(
   db: Db,
@@ -110,9 +153,10 @@ export async function documentAccessOf(
         eq(schema.documentMember.principalId, actor.principalId),
       ),
     );
+  const linkAccess = await effectiveLinkAccess(db, root);
   const openedByLink =
-    root.linkAccess !== "none" && (await linkViewers(db, root.id)).includes(actor.principalId);
-  return documentAccess(root, actor.principalId, {
+    linkAccess !== "none" && (await linkViewers(db, root.id)).includes(actor.principalId);
+  return documentAccess({ ...root, linkAccess }, actor.principalId, {
     role: actor.role,
     memberRole: member?.role ?? null,
     containerAccess: await containerAccess(db, actor, root),
@@ -158,7 +202,8 @@ export async function documentPeople(db: Db, root: DocumentRow): Promise<string[
     .select({ principalId: schema.documentMember.principalId })
     .from(schema.documentMember)
     .where(eq(schema.documentMember.documentId, root.id));
-  const viewers = root.linkAccess === "none" ? [] : await linkViewers(db, root.id);
+  const viewers =
+    (await effectiveLinkAccess(db, root)) === "none" ? [] : await linkViewers(db, root.id);
   return [...new Set([root.ownerId, ...members.map((m) => m.principalId), ...viewers])];
 }
 
@@ -391,13 +436,34 @@ export async function visibleDocumentRootIds(db: Db, actor: Actor): Promise<Set<
     if (r.container === "initiative") return initiativeAccess(actor);
     return "none";
   };
+  // Teams that turned off link sharing (DOC12): their documents' links count for nothing.
+  const linkOff = new Set(
+    (
+      await db
+        .select({ id: schema.team.id })
+        .from(schema.team)
+        .where(
+          and(
+            eq(schema.team.workspaceId, actor.workspaceId),
+            eq(schema.team.docLinkSharing, false),
+          ),
+        )
+    ).map((t) => t.id),
+  );
+  const policyTeam = (r: DocumentRow) =>
+    r.container === "team"
+      ? r.teamId
+      : r.container === "issue" && r.issueId
+        ? (issueTeam.get(r.issueId) ?? null)
+        : null;
   const out = new Set<string>();
   for (const r of roots) {
-    const access = documentAccess(r, actor.principalId, {
+    const off = linkOff.size > 0 && linkOff.has(policyTeam(r) ?? "");
+    const access = documentAccess(off ? { ...r, linkAccess: "none" } : r, actor.principalId, {
       role: actor.role,
       memberRole: memberRole.get(r.id) ?? null,
       containerAccess: container(r),
-      openedByLink: viaLink.has(r.id),
+      openedByLink: viaLink.has(r.id) && !off,
     });
     if (access !== "none") out.add(r.id);
   }

@@ -80,6 +80,7 @@ import {
   updatePreferences,
   updateProfile,
   updateSecuritySettings,
+  updateTeamDocumentSharing,
   updateTimeZone,
   updateUsername,
   updateWorkspaceFeatures,
@@ -535,6 +536,17 @@ export function createApi(deps: {
       document: await getPublicDocument(db, c.req.param("workspace"), c.req.param("slugId")),
     });
   });
+  // A team's document link policy (DOC12): team owners and admins.
+  api.patch("/api/v1/workspaces/:id/teams/:teamId/document-sharing", async (c) =>
+    c.json({
+      team: await updateTeamDocumentSharing(
+        cmd(c),
+        c.req.param("id"),
+        c.req.param("teamId"),
+        await docBody(c),
+      ),
+    }),
+  );
   // Document sharing (DOC20): the publish policy (read by everyone through /me), the public links
   // list for admins, and publishing a tree to the web or stopping it.
   api.patch("/api/v1/workspaces/:id/document-sharing", async (c) =>
