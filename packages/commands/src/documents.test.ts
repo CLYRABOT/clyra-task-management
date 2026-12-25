@@ -13,6 +13,7 @@ import {
   loadActor,
   moveDocument,
   pinDocument,
+  purgeDeletedDocuments,
   purgeDocument,
   recordDocumentView,
   requireDocument,
@@ -226,7 +227,7 @@ describe.skipIf(!url)("documents", () => {
     expect((await loadDocument(db, ws, kid.id))?.doc.deletedAt).toBeNull();
 
     await deleteDocument(as(owner), ws, top.id);
-    expect(await purgeDocument(as(owner), ws, top.id)).toBe(true);
+    expect(await purgeDocument(db, ws, top.id)).toBe(true);
     const left = await db.select().from(schema.document).where(eq(schema.document.rootId, top.id));
     expect(left).toEqual([]);
     const body = await db
@@ -310,5 +311,37 @@ describe.skipIf(!url)("documents", () => {
     await expect(updateDocumentPin(as(member), ws, a.id, { sortOrder: 3 })).rejects.toMatchObject({
       code: "not_found",
     });
+  });
+
+  it("retention purges trees deleted over 30 days ago and tells replicas", async () => {
+    const old = await doc(owner, { id: newId(), title: "Old" });
+    const oldPage = await doc(owner, { id: newId(), title: "Old page", parentId: old.id });
+    const fresh = await doc(owner, { id: newId(), title: "Fresh" });
+    const fav = await createFavorite(as(owner), ws, {
+      id: newId(),
+      target: { kind: "document", documentId: old.id },
+    });
+    await deleteDocument(as(owner), ws, old.id);
+    await deleteDocument(as(owner), ws, fresh.id);
+    const longAgo = new Date(Date.now() - 31 * 86_400_000);
+    await db
+      .update(schema.document)
+      .set({ deletedAt: longAgo })
+      .where(eq(schema.document.rootId, old.id));
+
+    const since = await head();
+    expect(await purgeDeletedDocuments(db, { workspaceId: ws })).toBe(1);
+    const left = await db
+      .select({ id: schema.document.id })
+      .from(schema.document)
+      .where(eq(schema.document.workspaceId, ws));
+    const ids = left.map((r) => r.id);
+    expect(ids).not.toContain(old.id);
+    expect(ids).not.toContain(oldPage.id);
+    expect(ids).toContain(fresh.id);
+    expect(await actionsSince(since)).toContain(`favorite:D:user:${owner}`);
+    expect(await db.select().from(schema.favorite).where(eq(schema.favorite.id, fav.id))).toEqual(
+      [],
+    );
   });
 });

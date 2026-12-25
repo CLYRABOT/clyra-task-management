@@ -4,7 +4,7 @@
  * transaction. Bodies live in `rich_doc` as `document:<id>:body` and are saved by the collab
  * service through `saveRichDoc`.
  */
-import { schema } from "@clyra/db";
+import { type Database, schema } from "@clyra/db";
 import {
   type CreateDocumentInput,
   createDocumentSchema,
@@ -16,7 +16,7 @@ import {
   type UpdateDocumentInput,
   updateDocumentSchema,
 } from "@clyra/domain";
-import { and, eq, inArray, isNull, max, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt, max, sql } from "drizzle-orm";
 import { audit } from "./audit.ts";
 import type { CommandContext, Tx } from "./context.ts";
 import {
@@ -422,12 +422,16 @@ export async function restoreDocument(ctx: CommandContext, workspaceId: string, 
   });
 }
 
+/** Days a deleted document can be restored before retention removes it (D19). */
+export const DOCUMENT_TRASH_DAYS = 30;
+
 /**
- * Remove a deleted tree for good, with its body and comments' rich docs. Retention calls this
- * (DOC7); there's no user action for it. No permission check: the job owns it.
+ * Remove a deleted page and its pages for good, with their bodies. People's favorites, pins,
+ * views, subscriptions and notifications of them cascade in the database; their replicas are told
+ * here. Retention calls this (DOC7); there's no user action for it, so no permission check.
  */
-export async function purgeDocument(ctx: CommandContext, workspaceId: string, id: string) {
-  return ctx.db.transaction(async (tx) => {
+export async function purgeDocument(db: Database, workspaceId: string, id: string) {
+  return db.transaction(async (tx) => {
     const [doc] = await tx
       .select()
       .from(schema.document)
@@ -439,16 +443,61 @@ export async function purgeDocument(ctx: CommandContext, workspaceId: string, id
       .from(schema.document)
       .where(eq(schema.document.rootId, doc.rootId));
     const ids = subtree(all, id).map((r) => r.id);
+    const personal = async (
+      model: string,
+      t:
+        | typeof schema.favorite
+        | typeof schema.documentPin
+        | typeof schema.documentView
+        | typeof schema.notification,
+    ): Promise<PendingAction[]> =>
+      (
+        await tx.select({ id: t.id, userId: t.userId }).from(t).where(inArray(t.documentId, ids))
+      ).map((r) => ({ model, modelId: r.id, action: "D", syncGroups: [groups.user(r.userId)] }));
+    const actions = [
+      ...(await personal(MODELS.favorite, schema.favorite)),
+      ...(await personal(MODELS.documentPin, schema.documentPin)),
+      ...(await personal(MODELS.documentView, schema.documentView)),
+      ...(await personal(MODELS.notification, schema.notification)),
+    ];
     await tx.delete(schema.richDoc).where(
       inArray(
         schema.richDoc.name,
         ids.map((d) => `document:${d}:body`),
       ),
     );
-    // Pages cascade from the parent FK.
+    // Pages and everything pointing at them cascade from the foreign keys.
     await tx.delete(schema.document).where(eq(schema.document.id, id));
+    await appendSyncActions(tx, workspaceId, null, actions);
     return true;
   });
+}
+
+/**
+ * Purge documents deleted more than `days` ago, topmost pages only (their pages go with them).
+ * Bounded per run; the daily job picks up the rest tomorrow.
+ */
+export async function purgeDeletedDocuments(
+  db: Database,
+  opts: { days?: number; workspaceId?: string; batch?: number } = {},
+): Promise<number> {
+  const before = new Date(Date.now() - (opts.days ?? DOCUMENT_TRASH_DAYS) * 86_400_000);
+  const parent = sql`(select p.deleted_at from ${schema.document} p where p.id = ${schema.document.parentId})`;
+  const rows = await db
+    .select({ id: schema.document.id, workspaceId: schema.document.workspaceId })
+    .from(schema.document)
+    .where(
+      and(
+        lt(schema.document.deletedAt, before),
+        opts.workspaceId ? eq(schema.document.workspaceId, opts.workspaceId) : undefined,
+        // A page deleted with its parent goes when the parent does.
+        sql`(${schema.document.parentId} is null or ${parent} is null)`,
+      ),
+    )
+    .limit(opts.batch ?? 200);
+  let purged = 0;
+  for (const r of rows) if (await purgeDocument(db, r.workspaceId, r.id)) purged++;
+  return purged;
 }
 
 /** Duplicate a page (not its sub-pages or comments) next to it, copying the body. */

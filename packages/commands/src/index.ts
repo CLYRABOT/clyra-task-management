@@ -25,12 +25,14 @@ export type { CommandContext, RequestInfo } from "./context.ts";
 export { advanceCycles, updateCycle, updateCycleSettings } from "./cycles.ts";
 export {
   createDocument,
+  DOCUMENT_TRASH_DAYS,
   deleteDocument,
   duplicateDocument,
   getDocument,
   listDocuments,
   moveDocument,
   pinDocument,
+  purgeDeletedDocuments,
   purgeDocument,
   recordDocumentView,
   resolveDocumentLink,

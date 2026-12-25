@@ -1,6 +1,7 @@
 import {
   pruneAuditEntries,
   pruneNotifications,
+  purgeDeletedDocuments,
   purgeDeletedItems,
   purgeDeletedTeams,
 } from "@clyra/commands";
@@ -48,8 +49,10 @@ export const pruneJob: JobDefinition = {
     const teams = await purgeDeletedTeams(db);
     // Issues and projects deleted longer ago than the trash window (T16).
     const trash = await purgeDeletedItems(db);
+    // Documents deleted longer ago than their trash window (DOC7), with their bodies.
+    const documents = await purgeDeletedDocuments(db);
     log.info(
-      { outbox, clientTransactions, verifications, notifications, audit, teams, trash },
+      { outbox, clientTransactions, verifications, notifications, audit, teams, trash, documents },
       "pruned old rows",
     );
   },

@@ -197,8 +197,11 @@ document plan limits (D16: no limits), and "Report page" for public documents.
     create/update/delete plus `move`, `restore`, `duplicate`, `view`, `pin`, `unpin` on `document`. REST also has
     `GET …/documents?deleted=1` for the recently deleted dialog. Bootstrap sends documents in partial bootstraps too
     (upserts).
-- [ ] **DOC7 Retention.** `maintenance.prune` purges documents deleted more than 30 days ago (D19), with their `rich_doc`,
+- [x] **DOC7 Retention.** `maintenance.prune` purges documents deleted more than 30 days ago (D19), with their `rich_doc`,
       versions and comments.
+  - _Done as:_ `purgeDeletedDocuments` (topmost deleted pages, 200 a run) calling `purgeDocument`. Favorites, pins,
+    views, subscriptions and notifications cascade in the database, and their owners' replicas get D actions. Versions
+    and comments don't exist yet: DOC17/DOC18 must cascade theirs from `document` (or extend the purge).
 
 ### B. Documents page and document page
 
