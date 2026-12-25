@@ -260,7 +260,7 @@ Sources: [teams](https://linear.app/docs/teams) · [private teams](https://linea
       regroups those people. `setTeamSubAccess` (POST `/teams/:id/sub-access`) regroups everyone. A sub-team created under a
       private parent is private, can't be made public or moved under one while public, and a parent with public
       sub-teams can't go private. `teamRowGroups` needed no change: the team's own group reaches whoever sees it.
-- [ ] **T22 Inheritance.**
+- [x] **T22 Inheritance.**
   - `inherit_states` and `inherit_estimates` flags. An "effective team" helper decides where states, estimates, and the
     cycle schedule come from.
   - When the parent has cycles, sub-teams **must** follow the parent's schedule, and their issues use the parent's cycle
@@ -268,6 +268,13 @@ Sources: [teams](https://linear.app/docs/teams) · [private teams](https://linea
   - Labels and templates are offered from the sub-team, parent, and workspace scopes.
   - Parent team views (Issues, Active, Backlog, Cycles) include sub-team issues, with a "Show sub-team issues" display
     toggle that is on by default.
+  - _Done as:_ `statesTeamId` / `cyclesTeamId` in `@clyra/domain` are the effective-team rule for both server and web.
+    `setTeamInheritance` (POST `/teams/:id/inheritance`) moves issues to the same kind of status when states switch.
+    Un-nesting resets the flags and maps issues back. Issues of a sub-team under a parent that runs cycles use the parent's
+    cycles (rollover brings them along, and the sub-team can't enable its own). Labels come from the team, its
+    ancestors and the workspace. The team issues views take "Show sub-team issues" from Display, with sub-team states as
+    extra columns. Known gaps: `inherit_estimates` is stored but teams have no estimate settings yet; templates don't
+    exist yet; a guest on a sub-team without parent access doesn't receive the parent's states or cycles.
 - [ ] **T23 Convert into a sub-team (wizard).** Pick a parent, then step through conflicts: map each state to a parent
       state if `inherit_states` is on, merge or rename duplicate labels, and merge cycles (past cycles stay, the current
       one closes, and upcoming issues move to the nearest parent cycle). The server dry-runs first and the UI shows the

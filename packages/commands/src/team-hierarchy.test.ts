@@ -5,6 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   addTeamMember,
   CommandError,
+  createIssue,
+  createLabel,
   createTeam,
   createWorkspace,
   deleteTeam,
@@ -12,9 +14,12 @@ import {
   loadActor,
   removeTeamMember,
   retireTeam,
+  setTeamInheritance,
   setTeamParent,
   setTeamSubAccess,
   setTeamVisibility,
+  updateCycleSettings,
+  updateIssue,
 } from "./index.ts";
 
 const url = process.env.DATABASE_URL ?? "";
@@ -175,5 +180,71 @@ describe.skipIf(!url)("sub-teams (T20)", () => {
     expect(await err(setTeamVisibility(as(owner), ws, open, { private: true }))).toMatch(
       /Make its sub-teams private first/,
     );
+  });
+  it("inherits states, follows the parent's cycles and offers the parent's labels", async () => {
+    const prod = (await createTeam(as(owner), ws, { name: "Product", key: "PRD" })).id;
+    const mob = (await createTeam(as(owner), ws, { name: "Mobile", key: "MOB", parentId: prod }))
+      .id;
+    const stateRow = async (id: string) =>
+      (await db.select().from(schema.workflowState).where(eq(schema.workflowState.id, id)))[0];
+    const issueRow = async (id: string) =>
+      (await db.select().from(schema.issue).where(eq(schema.issue.id, id)))[0];
+    const newIssue = (teamId: string, over: Record<string, unknown> = {}) =>
+      createIssue(as(owner), ws, {
+        id: newId(),
+        teamId,
+        title: "Work",
+        description: null,
+        stateId: null,
+        assigneeId: null,
+        priority: 0,
+        estimate: null,
+        labelIds: [],
+        parentId: null,
+        dueDate: null,
+        ...over,
+      });
+
+    const before = await newIssue(mob);
+    expect((await stateRow(before.stateId))?.teamId).toBe(mob);
+    await setTeamInheritance(as(owner), ws, mob, { inheritStates: true });
+    // Its issues move to the parent's status of the same kind, and new ones start there.
+    const moved = await issueRow(before.id);
+    const target = await stateRow(moved?.stateId ?? "");
+    expect(target).toMatchObject({ teamId: prod, type: "unstarted" });
+    const after = await newIssue(mob);
+    expect((await stateRow(after.stateId))?.teamId).toBe(prod);
+    expect(await err(setTeamInheritance(as(owner), ws, prod, { inheritStates: true }))).toMatch(
+      /Only sub-teams inherit/,
+    );
+
+    // Parent team labels can go on sub-team issues.
+    const label = await createLabel(as(owner), ws, {
+      id: newId(),
+      name: "Release",
+      color: "#ff0000",
+      teamId: prod,
+    });
+    const labelled = await newIssue(mob, { labelIds: [label.id] });
+    expect(labelled.id).toBeTruthy();
+
+    // With the parent on cycles, the sub-team uses the parent's and can't run its own.
+    await updateCycleSettings(as(owner), ws, prod, { enabled: true, timeZone: "UTC" });
+    const [current] = await db
+      .select()
+      .from(schema.cycle)
+      .where(eq(schema.cycle.teamId, prod))
+      .orderBy(schema.cycle.number);
+    if (!current) throw new Error("no cycle");
+    await updateIssue(as(owner), ws, after.id, { cycleId: current.id });
+    expect((await issueRow(after.id))?.cycleId).toBe(current.id);
+    expect(await err(updateCycleSettings(as(owner), ws, mob, { enabled: true }))).toMatch(
+      /follows its parent team's cycles/,
+    );
+
+    // Un-nesting drops inheritance and brings issues back to the team's own states.
+    const top = await setTeamParent(as(owner), ws, mob, { parentId: null });
+    expect(top.inheritStates).toBe(false);
+    expect((await stateRow((await issueRow(after.id))?.stateId ?? ""))?.teamId).toBe(mob);
   });
 });

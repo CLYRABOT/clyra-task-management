@@ -101,6 +101,8 @@ export const toSyncedTeam = (t: Row<typeof schema.team>): SyncedTeam => ({
   cycleRemoveToBacklog: t.cycleRemoveToBacklog,
   parentId: t.parentId,
   subAccess: t.subAccess,
+  inheritStates: t.inheritStates,
+  inheritEstimates: t.inheritEstimates,
   autoCloseParent: t.autoCloseParent,
   autoCloseChildren: t.autoCloseChildren,
   joinPolicy: t.joinPolicy,

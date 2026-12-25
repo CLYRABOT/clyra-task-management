@@ -4,12 +4,14 @@
  */
 import { schema } from "@clyra/db";
 import {
+  cyclesTeamId,
   setTeamParentSchema,
+  statesTeamId,
   TEAM_SUB_ACCESS,
   teamAncestors,
   teamParentProblem,
 } from "@clyra/domain";
-import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { audit } from "./audit.ts";
 import { capabilities } from "./capabilities.ts";
@@ -171,9 +173,15 @@ export async function setTeamParent(
           "parentId",
         );
     }
+    const statesBefore = await effectiveStatesTeam(tx, teamId);
+    // A top-level team inherits nothing (T22).
     const [team] = await tx
       .update(schema.team)
-      .set({ parentId, updatedAt: new Date() })
+      .set({
+        parentId,
+        ...(!parentId && { inheritStates: false, inheritEstimates: false }),
+        updatedAt: new Date(),
+      })
       .where(eq(schema.team.id, teamId))
       .returning();
     if (!team) throw new CommandError("not_found", "Team not found");
@@ -188,9 +196,16 @@ export async function setTeamParent(
         modelId: teamId,
         action: "U",
         syncGroups: teamRowGroups(team),
-        data: { parentId },
+        data: {
+          parentId,
+          inheritStates: team.inheritStates,
+          inheritEstimates: team.inheritEstimates,
+        },
       },
     ];
+    const statesAfter = await effectiveStatesTeam(tx, teamId);
+    if (statesAfter !== statesBefore)
+      actions.push(...(await remapStates(tx, teamId, statesBefore, statesAfter)));
     // A restricted sub-team follows its parent's members, so who sees it may have changed.
     if (team.private && team.subAccess === "restricted")
       actions.push(...(await everyoneRegroups(tx, workspaceId, teamId)));
@@ -334,4 +349,130 @@ export async function setTeamSubAccess(
     );
     return toSyncedTeam(team);
   });
+}
+
+/** Every live team as an inheritance node (T22). */
+async function inheritNodes(tx: Pick<Tx, "select">, teamId: string) {
+  const [self] = await tx
+    .select({ workspaceId: schema.team.workspaceId })
+    .from(schema.team)
+    .where(eq(schema.team.id, teamId));
+  if (!self) return [];
+  return tx
+    .select({
+      id: schema.team.id,
+      parentId: schema.team.parentId,
+      inheritStates: schema.team.inheritStates,
+      cyclesEnabled: schema.team.cyclesEnabled,
+    })
+    .from(schema.team)
+    .where(and(eq(schema.team.workspaceId, self.workspaceId), isNull(schema.team.deletedAt)));
+}
+
+/** The team whose workflow states this team's issues use. */
+export async function effectiveStatesTeam(tx: Pick<Tx, "select">, teamId: string) {
+  const nodes = await inheritNodes(tx, teamId);
+  return nodes.some((n) => n.id === teamId && n.parentId) ? statesTeamId(nodes, teamId) : teamId;
+}
+
+/** The team whose cycles this team's issues use. */
+export async function effectiveCyclesTeam(tx: Pick<Tx, "select">, teamId: string) {
+  const nodes = await inheritNodes(tx, teamId);
+  return nodes.some((n) => n.id === teamId && n.parentId) ? cyclesTeamId(nodes, teamId) : teamId;
+}
+
+/** The team and the teams above it: labels are offered from all of them (T22). */
+export async function labelTeamIds(tx: Pick<Tx, "select">, teamId: string) {
+  const nodes = await inheritNodes(tx, teamId);
+  return [teamId, ...teamAncestors(nodes, teamId)];
+}
+
+/**
+ * Turn a sub-team's inheritance on or off (T22). Switching states moves its issues to the same
+ * kind of status in the set it now uses (Todo → the parent's first unstarted state, and back).
+ */
+export async function setTeamInheritance(
+  ctx: CommandContext,
+  workspaceId: string,
+  teamId: string,
+  input: { inheritStates?: boolean; inheritEstimates?: boolean },
+) {
+  const patch = parse(
+    z.object({ inheritStates: z.boolean(), inheritEstimates: z.boolean() }).partial(),
+    input,
+  );
+  return ctx.db.transaction(async (tx) => {
+    const actor = await loadActor(tx, workspaceId, ctx);
+    authorize(actor, "team.manage", { teamId });
+    await lockTeamTree(tx, workspaceId);
+    const [prev] = await tx
+      .select()
+      .from(schema.team)
+      .where(and(eq(schema.team.id, teamId), eq(schema.team.workspaceId, workspaceId)))
+      .for("update");
+    if (!prev) throw new CommandError("not_found", "Team not found");
+    if (!prev.parentId && (patch.inheritStates || patch.inheritEstimates))
+      throw new CommandError("validation", "Only sub-teams inherit from a parent");
+    const changed = (Object.keys(patch) as (keyof typeof patch)[]).filter(
+      (k) => patch[k] !== undefined && patch[k] !== prev[k],
+    );
+    if (!changed.length) return toSyncedTeam(prev);
+    const before = await effectiveStatesTeam(tx, teamId);
+    const [team] = await tx
+      .update(schema.team)
+      .set({ ...patch, updatedAt: new Date() })
+      .where(eq(schema.team.id, teamId))
+      .returning();
+    if (!team) throw new CommandError("not_found", "Team not found");
+    const actions: PendingAction[] = [
+      {
+        model: MODELS.team,
+        modelId: teamId,
+        action: "U",
+        syncGroups: teamRowGroups(team),
+        data: Object.fromEntries(changed.map((k) => [k, team[k]])),
+      },
+    ];
+    const after = await effectiveStatesTeam(tx, teamId);
+    if (after !== before) actions.push(...(await remapStates(tx, teamId, before, after)));
+    await audit(tx, ctx, workspaceId, "team.updated", {
+      teamId,
+      from: Object.fromEntries(changed.map((k) => [k, prev[k]])),
+      to: Object.fromEntries(changed.map((k) => [k, team[k]])),
+    });
+    await appendSyncActions(tx, workspaceId, ctx.principalId, actions, ctx.clientTxId ?? null);
+    return toSyncedTeam(team);
+  });
+}
+
+/** Moves a team's issues from one team's states to another's, matching the kind of status. */
+async function remapStates(tx: Tx, teamId: string, fromTeam: string, toTeam: string) {
+  const load = (id: string) =>
+    tx
+      .select()
+      .from(schema.workflowState)
+      .where(eq(schema.workflowState.teamId, id))
+      .orderBy(asc(schema.workflowState.position));
+  const [from, to] = await Promise.all([load(fromTeam), load(toTeam)]);
+  const fallback =
+    to.find((s) => s.type === "unstarted") ?? to.find((s) => s.type === "backlog") ?? to[0];
+  const actions: PendingAction[] = [];
+  for (const state of from) {
+    const target = to.find((s) => s.type === state.type) ?? fallback;
+    if (!target) continue;
+    const moved = await tx
+      .update(schema.issue)
+      .set({ stateId: target.id, updatedAt: new Date() })
+      .where(and(eq(schema.issue.teamId, teamId), eq(schema.issue.stateId, state.id)))
+      .returning({ id: schema.issue.id });
+    for (const m of moved)
+      actions.push({
+        model: MODELS.issue,
+        modelId: m.id,
+        action: "U",
+        syncGroups: [groups.team(teamId)],
+        data: { stateId: target.id },
+      });
+  }
+  return actions;
 }

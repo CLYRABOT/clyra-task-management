@@ -21,6 +21,8 @@ type IssuesUi = {
   ordering: Ordering;
   properties: DisplayProperty[];
   showEmptyGroups: boolean;
+  /** Parent team views include their sub-teams' issues (T22). */
+  showSubTeamIssues: boolean;
   create: {
     open: boolean;
     defaults: CreateIssueDefaults;
@@ -34,6 +36,7 @@ export const issuesUi = new Store<IssuesUi>({
   ordering: "priority",
   properties: ["labels", "dueDate", "estimate", "assignee", "created"],
   showEmptyGroups: true,
+  showSubTeamIssues: true,
   create: { open: false, defaults: {}, session: 0 },
 });
 

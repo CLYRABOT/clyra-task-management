@@ -40,6 +40,7 @@ import {
   revokeApiKey,
   revokeInvitation,
   searchWorkspace,
+  setTeamInheritance,
   setTeamMemberRole,
   setTeamParent,
   setTeamSubAccess,
@@ -474,6 +475,16 @@ export function createApi(deps: {
 
   api.post("/api/v1/workspaces/:id/teams/:teamId/sub-access", async (c) => {
     const team = await setTeamSubAccess(
+      cmd(c),
+      c.req.param("id"),
+      c.req.param("teamId"),
+      await c.req.json(),
+    );
+    return c.json({ team });
+  });
+
+  api.post("/api/v1/workspaces/:id/teams/:teamId/inheritance", async (c) => {
+    const team = await setTeamInheritance(
       cmd(c),
       c.req.param("id"),
       c.req.param("teamId"),

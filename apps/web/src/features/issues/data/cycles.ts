@@ -3,6 +3,7 @@ import {
   type CycleSettingsInput,
   type CycleUpdateInput,
   cyclePhase,
+  cyclesTeamId,
   type SyncedCycle,
   type SyncedIssue,
   type SyncedTeam,
@@ -26,10 +27,13 @@ export type TeamCycles = {
 /** A team's cycles split by where they stand today, in the team's time zone. */
 export function useTeamCycles(team: SyncedTeam | undefined): TeamCycles {
   const cycles = useSelector(issuesStore, (s) => s.cycles);
+  const teams = useSelector(issuesStore, (s) => s.teams);
+  // A sub-team follows its parent's schedule when the parent runs cycles (T22).
+  const owner = team ? teams.find((t) => t.id === cyclesTeamId(teams, team.id)) : undefined;
   return useMemo(() => {
-    const today = todayIn(team?.timeZone ?? "UTC");
+    const today = todayIn(owner?.timeZone ?? team?.timeZone ?? "UTC");
     const mine = cycles
-      .filter((c) => c.teamId === team?.id)
+      .filter((c) => c.teamId === (owner?.id ?? team?.id))
       .sort((a, b) => a.startsOn.localeCompare(b.startsOn));
     return {
       today,
@@ -37,7 +41,7 @@ export function useTeamCycles(team: SyncedTeam | undefined): TeamCycles {
       upcoming: mine.filter((c) => cyclePhase(c, today) === "upcoming"),
       past: mine.filter((c) => cyclePhase(c, today) === "past").reverse(),
     };
-  }, [cycles, team?.id, team?.timeZone]);
+  }, [cycles, team?.id, team?.timeZone, owner?.id, owner?.timeZone]);
 }
 
 export function useCycle(cycleId: string | null | undefined): SyncedCycle | undefined {

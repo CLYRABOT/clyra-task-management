@@ -23,6 +23,7 @@ import { useCycle, useTeamCycles } from "../data/cycles.ts";
 import {
   useAssignableUsers,
   useLabels,
+  useLabelTeamIds,
   useTeams,
   useUsers,
   useWorkflowStates,
@@ -120,6 +121,7 @@ export function SubIssueComposer({
   const users = useUsers(workspaceId);
   const labels = useLabels(workspaceId);
   const states = useWorkflowStates(draft.teamId);
+  const labelTeams = useLabelTeamIds(draft.teamId);
   const team = teams.find((t) => t.id === draft.teamId);
   const state =
     states.find((s) => s.id === draft.stateId) ??
@@ -297,7 +299,7 @@ export function SubIssueComposer({
           </Chip>
         </AssigneePicker>
         <LabelsPicker
-          labels={labels.filter((l) => l.teamId === null || l.teamId === draft.teamId)}
+          labels={labels.filter((l) => l.teamId === null || labelTeams.includes(l.teamId))}
           value={draft.labelIds}
           onChange={(ids) => set({ labelIds: ids })}
         >

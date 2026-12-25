@@ -222,6 +222,8 @@ export type SyncedTeam = {
   /** Parent team when this is a sub-team (T20). */
   parentId: string | null;
   subAccess: TeamSubAccess;
+  inheritStates: boolean;
+  inheritEstimates: boolean;
   autoCloseParent: boolean;
   autoCloseChildren: boolean;
   joinPolicy: TeamJoinPolicy;

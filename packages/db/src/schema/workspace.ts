@@ -96,6 +96,10 @@ export const team = pgTable(
      * `private` keeps it to its own members. Unused for public or top-level teams.
      */
     subAccess: teamSubAccess("sub_access").notNull().default("private"),
+    /** A sub-team using its parent's workflow states (T22); its own stay for un-nesting. */
+    inheritStates: boolean("inherit_states").notNull().default(false),
+    /** A sub-team using its parent's estimate settings (T22). */
+    inheritEstimates: boolean("inherit_estimates").notNull().default(false),
     issueSeq: integer("issue_seq").notNull().default(0),
     /** IANA zone the team's calendar runs in: cycles start and end at local midnight. */
     timeZone: text("time_zone").notNull().default("UTC"),

@@ -44,6 +44,7 @@ import { type Actor, authorize, can, loadActor } from "./policy.ts";
 import { projectHasTeam, requireIssueProject } from "./projects.ts";
 import { loadRichDoc } from "./rich-docs.ts";
 import { appendSyncActions, groups, type PendingAction } from "./sync.ts";
+import { effectiveCyclesTeam, effectiveStatesTeam, labelTeamIds } from "./team-hierarchy.ts";
 import { parse } from "./validate.ts";
 
 type IssueRow = typeof schema.issue.$inferSelect;
@@ -80,7 +81,10 @@ async function lockTeamsOf(
     .from(schema.issue)
     .where(and(eq(schema.issue.id, issueId), eq(schema.issue.workspaceId, workspaceId)));
   if (!row) throw new CommandError("not_found", "Issue not found");
-  const ids = [...new Set([row.teamId, ...(toTeamId ? [toTeamId] : [])])].sort();
+  // A sub-team on its parent's schedule (T22) takes the parent's lock, which rollovers hold.
+  const teams = [row.teamId, ...(toTeamId ? [toTeamId] : [])];
+  const cycleTeams = await Promise.all(teams.map((t) => effectiveCyclesTeam(tx, t)));
+  const ids = [...new Set([...teams, ...cycleTeams])].sort();
   for (const id of ids)
     await tx
       .select({ id: schema.team.id })
@@ -101,11 +105,13 @@ async function lockIssueGraph(tx: Tx, workspaceId: string) {
   );
 }
 
+/** The states a team's issues use: its own, or its parent's when it inherits them (T22). */
 async function teamStates(tx: Tx, teamId: string) {
+  const from = await effectiveStatesTeam(tx, teamId);
   return tx
     .select()
     .from(schema.workflowState)
-    .where(eq(schema.workflowState.teamId, teamId))
+    .where(eq(schema.workflowState.teamId, from))
     .orderBy(asc(schema.workflowState.position));
 }
 
@@ -184,7 +190,10 @@ async function requireLabels(
       and(
         eq(schema.label.workspaceId, workspaceId),
         inArray(schema.label.id, labelIds),
-        or(isNull(schema.label.teamId), eq(schema.label.teamId, teamId)),
+        or(
+          isNull(schema.label.teamId),
+          inArray(schema.label.teamId, await labelTeamIds(tx, teamId)),
+        ),
       ),
     );
   if (found.length !== new Set(labelIds).size)
@@ -1010,10 +1019,11 @@ async function closeRulesApply(tx: Tx, issueId: string, stateId: string): Promis
 }
 
 async function closedState(tx: Tx, teamId: string, type: "completed" | "canceled") {
+  const from = await effectiveStatesTeam(tx, teamId);
   const [state] = await tx
     .select()
     .from(schema.workflowState)
-    .where(and(eq(schema.workflowState.teamId, teamId), eq(schema.workflowState.type, type)))
+    .where(and(eq(schema.workflowState.teamId, from), eq(schema.workflowState.type, type)))
     .orderBy(asc(schema.workflowState.position))
     .limit(1);
   return state;

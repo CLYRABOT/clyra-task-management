@@ -16,6 +16,7 @@ import { historyAction } from "./issue-history.ts";
 import { MODELS, toSyncedCycle, toSyncedTeam } from "./models.ts";
 import { authorize, loadActor, teamRowGroups } from "./policy.ts";
 import { appendSyncActions, groups, type PendingAction } from "./sync.ts";
+import { effectiveCyclesTeam } from "./team-hierarchy.ts";
 import { parse } from "./validate.ts";
 
 type TeamRow = typeof schema.team.$inferSelect;
@@ -81,19 +82,15 @@ async function moveIssues(
         tx
           .select({ id: schema.workflowState.id })
           .from(schema.workflowState)
-          .where(
-            and(
-              eq(schema.workflowState.teamId, team.id),
-              inArray(schema.workflowState.type, OPEN_TYPES),
-            ),
-          ),
+          // Sub-teams on this schedule (T22) bring issues in their own states.
+          .where(inArray(schema.workflowState.type, OPEN_TYPES)),
       ),
     );
   const moved = await tx
     .update(schema.issue)
     .set({ cycleId: to, updatedAt: now })
     .where(and(...conditions))
-    .returning({ id: schema.issue.id });
+    .returning({ id: schema.issue.id, teamId: schema.issue.teamId });
   if (!moved.length) return;
   const history = moved.map((m) => ({
     id: newId(),
@@ -109,11 +106,11 @@ async function moveIssues(
       model: MODELS.issue,
       modelId: m.id,
       action: "U",
-      syncGroups: [groups.team(team.id)],
+      syncGroups: [groups.team(m.teamId)],
       data: { cycleId: to, updatedAt: now.toISOString() },
     });
     const h = history[i];
-    if (h) actions.push(historyAction(team.workspaceId, team.id, h));
+    if (h) actions.push(historyAction(team.workspaceId, m.teamId, h));
   }
 }
 
@@ -320,6 +317,13 @@ export async function updateCycleSettings(
     const actor = await loadActor(tx, workspaceId, ctx);
     authorize(actor, "workflow.manage", { teamId });
     const prev = await lockTeam(tx, workspaceId, teamId);
+    // A sub-team follows its parent's schedule when the parent runs cycles (T22).
+    if (patch.enabled && (await effectiveCyclesTeam(tx, teamId)) !== teamId)
+      throw new CommandError(
+        "validation",
+        "This sub-team follows its parent team's cycles",
+        "enabled",
+      );
     const set: Partial<TeamRow> = {};
     for (const [k, v] of Object.entries(patch)) {
       const column = SETTING_COLUMNS[k as keyof CycleSettingsInput];
@@ -446,7 +450,8 @@ export async function advanceCycles(
  * the team row lock, which the scheduler and settings changes also take, so the answer holds
  * until commit.
  */
-export async function requireCycle(tx: Tx, teamId: string, cycleId: string, now = new Date()) {
+export async function requireCycle(tx: Tx, issueTeamId: string, cycleId: string, now = new Date()) {
+  const teamId = await effectiveCyclesTeam(tx, issueTeamId);
   const [row] = await tx
     .select({ cycle: schema.cycle, timeZone: schema.team.timeZone })
     .from(schema.cycle)
@@ -470,7 +475,8 @@ export async function autoCycle(
   now = new Date(),
 ): Promise<string | null> {
   if (type !== "started" && type !== "completed") return null;
-  const [team] = await tx.select().from(schema.team).where(eq(schema.team.id, teamId));
+  const cyclesTeam = await effectiveCyclesTeam(tx, teamId);
+  const [team] = await tx.select().from(schema.team).where(eq(schema.team.id, cyclesTeam));
   if (!team?.cyclesEnabled) return null;
   if (type === "started" ? !team.cycleAutoAddStarted : !team.cycleAutoAddCompleted) return null;
   const today = todayIn(team.timeZone, now);
@@ -500,7 +506,12 @@ export async function cycleIsClosed(tx: Tx, cycleId: string): Promise<boolean> {
 }
 
 /** The running cycle, else the next one; null when the team has none open. */
-export async function openCycle(tx: Tx, teamId: string, now = new Date()): Promise<string | null> {
+export async function openCycle(
+  tx: Tx,
+  issueTeamId: string,
+  now = new Date(),
+): Promise<string | null> {
+  const teamId = await effectiveCyclesTeam(tx, issueTeamId);
   const [team] = await tx.select().from(schema.team).where(eq(schema.team.id, teamId));
   if (!team?.cyclesEnabled) return null;
   const [next] = await tx

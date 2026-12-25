@@ -176,7 +176,7 @@ export {
   restoreTeam,
   TEAM_RESTORE_DAYS,
 } from "./team-delete.ts";
-export { setTeamParent, setTeamSubAccess } from "./team-hierarchy.ts";
+export { setTeamInheritance, setTeamParent, setTeamSubAccess } from "./team-hierarchy.ts";
 export {
   getTeamIssueMove,
   runTeamIssueMove,

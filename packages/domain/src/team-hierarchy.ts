@@ -18,6 +18,39 @@ export interface TeamNode {
   parentId: string | null;
 }
 
+export interface InheritingTeam extends TeamNode {
+  inheritStates: boolean;
+  cyclesEnabled: boolean;
+}
+
+/**
+ * Where a team's workflow states come from (T22): the nearest ancestor that doesn't inherit,
+ * following `inheritStates` up the tree.
+ */
+export function statesTeamId(teams: readonly InheritingTeam[], teamId: string): string {
+  const byId = new Map(teams.map((t) => [t.id, t]));
+  let at = byId.get(teamId);
+  const seen = new Set<string>();
+  while (at?.inheritStates && at.parentId && !seen.has(at.id)) {
+    seen.add(at.id);
+    const up = byId.get(at.parentId);
+    if (!up) break;
+    at = up;
+  }
+  return at?.id ?? teamId;
+}
+
+/**
+ * Whose cycles a team's issues use (T22): the topmost ancestor running cycles, since sub-teams
+ * follow their parent's schedule; the team itself otherwise.
+ */
+export function cyclesTeamId(teams: readonly InheritingTeam[], teamId: string): string {
+  let id = teamId;
+  for (const up of teamAncestors(teams, teamId))
+    if (teams.find((t) => t.id === up)?.cyclesEnabled) id = up;
+  return id;
+}
+
 /** Ancestors of a team, nearest first. Stops at a loop instead of spinning. */
 export function teamAncestors(teams: readonly TeamNode[], teamId: string): string[] {
   const byId = new Map(teams.map((t) => [t.id, t]));

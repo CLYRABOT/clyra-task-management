@@ -21,7 +21,15 @@ import {
   pillTabClass,
   Toolbar,
 } from "../components/toolbar.tsx";
-import { useIssues, useLabels, useTeamByKey, useUsers, useWorkflowStates } from "../data/hooks.ts";
+import {
+  useAllWorkflowStates,
+  useIssues,
+  useLabels,
+  useSubTeamIds,
+  useTeamByKey,
+  useUsers,
+  useWorkflowStates,
+} from "../data/hooks.ts";
 import { useIssueLookups } from "../lib/lookups.ts";
 import {
   applyFilters,
@@ -55,14 +63,33 @@ export function TeamIssuesPage({
   const filters = useIssuesUi((s) => s.filters);
   const ordering = useIssuesUi((s) => s.ordering);
   const stateTypes = VIEW_STATE_TYPES[view];
-  const all = useIssues({ workspaceId: workspace.id, teamId: team?.id ?? "-", stateTypes });
+  const subTeamIds = useSubTeamIds(team?.id);
+  const showSubTeams = useIssuesUi((s) => s.showSubTeamIssues);
+  const all = useIssues({
+    workspaceId: workspace.id,
+    teamId: team?.id ?? "-",
+    alsoTeamIds: showSubTeams ? subTeamIds : undefined,
+    stateTypes,
+  });
+  // Sub-teams with their own workflow add their states as extra columns.
+  const allStates = useAllWorkflowStates(workspace.id);
+  const boardStates = useMemo(() => {
+    const extra = new Set(all.map((i) => i.stateId));
+    const own = new Set(teamStates.map((s) => s.id));
+    return [
+      ...teamStates,
+      ...allStates
+        .filter((s) => extra.has(s.id) && !own.has(s.id))
+        .sort((a, b) => a.position - b.position),
+    ];
+  }, [all, teamStates, allStates]);
 
   const issues = useMemo(
     () =>
       sortIssues(applyFilters(all, filters, lookups, DEFAULT_TEAM_VIEWS[view].filter), ordering),
     [all, filters, lookups, ordering, view],
   );
-  const columns = orderedStates(teamStates, stateTypes);
+  const columns = orderedStates(boardStates, stateTypes);
 
   // Filters reference team-specific states, so they don't carry over to another team.
   const teamId = team?.id;
@@ -121,7 +148,10 @@ export function TeamIssuesPage({
         actions={
           <>
             <FilterMenu states={teamStates} users={users} labels={labels} />
-            <DisplayMenu showEmptyGroupsOption={layout === "list"} />
+            <DisplayMenu
+              showEmptyGroupsOption={layout === "list"}
+              showSubTeamsOption={subTeamIds.length > 0}
+            />
             <NewIssueButton teamId={team.id} />
           </>
         }

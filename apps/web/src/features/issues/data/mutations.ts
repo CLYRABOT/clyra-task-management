@@ -4,12 +4,14 @@
  */
 import {
   type CreateIssueInput,
+  cyclesTeamId,
   type IssueRelationInput,
   MAX_DUPLICATED_SUB_ISSUES,
   type MutateOp,
   newId,
   type SyncedIssue,
   type SyncedTeam,
+  statesTeamId,
   todayIn,
   type UpdateIssueInput,
 } from "@clyra/domain";
@@ -41,7 +43,10 @@ function cycleAfter(prev: SyncedIssue, patch: UpdateIssueInput): { cycleId?: str
       cycleId =
         (team?.cyclesEnabled &&
           s.cycles
-            .filter((c) => c.teamId === teamId && !c.completedAt && c.endsOn > today)
+            .filter(
+              (c) =>
+                c.teamId === cyclesTeamId(s.teams, teamId) && !c.completedAt && c.endsOn > today,
+            )
             .sort((a, b) => a.startsOn.localeCompare(b.startsOn))[0]?.id) ||
         null;
     }
@@ -55,7 +60,7 @@ function stateAfterCycle(prev: SyncedIssue, cycleId: string | null): string | nu
   if (cycleId === prev.cycleId) return null;
   const s = issuesStore.state;
   const states = s.states
-    .filter((st) => st.teamId === prev.teamId)
+    .filter((st) => st.teamId === statesTeamId(s.teams, prev.teamId))
     .sort((a, b) => a.position - b.position);
   const type = states.find((st) => st.id === prev.stateId)?.type;
   if (cycleId && type === "backlog")
@@ -67,9 +72,10 @@ function stateAfterCycle(prev: SyncedIssue, cycleId: string | null): string | nu
 }
 
 /** Mirrors the server's autoCycle, so the issue lands in the cycle before the server answers. */
-function autoCycleFor(teamId: string, stateId: string): string | null {
+function autoCycleFor(issueTeamId: string, stateId: string): string | null {
   const s = issuesStore.state;
   const type = s.states.find((st) => st.id === stateId)?.type;
+  const teamId = cyclesTeamId(s.teams, issueTeamId);
   const team = s.teams.find((t) => t.id === teamId);
   if (!team?.cyclesEnabled || (type !== "started" && type !== "completed")) return null;
   if (type === "started" ? !team.cycleAutoAddStarted : !team.cycleAutoAddCompleted) return null;
@@ -104,13 +110,14 @@ function lifecycle(stateId: string, prev: SyncedIssue | null, now: string) {
 function optimisticIssue(workspaceId: string, input: CreateIssueInput, offset = 0): SyncedIssue {
   const s = issuesStore.state;
   const teamIssues = s.issues.filter((i) => i.teamId === input.teamId);
+  const statesFrom = statesTeamId(s.teams, input.teamId);
   const stateId =
     input.stateId ??
     s.states
-      .filter((st) => st.teamId === input.teamId && st.type === "unstarted")
+      .filter((st) => st.teamId === statesFrom && st.type === "unstarted")
       .sort((a, b) => a.position - b.position)[0]?.id ??
     s.states
-      .filter((st) => st.teamId === input.teamId && st.type === "backlog")
+      .filter((st) => st.teamId === statesFrom && st.type === "backlog")
       .sort((a, b) => a.position - b.position)[0]?.id;
   if (!stateId) throw new Error("The team has no workflow states");
   const now = new Date().toISOString();

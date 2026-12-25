@@ -14,7 +14,7 @@ import type {
   SyncedWorkflowState,
   WorkflowStateType,
 } from "@clyra/domain";
-import { teamForKey } from "@clyra/domain";
+import { statesTeamId, teamAncestors, teamDescendants, teamForKey } from "@clyra/domain";
 import { useSelector } from "@tanstack/react-store";
 import { useMemo } from "react";
 import { usePreferences } from "#/shared/lib/theme.ts";
@@ -24,6 +24,8 @@ import { issuesStore } from "./store.ts";
 export type IssuesQuery = {
   workspaceId: string;
   teamId?: string;
+  /** More teams to include besides `teamId` (a parent's sub-teams, T22). */
+  alsoTeamIds?: string[];
   assigneeId?: string;
   creatorId?: string;
   stateTypes?: WorkflowStateType[];
@@ -59,12 +61,26 @@ export function useTeamByKey(workspaceId: string, key: string): SyncedTeam | und
 }
 
 /** A team's states, ordered by position. */
+/** The states a team's issues use: its own, or its parent's when it inherits them (T22). */
 export function useWorkflowStates(teamId: string | undefined): SyncedWorkflowState[] {
   const states = useSelector(issuesStore, (s) => s.states);
-  return useMemo(
-    () => states.filter((s) => s.teamId === teamId).sort((a, b) => a.position - b.position),
-    [states, teamId],
-  );
+  const teams = useSelector(issuesStore, (s) => s.teams);
+  return useMemo(() => {
+    const from = teamId ? statesTeamId(teams, teamId) : teamId;
+    return states.filter((s) => s.teamId === from).sort((a, b) => a.position - b.position);
+  }, [states, teams, teamId]);
+}
+
+/** The team and the teams above it: their labels are all offered on its issues (T22). */
+export function useLabelTeamIds(teamId: string | undefined): string[] {
+  const teams = useSelector(issuesStore, (s) => s.teams);
+  return useMemo(() => (teamId ? [teamId, ...teamAncestors(teams, teamId)] : []), [teams, teamId]);
+}
+
+/** Live sub-teams below a team, at any depth (T22). */
+export function useSubTeamIds(teamId: string | undefined): string[] {
+  const teams = useSelector(issuesStore, (s) => s.teams);
+  return useMemo(() => (teamId ? teamDescendants(teams, teamId) : []), [teams, teamId]);
 }
 
 /** Every workflow state in the workspace (to resolve an issue's state across teams). */
@@ -78,18 +94,20 @@ export function useIssues(query: IssuesQuery): SyncedIssue[] {
   const states = useSelector(issuesStore, (s) => s.states);
   const { workspaceId, teamId, assigneeId, creatorId } = query;
   const typesKey = query.stateTypes?.join(",");
+  const alsoKey = query.alsoTeamIds?.join(",") ?? "";
   return useMemo(() => {
     const types = typesKey ? new Set(typesKey.split(",")) : null;
     const typeOf = new Map(states.map((s) => [s.id, s.type]));
+    const also = new Set(alsoKey ? alsoKey.split(",") : []);
     return issues.filter(
       (i) =>
         i.workspaceId === workspaceId &&
-        (teamId === undefined || i.teamId === teamId) &&
+        (teamId === undefined || i.teamId === teamId || also.has(i.teamId)) &&
         (assigneeId === undefined || i.assigneeId === assigneeId) &&
         (creatorId === undefined || i.creatorId === creatorId) &&
         (!types || types.has(typeOf.get(i.stateId) ?? "")),
     );
-  }, [issues, states, workspaceId, teamId, assigneeId, creatorId, typesKey]);
+  }, [issues, states, workspaceId, teamId, alsoKey, assigneeId, creatorId, typesKey]);
 }
 
 /** Looks up "ENG-12" (case-insensitive team key). */

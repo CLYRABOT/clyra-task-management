@@ -250,7 +250,15 @@ export function FilterMenu({
   );
 }
 
-export function DisplayMenu({ showEmptyGroupsOption }: { showEmptyGroupsOption?: boolean }) {
+export function DisplayMenu({
+  showEmptyGroupsOption,
+  showSubTeamsOption,
+}: {
+  showEmptyGroupsOption?: boolean;
+  /** The team has sub-teams, so offer "Show sub-team issues" (T22). */
+  showSubTeamsOption?: boolean;
+}) {
+  const showSubTeams = useIssuesUi((s) => s.showSubTeamIssues);
   const ordering = useIssuesUi((s) => s.ordering);
   const properties = useIssuesUi((s) => s.properties);
   const showEmpty = useIssuesUi((s) => s.showEmptyGroups);
@@ -316,6 +324,19 @@ export function DisplayMenu({ showEmptyGroupsOption }: { showEmptyGroupsOption?:
               className="text-[13px]"
             >
               Show empty groups
+            </DropdownMenuCheckboxItem>
+          </>
+        )}
+        {showSubTeamsOption && (
+          <>
+            {!showEmptyGroupsOption && <DropdownMenuSeparator />}
+            <DropdownMenuCheckboxItem
+              checked={showSubTeams}
+              onCheckedChange={(v) => setIssuesUi({ showSubTeamIssues: v })}
+              onSelect={keepOpen}
+              className="text-[13px]"
+            >
+              Show sub-team issues
             </DropdownMenuCheckboxItem>
           </>
         )}
