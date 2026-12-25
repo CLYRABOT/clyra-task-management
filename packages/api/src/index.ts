@@ -10,10 +10,13 @@ import {
   convertToSubTeam,
   createApiKey,
   createAttachment,
+  createDocument,
   createTeam,
   createWorkspace,
+  deleteDocument,
   deleteTeam,
   findIssueByIdentifier,
+  getDocument,
   getInvitationByToken,
   getNotificationPreferences,
   getSecuritySettings,
@@ -25,16 +28,19 @@ import {
   leaveWorkspace,
   listApiKeys,
   listAuditEntries,
+  listDocuments,
   listInvitations,
   listMembers,
   listWorkspaceTeams,
   loadActor,
+  moveDocument,
   pendingInvitationsFor,
   pinTeamResource,
   planSubTeamConversion,
   readableAttachment,
   removeTeamMember,
   resolveApiKey,
+  restoreDocument,
   restoreIssue,
   restoreProject,
   restoreTeam,
@@ -53,6 +59,7 @@ import {
   unpinTeamResource,
   unretireTeam,
   unsuspendMember,
+  updateDocument,
   updateNotificationPreferences,
   updatePreferences,
   updateProfile,
@@ -67,11 +74,13 @@ import {
   AUDIT_EVENT_TYPES,
   type AuditQuery,
   type CreateApiKeyInput,
+  type CreateDocumentInput,
   cleanFileName,
   INLINE_IMAGE_TYPES,
   loginMethodAllowed,
   loginMethodSchema,
   MAX_ATTACHMENT_BYTES,
+  type MoveDocumentInput,
   type NotificationPreferencesPatch,
   newId,
   type PreferencesPatch,
@@ -457,6 +466,45 @@ export function createApi(deps: {
 
   api.post("/api/v1/workspaces/:id/issues/:issueId/restore", async (c) => {
     return c.json({ issue: await restoreIssue(cmd(c), c.req.param("id"), c.req.param("issueId")) });
+  });
+
+  // Documents (DOC6): the same commands the sync mutations use, so API keys get the same rules.
+  const docBody = async (c: Context<{ Variables: Vars }>) =>
+    (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  api.get("/api/v1/workspaces/:id/documents", async (c) =>
+    c.json({
+      documents: await listDocuments(cmd(c), c.req.param("id"), {
+        deleted: c.req.query("deleted") === "1",
+      }),
+    }),
+  );
+  api.get("/api/v1/workspaces/:id/documents/:docId", async (c) =>
+    c.json(await getDocument(cmd(c), c.req.param("id"), c.req.param("docId"))),
+  );
+  api.post("/api/v1/workspaces/:id/documents", async (c) => {
+    const body = await docBody(c);
+    const input = { id: newId(), ...body } as CreateDocumentInput;
+    return c.json({ document: await createDocument(cmd(c), c.req.param("id"), input) }, 201);
+  });
+  api.patch("/api/v1/workspaces/:id/documents/:docId", async (c) => {
+    const ws = c.req.param("id");
+    return c.json({
+      document: await updateDocument(cmd(c), ws, c.req.param("docId"), await docBody(c)),
+    });
+  });
+  api.post("/api/v1/workspaces/:id/documents/:docId/move", async (c) => {
+    const ws = c.req.param("id");
+    const body = (await docBody(c)) as MoveDocumentInput;
+    return c.json({ document: await moveDocument(cmd(c), ws, c.req.param("docId"), body) });
+  });
+  api.delete("/api/v1/workspaces/:id/documents/:docId", async (c) => {
+    await deleteDocument(cmd(c), c.req.param("id"), c.req.param("docId"));
+    return c.body(null, 204);
+  });
+  api.post("/api/v1/workspaces/:id/documents/:docId/restore", async (c) => {
+    return c.json({
+      document: await restoreDocument(cmd(c), c.req.param("id"), c.req.param("docId")),
+    });
   });
 
   api.post("/api/v1/workspaces/:id/projects/:projectId/restore", async (c) => {

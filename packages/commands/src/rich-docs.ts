@@ -5,6 +5,7 @@ import type { Who } from "./access.ts";
 import { autoSubscribe } from "./auto-subscribe.ts";
 import { notifiable } from "./comments.ts";
 import type { CommandContext, Tx } from "./context.ts";
+import { documentAccessOf, documentGroups, loadDocument } from "./documents-access.ts";
 import { MODELS } from "./models.ts";
 import { emit } from "./outbox.ts";
 import { can, loadActor } from "./policy.ts";
@@ -29,6 +30,7 @@ export async function richDocAccess(
 ): Promise<RichDocAccess | null> {
   if (ref.kind === "project") return projectDocAccess(db, principalId, ref.id);
   if (ref.kind === "initiative") return initiativeDocAccess(db, principalId, ref.id);
+  if (ref.kind === "document") return documentBodyAccess(db, principalId, ref.id);
   const issueId = ref.id;
   const [issue] = await db
     .select({ workspaceId: schema.issue.workspaceId, teamId: schema.issue.teamId })
@@ -89,6 +91,77 @@ async function initiativeDocAccess(
   } catch {
     return null;
   }
+}
+
+/** Document bodies: the tree's access (D24). View-only people get a read-only connection. */
+async function documentBodyAccess(
+  db: Database,
+  principalId: Who,
+  documentId: string,
+): Promise<RichDocAccess | null> {
+  const [row] = await db
+    .select({ workspaceId: schema.document.workspaceId })
+    .from(schema.document)
+    .where(and(eq(schema.document.id, documentId), isNull(schema.document.deletedAt)));
+  if (!row) return null;
+  try {
+    const actor = await loadActor(db, row.workspaceId, principalId);
+    const found = await loadDocument(db, row.workspaceId, documentId);
+    if (!found) return null;
+    const access = await documentAccessOf(db, actor, found.root);
+    if (access === "none") return null;
+    return { workspaceId: row.workspaceId, canWrite: access === "edit" || access === "owner" };
+  } catch {
+    return null;
+  }
+}
+
+/** Edits closer together than this by the same person update "last edited" only once. */
+const LAST_EDITED_EVERY_MS = 60_000;
+
+/** Stamp a page's "last edited" without sending a sync action for every few-second save. */
+async function touchDocument(tx: Tx, principalId: string, workspaceId: string, id: string) {
+  const found = await loadDocument(tx, workspaceId, id);
+  if (!found) return;
+  const { doc, root } = found;
+  const now = new Date();
+  if (
+    doc.lastEditedBy === principalId &&
+    doc.lastEditedAt &&
+    now.getTime() - doc.lastEditedAt.getTime() < LAST_EDITED_EVERY_MS
+  )
+    return;
+  await tx
+    .update(schema.document)
+    .set({ lastEditedAt: now, lastEditedBy: principalId })
+    .where(eq(schema.document.id, id));
+  await appendSyncActions(tx, workspaceId, principalId, [
+    {
+      model: MODELS.document,
+      modelId: id,
+      action: "U",
+      syncGroups: await documentGroups(tx, root),
+      data: { lastEditedAt: now.toISOString(), lastEditedBy: principalId },
+    },
+  ]);
+}
+
+/**
+ * Write the markdown copy of a document page's body (search, export, the API). Derived data: no
+ * permission check and no sync action, since `content_md` isn't synced.
+ */
+export async function applyDocumentSnapshot(
+  ctx: CommandContext,
+  workspaceId: string,
+  documentId: string,
+  markdown: string,
+): Promise<boolean> {
+  const rows = await ctx.db
+    .update(schema.document)
+    .set({ contentMd: markdown === "" ? null : markdown })
+    .where(and(eq(schema.document.id, documentId), eq(schema.document.workspaceId, workspaceId)))
+    .returning({ id: schema.document.id });
+  return rows.length > 0;
 }
 
 export async function loadRichDoc(db: Database, name: string): Promise<Uint8Array | null> {
@@ -152,12 +225,15 @@ export async function saveRichDoc(
             input.state,
           )
         : [];
+    if (ref.kind === "document")
+      await touchDocument(tx, ctx.principalId, input.workspaceId, ref.id);
     await emit(tx, input.workspaceId, ctx.principalId, [
       {
         topic: "richdoc.saved",
         payload: {
           name: input.name,
           ...(ref.kind === "issue" && { issueId: ref.id, mentionedUserIds: mentioned }),
+          ...(ref.kind === "document" && { documentId: ref.id }),
         },
       },
     ]);

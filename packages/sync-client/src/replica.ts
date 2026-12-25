@@ -39,6 +39,10 @@ export const STORED_MODELS = [
   "subscription",
   "team_notification_setting",
   "notification",
+  "document",
+  "document_member",
+  "document_view",
+  "document_pin",
 ] as const satisfies readonly SyncModel[];
 export type StoredModel = (typeof STORED_MODELS)[number];
 

@@ -154,9 +154,16 @@ describe("rich text conversion", () => {
       id,
       field: "description",
     });
+    expect(parseRichDocName(`document:${id}:body`)).toEqual({
+      kind: "document",
+      id,
+      field: "body",
+    });
     for (const bad of [
       "issue:x:description",
       `issue:${id}:title`,
+      `document:${id}:description`,
+      `issue:${id}:body`,
       `team:${id}:description`,
       `issue:${id}:description:extra`,
     ])

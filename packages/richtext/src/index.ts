@@ -129,13 +129,14 @@ export function yStateToMarkdown(state: Uint8Array): string {
   return jsonToMarkdown(yStateToJSON(state));
 }
 
-/** Document names: `<kind>:<id>:<field>`: issue, project and initiative descriptions. */
-export const RICH_DOC_KINDS = ["issue", "project", "initiative"] as const;
-export type RichDocRef = {
-  kind: (typeof RICH_DOC_KINDS)[number];
-  id: string;
-  field: "description";
-};
+/**
+ * Document names: `<kind>:<id>:<field>`: issue, project and initiative descriptions, and the body of
+ * a document page (`document:<id>:body`).
+ */
+export const RICH_DOC_KINDS = ["issue", "project", "initiative", "document"] as const;
+export type RichDocRef =
+  | { kind: "issue" | "project" | "initiative"; id: string; field: "description" }
+  | { kind: "document"; id: string; field: "body" };
 
 // Lowercase only: Postgres matches a UUID in any case, so one issue must have one document name.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -147,6 +148,7 @@ export function richDocName(ref: RichDocRef): string {
 export function parseRichDocName(name: string): RichDocRef | null {
   const [kind, id, field, ...rest] = name.split(":");
   const known = (RICH_DOC_KINDS as readonly string[]).includes(kind ?? "");
-  if (rest.length || !known || field !== "description" || !id || !UUID.test(id)) return null;
-  return { kind: kind as RichDocRef["kind"], id, field };
+  const expected = kind === "document" ? "body" : "description";
+  if (rest.length || !known || field !== expected || !id || !UUID.test(id)) return null;
+  return { kind, id, field } as RichDocRef;
 }

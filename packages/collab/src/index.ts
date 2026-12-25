@@ -28,7 +28,7 @@ type Context = {
   /** How that session signed in; undefined without a session (then no sign-in rules apply). */
   loginMethod?: string | null | undefined;
   workspaceId?: string;
-  docKind?: "issue" | "project" | "initiative";
+  docKind?: "issue" | "project" | "initiative" | "document";
   docId?: string;
 };
 
@@ -83,6 +83,19 @@ export function createCollabService(deps: {
       if (!context.docId || !context.workspaceId) throw new Error("Document not authorized");
       // First open: seed from the markdown copy (descriptions written before rich text, or via
       // the API). Projects created with a description already have their document.
+      if (context.docKind === "document") {
+        const [doc] = await db
+          .select({ md: schema.document.contentMd })
+          .from(schema.document)
+          .where(eq(schema.document.id, context.docId));
+        const state = await seedRichDoc(db, {
+          name: documentName,
+          workspaceId: context.workspaceId,
+          state: markdownToYUpdate(doc?.md ?? ""),
+        });
+        Y.applyUpdate(document, state);
+        return document;
+      }
       const owner =
         context.docKind === "project"
           ? schema.project

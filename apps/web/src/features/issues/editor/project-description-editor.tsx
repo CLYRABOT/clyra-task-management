@@ -1,4 +1,4 @@
-import { type RichDocRef, richDocName } from "@clyra/richtext";
+import { richDocName } from "@clyra/richtext";
 import { RichEditor } from "./rich-editor.tsx";
 import { useCollabDoc } from "./use-collab-doc.ts";
 
@@ -6,7 +6,7 @@ const SURFACE = "min-h-16 text-[14px] leading-relaxed text-foreground/90";
 
 export type DescriptionEditorProps = {
   workspaceId: string;
-  kind: Exclude<RichDocRef["kind"], "issue">;
+  kind: "project" | "initiative";
   id: string;
   /** The markdown copy, shown until the document is ready or if access is refused. */
   fallback: string | null;

@@ -7,6 +7,10 @@ import type {
   SyncedComment,
   SyncedCommentReaction,
   SyncedCycle,
+  SyncedDocument,
+  SyncedDocumentMember,
+  SyncedDocumentPin,
+  SyncedDocumentView,
   SyncedFavorite,
   SyncedFavoriteFolder,
   SyncedInitiative,
@@ -66,6 +70,10 @@ export type WorkspaceData = {
   teamNotificationSettings: SyncedTeamNotificationSetting[];
   notifications: SyncedNotification[];
   initiativeUpdateReactions: SyncedInitiativeUpdateReaction[];
+  documents: SyncedDocument[];
+  documentMembers: SyncedDocumentMember[];
+  documentViews: SyncedDocumentView[];
+  documentPins: SyncedDocumentPin[];
 };
 
 export type IssuesState = WorkspaceData & {
@@ -107,4 +115,8 @@ export const issuesStore = new Store<IssuesState>({
   teamNotificationSettings: [],
   notifications: [],
   initiativeUpdateReactions: [],
+  documents: [],
+  documentMembers: [],
+  documentViews: [],
+  documentPins: [],
 });

@@ -156,7 +156,7 @@ document plan limits (D16: no limits), and "Report page" for public documents.
   - _Done as:_ `packages/domain/src/document.ts` also has `documentPlaceSchema` (container plus id),
     `documentDepthProblem` and slug helpers (`documentSlug` / `documentSlugId`, title plus the id's last 12 hex
     characters). `documentAccess` takes the container's visibility from the caller, so it stays pure. Sync schema 20.
-- [ ] **DOC4 Policy and sync groups** (`policy.ts`). Reading and editing resolve through the root (D24):
+- [x] **DOC4 Policy and sync groups** (`policy.ts`). Reading and editing resolve through the root (D24):
   - The owner can do everything.
   - A direct member gets their role.
   - Container access:
@@ -170,7 +170,13 @@ document plan limits (D16: no limits), and "Report page" for public documents.
     - Team, project, initiative and issue documents sync to the same groups as their container.
     - Personal documents sync to `user:` of the owner, each direct member, and each link viewer.
     - Membership and link changes emit group changes (G), so replicas gain or drop documents live.
-- [ ] **DOC5 Commands** (`packages/commands/src/documents.ts`), each with audit and sync actions:
+  - _Done as:_ `packages/commands/src/documents-access.ts` (`requireDocument`, `documentAccessOf`,
+    `documentGroups`, `visibleDocumentRootIds` for bootstrap). Workspace documents sync to `wsm:` (not `ws:`) because
+    guests can't open them. The hub only regroups connections by team, so a personal grant (shared, or opened by link)
+    is sent as inserts of the tree to `user:{them}` (`announceTree`), and a lost one as deletes (`withdrawTree`).
+    Known gap: losing a team drops its team documents from the replica even for someone who is also a direct member,
+    until the next full bootstrap.
+- [x] **DOC5 Commands** (`packages/commands/src/documents.ts`), each with audit and sync actions:
   - Create and edit: `createDocument` (container, parent, optional template), `updateDocument` (title, icon),
     `duplicateDocument` (body copied, comments not), `addDocumentPage`.
   - Move: `moveDocument`, which covers set parent, remove from parent and change container. It rewrites the subtree's
@@ -178,10 +184,19 @@ document plan limits (D16: no limits), and "Report page" for public documents.
   - Delete: `deleteDocument` (soft, takes the subtree with it), `restoreDocument`, and `purgeDocument` (job only).
   - Personal: `recordDocumentView`, `pinDocument` / `unpinDocument`.
   - The `saveRichDoc` path derives `content_md` and `last_edited_*` for `document:*:body`.
-- [ ] **DOC6 Collab and API.**
+  - _Done as:_ `packages/commands/src/documents.ts`. Moving or deleting a whole tree needs its owner; pages need edit.
+    Taking a page out to the top level makes the mover its owner; moving a root under another tree drops its members
+    and link access. A move sends D to the groups that lose the tree, then I to the new groups. `last_edited_*` is
+    stamped at most once a minute per editor; the snapshot job writes `content_md` (`applyDocumentSnapshot`).
+    Templates aren't in yet (no template model). Audit: `document.deleted`, `document.restored`.
+- [x] **DOC6 Collab and API.**
   - Collab authorises `document:<id>:body` with `documentAccess`: view-only connections are read-only.
   - REST: `/api/v1/workspaces/:id/documents` (list, get, create, update, move, delete, restore). API keys respect it.
   - Wire `mutate.ts` and bootstrap. Add the replica's `STORED_MODELS`, `MODEL_TO_KEY` and store slices.
+  - _Done as:_ rich doc names gain `document:<id>:body`; collab seeds a new body from `content_md`. Mutate ops:
+    create/update/delete plus `move`, `restore`, `duplicate`, `view`, `pin`, `unpin` on `document`. REST also has
+    `GET …/documents?deleted=1` for the recently deleted dialog. Bootstrap sends documents in partial bootstraps too
+    (upserts).
 - [ ] **DOC7 Retention.** `maintenance.prune` purges documents deleted more than 30 days ago (D19), with their `rich_doc`,
       versions and comments.
 

@@ -6,6 +6,10 @@ import {
   toSyncedComment,
   toSyncedCommentReaction,
   toSyncedCycle,
+  toSyncedDocument,
+  toSyncedDocumentMember,
+  toSyncedDocumentPin,
+  toSyncedDocumentView,
   toSyncedFavorite,
   toSyncedFavoriteFolder,
   toSyncedInitiative,
@@ -32,6 +36,7 @@ import {
   toSyncedTeamNotificationSetting,
   toSyncedTeamResource,
   toSyncedUser,
+  visibleDocumentRootIds,
   type Who,
 } from "@clyra/commands";
 import { commentColumns, type Database, issueColumns, schema } from "@clyra/db";
@@ -368,6 +373,30 @@ export async function bootstrap(
             );
           for (const r of rels) out.push(line("issue_relation", toSyncedRelation(r)));
         }
+      }
+
+      // Documents resolve access through their root (D24), so they're sent in both modes: a partial
+      // bootstrap upserts, and gaining a team may open its documents.
+      const roots = [...(await visibleDocumentRootIds(tx, actor))];
+      if (roots.length) {
+        const pages = await tx
+          .select()
+          .from(schema.document)
+          .where(and(inArray(schema.document.rootId, roots), isNull(schema.document.deletedAt)));
+        for (const d of pages) out.push(line("document", toSyncedDocument(d)));
+        const members = await tx
+          .select()
+          .from(schema.documentMember)
+          .where(inArray(schema.documentMember.documentId, roots));
+        for (const m of members) out.push(line("document_member", toSyncedDocumentMember(m)));
+      }
+      if (!partial) {
+        const mine = (t: typeof schema.documentView | typeof schema.documentPin) =>
+          and(eq(t.workspaceId, workspaceId), eq(t.userId, principalId));
+        const views = await tx.select().from(schema.documentView).where(mine(schema.documentView));
+        for (const v of views) out.push(line("document_view", toSyncedDocumentView(v)));
+        const pins = await tx.select().from(schema.documentPin).where(mine(schema.documentPin));
+        for (const p of pins) out.push(line("document_pin", toSyncedDocumentPin(p)));
       }
 
       out.push({

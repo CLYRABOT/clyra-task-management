@@ -8,6 +8,7 @@ import {
   convertLabelToGroup,
   createComment,
   createCommentReaction,
+  createDocument,
   createFavorite,
   createFavoriteFolder,
   createInitiative,
@@ -28,6 +29,7 @@ import {
   createWorkflowState,
   deleteComment,
   deleteCommentReaction,
+  deleteDocument,
   deleteFavorite,
   deleteFavoriteFolder,
   deleteInitiative,
@@ -45,16 +47,23 @@ import {
   deleteProjectUpdateReaction,
   deleteReaction,
   deleteWorkflowState,
+  duplicateDocument,
   duplicateIssue,
   mergeLabels,
+  moveDocument,
   moveFavorite,
+  pinDocument,
+  recordDocumentView,
   removeInitiativeParent,
   removeInitiativeProject,
   resolveCommentThread,
+  restoreDocument,
   setIssueLabels,
+  unpinDocument,
   updateComment,
   updateCycle,
   updateCycleSettings,
+  updateDocument,
   updateFavoriteFolder,
   updateInitiative,
   updateInitiativeUpdate,
@@ -175,6 +184,24 @@ async function apply(ctx: CommandContext, workspaceId: string, op: MutateOp) {
       return deleteNotification(ctx, workspaceId, (op as { id: string }).id);
     case "bulk:notification":
       return bulkNotifications(ctx, workspaceId, d);
+    case "create:document":
+      return createDocument(ctx, workspaceId, d);
+    case "update:document":
+      return updateDocument(ctx, workspaceId, (op as { id: string }).id, d);
+    case "delete:document":
+      return deleteDocument(ctx, workspaceId, (op as { id: string }).id);
+    case "move:document":
+      return moveDocument(ctx, workspaceId, (op as { id: string }).id, d);
+    case "restore:document":
+      return restoreDocument(ctx, workspaceId, (op as { id: string }).id);
+    case "duplicate:document":
+      return duplicateDocument(ctx, workspaceId, (op as { id: string }).id, d);
+    case "view:document":
+      return recordDocumentView(ctx, workspaceId, (op as { id: string }).id, d ?? {});
+    case "pin:document":
+      return pinDocument(ctx, workspaceId, (op as { id: string }).id, d);
+    case "unpin:document":
+      return unpinDocument(ctx, workspaceId, (op as { id: string }).id);
     case "create:project":
       return createProject(ctx, workspaceId, d);
     case "update:project":
@@ -237,6 +264,11 @@ const opSchema = z.object({
     "archive",
     "merge",
     "convertToGroup",
+    "move",
+    "restore",
+    "view",
+    "pin",
+    "unpin",
   ]),
   model: z.string().max(32),
   id: z.uuid().optional(),

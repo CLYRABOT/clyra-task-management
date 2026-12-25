@@ -23,6 +23,28 @@ export {
 } from "./comments.ts";
 export type { CommandContext, RequestInfo } from "./context.ts";
 export { advanceCycles, updateCycle, updateCycleSettings } from "./cycles.ts";
+export {
+  createDocument,
+  deleteDocument,
+  duplicateDocument,
+  getDocument,
+  listDocuments,
+  moveDocument,
+  pinDocument,
+  purgeDocument,
+  recordDocumentView,
+  restoreDocument,
+  unpinDocument,
+  updateDocument,
+} from "./documents.ts";
+export {
+  type DocumentRow,
+  documentAccessOf,
+  documentGroups,
+  loadDocument,
+  requireDocument,
+  visibleDocumentRootIds,
+} from "./documents-access.ts";
 export { CommandError, type CommandErrorCode } from "./errors.ts";
 export {
   createFavorite,
@@ -139,6 +161,7 @@ export {
 export { createReaction, deleteReaction } from "./reactions.ts";
 export {
   applyDescriptionSnapshot,
+  applyDocumentSnapshot,
   loadRichDoc,
   type RichDocAccess,
   richDocAccess,

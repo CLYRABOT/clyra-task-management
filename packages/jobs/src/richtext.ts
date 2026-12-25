@@ -1,5 +1,6 @@
 import {
   applyDescriptionSnapshot,
+  applyDocumentSnapshot,
   applyInitiativeDescriptionSnapshot,
   applyProjectDescriptionSnapshot,
   loadRichDoc,
@@ -34,7 +35,9 @@ export const richTextSnapshotJob = onEvent({
       log.warn({ err, name: event.payload.name }, "rich document state can't be decoded");
       return;
     }
-    if (ref.kind === "project")
+    if (ref.kind === "document")
+      await applyDocumentSnapshot(ctx, event.workspaceId, ref.id, markdown);
+    else if (ref.kind === "project")
       await applyProjectDescriptionSnapshot(ctx, event.workspaceId, ref.id, markdown);
     else if (ref.kind === "initiative")
       await applyInitiativeDescriptionSnapshot(ctx, event.workspaceId, ref.id, markdown);

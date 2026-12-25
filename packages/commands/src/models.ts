@@ -14,6 +14,10 @@ import type {
   SyncedComment,
   SyncedCommentReaction,
   SyncedCycle,
+  SyncedDocument,
+  SyncedDocumentMember,
+  SyncedDocumentPin,
+  SyncedDocumentView,
   SyncedFavorite,
   SyncedFavoriteFolder,
   SyncedInitiative,
@@ -76,6 +80,10 @@ export const MODELS = {
   subscription: "subscription",
   teamNotificationSetting: "team_notification_setting",
   notification: "notification",
+  document: "document",
+  documentMember: "document_member",
+  documentView: "document_view",
+  documentPin: "document_pin",
 } as const;
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
@@ -503,4 +511,56 @@ export const toSyncedNotification = (n: Row<typeof schema.notification>): Synced
   readAt: n.readAt?.toISOString() ?? null,
   snoozedUntil: n.snoozedUntil?.toISOString() ?? null,
   createdAt: n.createdAt.toISOString(),
+});
+
+export const toSyncedDocument = (d: Row<typeof schema.document>): SyncedDocument => ({
+  id: d.id,
+  workspaceId: d.workspaceId,
+  title: d.title,
+  icon: d.icon,
+  parentId: d.parentId,
+  rootId: d.rootId,
+  depth: d.depth,
+  sortOrder: d.sortOrder,
+  container: d.container,
+  teamId: d.teamId,
+  projectId: d.projectId,
+  initiativeId: d.initiativeId,
+  issueId: d.issueId,
+  ownerId: d.ownerId,
+  linkAccess: d.linkAccess,
+  publicAccess: d.publicAccess,
+  creatorId: d.creatorId,
+  lastEditedAt: iso(d.lastEditedAt),
+  lastEditedBy: d.lastEditedBy,
+  deletedAt: iso(d.deletedAt),
+  createdAt: d.createdAt.toISOString(),
+  updatedAt: d.updatedAt.toISOString(),
+});
+
+export const toSyncedDocumentMember = (
+  m: Row<typeof schema.documentMember>,
+): SyncedDocumentMember => ({
+  id: m.id,
+  workspaceId: m.workspaceId,
+  documentId: m.documentId,
+  principalId: m.principalId,
+  role: m.role,
+});
+
+export const toSyncedDocumentView = (v: Row<typeof schema.documentView>): SyncedDocumentView => ({
+  id: v.id,
+  workspaceId: v.workspaceId,
+  userId: v.userId,
+  documentId: v.documentId,
+  viewedAt: v.viewedAt.toISOString(),
+  viaLink: v.viaLink,
+});
+
+export const toSyncedDocumentPin = (p: Row<typeof schema.documentPin>): SyncedDocumentPin => ({
+  id: p.id,
+  workspaceId: p.workspaceId,
+  userId: p.userId,
+  documentId: p.documentId,
+  sortOrder: p.sortOrder,
 });

@@ -40,6 +40,10 @@ const MODEL_TO_KEY = {
   subscription: "subscriptions",
   team_notification_setting: "teamNotificationSettings",
   notification: "notifications",
+  document: "documents",
+  document_member: "documentMembers",
+  document_view: "documentViews",
+  document_pin: "documentPins",
 } as const satisfies Partial<Record<keyof SyncEngine["collections"], StoreKey>>;
 
 const engines = new Map<string, SyncEngine>();

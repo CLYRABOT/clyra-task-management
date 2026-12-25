@@ -40,6 +40,10 @@ export type SyncModel =
   | "subscription"
   | "team_notification_setting"
   | "notification"
+  | "document"
+  | "document_member"
+  | "document_view"
+  | "document_pin"
   | "workspace"
   | "group";
 
@@ -95,6 +99,7 @@ export type MutateOp =
         | "favorite_folder"
         | "subscription"
         | "team_notification_setting"
+        | "document"
         | "workflow_state";
       data: Record<string, unknown>;
     }
@@ -117,6 +122,7 @@ export type MutateOp =
         | "subscription"
         | "team_notification_setting"
         | "notification"
+        | "document"
         | "cycle";
       id: string;
       data: Record<string, unknown>;
@@ -143,6 +149,7 @@ export type MutateOp =
         | "initiative_update_reaction"
         | "favorite"
         | "favorite_folder"
+        | "document"
         | "notification";
       id: string;
     }
@@ -158,7 +165,13 @@ export type MutateOp =
   | { op: "archive"; model: "label"; id: string; data: { archived: boolean } }
   | { op: "merge"; model: "label"; id: string; data: { sourceIds: string[] } }
   | { op: "convertToGroup"; model: "label"; id: string }
-  | { op: "bulk"; model: "notification"; data: { action: "readAll" | "deleteRead" } };
+  | { op: "bulk"; model: "notification"; data: { action: "readAll" | "deleteRead" } }
+  | { op: "move"; model: "document"; id: string; data: Record<string, unknown> }
+  | { op: "restore"; model: "document"; id: string }
+  | { op: "duplicate"; model: "document"; id: string; data: { id: string } }
+  | { op: "view"; model: "document"; id: string; data: { viaLink?: boolean } }
+  | { op: "pin"; model: "document"; id: string; data: { id: string } }
+  | { op: "unpin"; model: "document"; id: string };
 
 export type MutateTx = { clientTxId: string; ops: MutateOp[] };
 export type MutateRequest = { workspaceId: string; transactions: MutateTx[] };

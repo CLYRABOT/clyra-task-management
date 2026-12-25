@@ -27,6 +27,8 @@ export const AUDIT_EVENT_TYPES = {
   "team.deleted": "Deleted a team",
   "team.restored": "Restored a team",
   "team.retired": "Retired a team",
+  "document.deleted": "Deleted a document",
+  "document.restored": "Restored a document",
   "api_key.created": "Created an API key",
   "api_key.revoked": "Revoked an API key",
   "webhook.created": "Created a webhook",
