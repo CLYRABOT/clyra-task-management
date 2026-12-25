@@ -42,14 +42,39 @@ Sources: [dashboards](https://linear.app/docs/dashboards), [insights](https://li
   health, dates, initiative; a completed window (last week / month / year, all, none).
 - Changes are personal; **"Set as default"** makes them the starting point for everyone, and "Reset to default" reverts.
 
-**Insights** (`Ctrl/⌘+Shift+I` in an issue view)
+**Insights** (`Ctrl/⌘+Shift+I`; Business and Enterprise plans in Linear)
 
-- A chart of the issues in the view: **Measure** on the y-axis (Issue count, Effort, Cycle time, Lead time, Triage time,
-  Issue age), **Slice** on the x-axis (any property, or created / completed over time), optional **Segment** by colour.
-- Bars for counts and effort; scatterplots with 25/50/75/95 percentile lines for the time measures; **Burn-up**
-  (cumulative flow, monthly or weekly) under Slice.
-- Clicking a bar, segment, point or table cell filters the view to those issues. A table sits under the chart. Full
-  screen, "Copy a link", "Export to CSV".
+- **Where:** a right-hand panel in most issue views: custom views, and team, project and cycle views. Linear recommends a
+  workspace-wide custom view as the best home, since it reaches every team and filters on any property. It analyses
+  exactly the issues the view shows, after the view's filters.
+- **Controls, top to bottom:** an "Insights options" menu ("Show archived issues", and leaving out issues without a
+  priority), an expand button for full screen, and the three-dot menu ("Copy a link", "Export to CSV"); then **Measure**
+  (y-axis), **Slice** (x-axis) and an optional **Segment** (colour). The options on offer depend on the issues in view.
+- **Measures:**
+
+  | Measure     | What it is           | Chart       | Automatic filter                                   |
+  | ----------- | -------------------- | ----------- | -------------------------------------------------- |
+  | Issue count | Number of issues     | Bar         | None                                               |
+  | Effort      | Sum of estimates     | Bar         | None                                               |
+  | Cycle time  | Started → completed  | Scatterplot | Only issues that were in progress before finishing |
+  | Lead time   | Created → completed  | Scatterplot | Only completed issues                              |
+  | Triage time | Time spent in Triage | Scatterplot | Only issues that went through triage               |
+  | Issue age   | Time since created   | Scatterplot | None                                               |
+
+- **Burn-up** is a Slice option ("cumulative flow"): with Issue count, each point is the number of issues at that time,
+  best segmented by Status type; an issue appears in several snapshots. It's built from **history**, monthly by default
+  or week over week, and can include archived issues.
+- **Bars:** hover shows the values and percentile breakdown; clicking a bar or a segment filters the view to those issues
+  for now. Example from the docs: issue count by assignee, segmented by status.
+- **Scatterplots:** hovering shows guide lines at the 25th, 50th, 75th and 95th percentile; clicking a guide zooms the
+  y-axis; hovering a point shows the issue's name, ID, slice and segment; clicking it opens the issue.
+- **The table under the chart** is linked both ways: hovering a row or cell highlights the chart, hovering the chart
+  highlights rows, and selecting a row, column or cell filters the view.
+- **Suggested filters:** Created at and Completed at (time windows), Status type (works across teams with different
+  status names), Label, Project, Team. The questions it's meant to answer: which projects take the most effort, how fast
+  bugs get fixed, how consistently work is prioritised, and whether estimates hold.
+- Not documented: units, the full Slice and Segment lists, segment colours or an "Other" bucket, labels for empty values,
+  CSV columns, what a copied link keeps, and how sub-issues or unestimated issues count.
 
 **Dashboards**
 
@@ -83,7 +108,7 @@ Sources: [dashboards](https://linear.app/docs/dashboards), [insights](https://li
 | ID  | Question                                | Proposal                                                                                                                                                                                                                                |
 | --- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | D29 | Core or `ee/`?                          | **Core (AGPL).** Linear puts dashboards on Enterprise, but Insights is already core in Clyra, and views are basic tracker functionality. Revisit if `ee/` needs a headline feature.                                                     |
-| D30 | Where does chart data come from?        | **The browser's replica**, like every list today: live, instant, and it already holds exactly what the viewer may see. Archived issues and data outside the replica come later through a server aggregation endpoint (V13).             |
+| D30 | Where does chart data come from?        | **The browser's replica**, like every list today: live, instant, and it already holds exactly what the viewer may see. Archived issues and data outside the replica come later through a server aggregation endpoint (V15).             |
 | D31 | Charts: library or hand-drawn SVG?      | **Hand-drawn SVG** components in `packages/ui` (bar, stacked bar, scatter, line/area, metric), following the `dataviz` skill. No new dependency, small bundle, full control of the look. Fall back to visx (MIT) only if it gets heavy. |
 | D32 | Who sees and edits a view or dashboard? | Scope decides visibility: personal = owner only; team = the team's members (private teams stay private); workspace = members, not guests. Editing: the owner, plus team owners/admins or workspace admins for shared ones.              |
 | D33 | Display options of a saved view         | **Stored on the view** (layout, grouping, ordering, properties) and applied for everyone; a viewer's tweaks are temporary until they "Save" (owner/editors) or are reset. Team pages keep today's per-browser options.                  |
@@ -135,12 +160,25 @@ Sources: [dashboards](https://linear.app/docs/dashboards), [insights](https://li
       percentile guides, line/area (burn-up), metric block (value, delta vs previous period, sparkline), table. Theme
       tokens for colour, light and dark, keyboard focus and screen-reader table fallback. Follow the `dataviz` skill.
 - [ ] **V10 Insight model.** A pure `insight.ts` in `@clyra/domain`: `{ source: issue filter, measure, slice, segment?,
-      granularity, chart }` → buckets. Measures: Issue count, Effort (estimate), Cycle time, Lead time, Triage time,
-      Issue age (time measures report percentiles). Slices: every grouping plus Created / Completed by week or month and
-      Burn-up. Segments: status type, priority, assignee, label, project, team. Unit tests per measure.
-- [ ] **V11 Insights panel v2.** The panel uses V9/V10: Measure / Slice / Segment selects, bar or scatter by measure,
-      burn-up, a table under the chart, clicking a bar/segment/point/cell filters the list (a temporary filter chip),
-      full screen, Copy link, Export to CSV. Opens with `Ctrl/⌘+Shift+I`.
+      granularity, options: { archived, withoutPriority } }` → buckets, plus per-issue points for scatter measures.
+      Measures and their automatic filters exactly as in 6.1: Issue count, Effort, Cycle time (`startedAt →
+      completedAt`), Lead time (`createdAt → completedAt`), Issue age, Triage time (from history, V10a). Time measures
+      in days with hours under a day, and 25/50/75/95th percentiles. Slices: every grouping, Created / Completed by week
+      or month, and Burn-up. Segments: status type, status, priority, assignee, label, project, team, cycle; more than 8
+      segments fold into "Other". Empty values get named buckets ("No assignee", "No estimate", "No project"…).
+      Sub-issues count as issues; unestimated issues add 0 to Effort and show in a "No estimate" note. Unit tests per
+      measure and slice.
+- [ ] **V10a Issue history for charts.** Burn-up and Triage time need what the replica lacks: past states. A server
+      endpoint `GET …/insights/history` reads `issue_history` (state changes) for the issues a filter matches, which the
+      caller may see, and returns daily or weekly state-type counts for burn-up plus time-in-triage per issue, with
+      archived issues when asked. Cached briefly; DB tests for access (private teams, guests) and the counting.
+- [ ] **V11 Insights panel v2.** The panel uses V9/V10 in the layout of 6.1: Insights options (Show archived issues,
+      Hide issues without priority), full screen, the three-dot menu (Copy link, Export to CSV), then Measure / Slice /
+      Segment. Bars for counts and effort, scatter for time measures (clickable percentile guides zoom; a point opens
+      the issue), burn-up with weekly/monthly granularity. The table under the chart is linked both ways, and clicking a
+      bar, segment, row, column or cell applies a temporary filter chip to the list. Available on team, project, cycle,
+      My issues and saved-view pages. The panel's settings live in the URL so "Copy link" reproduces it; the CSV has
+      one row per bucket (slice × segment) with the measure. Opens with `Ctrl/⌘+Shift+I`.
 
 ### D. Dashboards
 
@@ -169,7 +207,7 @@ Sources: [dashboards](https://linear.app/docs/dashboards), [insights](https://li
 
 ## 6.5 Suggested order
 
-V1 → V2 → V3 → V4 → V5 → V6 → V7 → V9 → V10 → V11 → V12 → V13 → V14 → V8 → V16 → V15
+V1 → V2 → V3 → V4 → V5 → V6 → V7 → V9 → V10 → V10a → V11 → V12 → V13 → V14 → V8 → V16 → V15
 
 Views first (they're the data source for everything else), then the chart kit and insights, then dashboards on top.
 V8 waits until the server-side evaluator from V1 is settled; V15 is last and can slip to a later batch.
@@ -178,6 +216,6 @@ V8 waits until the server-side evaluator from V1 is settled; V15 is last and can
 
 - `feat/views-core`: V1–V3
 - `feat/views-ui`: V4–V7
-- `feat/insights-v2`: V9–V11
+- `feat/insights-v2`: V9, V10, V10a, V11
 - `feat/dashboards`: V12–V14
 - `feat/view-subscriptions`: V8, then V16
