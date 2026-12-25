@@ -153,9 +153,9 @@ Sources: [dashboards](https://linear.app/docs/dashboards), [insights](https://li
 | D33 | Display options of a saved view         | **Stored on the view** (layout, grouping, ordering, properties) and applied for everyone; a viewer's tweaks are temporary until they "Save" (owner/editors) or are reset. Team pages keep today's per-browser options.                  |
 | D34 | "Current user" / "My teams" filters     | Allowed in **views** (relative, like Linear); on **dashboards** they're frozen to concrete ids when saved, as Linear does, so a shared dashboard means the same for everyone.                                                           |
 | D35 | Dashboard layout                        | A **12-column grid**; widgets have a width (1/3, 1/2, 2/3, full) and a height (S/M/L), reordered by drag. Not freeform x/y resizing. Refined by the founder's screenshots.                                                              |
+| D36 | Slack for view notifications            | **Deferred**, as for teams; the subscribe menu shows the Slack row disabled ("Coming soon").                                                                                                                                            |
 | D37 | Timeline: library or our own?           | **Our own**, built on the same date maths as the planned-date picker: a virtualised row list, a scrollable time axis, SVG for dependency lines. Gantt libraries are either paid or don't fit the look.                                  |
 | D38 | Undated projects on the timeline        | Listed in their group with no bar and a "Set dates" hint; dragging across the row draws a bar and sets start and target. Dates snap to the zoom (day in week view, week in month view, month in quarter and year views).                |
-| D36 | Slack for view notifications            | **Deferred**, as for teams; the subscribe menu shows the Slack row disabled ("Coming soon").                                                                                                                                            |
 
 ## 6.4 Tasks
 
