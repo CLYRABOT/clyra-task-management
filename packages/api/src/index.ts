@@ -11,9 +11,11 @@ import {
   createTeam,
   createWorkspace,
   deleteTeam,
+  findIssueByIdentifier,
   getInvitationByToken,
   getNotificationPreferences,
   getSecuritySettings,
+  getTeamIssueMove,
   inviteMembers,
   joinTeam,
   labelUsage,
@@ -35,6 +37,7 @@ import {
   searchWorkspace,
   setTeamMemberRole,
   setTeamVisibility,
+  startTeamIssueMove,
   suspendMember,
   unpinTeamResource,
   unsuspendMember,
@@ -401,6 +404,28 @@ export function createApi(deps: {
       await c.req.json(),
     );
     return c.json({ team });
+  });
+
+  // Old identifiers (a moved issue, a renamed team) resolve to the issue as it is now.
+  api.get("/api/v1/workspaces/:id/resolve-issue/:identifier", async (c) => {
+    const issue = await findIssueByIdentifier(cmd(c), c.req.param("id"), c.req.param("identifier"));
+    return c.json({ issue });
+  });
+
+  api.post("/api/v1/workspaces/:id/teams/:teamId/move-issues", async (c) => {
+    const move = await startTeamIssueMove(
+      cmd(c),
+      c.req.param("id"),
+      c.req.param("teamId"),
+      await c.req.json(),
+    );
+    return c.json({ move }, 202);
+  });
+
+  api.get("/api/v1/workspaces/:id/issue-moves/:moveId", async (c) => {
+    return c.json({
+      move: await getTeamIssueMove(cmd(c), c.req.param("id"), c.req.param("moveId")),
+    });
   });
 
   api.post("/api/v1/workspaces/:id/teams/:teamId/delete", async (c) => {

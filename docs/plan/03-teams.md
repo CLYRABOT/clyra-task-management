@@ -197,9 +197,10 @@ Sources: [teams](https://linear.app/docs/teams) · [private teams](https://linea
     Projects whose teams are **all** retired become read-only too.
   - The team is hidden from the sidebar and pickers but reachable through links and search. Show a banner saying "This
     team is retired", with a "Restore team" button for owners and admins.
-- [ ] **T12 Move all issues to another team** (used by T10 and T11, and also offered as its own Danger-zone action). A
+- [x] **T12 Move all issues to another team** (used by T10 and T11, and also offered as its own Danger-zone action). A
       batch job with progress. Each issue gets a new identifier plus an alias. Map states by type, and labels by name, or
       drop the label.
+  - Done: a `team.move_issues` job moves issues through `updateIssue` as the requester, with progress in `team_issue_move`; moving a single issue now also maps team labels by name. Someone who can't be assigned in the new team leaves the issue unassigned. The web app resolves old identifiers through the server (`resolve-issue`) and redirects.
 
 ### D. Team pages and navigation
 

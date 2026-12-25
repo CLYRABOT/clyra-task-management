@@ -753,11 +753,12 @@ export async function updateIssue(
           target: [schema.issueIdentifierAlias.workspaceId, schema.issueIdentifierAlias.identifier],
           set: { issueId },
         });
-      // Team labels don't travel; workspace labels do.
-      const dropped = await tx.execute<{ id: string }>(sql`
+      // Workspace labels travel as they are; team labels become the new team's label of the
+      // same name (T12), or are dropped when it has none. The new rows sync with the move below.
+      const dropped = await tx.execute<{ id: string; name: string }>(sql`
         delete from issue_label il using label l
         where il.label_id = l.id and il.issue_id = ${issueId} and l.team_id = ${prev.teamId}
-        returning il.id`);
+        returning il.id, l.name`);
       for (const r of dropped.rows)
         actions.push({
           model: MODELS.issueLabel,
@@ -765,6 +766,24 @@ export async function updateIssue(
           action: "D",
           syncGroups: [groups.team(prev.teamId)],
         });
+      const names = [...new Set(dropped.rows.map((r) => r.name.toLowerCase()))];
+      if (names.length) {
+        const matches = await tx
+          .select({ id: schema.label.id })
+          .from(schema.label)
+          .where(
+            and(
+              eq(schema.label.teamId, teamId),
+              eq(schema.label.isGroup, false),
+              inArray(sql`lower(${schema.label.name})`, names),
+            ),
+          );
+        if (matches.length)
+          await tx
+            .insert(schema.issueLabel)
+            .values(matches.map((m) => ({ id: newId(), workspaceId, issueId, labelId: m.id })))
+            .onConflictDoNothing();
+      }
     }
 
     const [next] = await tx

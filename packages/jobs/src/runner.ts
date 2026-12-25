@@ -12,6 +12,7 @@ import { pruneJob } from "./maintenance.ts";
 import { notifyFanoutJob } from "./notify.ts";
 import { startRelay } from "./relay.ts";
 import { richTextSnapshotJob } from "./richtext.ts";
+import { teamIssueMoveJob } from "./team-move.ts";
 
 type Db = ReturnType<typeof createDb>;
 
@@ -22,6 +23,7 @@ export const JOBS: readonly JobDefinition<any>[] = [
   richTextSnapshotJob,
   cycleScheduleJob,
   notifyFanoutJob,
+  teamIssueMoveJob,
 ];
 
 /**

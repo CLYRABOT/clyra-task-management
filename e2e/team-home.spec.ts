@@ -88,3 +88,36 @@ test("delete a team by typing its key, then restore it from Recently deleted", a
   await expect(page.getByRole("table", { name: "Teams" }).getByText("Scratch")).toBeVisible();
   await expect(deleted).toHaveCount(0);
 });
+
+test("move all issues to another team, with progress, keeping old identifiers", async ({
+  page,
+}) => {
+  const id = unique();
+  const urlKey = await onboardOwner(page, id);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await expect(page.getByText("No issues yet")).toBeVisible();
+  await page.keyboard.press("c");
+  const dialog = page.getByRole("dialog", { name: "New issue" });
+  await dialog.getByLabel("Issue title", { exact: true }).fill("Travel with me");
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(dialog).toBeHidden();
+
+  await page.goto(`/${urlKey}/settings/new-team`);
+  await page.getByLabel("Icon & Name").fill("Platform");
+  await page.getByLabel("Identifier").fill("PLT");
+  await page.getByRole("button", { name: "Create team" }).click();
+  await expect(page).toHaveURL(new RegExp(`/${urlKey}/settings/teams/PLT$`));
+
+  await page.goto(`/${urlKey}/settings/teams/ENG`);
+  await page.getByRole("button", { name: /Move all issues/ }).click();
+  const move = page.getByRole("dialog", { name: "Move all issues" });
+  await move.getByRole("combobox", { name: "Move to team" }).click();
+  await page.getByRole("option", { name: /Platform/ }).click();
+  await move.getByRole("button", { name: "Move 1 issue" }).click();
+  await expect(move.getByText("Done: 1 moved.")).toBeVisible({ timeout: 20_000 });
+  await move.getByRole("button", { name: "Done", exact: true }).click();
+
+  await page.goto(`/${urlKey}/issue/ENG-1`);
+  await expect(page.getByText("PLT-1").first()).toBeVisible();
+  await expect(page.getByText("Travel with me").first()).toBeVisible();
+});

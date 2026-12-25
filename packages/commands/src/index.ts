@@ -156,6 +156,12 @@ export {
   restoreTeam,
   TEAM_RESTORE_DAYS,
 } from "./team-delete.ts";
+export {
+  getTeamIssueMove,
+  runTeamIssueMove,
+  startTeamIssueMove,
+  type TeamIssueMove,
+} from "./team-issue-move.ts";
 export { MAX_TEAM_RESOURCES, pinTeamResource, unpinTeamResource } from "./team-resources.ts";
 export { setTeamVisibility } from "./team-visibility.ts";
 export { checkUrlKey, createTeam, createWorkspace } from "./workspace.ts";

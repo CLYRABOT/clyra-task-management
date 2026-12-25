@@ -5,6 +5,7 @@
 import type { SyncedTeam } from "@clyra/domain";
 import { Link } from "@tanstack/react-router";
 import {
+  ArrowRightLeft,
   ChevronLeft,
   ChevronRight,
   CircleDot,
@@ -20,6 +21,7 @@ import { type ReactNode, useState } from "react";
 import {
   LeaveTeamDialog,
   TeamIcon,
+  useIssueCountsByTeam,
   useLabels,
   useTeamByKey,
   useTeamMembers,
@@ -30,6 +32,7 @@ import { SettingsFrame } from "#/shared/components/settings-frame.tsx";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { DeleteTeamDialog } from "../components/delete-team-dialog.tsx";
+import { MoveIssuesDialog } from "../components/move-issues-dialog.tsx";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -56,6 +59,8 @@ function Overview({ team }: { team: SyncedTeam }) {
   const can = useTeamPermissions(team, workspace.role);
   const [leaving, setLeaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const issueCount = useIssueCountsByTeam(workspace.id).get(team.id) ?? 0;
   const params = { workspace: workspace.urlKey, teamKey: team.key };
   const onTeam = members.some((m) => m.principalId === me.user.id);
   return (
@@ -163,6 +168,23 @@ function Overview({ team }: { team: SyncedTeam }) {
                   </span>
                 </button>
               )}
+              {can.manage && issueCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setMoving(true)}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left outline-none hover:bg-subtle focus-visible:bg-subtle"
+                >
+                  <span className="text-muted-foreground [&_svg]:size-4" aria-hidden>
+                    <ArrowRightLeft />
+                  </span>
+                  <span className="flex-1">
+                    <span className="block text-[13px] font-medium">Move all issues…</span>
+                    <span className="block text-xs text-muted-foreground">
+                      Send the team's issues to another team, with new identifiers
+                    </span>
+                  </span>
+                </button>
+              )}
               {can.manage && (
                 <button
                   type="button"
@@ -186,6 +208,12 @@ function Overview({ team }: { team: SyncedTeam }) {
       </div>
       <LeaveTeamDialog team={team} open={leaving} onOpenChange={setLeaving} />
       <DeleteTeamDialog team={team} open={deleting} onOpenChange={setDeleting} />
+      <MoveIssuesDialog
+        team={team}
+        issueCount={issueCount}
+        open={moving}
+        onOpenChange={setMoving}
+      />
     </div>
   );
 }

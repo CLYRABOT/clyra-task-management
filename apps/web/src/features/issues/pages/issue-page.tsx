@@ -37,6 +37,7 @@ import { type ComponentProps, type ReactNode, useEffect, useState } from "react"
 import { PageHeader } from "#/shared/components/page-header.tsx";
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
+import { api } from "#/shared/lib/api.ts";
 import { FavoriteButton } from "#/shared/lib/favorite-slot.tsx";
 import { pushRecent } from "#/shared/lib/recent.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
@@ -71,6 +72,7 @@ import {
   useLabels,
   useSubIssues,
   useTeam,
+  useTeams,
   useUsers,
   useWorkflowStates,
 } from "../data/hooks.ts";
@@ -84,12 +86,14 @@ export function IssuePage({ identifier }: { identifier: string }) {
   const workspace = useCurrentWorkspace();
   const issue = useIssueByIdentifier(workspace.id, identifier);
   const me = useMe();
+  const moved = useMovedIssue(workspace, identifier, !issue);
   // Recent issues (S6): the search screen and O then I list them.
   const issueId = issue?.id;
   useEffect(() => {
     if (issueId) pushRecent("issues", me.user.id, workspace.id, issueId);
   }, [issueId, me.user.id, workspace.id]);
   if (!issue) {
+    if (moved !== "missing") return null;
     return (
       <>
         <PageHeader>
@@ -104,6 +108,45 @@ export function IssuePage({ identifier }: { identifier: string }) {
     );
   }
   return <IssueDetail key={issue.id} issue={issue} />;
+}
+
+/**
+ * An identifier the replica doesn't know may be an old one: the issue moved to another team
+ * (T12), whose aliases only the server keeps. Ask it, and go to the issue's current address.
+ */
+function useMovedIssue(
+  workspace: { id: string; urlKey: string },
+  identifier: string,
+  enabled: boolean,
+): "checking" | "missing" | "found" {
+  const navigate = useNavigate();
+  const teams = useTeams(workspace.id);
+  const [state, setState] = useState<"checking" | "missing" | "found">("checking");
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    setState("checking");
+    api<{ issue: SyncedIssue }>(
+      `/api/v1/workspaces/${workspace.id}/resolve-issue/${encodeURIComponent(identifier)}`,
+    )
+      .then(({ issue }) => {
+        const team = teams.find((t) => t.id === issue.teamId);
+        const now = team && issueIdentifier(team.key, issue.number);
+        if (!live) return;
+        if (!now || now.toUpperCase() === identifier.toUpperCase()) return setState("missing");
+        setState("found");
+        void navigate({
+          to: "/$workspace/issue/$identifier",
+          params: { workspace: workspace.urlKey, identifier: now },
+          replace: true,
+        });
+      })
+      .catch(() => live && setState("missing"));
+    return () => {
+      live = false;
+    };
+  }, [enabled, identifier, workspace.id, workspace.urlKey, teams, navigate]);
+  return state;
 }
 
 function IssueDetail({ issue }: { issue: SyncedIssue }) {

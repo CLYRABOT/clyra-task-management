@@ -18,3 +18,23 @@ export const deleteTeam = (workspaceId: string, teamId: string, confirmKey: stri
 
 export const restoreTeam = (workspaceId: string, teamId: string) =>
   api(`/api/v1/workspaces/${workspaceId}/teams/${teamId}/restore`, { method: "POST" });
+
+export type TeamIssueMove = {
+  id: string;
+  status: "running" | "done" | "failed";
+  total: number;
+  moved: number;
+  failed: number;
+  error: string | null;
+};
+
+/** Starts moving every issue of a team to another (T12); a job does the work. */
+export const startIssueMove = (workspaceId: string, teamId: string, toTeamId: string) =>
+  api<{ move: TeamIssueMove }>(`/api/v1/workspaces/${workspaceId}/teams/${teamId}/move-issues`, {
+    body: { toTeamId },
+  }).then((r) => r.move);
+
+export const getIssueMove = (workspaceId: string, moveId: string) =>
+  api<{ move: TeamIssueMove }>(`/api/v1/workspaces/${workspaceId}/issue-moves/${moveId}`).then(
+    (r) => r.move,
+  );

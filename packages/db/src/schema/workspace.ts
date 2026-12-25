@@ -166,6 +166,32 @@ export const teamResource = pgTable(
   ],
 );
 
+/** A "move all issues to another team" run (Batch 3 T12): the job reports progress here. */
+export const teamIssueMove = pgTable(
+  "team_issue_move",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: uuid("workspace_id").notNull(),
+    fromTeamId: uuid("from_team_id")
+      .notNull()
+      .references(() => team.id, { onDelete: "cascade" }),
+    toTeamId: uuid("to_team_id")
+      .notNull()
+      .references(() => team.id, { onDelete: "cascade" }),
+    /** The job moves issues as this person, so their access is checked issue by issue. */
+    requestedBy: uuid("requested_by").notNull(),
+    /** running → done, or failed with an error. */
+    status: text("status").notNull().default("running"),
+    total: integer("total").notNull().default(0),
+    moved: integer("moved").notNull().default(0),
+    failed: integer("failed").notNull().default(0),
+    error: text("error"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    finishedAt: ts("finished_at"),
+  },
+  (t) => [index("team_issue_move_from_idx").on(t.fromTeamId)],
+);
+
 export const workflowStateType = pgEnum("workflow_state_type", [
   "triage",
   "backlog",
