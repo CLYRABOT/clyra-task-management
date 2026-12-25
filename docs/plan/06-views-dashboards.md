@@ -25,7 +25,22 @@ Sources: [dashboards](https://linear.app/docs/dashboards), [insights](https://li
 - Edit with "Edit view…", copy with "Duplicate view…", share with "Copy view URL" (a link doesn't grant access).
 - **Subscribe:** be notified when an issue is added to the view, or marked completed or canceled, or both. Slack posting
   is the same choice per channel.
-- `O` then `V` opens views. Date filters such as Today stay relative.
+- `O` then `V` opens views. Date filters such as Today and Yesterday stay relative, using the creator's time zone.
+- Contextual team views ("+ Create new view" beside All issues / Active / Backlog) show only on the team's Issues,
+  Projects or Initiatives pages, not in the Views menu. To span teams but narrow down, Linear suggests an "All teams" view
+  with a team or project filter.
+- **The view's right sidebar:** issue views list assignees, labels and projects; project views list leads, teams,
+  initiatives and health. Hovering an entry offers a quick filter on it.
+- **Temporary filters** can sit in a view's URL: opening the link applies them, but they aren't saved and grant nothing.
+  `/{workspace}/issues/ENG-123,ENG-456` opens a one-off list of exactly those issues.
+- **Label views** (click a label, or `O` then `L`): a team's label view shows that team's issues with the label; the
+  workspace one spans teams. **User views** (`O` then `U`): a person's profile with an "Assigned" tab.
+- Example project views from the docs: At risk projects, Quarterly review (completed last quarter vs. the planned
+  roadmap), Projects by user, Upcoming releases (by milestone: Alpha, Beta, GA), Projects by initiative. An initiative is a
+  hand-picked list tied to a goal; a project view is a filter that keeps itself current.
+- Subscriptions are documented for issue views only. Saved initiative views are an Enterprise feature in Linear.
+- Not documented: the create/edit form, whether display options are saved with the view, the delete flow, edit rights,
+  guests, how to change the owner, URL parameter names, and limits.
 
 **Filters**
 
@@ -145,9 +160,19 @@ Sources: [dashboards](https://linear.app/docs/dashboards), [insights](https://li
       Copy view URL, Subscribe…, Delete. Changing filters or display options shows "Save" / "Reset" in the header.
 - [ ] **V6 The view page.** `/$workspace/view/$viewId` renders the right list (issues, projects or initiatives) with the
       saved filter and display, the usual toolbar (filters, display options, find in view, insights), a right-hand view
-      details panel (owner, scope, description, counts by assignee/label/project), and favorites (`favorite.kind = view`).
+      details panel (owner, scope, description; for issues counts by assignee, label and project, for projects by lead,
+      team, initiative and health, each with a hover quick filter), and favorites (`favorite.kind = view`). Temporary
+      filters are kept in the URL (`?f=…`, the filter AST encoded) and show "Save" / "Reset" to the view's editors.
+      Starter templates on the empty Views tabs: At risk projects, Projects by initiative, Upcoming milestones, My open
+      bugs, Done this week.
 - [ ] **V7 Contextual team views.** "+" beside All issues / Active / Backlog on a team page creates a team view that
-      shows as another tab there (as Linear's contextual views). `O` then `V` quick-opens views.
+      shows as another tab there (as Linear's contextual views), not in the Views page sections. `O` then `V`
+      quick-opens views.
+- [ ] **V7a Label, people and ad-hoc views.** `/$workspace/label/$labelId` (workspace) and the team equivalent list the
+      label's issues with the normal toolbar; labels on issue rows and the label settings page link there; `O` then
+      `L` picks a label. `O` then `U` picks a person and opens their profile's "Assigned" tab (members page profile).
+      `/$workspace/issues/ENG-1,ENG-2` opens a one-off list of those issues (unknown or hidden identifiers are skipped
+      quietly) with a "Save as view" button.
 - [ ] **V8 View subscriptions.** Subscribe from the view menu: "An issue is added to the view", "An issue is marked
       completed or canceled". The notification fan-out evaluates subscribed views against `issue.created/updated`
       events on the server, which needs the filter's **SQL compiler or a server-side `evaluateFilter`** over the issue
@@ -207,7 +232,7 @@ Sources: [dashboards](https://linear.app/docs/dashboards), [insights](https://li
 
 ## 6.5 Suggested order
 
-V1 → V2 → V3 → V4 → V5 → V6 → V7 → V9 → V10 → V10a → V11 → V12 → V13 → V14 → V8 → V16 → V15
+V1 → V2 → V3 → V4 → V5 → V6 → V7 → V7a → V9 → V10 → V10a → V11 → V12 → V13 → V14 → V8 → V16 → V15
 
 Views first (they're the data source for everything else), then the chart kit and insights, then dashboards on top.
 V8 waits until the server-side evaluator from V1 is settled; V15 is last and can slip to a later batch.
@@ -215,7 +240,7 @@ V8 waits until the server-side evaluator from V1 is settled; V15 is last and can
 ## 6.6 Branches
 
 - `feat/views-core`: V1–V3
-- `feat/views-ui`: V4–V7
+- `feat/views-ui`: V4–V7a
 - `feat/insights-v2`: V9, V10, V10a, V11
 - `feat/dashboards`: V12–V14
 - `feat/view-subscriptions`: V8, then V16
