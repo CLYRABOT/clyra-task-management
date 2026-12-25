@@ -30,7 +30,6 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
-  CircleDot,
   Ellipsis,
   Inbox,
   Layers,
@@ -382,25 +381,30 @@ function TeamNav({ team, workspace }: { team: SyncedTeam; workspace: CurrentWork
           label="Issues"
           count={all.length}
         />
-        <NavLink
-          to="/$workspace/team/$teamKey/$view"
-          params={{ ...params, view: "active" }}
-          icon={<CircleDot className="size-3.5 shrink-0" aria-hidden="true" />}
-          label="Active"
-          count={active.length}
-        />
-        <NavLink
-          to="/$workspace/team/$teamKey/$view"
-          params={{ ...params, view: "backlog" }}
-          icon={
-            <span
-              aria-hidden="true"
-              className="size-3.5 shrink-0 rounded-full border-[1.5px] border-dashed border-current opacity-80"
-            />
-          }
-          label="Backlog"
-          count={backlog.length}
-        />
+        {/* Views of Issues hang off it on a guide line from the Issues icon, as in Linear; the
+            rows start right of the line so their hover fill never covers it. */}
+        <div className="relative flex flex-col gap-px">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-[15px] w-px bg-sidebar-border"
+          />
+          <NavLink
+            to="/$workspace/team/$teamKey/$view"
+            params={{ ...params, view: "active" }}
+            icon={null}
+            label="Active"
+            count={active.length}
+            className="ml-[22px]"
+          />
+          <NavLink
+            to="/$workspace/team/$teamKey/$view"
+            params={{ ...params, view: "backlog" }}
+            icon={null}
+            label="Backlog"
+            count={backlog.length}
+            className="ml-[22px]"
+          />
+        </div>
         {/* Shown before cycles are on too, so the page can offer to turn them on. */}
         <NavLink
           to="/$workspace/team/$teamKey/cycles"
