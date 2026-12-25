@@ -9,11 +9,8 @@ test("projects: create with N then P, dates, icon and milestones; issues join it
   await page.getByRole("button", { name: "Skip for now" }).click();
   await expect(page.getByText("No issues yet")).toBeVisible();
 
-  await page
-    .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "Projects" })
-    .last()
-    .click();
+  // Picked by destination: the workspace's and the team's Projects links share a name.
+  await page.locator(`nav a[href="/${urlKey}/projects"]`).click();
   await expect(page).toHaveURL(new RegExp(`/${urlKey}/projects$`));
   await expect(page.getByRole("button", { name: "Create new project" })).toBeVisible();
 
@@ -72,11 +69,7 @@ test("projects: create with N then P, dates, icon and milestones; issues join it
   // Stored on the server: still there after a reload, and on the team's projects page.
   await page.reload();
   await expect(row).toContainText(name);
-  await page
-    .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "Projects" })
-    .first()
-    .click();
+  await page.locator(`nav a[href="/${urlKey}/team/ENG/projects"]`).click();
   await expect(page).toHaveURL(new RegExp(`/${urlKey}/team/ENG/projects$`));
   await expect(row).toContainText(name);
 
