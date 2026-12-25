@@ -7,6 +7,7 @@ import {
   addTeamMember,
   CommandError,
   createIssue,
+  createProject,
   createTeam,
   createWorkspace,
   findIssueByIdentifier,
@@ -17,6 +18,7 @@ import {
   removeTeamMember,
   setTeamMemberRole,
   setTeamVisibility,
+  updateProject,
   updateTeam,
   updateWorkspaceFeatures,
 } from "./index.ts";
@@ -303,5 +305,32 @@ describe.skipIf(!url)("team owners and access settings (T1, T2)", () => {
     expect(err).toBeInstanceOf(CommandError);
     expect(err).toMatchObject({ code: "forbidden", field: "assigneeId" });
     expect(await code(createIssue(as(people.ada), ws, input(people.ada)))).toBe("ok");
+  });
+
+  it("a project shared with a private team: hidden teams survive edits, and it can become private", async () => {
+    const pub = (await createTeam(as(people.ada), ws, { name: "Shared", key: "SHR" }))?.id ?? "";
+    const priv = (await createTeam(as(people.ada), ws, { name: "Inner", key: "INR" }))?.id ?? "";
+    await setTeamVisibility(as(people.ada), ws, priv, { private: true });
+    const project = await createProject(as(people.ada), ws, {
+      id: newId(),
+      name: "Cross-team",
+      teamIds: [pub, priv],
+    });
+    // Bob sees only the public team; saving his team list leaves the private one in place.
+    await updateProject(as(people.bob), ws, project.id, { teamIds: [pub] });
+    const links = await db
+      .select({ teamId: schema.projectTeam.teamId })
+      .from(schema.projectTeam)
+      .where(eq(schema.projectTeam.projectId, project.id));
+    expect(links.map((l) => l.teamId).sort()).toEqual([pub, priv].sort());
+
+    // Without its last public team the project is visible only to the private team's members.
+    await updateProject(as(people.ada), ws, project.id, { teamIds: [priv] });
+    expect(await code(updateProject(as(people.bob), ws, project.id, { name: "Peek" }))).toBe(
+      "not_found",
+    );
+    expect(await code(updateProject(as(people.ada), ws, project.id, { name: "Still mine" }))).toBe(
+      "ok",
+    );
   });
 });

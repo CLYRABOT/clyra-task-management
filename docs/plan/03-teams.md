@@ -170,11 +170,13 @@ Sources: [teams](https://linear.app/docs/teams) · [private teams](https://linea
   - Tests: a non-member's open session loses the team live; assignee and subscriber cleanup; search and API visibility.
   - _Done as:_ `PUT /teams/:id/visibility`, a "Visibility" section on the team's Access page. Going private also
     makes the team invite-only; going public keeps it invite-only until an owner opens it again.
-- [ ] **T8 Private teams in projects and initiatives.**
+- [x] **T8 Private teams in projects and initiatives.**
   - A project's team chips, its issues, and initiative rollups show private teams only to their members. The project
     counts are computed per viewer.
   - Removing the last public team from a project leaves it visible only to the private team's members. The policy already
     gives this (`project.read` = any visible team); add an integration test that proves it.
+  - _Done as:_ chips, counts and rollups already come from each viewer's replica, which holds no hidden team.
+    New: editing a project's teams keeps the teams the editor can't see (their picker doesn't list them).
 - [x] **T9 Mentions and pickers.** Assignee and mention pickers on a private team's issues only offer team members, and
       the command rejects assigning a non-member with `CommandError("forbidden", …, "assigneeId")`.
       Rule for public teams: anyone in the workspace can be assigned (no change).

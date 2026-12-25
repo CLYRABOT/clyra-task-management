@@ -514,7 +514,12 @@ export async function updateProject(
       const { project: prev, links: prevLinks } = await lockProject(tx, actor, projectId);
       authorize(actor, "project.write", { teamIds: prevLinks.teamIds });
 
-      const teamIds = patch.teamIds ? [...new Set(patch.teamIds)].sort() : prevLinks.teamIds;
+      // Teams the editor can't see (private ones they aren't on, T8) aren't in their picker, so a
+      // list without them means "leave those alone", not "remove them".
+      const hidden = prevLinks.teamIds.filter((t) => !actor.teamIds.has(t));
+      const teamIds = patch.teamIds
+        ? [...new Set([...patch.teamIds, ...hidden])].sort()
+        : prevLinks.teamIds;
       const memberIds = patch.memberIds
         ? [...new Set(patch.memberIds)].sort()
         : prevLinks.memberIds;
