@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: clyra
       POSTGRES_DB: clyra
     ports:
-      - "5433:5433"
+      - "5438:5432"
     volumes:
       - clyra-pg:/var/lib/postgresql/data
     healthcheck:
