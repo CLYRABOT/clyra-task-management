@@ -22,6 +22,7 @@ export default defineConfig({
   preview: { host: "127.0.0.1" },
   server: {
     port: 5183,
+    allowedHosts: ["clyra.geeks-soft.uz"],
     proxy: {
       "/api": api,
       "/sync": { target: api, ws: true },
