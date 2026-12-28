@@ -7,6 +7,7 @@ import {
   CommandError,
   createTeam,
   createWorkspace,
+  declineInvitation,
   getInvitationByToken,
   inviteMembers,
   pendingInvitationsFor,
@@ -121,7 +122,7 @@ describe.skipIf(!url)("invitations", () => {
   it("by id requires a verified email", async () => {
     const u = await makeUser("linus");
     await invite(u.email);
-    const [pending] = await pendingInvitationsFor(db, u.email);
+    const [pending] = await pendingInvitationsFor(db, { ...u, emailVerified: false });
     expect(pending).toBeDefined();
     await expect(
       acceptInvitation({ db, principalId: u.id }, { invitationId: pending?.id ?? "" }),
@@ -149,7 +150,7 @@ describe.skipIf(!url)("invitations", () => {
   it("revoked and expired invitations can't be used", async () => {
     const a = await makeUser("revoked");
     const tokenA = await invite(a.email);
-    const [inv] = await pendingInvitationsFor(db, a.email);
+    const [inv] = await pendingInvitationsFor(db, { ...a, emailVerified: false });
     await revokeInvitation({ db, principalId: ownerId }, workspaceId, inv?.id ?? "");
     await expect(
       acceptInvitation({ db, principalId: a.id }, { token: tokenA }),
@@ -175,6 +176,80 @@ describe.skipIf(!url)("invitations", () => {
         invites: [{ email: `x.${tag}@example.com`, role: "member" }],
       }),
     ).rejects.toBeInstanceOf(CommandError);
+  });
+
+  it("a link the inviter copied lets you join, but doesn't verify the address", async () => {
+    const u = await makeUser("copied");
+    const res = await inviteMembers(
+      { db, principalId: ownerId },
+      workspaceId,
+      { invites: [{ email: u.email, role: "member" }] },
+      { emailed: false },
+    );
+    const joined = await acceptInvitation(
+      { db, principalId: u.id },
+      { token: res.tokens[0]?.token ?? "" },
+    );
+    expect(joined.joined).toBe(true);
+    const [row] = await db.select().from(schema.user).where(eq(schema.user.id, u.id));
+    expect(row?.emailVerified).toBe(false);
+  });
+
+  it("without a verified email, joining or declining in the app needs an inviter you work with", async () => {
+    const u = await makeUser("colleague");
+    const me = { ...u, emailVerified: false };
+    const as = { db, principalId: u.id };
+    const other = await createWorkspace(
+      { db, principalId: ownerId },
+      { name: "Second", urlKey: `inv2-${tag}`, logoUrl: null },
+    );
+    const inviteToOther = () =>
+      inviteMembers({ db, principalId: ownerId }, other?.id ?? "", {
+        invites: [{ email: u.email, role: "member" }],
+      });
+
+    await inviteToOther();
+    const [first] = await pendingInvitationsFor(db, me);
+    expect(first?.canJoin).toBe(false);
+    const id = first?.id ?? "";
+    await expect(acceptInvitation(as, { invitationId: id })).rejects.toThrow(/link/);
+    await expect(declineInvitation(as, id)).rejects.toThrow(/link/);
+
+    // Joining a stranger's workspace doesn't vouch for the account towards the owner.
+    const stranger = await makeUser("stranger");
+    const trap = await createWorkspace(
+      { db, principalId: stranger.id },
+      { name: "Trap", urlKey: `trap-${tag}`, logoUrl: null },
+    );
+    const trapped = await inviteMembers(
+      { db, principalId: stranger.id },
+      trap?.id ?? "",
+      { invites: [{ email: u.email, role: "member" }] },
+      { emailed: false },
+    );
+    await acceptInvitation(as, { token: trapped.tokens[0]?.token ?? "" });
+    expect((await pendingInvitationsFor(db, me))[0]?.canJoin).toBe(false);
+
+    // Once they share a workspace with the owner, it does.
+    const link = await inviteMembers(
+      { db, principalId: ownerId },
+      workspaceId,
+      { invites: [{ email: u.email, role: "member" }] },
+      { emailed: false },
+    );
+    await acceptInvitation(as, { token: link.tokens[0]?.token ?? "" });
+    const [known] = await pendingInvitationsFor(db, me);
+    expect(known?.canJoin).toBe(true);
+    await expect(
+      declineInvitation({ db, principalId: stranger.id }, known?.id ?? ""),
+    ).rejects.toThrow(/not found/);
+    await declineInvitation(as, known?.id ?? "");
+    expect(await pendingInvitationsFor(db, me)).toEqual([]);
+
+    await inviteToOther();
+    const [again] = await pendingInvitationsFor(db, me);
+    const res = await acceptInvitation(as, { invitationId: again?.id ?? "" });
+    expect(res).toMatchObject({ joined: true, workspace: { id: other?.id } });
   });
 
   it("rejects malformed and unknown tokens", async () => {

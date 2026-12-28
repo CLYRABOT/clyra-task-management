@@ -263,6 +263,8 @@ export const invitation = pgTable(
     teamIds: uuid("team_ids").array().notNull().default(sql`'{}'::uuid[]`),
     tokenHash: text("token_hash").notNull(),
     status: invitationStatus("status").notNull().default("pending"),
+    /** False when the inviter was shown the link: opening it then doesn't prove the address. */
+    emailed: boolean("emailed").notNull().default(true),
     expiresAt: ts("expires_at").notNull(),
     createdAt: ts("created_at").notNull().defaultNow(),
   },

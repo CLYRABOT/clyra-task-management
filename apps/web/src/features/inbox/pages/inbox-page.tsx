@@ -11,6 +11,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { defaultRangeExtractor, type Range, useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowLeft, BellOff, MailOpen, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { InboxInvitations } from "#/features/invitations/index.ts";
 import {
   deleteNotifications,
   deleteReadNotifications,
@@ -28,6 +29,7 @@ import {
 } from "#/features/issues/index.ts";
 import { PageHeader } from "#/shared/components/page-header.tsx";
 import { HeaderSlotProvider } from "#/shared/lib/header-slot.tsx";
+import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { InboxDetail } from "../components/inbox-detail.tsx";
 import { InboxOptionsMenu } from "../components/inbox-options-menu.tsx";
@@ -52,6 +54,7 @@ export function InboxPage({ selected }: { selected?: string | undefined }) {
   const workspace = useCurrentWorkspace();
   const navigate = useNavigate();
   const view = useInboxView();
+  const invitations = useMe().pendingInvitations;
   const now = useMinuteClock();
   const notifications = useNotifications(workspace.id);
   const lookups = useIssueLookups(workspace.id);
@@ -296,7 +299,8 @@ export function InboxPage({ selected }: { selected?: string | undefined }) {
             <h1 className="font-medium">Inbox</h1>
           </PageHeader>
         </HeaderSlotProvider>
-        {rows.length === 0 ? (
+        {invitations.length > 0 && <InboxInvitations invitations={invitations} />}
+        {rows.length === 0 && invitations.length > 0 ? null : rows.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
             <div className="flex size-10 items-center justify-center rounded-full bg-subtle text-muted-foreground">
               <BellOff className="size-5" aria-hidden="true" />

@@ -247,6 +247,7 @@ export {
   checkUrlKey,
   createTeam,
   createWorkspace,
+  declineInvitation,
   getInvitationByToken,
   getSecuritySettings,
   type InvitationPreview,

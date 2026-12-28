@@ -28,6 +28,9 @@ docker compose -f deploy/docker/compose.yaml up -d --build
 - `CLYRA_EMAILS=invitations` emails invitations only. Sign-in codes, email verification and changing your address
   are then off, and password reset links go to the log for you to pass on:
   `docker compose -f deploy/docker/compose.yaml logs --since 1h backend | grep reset-password`
+- `CLYRA_EMAILS=none` sends no email at all, so you don't need `SMTP_URL`. Inviting someone gives you a link to pass on
+  yourself, and people with an account also see the invitation in their inbox. Everything the previous point turns off
+  is off here too.
 - Sign-up is invite-only: the first account is open, so **create yours right away**. Set `CLYRA_SIGNUP=open` to let
   anyone join.
 - `CLYRA_HTTP_PORT` changes the local port (default 5183).

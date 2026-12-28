@@ -18,13 +18,14 @@ import {
 } from "@clyra/ui/components/select";
 import { toast } from "@clyra/ui/components/sonner";
 import { Textarea } from "@clyra/ui/components/textarea";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
 import { useId, useState } from "react";
 import { z } from "zod";
+import { type InviteLink, InviteLinks } from "#/features/invitations/index.ts";
 import { OptionPicker, TeamIcon, TeamPreview } from "#/features/issues/index.ts";
 import { ApiError } from "#/shared/lib/api.ts";
-import { initials } from "#/shared/lib/queries.ts";
+import { configQuery, initials } from "#/shared/lib/queries.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { invitationsQuery, inviteMembers, type MemberRole } from "../data/members.ts";
 
@@ -108,6 +109,8 @@ export function InviteDialog({
   const [teamIds, setTeamIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [links, setLinks] = useState<InviteLink[]>([]);
+  const inviteEmails = useQuery(configQuery).data?.inviteEmails ?? true;
   const emailsId = useId();
   const roleId = useId();
   const teamsId = useId();
@@ -117,6 +120,7 @@ export function InviteDialog({
     setRole("member");
     setTeamIds([]);
     setError(null);
+    setLinks([]);
   };
   const close = (next: boolean) => {
     if (!next) reset();
@@ -135,13 +139,14 @@ export function InviteDialog({
         teamIds,
       );
       await queryClient.invalidateQueries(invitationsQuery(workspace.id));
+      if (res.skipped.length) toast.info(`Already members: ${res.skipped.join(", ")}`);
+      if (res.links.length) return setLinks(res.links);
       if (res.invited.length)
         toast.success(
           res.invited.length === 1
             ? `Invitation sent to ${res.invited[0]}`
             : `${res.invited.length} invitations sent`,
         );
-      if (res.skipped.length) toast.info(`Already members: ${res.skipped.join(", ")}`);
       close(false);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Couldn't send the invitations");
@@ -165,70 +170,83 @@ export function InviteDialog({
             Invite to your workspace
           </DialogTitle>
           <DialogDescription className="sr-only">
-            Send invitations by email, with a role and optional teams.
+            {inviteEmails
+              ? "Send invitations by email, with a role and optional teams."
+              : "Create invitation links, with a role and optional teams."}
           </DialogDescription>
         </DialogHeader>
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void submit();
-          }}
-        >
-          <div className="flex flex-col gap-2">
-            <Label htmlFor={emailsId}>Email</Label>
-            <Textarea
-              id={emailsId}
-              aria-label="Emails to invite"
-              placeholder="email@example.com, email2@example.com…"
-              value={text}
-              rows={3}
-              aria-invalid={!!error}
-              aria-describedby={error ? `${emailsId}-error` : undefined}
-              onChange={(e) => {
-                setText(e.target.value);
-                setError(null);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void submit();
-              }}
-            />
-            {error && (
-              <p id={`${emailsId}-error`} className="text-[12px] text-destructive">
-                {error}
-              </p>
-            )}
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor={roleId}>Role</Label>
-            <Select value={role} onValueChange={(v) => setRole(v as InviteRole)}>
-              <SelectTrigger id={roleId} aria-label="Role" className="w-full text-[13px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {ROLES.map((r) => (
-                  <SelectItem key={r.value} value={r.value}>
-                    <span className="font-medium">{r.label}</span>
-                    <span className="text-muted-foreground">{r.hint}</span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          {teams.length > 0 && (
+        {links.length > 0 ? (
+          <>
+            <InviteLinks links={links} />
+            <DialogFooter>
+              <Button className="rounded-full" onClick={() => close(false)}>
+                Done
+              </Button>
+            </DialogFooter>
+          </>
+        ) : (
+          <form
+            className="flex flex-col gap-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submit();
+            }}
+          >
             <div className="flex flex-col gap-2">
-              <Label htmlFor={teamsId}>
-                Add to team <span className="font-normal text-muted-foreground">(optional)</span>
-              </Label>
-              <TeamsPicker id={teamsId} teams={teams} value={teamIds} onChange={setTeamIds} />
+              <Label htmlFor={emailsId}>Email</Label>
+              <Textarea
+                id={emailsId}
+                aria-label="Emails to invite"
+                placeholder="email@example.com, email2@example.com…"
+                value={text}
+                rows={3}
+                aria-invalid={!!error}
+                aria-describedby={error ? `${emailsId}-error` : undefined}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  setError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void submit();
+                }}
+              />
+              {error && (
+                <p id={`${emailsId}-error`} className="text-[12px] text-destructive">
+                  {error}
+                </p>
+              )}
             </div>
-          )}
-          <DialogFooter>
-            <Button type="submit" disabled={busy} className="rounded-full">
-              Send invites
-            </Button>
-          </DialogFooter>
-        </form>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor={roleId}>Role</Label>
+              <Select value={role} onValueChange={(v) => setRole(v as InviteRole)}>
+                <SelectTrigger id={roleId} aria-label="Role" className="w-full text-[13px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {ROLES.map((r) => (
+                    <SelectItem key={r.value} value={r.value}>
+                      <span className="font-medium">{r.label}</span>
+                      <span className="text-muted-foreground">{r.hint}</span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {teams.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <Label htmlFor={teamsId}>
+                  Add to team <span className="font-normal text-muted-foreground">(optional)</span>
+                </Label>
+                <TeamsPicker id={teamsId} teams={teams} value={teamIds} onChange={setTeamIds} />
+              </div>
+            )}
+            <DialogFooter>
+              <Button type="submit" disabled={busy} className="rounded-full">
+                {inviteEmails ? "Send invites" : "Create invitation links"}
+              </Button>
+            </DialogFooter>
+          </form>
+        )}
       </DialogContent>
     </Dialog>
   );
