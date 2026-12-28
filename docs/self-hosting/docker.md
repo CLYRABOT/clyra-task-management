@@ -66,6 +66,46 @@ git pull && docker compose -f deploy/docker/compose.yaml up -d --build
 
 Database changes are applied at startup. Back up first.
 
+## Deploy from GitHub
+
+`.github/workflows/deploy.yml` updates the server after each push to `main`, once every CI job has passed for that
+commit. It connects over SSH and runs `deploy/docker/deploy.sh`, which gets the code, builds, backs up the database to
+`~/clyra-backups` (the last 7 are kept), restarts, and checks that the new version answers. If the build fails, the
+running version stays. If the new version doesn't start, the deploy fails and the site stays down until you fix it.
+
+Install Clyra on the server first, as above. Then, on your own computer, with the `gh` command signed in:
+
+```sh
+SERVER=clyra.example.com
+SERVER_USER=deploy          # the user that runs Clyra on the server; it needs docker and git
+SERVER_PATH=/home/deploy/clyra
+
+# A key used only for deploys, without a password
+ssh-keygen -t ed25519 -N "" -C clyra-deploy -f ~/.ssh/clyra_deploy
+ssh-copy-id -i ~/.ssh/clyra_deploy.pub "$SERVER_USER@$SERVER"
+
+# Only main may use the secrets
+gh api -X PUT 'repos/{owner}/{repo}/environments/production' \
+  -F 'deployment_branch_policy[protected_branches]=false' \
+  -F 'deployment_branch_policy[custom_branch_policies]=true'
+gh api -X POST 'repos/{owner}/{repo}/environments/production/deployment-branch-policies' -f name=main
+
+gh secret set DEPLOY_HOST --env production --body "$SERVER"
+gh secret set DEPLOY_USER --env production --body "$SERVER_USER"
+gh secret set DEPLOY_PATH --env production --body "$SERVER_PATH"
+gh secret set DEPLOY_SSH_KEY --env production < ~/.ssh/clyra_deploy
+ssh-keyscan "$SERVER" 2> /dev/null | gh secret set DEPLOY_KNOWN_HOSTS --env production
+
+gh variable set DEPLOY_ENABLED --body true
+gh workflow run deploy.yml && sleep 5 && gh run watch
+```
+
+- If SSH isn't on port 22, set `DEPLOY_PORT` too, and use `ssh-copy-id -p` and `ssh-keyscan -p`.
+- `gh variable set DEPLOY_ENABLED --body false` turns deploys off.
+- Settings stay in `deploy/docker/.env` on the server; GitHub never sees them.
+- A user who can run docker can control the whole server, so treat the key like the root password.
+- Changing a tracked file on the server by hand stops the next deploy that touches that file.
+
 ## Back up
 
 ```sh

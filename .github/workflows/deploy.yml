@@ -1,0 +1,66 @@
+name: Deploy
+
+# Deploys main to the server, only once every CI job has passed for that commit. Starting it by hand
+# from the Actions tab checks the same.
+# Off until the repository variable DEPLOY_ENABLED is "true". Setup: docs/self-hosting/docker.md.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: deploy-production
+  # Never stop halfway: a newer commit waits its turn.
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # A pull request from a fork can also come from a branch called main, so check for a push.
+    if: >-
+      vars.DEPLOY_ENABLED == 'true' && (
+        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+        (github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.event == 'push' &&
+         github.event.workflow_run.head_branch == 'main')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    env:
+      COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: Check that CI passed for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$COMMIT&event=push&branch=main&status=success" --jq .total_count)
+          [ "$passed" -gt 0 ] || { echo "::error::CI hasn't passed for $COMMIT"; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.COMMIT }}
+          persist-credentials: false
+      - name: Deploy over SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          SSH_USER: ${{ secrets.DEPLOY_USER }}
+          SSH_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+          APP_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          for name in SSH_KEY KNOWN_HOSTS HOST SSH_USER APP_PATH; do
+            [ -n "${!name}" ] || { echo "::error::The secret for $name is missing"; exit 1; }
+          done
+          install -d -m 700 ~/.ssh
+          (umask 077 && printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key)
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" \
+            -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=30 "$SSH_USER@$HOST" \
+            "bash -s -- '$APP_PATH' '$COMMIT'" < deploy/docker/deploy.sh
