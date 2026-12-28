@@ -1,9 +1,11 @@
 import { Button } from "@clyra/ui/components/button";
 import { Input } from "@clyra/ui/components/input";
 import { toast } from "@clyra/ui/components/sonner";
+import { useQuery } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
 import { useState } from "react";
 import { authClient } from "#/shared/lib/auth-client.ts";
+import { configQuery } from "#/shared/lib/queries.ts";
 
 const MESSAGES: Record<string, string> = {
   account_not_linked:
@@ -23,7 +25,12 @@ const MESSAGES: Record<string, string> = {
 export function AuthError({ code }: { code: string }) {
   // Some provider errors arrive as words ("account not linked").
   const key = code.toLowerCase().replaceAll(" ", "_");
-  const message = MESSAGES[key] ?? "Sign-in didn't work. Try again, or use another method.";
+  const accountEmails = useQuery(configQuery).data?.accountEmails ?? true;
+  const unlinked = key === "account_not_linked";
+  const message =
+    unlinked && !accountEmails
+      ? "This email already has a Clyra account with a password. Sign in with your password."
+      : (MESSAGES[key] ?? "Sign-in didn't work. Try again, or use another method.");
   return (
     <div
       role="alert"
@@ -33,7 +40,7 @@ export function AuthError({ code }: { code: string }) {
         <CircleAlert className="mt-0.5 size-4 shrink-0 text-destructive" />
         <p>{message}</p>
       </div>
-      {key === "account_not_linked" && <ResendVerification />}
+      {unlinked && accountEmails && <ResendVerification />}
     </div>
   );
 }

@@ -22,6 +22,8 @@ export interface AppDeps {
     sso: { id: "oidc" | "saml"; name: string }[];
     signup: "open" | "invite-only";
     requireEmailVerification: boolean;
+    /** False when the server emails invitations only (CLYRA_EMAILS). */
+    accountEmails: boolean;
   };
 }
 
@@ -47,6 +49,7 @@ export function createApp(deps: AppDeps) {
         sso: [],
         signup: "open",
         requireEmailVerification: false,
+        accountEmails: true,
       }),
       version: deps.version,
     }),

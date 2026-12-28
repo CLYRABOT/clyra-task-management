@@ -133,7 +133,7 @@ export function CredentialsForm({ mode, redirect, initialEmail }: Props) {
           <form.SubmitButton className="mt-1">
             {mode === "signin" ? "Sign in" : "Create account"}
           </form.SubmitButton>
-          {mode === "signin" && (
+          {mode === "signin" && config.data?.accountEmails && (
             <Button
               type="button"
               variant="outline"

@@ -25,6 +25,15 @@ describe("loadEnv", () => {
     );
   });
 
+  it("refuses invitation-only email when sign-in needs a verification email", () => {
+    const env = { ...valid, CLYRA_EMAILS: "invitations" };
+    expect(loadEnv(valid).CLYRA_EMAILS).toBe("all");
+    expect(loadEnv(env).CLYRA_EMAILS).toBe("invitations");
+    expect(() => loadEnv({ ...env, CLYRA_REQUIRE_EMAIL_VERIFICATION: "true" })).toThrowError(
+      /CLYRA_EMAILS/,
+    );
+  });
+
   describe("SSO", () => {
     const oidc = {
       ...valid,

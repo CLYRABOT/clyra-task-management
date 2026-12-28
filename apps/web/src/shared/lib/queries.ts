@@ -71,6 +71,8 @@ export type PublicConfig = {
   sso: { id: "oidc" | "saml"; name: string }[];
   signup: "open" | "invite-only";
   requireEmailVerification: boolean;
+  /** False: only invitations are emailed, so don't offer reset links, codes or verification. */
+  accountEmails: boolean;
   /** The running server's version (settings Overview). */
   version: string;
 };

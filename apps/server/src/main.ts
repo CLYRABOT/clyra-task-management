@@ -53,6 +53,11 @@ const saml =
 const smtpUrl =
   env.SMTP_URL ?? (env.NODE_ENV === "development" ? "smtp://localhost:1025" : undefined);
 const mailer = createMailer({ smtpUrl, from: env.MAIL_FROM, log });
+// Invitations only: account emails go to the log, where an admin can still copy a reset link.
+const accountEmails = env.CLYRA_EMAILS === "all";
+const accountMailer = accountEmails
+  ? mailer
+  : createMailer({ from: env.MAIL_FROM, log, logReason: "CLYRA_EMAILS=invitations" });
 if (!smtpUrl) log.warn("SMTP_URL is not set: emails will be written to the log instead of sent");
 
 // Dev uses the Valkey container from `pnpm db:up`. Without Redis, a per-process cache is used.
@@ -65,7 +70,7 @@ const auth = createAuth({
   db,
   baseUrl: env.CLYRA_URL,
   secret: env.CLYRA_SECRET_KEY,
-  mailer,
+  mailer: accountMailer,
   google,
   sso: SSO_DOMAINS && (oidc || saml) ? { domains: SSO_DOMAINS, oidc, saml } : undefined,
   requireEmailVerification: env.CLYRA_REQUIRE_EMAIL_VERIFICATION,
@@ -120,6 +125,7 @@ const app = createApp({
       ],
       signup: env.CLYRA_SIGNUP,
       requireEmailVerification: env.CLYRA_REQUIRE_EMAIL_VERIFICATION,
+      accountEmails,
     },
   }),
 });
