@@ -31,6 +31,8 @@ const host = typeof window === "undefined" ? "clyra.app/" : `${window.location.h
 
 export function WorkspaceStep() {
   const me = useMe();
+  // No workspace is open yet, so no live connection: ask often enough to feel live.
+  useQuery({ ...meQuery, refetchInterval: 5_000 });
   const invited = me.pendingInvitations.length > 0;
   const { another } = useSearch({ strict: false }) as { another?: boolean };
   const home = me.workspaces[0] ? `/${me.workspaces[0].urlKey}` : null;

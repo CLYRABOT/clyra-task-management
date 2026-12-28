@@ -234,7 +234,7 @@ export {
   useSubscribedIssueIds,
   useTeamNotificationSetting,
 } from "./data/subscriptions.ts";
-export { disposeEngines, useSyncStatus } from "./data/sync.ts";
+export { disposeEngines, onInvitationsChanged, useSyncStatus } from "./data/sync.ts";
 export {
   canSelfJoin,
   joinTeam,

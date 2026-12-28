@@ -25,6 +25,8 @@ export type SyncEngineOptions = {
   onReloadRequired?: () => void;
   /** The server dropped us from the workspace (suspended, or left): there is nothing to sync. */
   onAccessLost?: () => void;
+  /** Invitations changed: yours, or the ones this workspace sent. Runs in every tab. */
+  onInvitations?: (scope: "mine" | "workspace") => void;
 };
 
 /** What the leader tab relays to the other tabs over the BroadcastChannel. */

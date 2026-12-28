@@ -450,9 +450,8 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
     stateTypes: ["unstarted", "started"],
   });
   const unread = useUnreadNotificationCount(workspace.id);
-  // Invitations come from other workspaces, so this one's sync stream can't announce them.
   const invitations =
-    useQuery({ ...meQuery, refetchInterval: 60_000 }).data?.pendingInvitations.length ?? 0;
+    useQuery({ ...meQuery, refetchInterval: 5 * 60_000 }).data?.pendingInvitations.length ?? 0;
   const joinLabel = joinTeamLabel(workspace);
   const ws = { workspace: workspace.urlKey };
 

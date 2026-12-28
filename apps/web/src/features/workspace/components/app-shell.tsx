@@ -15,7 +15,9 @@ import { HeaderSlotProvider } from "#/shared/lib/header-slot.tsx";
 import { SaveViewSlotProvider } from "#/shared/lib/save-view-slot.tsx";
 import { setShell, useShell } from "#/shared/lib/shell-store.ts";
 import { useShortcut } from "#/shared/lib/shortcuts.ts";
+import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { useReportTimeZone } from "../time-zone.ts";
+import { useLiveInvitations } from "../use-live-invitations.ts";
 import { LiveBar } from "./live-bar.tsx";
 import { Sidebar, WorkspaceShortcuts } from "./sidebar.tsx";
 import { TeamShortcuts } from "./team-shortcuts.tsx";
@@ -53,6 +55,7 @@ function SettingsEscape() {
  */
 export function AppShell({ children }: { children: ReactNode }) {
   useReportTimeZone();
+  useLiveInvitations(useCurrentWorkspace().id);
   const collapsed = useShell((s) => s.sidebarCollapsed);
   const mobileOpen = useShell((s) => s.mobileNavOpen);
   const settings = useShellMode();

@@ -65,6 +65,17 @@ const MODEL_TO_KEY = {
 
 const engines = new Map<string, SyncEngine>();
 
+type InvitationsListener = (scope: "mine" | "workspace", workspaceId: string) => void;
+const invitationsListeners = new Set<InvitationsListener>();
+
+/** Hear when your invitations, or the ones an open workspace sent, change on the server. */
+export function onInvitationsChanged(fn: InvitationsListener) {
+  invitationsListeners.add(fn);
+  return () => {
+    invitationsListeners.delete(fn);
+  };
+}
+
 /** Copy one collection into the store, replacing only this workspace's rows. */
 function mirror(workspaceId: string, engine: SyncEngine) {
   for (const [model, key] of Object.entries(MODEL_TO_KEY) as [
@@ -105,6 +116,9 @@ export function engineFor(workspaceId: string): SyncEngine {
     onReloadRequired: () => window.location.reload(),
     // The app root sends the user on to another workspace they belong to, or to onboarding.
     onAccessLost: () => window.location.assign("/"),
+    onInvitations: (scope) => {
+      for (const fn of invitationsListeners) fn(scope, workspaceId);
+    },
   });
   engines.set(workspaceId, engine);
   mirror(workspaceId, engine);

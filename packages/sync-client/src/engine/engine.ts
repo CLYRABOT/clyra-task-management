@@ -115,6 +115,8 @@ export function createSyncEngine(opts: SyncEngineOptions) {
       replica.dropTeams(teamsOf(msg.removed));
       const added = teamsOf(msg.added);
       if (added.length) await partialBootstrap(added);
+    } else if (msg.t === "invitations") {
+      opts.onInvitations?.(msg.scope);
     } else if (msg.t === "rebootstrap") {
       await fullBootstrap();
     } else if (msg.t === "reload") {

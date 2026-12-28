@@ -2,6 +2,7 @@
  * Validation shared by the web forms and the server commands, so both reject the same input.
  */
 import { z } from "zod";
+import { usernameSchema } from "../account/index.ts";
 import { isTimeZone } from "../preferences/index.ts";
 
 export const RESERVED_URL_KEYS = new Set([
@@ -97,7 +98,16 @@ export const inviteRoleSchema = z.enum(["admin", "member", "guest"]);
 export const invitesSchema = z.object({
   invites: z
     .array(
-      z.object({ email: z.email("Enter a valid email").toLowerCase(), role: inviteRoleSchema }),
+      z
+        .object({
+          email: z.email("Enter a valid email").toLowerCase().optional(),
+          /** Someone who already has an account here. */
+          username: usernameSchema.optional(),
+          role: inviteRoleSchema,
+        })
+        .refine((i) => (i.email === undefined) !== (i.username === undefined), {
+          message: "Give an email or a username",
+        }),
     )
     .min(1)
     .max(50),
