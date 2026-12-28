@@ -10,8 +10,10 @@ import {
   declineInvitation,
   getInvitationByToken,
   inviteMembers,
+  listInvitations,
   pendingInvitationsFor,
   revokeInvitation,
+  searchInvitable,
   updateProfile,
 } from "../../index.ts";
 
@@ -250,6 +252,86 @@ describe.skipIf(!url)("invitations", () => {
     const [again] = await pendingInvitationsFor(db, me);
     const res = await acceptInvitation(as, { invitationId: again?.id ?? "" });
     expect(res).toMatchObject({ joined: true, workspace: { id: other?.id } });
+  });
+
+  it("invites by username: only that account can answer, and its address stays hidden", async () => {
+    const u = await makeUser("picked");
+    const thief = await makeUser("thief", { verified: true });
+    const owner = { db, principalId: ownerId };
+    const handle = `picked_${tag}`;
+    await db.update(schema.user).set({ username: handle }).where(eq(schema.user.id, u.id));
+    const res = await inviteMembers(owner, workspaceId, {
+      invites: [{ username: handle, role: "member" }],
+    });
+    expect(res.invited).toEqual([`@${handle}`]);
+    const listed = (await listInvitations(owner, workspaceId)).find((i) => i.user?.id === u.id);
+    expect(listed).toMatchObject({ email: null, user: { username: handle } });
+
+    // Someone else holding the address (the invitee changed theirs) gets nowhere.
+    await db
+      .update(schema.user)
+      .set({ email: `moved.${tag}@example.com` })
+      .where(eq(schema.user.id, u.id));
+    await db.update(schema.user).set({ email: u.email }).where(eq(schema.user.id, thief.id));
+    expect(
+      await pendingInvitationsFor(db, { ...thief, email: u.email, emailVerified: true }),
+    ).toEqual([]);
+    const id = listed?.id ?? "";
+    await expect(
+      acceptInvitation({ db, principalId: thief.id }, { invitationId: id }),
+    ).rejects.toBeInstanceOf(CommandError);
+
+    // The picked account joins without a verified email, and that proves nothing about it.
+    const [mine] = await pendingInvitationsFor(db, {
+      id: u.id,
+      email: `moved.${tag}@example.com`,
+      emailVerified: false,
+    });
+    expect(mine).toMatchObject({ id, canJoin: true });
+    expect(await acceptInvitation({ db, principalId: u.id }, { invitationId: id })).toMatchObject({
+      joined: true,
+    });
+    const [row] = await db.select().from(schema.user).where(eq(schema.user.id, u.id));
+    expect(row?.emailVerified).toBe(false);
+
+    const again = await inviteMembers(owner, workspaceId, {
+      invites: [{ username: handle, role: "member" }],
+    });
+    expect(again).toMatchObject({ invited: [], skipped: [`@${handle}`] });
+    await expect(
+      inviteMembers(owner, workspaceId, { invites: [{ username: "nobody-xyz", role: "member" }] }),
+    ).rejects.toThrow(/@nobody-xyz/);
+  });
+
+  it("searches people by username or name, for admins only and without addresses", async () => {
+    const u = await makeUser("findable");
+    const handle = `zed_${tag}`;
+    await db
+      .update(schema.user)
+      .set({ username: handle, name: `Grace Hopper${tag}`, profileCompletedAt: new Date() })
+      .where(eq(schema.user.id, u.id));
+    const owner = { db, principalId: ownerId };
+    const byHandle = await searchInvitable(owner, workspaceId, `@${handle.slice(0, -1)}`);
+    expect(byHandle).toEqual([
+      { id: u.id, name: `Grace Hopper${tag}`, username: handle, image: null, status: null },
+    ]);
+    expect(await searchInvitable(owner, workspaceId, `hopper${tag}`)).toHaveLength(1);
+    expect(await searchInvitable(owner, workspaceId, "z")).toEqual([]);
+    // Wildcards are text: "_" only matches itself.
+    expect(await searchInvitable(owner, workspaceId, `___${tag}`)).toEqual([]);
+
+    // An invitation to the address doesn't give away that it belongs to this account.
+    await invite(u.email);
+    expect((await searchInvitable(owner, workspaceId, handle))[0]?.status).toBeNull();
+    await inviteMembers(owner, workspaceId, { invites: [{ username: handle, role: "member" }] });
+    expect((await searchInvitable(owner, workspaceId, handle))[0]?.status).toBe("invited");
+    const [inv] = await pendingInvitationsFor(db, { ...u, emailVerified: false });
+    await acceptInvitation({ db, principalId: u.id }, { invitationId: inv?.id ?? "" });
+    expect((await searchInvitable(owner, workspaceId, handle))[0]?.status).toBe("member");
+
+    await expect(searchInvitable({ db, principalId: u.id }, workspaceId, "gr")).rejects.toThrow(
+      /permission/,
+    );
   });
 
   it("rejects malformed and unknown tokens", async () => {

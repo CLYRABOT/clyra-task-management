@@ -19,7 +19,9 @@ export type WorkspaceMember = {
 
 export type PendingInvite = {
   id: string;
-  email: string;
+  /** Null when invited by username: the inviter doesn't get to see the address. */
+  email: string | null;
+  user: { id: string; name: string; username: string; image: string | null } | null;
   role: MemberRole;
   createdAt: string;
   expiresAt: string;
@@ -45,6 +47,25 @@ export const invitationsQuery = (workspaceId: string) =>
       ),
   });
 
+export type InvitablePerson = {
+  id: string;
+  name: string;
+  username: string;
+  image: string | null;
+  status: "member" | "invited" | null;
+};
+
+/** People on this server whose username or name starts with `q`. */
+export const invitableQuery = (workspaceId: string, q: string) =>
+  queryOptions({
+    queryKey: ["invitable", workspaceId, q],
+    queryFn: () =>
+      api<{ people: InvitablePerson[] }>(
+        `/api/v1/workspaces/${workspaceId}/invitable?q=${encodeURIComponent(q)}`,
+      ).then((r) => r.people),
+    staleTime: 10_000,
+  });
+
 export const updateMember = (
   workspaceId: string,
   principalId: string,
@@ -58,21 +79,16 @@ export const updateMember = (
 export const revokeInvite = (workspaceId: string, invitationId: string) =>
   api(`/api/v1/workspaces/${workspaceId}/invitations/${invitationId}`, { method: "DELETE" });
 
-export const resendInvite = (workspaceId: string, email: string, role: MemberRole) =>
-  api(`/api/v1/workspaces/${workspaceId}/invitations`, {
-    method: "POST",
-    body: { invites: [{ email, role }] },
-  });
-
 export const inviteMembers = (
   workspaceId: string,
-  invites: { email: string; role: MemberRole }[],
+  invites: ({ email: string } | { username: string })[],
+  role: MemberRole,
   teamIds: string[],
 ) =>
   api<{ invited: string[]; skipped: string[]; links: InviteLink[] }>(
     `/api/v1/workspaces/${workspaceId}/invitations`,
     {
       method: "POST",
-      body: { invites, teamIds },
+      body: { invites: invites.map((i) => ({ ...i, role })), teamIds },
     },
   );

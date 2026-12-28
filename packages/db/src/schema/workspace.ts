@@ -257,6 +257,8 @@ export const invitation = pgTable(
       .notNull()
       .references(() => workspace.id, { onDelete: "cascade" }),
     email: text("email").notNull(),
+    /** Set when someone was picked by username: the invitation is for this account. */
+    userId: uuid("user_id").references(() => user.id, { onDelete: "cascade" }),
     role: memberRole("role").notNull(),
     invitedBy: uuid("invited_by").references(() => principal.id, { onDelete: "set null" }),
     /** Teams the invitee joins on accepting, besides the public ones members join anyway. */

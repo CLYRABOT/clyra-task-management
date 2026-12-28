@@ -525,12 +525,12 @@ test("members: invite by email into a team, then revoke the invite", async ({ pa
   const urlKey = await onboardOwner(page, id);
   await page.goto(`/${urlKey}/settings/members?invite=1`);
   const dialog = page.getByRole("dialog", { name: "Invite to your workspace" });
-  await dialog.getByLabel("Emails to invite").fill("not-an-email");
+  await dialog.getByLabel("People to invite").fill("not-an-email");
   await dialog.getByRole("button", { name: "Send invites" }).click();
-  await expect(dialog.getByText("Not an email: not-an-email")).toBeVisible();
+  await expect(dialog.getByText("enter a full email: not-an-email")).toBeVisible();
 
   const email = `new.${id}@example.com`;
-  await dialog.getByLabel("Emails to invite").fill(email);
+  await dialog.getByLabel("People to invite").fill(email);
   await dialog.getByRole("button", { name: "Add to teams" }).click();
   await page.getByRole("option", { name: /ENG/ }).click();
   await page.keyboard.press("Escape");

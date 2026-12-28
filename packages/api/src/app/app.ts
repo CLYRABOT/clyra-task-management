@@ -67,6 +67,7 @@ import {
   revokeApiKey,
   revokeInvitation,
   saveSlaRules,
+  searchInvitable,
   searchWorkspace,
   setDocumentLinkAccess,
   setTeamInheritance,
@@ -888,7 +889,10 @@ export function createApi(deps: {
     const { invited, skipped } = result;
     const linkTo = (token: string) => new URL(`/invite/${token}`, baseUrl).toString();
     if (!inviteEmails) {
-      const links = result.tokens.map((t) => ({ email: t.email, url: linkTo(t.token) }));
+      // Someone picked by username answers in their inbox; they need no link.
+      const links = result.tokens
+        .filter((t) => !t.userId)
+        .map((t) => ({ email: t.email, url: linkTo(t.token) }));
       return c.json({ invited, skipped, links }, 201);
     }
     // After commit. Delivery failures are logged, not surfaced: the invite exists and can be
@@ -911,6 +915,11 @@ export function createApi(deps: {
   api.get("/api/v1/workspaces/:id/invitations", async (c) => {
     const invitations = await listInvitations(cmd(c), c.req.param("id"));
     return c.json({ invitations });
+  });
+
+  api.get("/api/v1/workspaces/:id/invitable", async (c) => {
+    const people = await searchInvitable(cmd(c), c.req.param("id"), c.req.query("q") ?? "");
+    return c.json({ people });
   });
 
   api.delete("/api/v1/workspaces/:id/invitations/:invitationId", async (c) => {

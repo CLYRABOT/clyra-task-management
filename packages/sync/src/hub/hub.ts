@@ -4,6 +4,7 @@ import type { Duplex } from "node:stream";
 import { loadActor, syncGroupsFor } from "@clyra/commands";
 import { type Database, schema } from "@clyra/db";
 import {
+  INVITATIONS_CHANNEL,
   SESSION_REVOKED_CHANNEL,
   SESSION_REVOKED_CLOSE,
   type ServerMessage,
@@ -134,6 +135,15 @@ export function createSyncHub(deps: {
     }
   }
 
+  /** Only a nudge to refetch: the API decides what each person may see. */
+  function onInvitations(payload: string) {
+    const [kind, id] = payload.split(":");
+    for (const c of conns) {
+      if (kind === "user" && c.principalId === id) send(c, { t: "invitations", scope: "mine" });
+      if (kind === "ws" && c.workspaceId === id) send(c, { t: "invitations", scope: "workspace" });
+    }
+  }
+
   const send = (c: Conn, msg: ServerMessage) => {
     if (c.ws.readyState !== c.ws.OPEN) return;
     if (c.ws.bufferedAmount > MAX_BUFFERED_BYTES) {
@@ -217,10 +227,12 @@ export function createSyncHub(deps: {
         await client.query("LISTEN sync");
         await client.query("LISTEN presence");
         await client.query(`LISTEN ${SESSION_REVOKED_CHANNEL}`);
+        await client.query(`LISTEN ${INVITATIONS_CHANNEL}`);
         listener = client;
         client.on("notification", (msg) => {
           if (msg.channel === "presence") return onRemotePresence(msg.payload ?? "");
           if (msg.channel === SESSION_REVOKED_CHANNEL) return closeSession(msg.payload ?? "");
+          if (msg.channel === INVITATIONS_CHANNEL) return onInvitations(msg.payload ?? "");
           const workspaceId = (msg.payload ?? "").split(":")[0];
           if (workspaceId) scheduleFanout(workspaceId);
         });

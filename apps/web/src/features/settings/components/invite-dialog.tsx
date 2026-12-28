@@ -17,36 +17,23 @@ import {
   SelectValue,
 } from "@clyra/ui/components/select";
 import { toast } from "@clyra/ui/components/sonner";
-import { Textarea } from "@clyra/ui/components/textarea";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
 import { useId, useState } from "react";
-import { z } from "zod";
 import { type InviteLink, InviteLinks } from "#/features/invitations/index.ts";
 import { OptionPicker, TeamIcon, TeamPreview } from "#/features/issues/index.ts";
 import { ApiError } from "#/shared/lib/api.ts";
 import { configQuery, initials } from "#/shared/lib/queries.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { invitationsQuery, inviteMembers, type MemberRole } from "../data/members.ts";
+import { addInvitees, type Invitee, InviteePicker, parseEmails } from "./invitee-picker.tsx";
 
-const email = z.email();
 type InviteRole = Exclude<MemberRole, "owner">;
 const ROLES: { value: InviteRole; label: string; hint: string }[] = [
   { value: "member", label: "Member", hint: "Joins public teams and works in them." },
   { value: "admin", label: "Admin", hint: "Also manages members, teams and settings." },
   { value: "guest", label: "Guest", hint: "Sees only the teams picked below." },
 ];
-
-/** Splits "a@x.com, b@y.com\nc@z.com" into addresses, and reports the ones that aren't valid. */
-export function parseEmails(text: string): { valid: string[]; invalid: string[] } {
-  const parts = [...new Set(text.split(/[\s,;]+/).map((p) => p.trim().toLowerCase()))].filter(
-    Boolean,
-  );
-  return {
-    valid: parts.filter((p) => email.safeParse(p).success),
-    invalid: parts.filter((p) => !email.safeParse(p).success),
-  };
-}
 
 function TeamsPicker({
   teams,
@@ -104,6 +91,7 @@ export function InviteDialog({
 }) {
   const workspace = useCurrentWorkspace();
   const queryClient = useQueryClient();
+  const [invitees, setInvitees] = useState<Invitee[]>([]);
   const [text, setText] = useState("");
   const [role, setRole] = useState<InviteRole>("member");
   const [teamIds, setTeamIds] = useState<string[]>([]);
@@ -111,11 +99,15 @@ export function InviteDialog({
   const [busy, setBusy] = useState(false);
   const [links, setLinks] = useState<InviteLink[]>([]);
   const inviteEmails = useQuery(configQuery).data?.inviteEmails ?? true;
+  // Without email, people without an account get their invitation as a link.
+  const needsLinks =
+    !inviteEmails && (text.includes("@", 1) || invitees.some((i) => i.kind === "email"));
   const emailsId = useId();
   const roleId = useId();
   const teamsId = useId();
 
   const reset = () => {
+    setInvitees([]);
     setText("");
     setRole("member");
     setTeamIds([]);
@@ -129,13 +121,19 @@ export function InviteDialog({
 
   const submit = async () => {
     const { valid, invalid } = parseEmails(text);
-    if (invalid.length) return setError(`Not an email: ${invalid.join(", ")}`);
-    if (!valid.length) return setError("Enter at least one email");
+    if (invalid.length)
+      return setError(`Pick someone from the list, or enter a full email: ${invalid.join(", ")}`);
+    const all = addInvitees(
+      invitees,
+      valid.map((email) => ({ kind: "email", email })),
+    );
+    if (!all.length) return setError("Add at least one person");
     setBusy(true);
     try {
       const res = await inviteMembers(
         workspace.id,
-        valid.map((e) => ({ email: e, role })),
+        all.map((i) => (i.kind === "email" ? { email: i.email } : { username: i.person.username })),
+        role,
         teamIds,
       );
       await queryClient.invalidateQueries(invitationsQuery(workspace.id));
@@ -171,8 +169,8 @@ export function InviteDialog({
           </DialogTitle>
           <DialogDescription className="sr-only">
             {inviteEmails
-              ? "Send invitations by email, with a role and optional teams."
-              : "Create invitation links, with a role and optional teams."}
+              ? "Invite people by username or email, with a role and optional teams."
+              : "Invite people by username, or create links for email addresses."}
           </DialogDescription>
         </DialogHeader>
         {links.length > 0 ? (
@@ -186,29 +184,29 @@ export function InviteDialog({
           </>
         ) : (
           <form
-            className="flex flex-col gap-4"
+            className="flex min-w-0 flex-col gap-4"
             onSubmit={(e) => {
               e.preventDefault();
               void submit();
             }}
           >
             <div className="flex flex-col gap-2">
-              <Label htmlFor={emailsId}>Email</Label>
-              <Textarea
+              <Label htmlFor={emailsId}>People</Label>
+              <InviteePicker
                 id={emailsId}
-                aria-label="Emails to invite"
-                placeholder="email@example.com, email2@example.com…"
-                value={text}
-                rows={3}
-                aria-invalid={!!error}
-                aria-describedby={error ? `${emailsId}-error` : undefined}
-                onChange={(e) => {
-                  setText(e.target.value);
+                workspaceId={workspace.id}
+                value={invitees}
+                onChange={(next) => {
+                  setInvitees(next);
                   setError(null);
                 }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void submit();
+                text={text}
+                onTextChange={(next) => {
+                  setText(next);
+                  setError(null);
                 }}
+                onSubmit={() => void submit()}
+                errorId={error ? `${emailsId}-error` : undefined}
               />
               {error && (
                 <p id={`${emailsId}-error`} className="text-[12px] text-destructive">
@@ -242,7 +240,7 @@ export function InviteDialog({
             )}
             <DialogFooter>
               <Button type="submit" disabled={busy} className="rounded-full">
-                {inviteEmails ? "Send invites" : "Create invitation links"}
+                {needsLinks ? "Create invitation links" : "Send invites"}
               </Button>
             </DialogFooter>
           </form>

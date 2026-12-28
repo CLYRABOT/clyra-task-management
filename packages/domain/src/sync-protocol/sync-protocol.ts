@@ -226,6 +226,8 @@ export type ServerMessage =
   | { t: "ping" }
   /** Everyone with a live connection to this workspace right now (principal ids). */
   | { t: "presence"; users: string[] }
+  /** Refetch: invitations addressed to you, or this workspace's invitations and members. */
+  | { t: "invitations"; scope: "mine" | "workspace" }
   | { t: "rebootstrap"; reason: "cursor_too_old" | "too_far_behind" }
   | { t: "reload"; schemaVersion: number };
 
@@ -239,6 +241,9 @@ export function teamIdOfGroup(group: string): string | null {
 
 /** Postgres NOTIFY channel carrying the id of a revoked session: open sockets of it get closed. */
 export const SESSION_REVOKED_CHANNEL = "session_revoked";
+
+/** NOTIFY channel for changed invitations, carrying `user:<id>` or `ws:<id>`. */
+export const INVITATIONS_CHANNEL = "invitations";
 
 /** WebSocket close code for a socket whose session was revoked: the client reloads and signs in. */
 export const SESSION_REVOKED_CLOSE = 4401;

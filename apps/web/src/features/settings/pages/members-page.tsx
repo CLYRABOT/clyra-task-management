@@ -143,6 +143,8 @@ function MemberMenu({ member }: { member: WorkspaceMember }) {
   );
 }
 
+const inviteLabel = (i: PendingInvite) => (i.user ? `@${i.user.username}` : (i.email ?? ""));
+
 function InviteMenu({ invite }: { invite: PendingInvite }) {
   const workspace = useCurrentWorkspace();
   const queryClient = useQueryClient();
@@ -151,10 +153,15 @@ function InviteMenu({ invite }: { invite: PendingInvite }) {
   const refresh = () => queryClient.invalidateQueries(invitationsQuery(workspace.id));
   const resend = useMutation({
     mutationFn: () =>
-      inviteMembers(workspace.id, [{ email: invite.email, role: invite.role }], invite.teamIds),
+      inviteMembers(
+        workspace.id,
+        [invite.user ? { username: invite.user.username } : { email: invite.email ?? "" }],
+        invite.role,
+        invite.teamIds,
+      ),
     onSuccess: (res) => {
       if (res.links.length) setLinks(res.links);
-      else toast.success(`Invitation sent to ${invite.email}`);
+      else toast.success(`Invitation sent to ${inviteLabel(invite)}`);
       void refresh();
     },
     onError: (e) => toast.error(errorText(e)),
@@ -171,7 +178,7 @@ function InviteMenu({ invite }: { invite: PendingInvite }) {
           <Button
             variant="ghost"
             size="icon-xs"
-            aria-label={`Manage invite for ${invite.email}`}
+            aria-label={`Manage invite for ${inviteLabel(invite)}`}
             className="text-muted-foreground opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
           >
             <Ellipsis aria-hidden="true" />
@@ -179,7 +186,7 @@ function InviteMenu({ invite }: { invite: PendingInvite }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-44">
           <DropdownMenuItem className="text-[13px]" onSelect={() => resend.mutate()}>
-            {inviteEmails ? "Resend invite" : "New invitation link…"}
+            {inviteEmails || invite.user ? "Resend invite" : "New invitation link…"}
           </DropdownMenuItem>
           <DropdownMenuItem
             className="text-[13px]"
@@ -254,8 +261,11 @@ function Members() {
     const active = shown.filter((m) => m.status === "active").sort(cmp);
     const suspended = shown.filter((m) => m.status === "suspended").sort(cmp);
     const pending = invites
-      .filter((i) => matches(i.email))
-      .sort((a, b) => a.email.localeCompare(b.email) * (sort.key === "email" ? sort.dir : 1));
+      .filter((i) => matches(inviteLabel(i), i.user?.name ?? ""))
+      .sort(
+        (a, b) =>
+          inviteLabel(a).localeCompare(inviteLabel(b)) * (sort.key === "email" ? sort.dir : 1),
+      );
     return {
       active: filter === "all" || filter === "members" ? active : [],
       suspended: filter === "all" || filter === "suspended" ? suspended : [],
@@ -277,9 +287,9 @@ function Members() {
         m.lastSeenAt ?? "",
       ]),
       ...invites.map((i) => [
-        "",
-        "",
-        i.email,
+        i.user?.name ?? "",
+        i.user?.username ?? "",
+        i.email ?? "",
         ROLE_LABEL[i.role],
         "invited",
         i.teamIds.length,
@@ -386,12 +396,22 @@ function Members() {
     <tr key={i.id} className="group/row h-14 hover:[&>td]:bg-subtle/40">
       <td className="pr-3 pl-3">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-dashed text-muted-foreground">
-            <Mail className="size-3.5" aria-hidden="true" />
-          </span>
+          {i.user ? (
+            <UserAvatar
+              id={i.user.id}
+              name={i.user.name}
+              image={i.user.image}
+              className="size-7 opacity-70"
+            />
+          ) : (
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-dashed text-muted-foreground">
+              <Mail className="size-3.5" aria-hidden="true" />
+            </span>
+          )}
           <div className="min-w-0">
-            <p className="truncate font-medium">{i.email}</p>
+            <p className="truncate font-medium">{i.user?.name ?? i.email}</p>
             <p className="truncate text-[12px] text-muted-foreground">
+              {i.user && `@${i.user.username} · `}
               {i.expired ? "Invite expired" : "Invited"}
             </p>
           </div>

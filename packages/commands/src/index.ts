@@ -258,6 +258,7 @@ export {
   listMembers,
   pendingInvitationsFor,
   revokeInvitation,
+  searchInvitable,
   suspendMember,
   unsuspendMember,
   updateSecuritySettings,
