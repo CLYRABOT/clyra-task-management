@@ -1,4 +1,4 @@
-/** Settings → Documents: Templates and a team's Templates tab (DOC16), and Document sharing (DOC20). */
+/** Settings → Features: Templates and a team's Templates tab (DOC16), and Document sharing (DOC20). */
 import { DocumentSharingSettings, DocumentTemplateList } from "#/features/documents/index.ts";
 import { SettingsFrame } from "#/shared/components/settings-frame.tsx";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";

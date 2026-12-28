@@ -18,6 +18,8 @@ export interface AppDeps {
   /** Public flags the web app needs before sign-in. */
   publicConfig?: {
     googleAuth: boolean;
+    /** Company sign-in buttons to show. */
+    sso: { id: "oidc" | "saml"; name: string }[];
     signup: "open" | "invite-only";
     requireEmailVerification: boolean;
   };
@@ -42,6 +44,7 @@ export function createApp(deps: AppDeps) {
     c.json({
       ...(deps.publicConfig ?? {
         googleAuth: false,
+        sso: [],
         signup: "open",
         requireEmailVerification: false,
       }),

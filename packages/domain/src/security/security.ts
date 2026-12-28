@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-/** Ways to sign in that a workspace can allow or refuse (W2). SAML joins with the `ee/` work. */
-export const LOGIN_METHODS = ["password", "email", "google", "passkey", "oidc"] as const;
+/** Ways to sign in that a workspace can allow or refuse (W2). */
+export const LOGIN_METHODS = ["password", "email", "google", "passkey", "oidc", "saml"] as const;
 export type LoginMethod = (typeof LOGIN_METHODS)[number];
 
 export const LOGIN_METHOD_LABELS: Record<LoginMethod, string> = {
@@ -10,6 +10,7 @@ export const LOGIN_METHOD_LABELS: Record<LoginMethod, string> = {
   google: "Google",
   passkey: "Passkey",
   oidc: "OpenID Connect",
+  saml: "SAML",
 };
 
 export const loginMethodSchema = z.enum(LOGIN_METHODS);
@@ -57,13 +58,11 @@ export function loginMethodOf(authMethod: string | null | undefined): LoginMetho
       return "email";
     case "google":
     case "passkey":
+    case "oidc":
+    case "saml":
       return authMethod;
-    case undefined:
-    case null:
-      return null;
     default:
-      // Any other OAuth/OIDC callback provider.
-      return authMethod.startsWith("sso") || authMethod.startsWith("oidc") ? "oidc" : null;
+      return null;
   }
 }
 

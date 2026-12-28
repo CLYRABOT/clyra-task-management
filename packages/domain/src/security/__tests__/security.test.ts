@@ -28,7 +28,9 @@ describe("workspace security", () => {
     expect(loginMethodOf("password")).toBe("password");
     expect(loginMethodOf("email_code")).toBe("email");
     expect(loginMethodOf("google")).toBe("google");
-    expect(loginMethodOf("sso")).toBe("oidc");
+    expect(loginMethodOf("oidc")).toBe("oidc");
+    expect(loginMethodOf("saml")).toBe("saml");
+    expect(loginMethodOf("something-else")).toBe(null);
     expect(loginMethodOf(null)).toBe(null);
   });
 

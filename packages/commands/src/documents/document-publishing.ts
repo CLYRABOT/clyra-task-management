@@ -110,7 +110,7 @@ export async function publicLinkPause(
   return null;
 }
 
-/** Settings → Documents → Document sharing. Owners and admins; audited. */
+/** Settings → Features → Document sharing. Owners and admins; audited. */
 export async function updateDocumentSharing(
   ctx: CommandContext,
   workspaceId: string,

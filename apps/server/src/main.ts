@@ -34,6 +34,21 @@ const google =
   env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
     ? { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET }
     : undefined;
+const { SSO_DOMAINS, OIDC_ISSUER_URL, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET } = env;
+const { SAML_IDP_ENTITY_ID, SAML_IDP_SSO_URL, SAML_IDP_CERT } = env;
+const oidc =
+  OIDC_ISSUER_URL && OIDC_CLIENT_ID && OIDC_CLIENT_SECRET
+    ? { issuer: OIDC_ISSUER_URL, clientId: OIDC_CLIENT_ID, clientSecret: OIDC_CLIENT_SECRET }
+    : undefined;
+const saml =
+  SAML_IDP_ENTITY_ID && SAML_IDP_SSO_URL && SAML_IDP_CERT
+    ? {
+        entityId: SAML_IDP_ENTITY_ID,
+        ssoUrl: SAML_IDP_SSO_URL,
+        certs: SAML_IDP_CERT,
+        emailAttribute: env.SAML_EMAIL_ATTRIBUTE,
+      }
+    : undefined;
 // Dev uses the Mailpit container from `pnpm db:up` (UI at http://localhost:8025).
 const smtpUrl =
   env.SMTP_URL ?? (env.NODE_ENV === "development" ? "smtp://localhost:1025" : undefined);
@@ -52,6 +67,7 @@ const auth = createAuth({
   secret: env.CLYRA_SECRET_KEY,
   mailer,
   google,
+  sso: SSO_DOMAINS && (oidc || saml) ? { domains: SSO_DOMAINS, oidc, saml } : undefined,
   requireEmailVerification: env.CLYRA_REQUIRE_EMAIL_VERIFICATION,
   signup: env.CLYRA_SIGNUP,
   rateLimit: env.CLYRA_AUTH_RATE_LIMIT ?? env.NODE_ENV === "production",
@@ -98,6 +114,10 @@ const app = createApp({
     sync: sync.routes,
     publicConfig: {
       googleAuth: Boolean(google),
+      sso: [
+        ...(oidc ? [{ id: "oidc" as const, name: env.OIDC_NAME ?? "SSO" }] : []),
+        ...(saml ? [{ id: "saml" as const, name: env.SAML_NAME ?? "SAML SSO" }] : []),
+      ],
       signup: env.CLYRA_SIGNUP,
       requireEmailVerification: env.CLYRA_REQUIRE_EMAIL_VERIFICATION,
     },

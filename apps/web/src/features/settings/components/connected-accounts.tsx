@@ -68,7 +68,8 @@ export function ConnectedAccounts() {
       ) : (
         <ul aria-label="Connected accounts" className="divide-y rounded-lg border">
           {data?.map((a) => {
-            const label = LABELS[a.providerId] ?? a.providerId;
+            const sso = config.data?.sso.find((p) => p.id === a.providerId)?.name;
+            const label = LABELS[a.providerId] ?? sso ?? a.providerId;
             const Icon = a.providerId === "credential" ? KeyRound : Link2;
             return (
               <li key={a.id} className="flex items-center gap-3 px-4 py-3">

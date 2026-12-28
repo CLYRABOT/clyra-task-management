@@ -80,7 +80,8 @@ If any fails and can't be fixed within the second week, we adopt Zero and update
 ### M1: Core tracker on sync (weeks 3–6)
 
 - [x] Auth with Better Auth: email + password, password reset, optional email verification, Google OAuth, rate limiting, invite-only sign-up mode
-- [ ] Auth, later: magic link, GitHub OAuth (SSO/OIDC/SAML deferred to the enterprise edition)
+- [ ] Auth, later: magic link, GitHub OAuth
+- [x] SSO: OIDC and SAML sign-in, per server, free ([ADR-0014](../adr/0014-sso-in-core.md), [guide](../self-hosting/sso.md))
 - [x] Onboarding: profile → workspace (or join an invitation) → first team → invite teammates, with live app preview
 - [x] Workspaces, members, roles (owner/admin/member/guest), invitations by email (send, accept by link, revoke)
 - [x] Teams (key, name), team membership; members join public teams on accepting an invitation

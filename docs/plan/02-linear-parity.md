@@ -219,7 +219,8 @@ Sources: [search](https://linear.app/docs/search) · [profile](https://linear.ap
 - [ ] **E1 Domain claims.** Table `workspace_domain` (`domain`, `verification_token`, `verified_at`). A DNS TXT record proves
       ownership. A job re-checks pending domains and a "Verify now" button runs the check on demand. One domain belongs to
       one workspace.
-- [ ] **E2 SAML 2.0** (`@better-auth/sso`, ADR-0005).
+- [ ] **E2 SAML 2.0 per workspace** (`@better-auth/sso`). One SAML and one OIDC provider per server shipped in the core
+      (ADR-0014). What is left here is providers per workspace, bound to claimed domains (E1).
   - Several IdPs per workspace, each bound to one or more verified domains, and the email domain picks the IdP.
   - Setup shows the ACS URL, entity ID, and SP metadata URL, and accepts IdP metadata as a URL or pasted XML. Edit and
     delete are available later.

@@ -15,6 +15,8 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { emailOTP } from "better-auth/plugins";
 import { and, count, eq, gt, like, sql } from "drizzle-orm";
+import { requestPath } from "./path.ts";
+import { inSsoDomains, type SsoOptions, ssoGuard, ssoMethodOf, ssoPlugin } from "./sso.ts";
 
 export type AuthOptions = {
   db: Database;
@@ -23,6 +25,8 @@ export type AuthOptions = {
   secret: string;
   mailer: Mailer;
   google?: { clientId: string; clientSecret: string } | undefined;
+  /** Company sign-in through OpenID Connect and/or SAML. */
+  sso?: SsoOptions | undefined;
   /** Block password sign-in until the email is verified. */
   requireEmailVerification?: boolean;
   /** invite-only: after the first user, only emails with a pending invitation can sign up. */
@@ -47,7 +51,11 @@ export function createAuth(opts: AuthOptions) {
     baseURL: opts.baseUrl,
     basePath: "/api/auth",
     secret: opts.secret,
-    trustedOrigins: [new URL(opts.baseUrl).origin],
+    trustedOrigins: [
+      new URL(opts.baseUrl).origin,
+      // Lets the server reach an identity provider on a private network.
+      ...(opts.sso?.oidc ? [new URL(opts.sso.oidc.issuer).origin] : []),
+    ],
     telemetry: { enabled: false },
     ...(opts.secondaryStorage && {
       secondaryStorage: opts.secondaryStorage,
@@ -126,8 +134,12 @@ export function createAuth(opts: AuthOptions) {
           sendLater(mailer.send(signInCodeEmail(email, otp, url.toString())));
         },
       }),
+      ...(opts.sso ? [ssoPlugin(opts.sso, opts.baseUrl)] : []),
     ],
     hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (opts.sso) ssoGuard(opts.sso, { ...ctx, path: requestPath(ctx) ?? "" });
+      }),
       // Passkey changes reach the audit log through the same one command as sign-ins (ADR-0012).
       after: createAuthMiddleware(async (ctx) => {
         const type =
@@ -205,7 +217,7 @@ export function createAuth(opts: AuthOptions) {
         create: {
           // Workspaces may restrict how members sign in (W2), so remember how this session did.
           before: async (session, context) => ({
-            data: { ...session, loginMethod: loginMethodOf(authMethodOf(context?.path)) },
+            data: { ...session, loginMethod: loginMethodOf(authMethodOf(requestPath(context))) },
           }),
           after: async (session, context) => {
             await recordAuthEvent(db, {
@@ -214,7 +226,7 @@ export function createAuth(opts: AuthOptions) {
               request: {
                 ip: session.ipAddress ?? null,
                 userAgent: session.userAgent ?? null,
-                authMethod: authMethodOf(context?.path),
+                authMethod: authMethodOf(requestPath(context)),
               },
             }).catch((err) => console.error("audit login failed", err));
           },
@@ -245,7 +257,14 @@ export function createAuth(opts: AuthOptions) {
           },
         },
         create: {
-          before: async (user) => {
+          before: async (user, context) => {
+            const viaSso = ssoMethodOf(requestPath(context)) !== null;
+            if (viaSso && !inSsoDomains(user.email, opts.sso?.domains ?? [])) {
+              throw new APIError("FORBIDDEN", {
+                code: "SSO_DOMAIN_NOT_ALLOWED",
+                message: "Your email address isn't in a domain this server accepts for SSO.",
+              });
+            }
             if (opts.signup === "invite-only" && !(await maySignUp(db, user.email))) {
               throw new APIError("FORBIDDEN", {
                 code: "SIGNUP_INVITE_ONLY",
@@ -254,7 +273,9 @@ export function createAuth(opts: AuthOptions) {
             }
             const email = user.email.toLowerCase();
             const username = await freeUsername(db, user.name, email);
-            return { data: { ...user, email, username } };
+            // The operator vouches for these domains, so there is nothing left to confirm by email.
+            const verified = viaSso ? { emailVerified: true } : {};
+            return { data: { ...user, ...verified, email, username } };
           },
           // Every user is also a principal, so agents can join the same tables later.
           after: async (created) => {
@@ -287,6 +308,8 @@ async function freeUsername(db: Database, name: string | null | undefined, email
 /** How a session was started, from the auth endpoint that created it. */
 export function authMethodOf(path: string | undefined): string | null {
   if (!path) return null;
+  const sso = ssoMethodOf(path);
+  if (sso) return sso;
   // Before the password check: "/sign-in/email-otp" also starts with "/sign-in/email".
   if (path.includes("email-otp")) return "email_code";
   if (path === "/sign-in/email" || path === "/sign-up/email") return "password";

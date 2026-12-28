@@ -91,43 +91,6 @@ export const SETTINGS_NAV: SettingsNavGroup[] = [
     ],
   },
   {
-    title: "Features",
-    items: [
-      {
-        to: "/$workspace/settings/initiatives",
-        label: "Initiatives",
-        icon: Target,
-        keywords: ["initiatives", "turn off", "enable", "disable"],
-        visible: (role) => role !== "guest",
-      },
-      {
-        to: "/$workspace/settings/cycles",
-        label: "Cycles",
-        icon: RefreshCw,
-        keywords: ["cycles", "sprints", "iterations"],
-      },
-    ],
-  },
-  {
-    title: "Documents",
-    items: [
-      {
-        to: "/$workspace/settings/document-templates",
-        label: "Templates",
-        icon: FileText,
-        keywords: ["document templates", "templates", "documents"],
-        visible: (role) => role !== "guest",
-      },
-      {
-        to: "/$workspace/settings/document-sharing",
-        label: "Document sharing",
-        icon: Globe,
-        keywords: ["publish", "public links", "sharing", "documents", "web"],
-        visible: admin,
-      },
-    ],
-  },
-  {
     title: "Projects",
     items: [
       {
@@ -144,6 +107,40 @@ export const SETTINGS_NAV: SettingsNavGroup[] = [
       },
     ],
   },
+  {
+    title: "Features",
+    items: [
+      {
+        to: "/$workspace/settings/initiatives",
+        label: "Initiatives",
+        icon: Target,
+        keywords: ["initiatives", "turn off", "enable", "disable"],
+        visible: (role) => role !== "guest",
+      },
+      {
+        to: "/$workspace/settings/cycles",
+        label: "Cycles",
+        icon: RefreshCw,
+        keywords: ["cycles", "sprints", "iterations"],
+      },
+      {
+        to: "/$workspace/settings/document-templates",
+        label: "Document templates",
+        icon: FileText,
+        keywords: ["document templates", "templates", "documents"],
+        visible: (role) => role !== "guest",
+      },
+      {
+        to: "/$workspace/settings/document-sharing",
+        label: "Document sharing",
+        icon: Globe,
+        keywords: ["publish", "public links", "sharing", "documents", "web"],
+        visible: admin,
+      },
+    ],
+  },
+  // No pages yet: the sidebar skips empty groups, so this shows up with its first integration.
+  { title: "Integrations", items: [] },
   {
     title: "Administration",
     items: [

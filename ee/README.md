@@ -1,6 +1,6 @@
 # Clyra Enterprise (`ee/`)
 
-Enterprise features (SAML, SCIM, audit export, custom roles, license verification) live here under the
+Enterprise features (SCIM, audit export, custom roles, license verification) live here under the
 Clyra Enterprise License, not the AGPL. See [ADR-0004](../docs/adr/0004-open-core-licensing.md).
 
 Rules:

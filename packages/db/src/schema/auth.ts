@@ -80,7 +80,9 @@ export const account = pgTable(
 export const verification = pgTable(
   "verification",
   {
-    id: uuid("id").primaryKey(),
+    // Text, unlike our other ids: for single-use checks (SAML replay protection) Better Auth
+    // derives the id from a hash, so that a second insert of the same value collides.
+    id: text("id").primaryKey(),
     identifier: text("identifier").notNull(),
     value: text("value").notNull(),
     expiresAt: ts("expires_at").notNull(),
