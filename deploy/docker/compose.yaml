@@ -32,6 +32,8 @@ services:
       NODE_ENV: production
       CLYRA_PORT: "3000"
       CLYRA_DATA_DIR: /app/data
+      # Shown in the settings. deploy.sh sets it to the commit.
+      CLYRA_VERSION: ${CLYRA_VERSION:-dev}
       CLYRA_URL: ${CLYRA_URL:?set it to the public address, e.g. https://clyra.example.com}
       CLYRA_SECRET_KEY: ${CLYRA_SECRET_KEY:?generate one with openssl rand -hex 32}
       # Strangers can't create accounts unless you say so.
