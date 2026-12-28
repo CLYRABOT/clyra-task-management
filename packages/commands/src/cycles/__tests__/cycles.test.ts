@@ -1,5 +1,5 @@
 import { createDb, runMigrations, schema } from "@clyra/db";
-import { type CreateIssueInput, newId, todayIn } from "@clyra/domain";
+import { addDays, type CreateIssueInput, newId, todayIn, weekdayOf } from "@clyra/domain";
 import { and, asc, eq, gt } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -96,6 +96,9 @@ describe.skipIf(!url)("cycles", () => {
     const team = await updateCycleSettings(as(owner), ws, eng, {
       enabled: true,
       durationWeeks: 1,
+      // Cycles started yesterday, whatever today is. One that starts on the day cycles are
+      // switched off is removed, not completed, so a fixed weekday fails once a week.
+      startDay: weekdayOf(addDays(todayIn("UTC"), -1)),
       timeZone: "UTC",
     });
     expect(team).toMatchObject({
