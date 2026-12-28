@@ -1,11 +1,13 @@
 import { Button } from "@clyra/ui/components/button";
 import { Field, FieldDescription, FieldLabel } from "@clyra/ui/components/field";
 import { Input } from "@clyra/ui/components/input";
+import { useQuery } from "@tanstack/react-query";
 import { MailCheck, Pencil } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import { FormAlert } from "#/shared/form/index.ts";
 import { authClient } from "#/shared/lib/auth-client.ts";
+import { configQuery } from "#/shared/lib/queries.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 
@@ -18,6 +20,8 @@ const emailSchema = z.email("Enter a valid email");
 export function ChangeEmail() {
   const me = useMe();
   const workspace = useCurrentWorkspace();
+  // Both confirmations arrive by email, so without account emails the address can't change.
+  const accountEmails = useQuery(configQuery).data?.accountEmails ?? true;
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +51,7 @@ export function ChangeEmail() {
         <FieldLabel htmlFor="account-email">Email</FieldLabel>
         <div className="flex gap-2">
           <Input id="account-email" value={me.user.email} readOnly disabled />
-          {!editing && (
+          {!editing && accountEmails && (
             <Button
               variant="outline"
               aria-label="Change email"

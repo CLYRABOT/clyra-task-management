@@ -20,13 +20,15 @@ export function createMailer(opts: {
   smtpUrl?: string | undefined;
   from: string;
   log: Log;
+  /** Why there is no `smtpUrl`, for the log line. */
+  logReason?: string;
 }): Mailer {
   if (!opts.smtpUrl) {
     return {
       async send(email) {
         opts.log.info(
           { to: email.to, subject: email.subject, text: email.text },
-          "email (SMTP_URL not set, logging instead of sending)",
+          `email (${opts.logReason ?? "SMTP_URL not set"}, logging instead of sending)`,
         );
       },
     };

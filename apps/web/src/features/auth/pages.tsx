@@ -1,4 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { configQuery } from "#/shared/lib/queries.ts";
 import { AuthError } from "./components/auth-error.tsx";
 import { AuthLayout, TermsNote } from "./components/auth-layout.tsx";
 import { AuthMethods } from "./components/auth-methods.tsx";
@@ -93,10 +95,15 @@ export function LoginCodePage({
 }
 
 export function ForgotPasswordPage() {
+  const accountEmails = useQuery(configQuery).data?.accountEmails ?? true;
   return (
     <AuthLayout
       title="Reset your password"
-      description="Enter your email and we'll send you a link to choose a new password."
+      description={
+        accountEmails
+          ? "Enter your email and we'll send you a link to choose a new password."
+          : "This server doesn't email reset links. Enter your email, then ask the person who runs it for your link."
+      }
     >
       <ForgotPasswordForm />
       <p className="mt-6 text-center text-sm text-muted-foreground">

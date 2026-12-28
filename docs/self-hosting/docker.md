@@ -25,6 +25,9 @@ docker compose -f deploy/docker/compose.yaml up -d --build
 
 - `CLYRA_URL` must be exactly the address people open, or sign-in fails with "Invalid origin".
 - Without `SMTP_URL`, emails are written to the log instead of sent, including sign-in links.
+- `CLYRA_EMAILS=invitations` emails invitations only. Sign-in codes, email verification and changing your address
+  are then off, and password reset links go to the log for you to pass on:
+  `docker compose -f deploy/docker/compose.yaml logs --since 1h backend | grep reset-password`
 - Sign-up is invite-only: the first account is open, so **create yours right away**. Set `CLYRA_SIGNUP=open` to let
   anyone join.
 - `CLYRA_HTTP_PORT` changes the local port (default 5183).

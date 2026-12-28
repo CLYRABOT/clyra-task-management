@@ -2,13 +2,13 @@ import { Badge } from "@clyra/ui/components/badge";
 import { Button } from "@clyra/ui/components/button";
 import { toast } from "@clyra/ui/components/sonner";
 import { Spinner } from "@clyra/ui/components/spinner";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { MailWarning } from "lucide-react";
 import { useState } from "react";
 import { ApiError } from "#/shared/lib/api.ts";
 import { authClient } from "#/shared/lib/auth-client.ts";
-import { type InvitationPreview, meQuery, stepPath } from "#/shared/lib/queries.ts";
+import { configQuery, type InvitationPreview, meQuery, stepPath } from "#/shared/lib/queries.ts";
 import { acceptInvitation } from "../api.ts";
 import { WorkspaceAvatar } from "./workspace-avatar.tsx";
 
@@ -22,6 +22,7 @@ export function JoinWorkspaces({
 }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const accountEmails = useQuery(configQuery).data?.accountEmails ?? true;
   const [busyId, setBusyId] = useState<string | null>(null);
   const [needsVerify, setNeedsVerify] = useState(false);
 
@@ -69,23 +70,26 @@ export function JoinWorkspaces({
           <div className="flex flex-col gap-2">
             <p>
               Confirm it's your email first. Open the invitation link we emailed to{" "}
-              <span className="font-medium">{email}</span>, or verify your address.
+              <span className="font-medium">{email}</span>
+              {accountEmails ? ", or verify your address." : "."}
             </p>
-            <Button
-              variant="outline"
-              size="sm"
-              className="w-fit"
-              onClick={async () => {
-                const res = await authClient.sendVerificationEmail({
-                  email,
-                  callbackURL: "/onboarding/workspace",
-                });
-                if (res.error) toast.error(res.error.message ?? "Couldn't send the email");
-                else toast.success("Verification email sent");
-              }}
-            >
-              Send verification email
-            </Button>
+            {accountEmails && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-fit"
+                onClick={async () => {
+                  const res = await authClient.sendVerificationEmail({
+                    email,
+                    callbackURL: "/onboarding/workspace",
+                  });
+                  if (res.error) toast.error(res.error.message ?? "Couldn't send the email");
+                  else toast.success("Verification email sent");
+                }}
+              >
+                Send verification email
+              </Button>
+            )}
           </div>
         </div>
       )}
