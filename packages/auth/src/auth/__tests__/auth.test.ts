@@ -2,9 +2,20 @@ import { createDb, runMigrations, schema } from "@clyra/db";
 import { memoryMailer } from "@clyra/email";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createAuth } from "../index.ts";
+import { authMethodOf, createAuth } from "../index.ts";
+import { requestPath } from "../path.ts";
 
 const url = process.env.DATABASE_URL ?? "";
+
+describe("auth method of a request", () => {
+  it("names the provider, which hooks only get as a route parameter", () => {
+    const of = (path: string, params?: unknown) => authMethodOf(requestPath({ path, params }));
+    expect(of("/callback/:id", { id: "google" })).toBe("google");
+    expect(of("/sso/callback/:providerId", { providerId: "oidc" })).toBe("oidc");
+    expect(of("/sso/saml2/sp/acs/:providerId", { providerId: "saml" })).toBe("saml");
+    expect(of("/sign-in/email")).toBe("password");
+  });
+});
 
 describe.skipIf(!url)("auth", () => {
   const { db, pool } = createDb(url || "postgres://unused");

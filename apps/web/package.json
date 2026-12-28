@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@better-auth/passkey": "1.7.31",
+    "@better-auth/sso": "1.7.31",
     "@clyra/domain": "workspace:*",
     "@clyra/richtext": "workspace:*",
     "@clyra/sync-client": "workspace:*",

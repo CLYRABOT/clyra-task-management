@@ -67,6 +67,8 @@ export const meQuery = queryOptions({
 
 export type PublicConfig = {
   googleAuth: boolean;
+  /** Company sign-in the server offers (OIDC, SAML). */
+  sso: { id: "oidc" | "saml"; name: string }[];
   signup: "open" | "invite-only";
   requireEmailVerification: boolean;
   /** The running server's version (settings Overview). */

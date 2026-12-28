@@ -385,8 +385,8 @@ GraphQL is intentionally deferred. REST + OpenAPI is easier to self-document, ge
 ### 7.1 Authentication
 
 - Built on **Better Auth** with our Postgres tables.
-- **Community edition:** email + password, magic link, Google/GitHub OAuth, and **generic OIDC**. OIDC is free, because self-hosters expect to plug into Authentik, Keycloak or Entra.
-- **Enterprise (`ee/`):** SAML 2.0 SSO with domain verification, SCIM 2.0 provisioning, LDAP/group sync (later), enforced SSO, session policies and IP allowlists.
+- **Community edition:** email + password, magic link, Google/GitHub OAuth, and company SSO through **OIDC and SAML 2.0**, one provider of each per server (ADR-0014; providers per workspace come later). SSO is free, because self-hosters expect to plug into Authentik, Keycloak or Entra.
+- **Enterprise (`ee/`):** SCIM 2.0 provisioning, LDAP/group sync (later), enforced SSO, session policies and IP allowlists.
 - Sessions are HTTP-only, secure, `SameSite=Lax` cookies for the web app. Personal API keys and OAuth tokens are used for the API, MCP and agents.
 
 ### 7.2 Authorization
@@ -637,7 +637,7 @@ clyra/
 │   ├── auth/             Better Auth config, OAuth provider
 │   ├── ui/               design system components
 │   └── config/           env schema, logger, telemetry
-├── ee/                   Enterprise modules (SAML, SCIM, audit export, custom roles, license verification)
+├── ee/                   Enterprise modules (SCIM, audit export, custom roles, license verification)
 ├── deploy/
 │   ├── docker/           Dockerfile, compose.yaml, install.sh
 │   └── helm/

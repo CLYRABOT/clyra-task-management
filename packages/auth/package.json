@@ -12,11 +12,15 @@
   },
   "dependencies": {
     "@better-auth/passkey": "1.7.31",
+    "@better-auth/sso": "1.7.31",
     "@clyra/commands": "workspace:*",
     "@clyra/db": "workspace:*",
     "@clyra/domain": "workspace:*",
     "@clyra/email": "workspace:*",
     "better-auth": "^1.7.31",
     "drizzle-orm": "^0.45.4"
+  },
+  "devDependencies": {
+    "xml-crypto": "6.4.0"
   }
 }

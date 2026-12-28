@@ -7,18 +7,22 @@ import { authClient } from "#/shared/lib/auth-client.ts";
 
 const MESSAGES: Record<string, string> = {
   account_not_linked:
-    "This email already has a Clyra account with a password. Sign in with your password, or verify your email below. After that, Continue with Google works too.",
-  access_denied: "Google sign-in was cancelled.",
-  email_not_found: "Google didn't share an email address for this account.",
+    "This email already has a Clyra account with a password. Sign in with your password, or verify your email below. After that, signing in with Google or SSO works too.",
+  access_denied: "Sign-in was cancelled.",
+  email_not_found: "Your sign-in provider didn't share an email address for this account.",
   invalid_token: "That link is invalid or has expired. Request a new one.",
   token_expired: "That link has expired. Request a new one.",
   signup_disabled: "Sign-up is by invitation only. Ask a workspace admin to invite you.",
+  signup_invite_only: "Sign-up is by invitation only. Ask a workspace admin to invite you.",
+  sso_domain_not_allowed:
+    "Your email address isn't in a domain this server accepts for SSO. Ask your admin to add it.",
   unable_to_create_user: "Sign-up is by invitation only. Ask a workspace admin to invite you.",
 };
 
 /** Explains an auth error that arrived via redirect (?error=...). */
 export function AuthError({ code }: { code: string }) {
-  const key = code.toLowerCase();
+  // Some provider errors arrive as words ("account not linked").
+  const key = code.toLowerCase().replaceAll(" ", "_");
   const message = MESSAGES[key] ?? "Sign-in didn't work. Try again, or use another method.";
   return (
     <div
