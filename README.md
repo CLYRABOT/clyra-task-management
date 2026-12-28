@@ -11,6 +11,10 @@ A fast, self-hostable issue tracker for software teams.
 - [Architecture decision records](docs/adr/README.md)
 - [Implementation plan](docs/plan/01-implementation-plan.md)
 
+## Self-hosting
+
+[Run Clyra on a server with Docker](docs/self-hosting/docker.md) · [Single sign-on](docs/self-hosting/sso.md)
+
 ## Development
 
 Requirements: Node.js 26, pnpm 12, Docker.

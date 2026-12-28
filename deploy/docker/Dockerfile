@@ -1,5 +1,6 @@
 # Clyra application image. Build from the repo root:
 #   docker build -f deploy/docker/Dockerfile -t clyra .
+# compose.dev.yaml builds two containers from it: --target frontend and --target backend.
 FROM node:26-slim AS base
 RUN npm install -g pnpm@12.23.0
 WORKDIR /app
@@ -10,8 +11,15 @@ COPY . .
 RUN pnpm install --frozen-lockfile
 RUN pnpm --filter @clyra/web build
 
-# ---- runtime: server runs TypeScript directly via Node type stripping ----
-FROM base AS runtime
+# ---- frontend: Caddy serving the web app and proxying to the backend ----
+FROM caddy:2-alpine AS frontend
+COPY deploy/docker/Caddyfile /etc/caddy/Caddyfile
+COPY --from=web-build /app/apps/web/dist/client /srv
+EXPOSE 80
+HEALTHCHECK --interval=10s --timeout=3s CMD wget -q -O /dev/null http://127.0.0.1/ || exit 1
+
+# ---- backend (default): server runs TypeScript directly via Node type stripping ----
+FROM base AS backend
 ENV NODE_ENV=production
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/server/package.json apps/server/

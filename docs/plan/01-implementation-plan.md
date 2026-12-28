@@ -198,7 +198,7 @@ runs alone after the suite); offline edit syncs after reconnect and a guest sees
 ### M5: Ship it self-hosted (weeks 17–19)
 
 - [ ] Production Dockerfile: multi-arch (amd64/arm64), non-root, about 200 MB, `all|web|worker` roles
-- [ ] `compose.yaml` (clyra + postgres, optional caddy profile for TLS), `.env.example`
+- [x] `compose.yaml` (frontend + backend + postgres, [guide](../self-hosting/docker.md)) · [ ] automatic TLS, `.env.example`
 - [ ] `install.sh` that writes the compose file and generates secrets
 - [ ] Encrypted secrets at rest (`CLYRA_SECRET_KEY`)
 - [ ] Admin panel: instance settings, SMTP, auth providers, storage, system health, version and changelog

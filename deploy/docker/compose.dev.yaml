@@ -1,4 +1,11 @@
-# Local development dependencies. Start with: pnpm db:up
+# Local development, in one of two ways:
+#   pnpm db:up      Postgres, Valkey and Mailpit only; run the app with `pnpm dev` (live reload)
+#   pnpm docker:up  the same plus the app itself, as `frontend` and `backend` containers
+# Both serve the web app on port 5183, so stop one before starting the other.
+#
+# Not for a public server: the passwords are known and Mailpit shows every email, sign-in codes
+# included. Ports are bound to 127.0.0.1 because Docker's port rules bypass firewalls like ufw.
+# Servers use compose.yaml (docs/self-hosting/docker.md).
 name: clyra-dev
 services:
   postgres:
@@ -8,7 +15,7 @@ services:
       POSTGRES_PASSWORD: clyra
       POSTGRES_DB: clyra
     ports:
-      - "5438:5432"
+      - "127.0.0.1:5438:5432"
     volumes:
       - clyra-pg:/var/lib/postgresql/data
     healthcheck:
@@ -21,7 +28,7 @@ services:
   valkey:
     image: valkey/valkey:8-alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     healthcheck:
       test: ["CMD", "valkey-cli", "ping"]
       interval: 5s
@@ -31,8 +38,44 @@ services:
   mailpit:
     image: axllent/mailpit:latest
     ports:
-      - "8025:8025"
-      - "1025:1025"
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+
+  # The Node server. Not published: only the frontend container talks to it.
+  backend:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      target: backend
+    # CLYRA_SECRET_KEY, CLYRA_URL, Google and SSO settings come from the repo's .env. The addresses
+    # below replace its localhost ones: between containers, a service is reached by its name.
+    env_file: ../../.env
+    environment:
+      NODE_ENV: production
+      CLYRA_PORT: "3000"
+      CLYRA_DATA_DIR: /app/data
+      DATABASE_URL: postgres://clyra:clyra@postgres:5432/clyra
+      REDIS_URL: redis://valkey:6379
+      SMTP_URL: smtp://mailpit:1025
+    volumes:
+      - clyra-data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+
+  # Caddy: serves the web app and proxies /api, /sync, /collab and /uploads to the backend.
+  frontend:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      target: frontend
+    ports:
+      - "127.0.0.1:5183:80"
+    depends_on:
+      - backend
 
 volumes:
   clyra-pg:
+  clyra-data:

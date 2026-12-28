@@ -116,7 +116,7 @@ flowchart LR
 | `web`    | API, sync, collab, MCP, auth, static SPA                  | Scale horizontally behind a load balancer |
 | `worker` | Job runner, outbox relay, AI jobs, webhooks, integrations | Scale independently                       |
 
-A small install is **two containers: `clyra` and `postgres`**, plus an optional reverse proxy for TLS. Plane needs 13; that gap is a selling point.
+A small install is **three containers: `frontend` (Caddy: web app and proxy), `backend` and `postgres`**, plus a reverse proxy for TLS. Plane needs 13; that gap is a selling point.
 
 Module boundaries are enforced in code (package imports), not by the network. That gives a small team microservice-style separation without microservice operations. Any module can be split out later if profiling demands it.
 
@@ -563,7 +563,7 @@ See [ADR-0004](../adr/0004-open-core-licensing.md).
 ### 11.1 Packaging
 
 - **Image:** `ghcr.io/clyra/clyra:<version>`, multi-arch (amd64, arm64), distroless or Alpine-based Node runtime, non-root, about 200 MB.
-- **Compose (default):** `clyra` (role `all`) + `postgres:17` with pgvector, and a `caddy` profile for automatic TLS. One `.env` holds `CLYRA_URL`, `CLYRA_SECRET_KEY` and `DATABASE_URL`.
+- **Compose (default):** `frontend` (Caddy) + `backend` (role `all`) + `postgres:17` with pgvector. TLS comes from a proxy in front. One `.env` holds `CLYRA_URL`, `CLYRA_SECRET_KEY` and `DATABASE_URL`.
 - **Installer:** `curl -fsSL https://get.clyra.dev | sh` writes the compose file and generates secrets. It's optional; the plain compose file is documented.
 - **Helm chart (v1):** separate `web` and `worker` deployments, HPA, external Postgres, optional Redis/S3, PodDisruptionBudgets.
 - **One-click:** Coolify, Railway and DigitalOcean templates once stable.

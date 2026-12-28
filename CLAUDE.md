@@ -11,6 +11,7 @@ Read before larger changes: `docs/design/01-system-design.md` (architecture), `d
 ```sh
 pnpm dev            # API on :3000 (node --watch) + web on :5183 (Vite, proxies /api and /sync)
 pnpm db:up          # Postgres + Valkey (Redis) + Mailpit in Docker (use `sg docker -c "…"` if docker needs the group)
+pnpm docker:up      # The whole app in Docker: frontend (Caddy, :5183) + backend + the db:up services. Not with pnpm dev
 pnpm lint           # Biome (format + lint). `pnpm format` to fix formatting
 pnpm typecheck      # tsc in every package (turbo)
 pnpm test           # Vitest in every package; DB tests run when DATABASE_URL is set
