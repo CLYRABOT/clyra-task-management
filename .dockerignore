@@ -2,7 +2,7 @@
 **/dist
 **/.turbo
 .git
-.env
-.env.*
+**/.env
+**/.env.*
 docs
 coverage

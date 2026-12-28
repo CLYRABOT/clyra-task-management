@@ -1,0 +1,39 @@
+# The frontend container: serves the built web app and passes everything else to the backend, so
+# the browser sees one address (sign-in only accepts requests from CLYRA_URL).
+{
+	admin off
+	servers {
+		# A proxy on the host (nginx, Caddy…) reaches us over a private address: believe the
+		# client IP and scheme it reports.
+		trusted_proxies static private_ranges
+		trusted_proxies_strict
+	}
+}
+
+:80 {
+	encode zstd gzip
+
+	@backend path /api/* /sync/* /collab /collab/* /uploads/* /healthz /readyz
+	handle @backend {
+		reverse_proxy backend:3000 {
+			# One address, not a chain: with a chain, sign-in rate limits can't tell people apart.
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+
+	handle /assets/* {
+		root * /srv
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle {
+		root * /srv
+		# The shell names the current assets, so browsers must check for a new one.
+		header Cache-Control "no-cache"
+		header X-Content-Type-Options nosniff
+		header X-Frame-Options SAMEORIGIN
+		try_files {path} /_shell.html
+		file_server
+	}
+}
