@@ -1,5 +1,5 @@
 /**
- * Settings → Documents → Document sharing (DOC20, D21): who may publish documents to the web, and
+ * Settings → Features → Document sharing (DOC20, D21): who may publish documents to the web, and
  * every public link with who published it, whether it works right now, and Revoke. Admins only
  * (the server refuses everyone else). The policy lives with the workspace feature switches, which
  * every member reads from /me, so the share popover can tell whether publishing is allowed.

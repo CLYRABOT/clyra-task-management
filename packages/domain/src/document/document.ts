@@ -233,7 +233,7 @@ export type DocumentVersion = {
   createdAt: string;
 };
 
-/** A published document, for Settings → Documents → Public links (DOC20). */
+/** A published document, for Settings → Features → Public links (DOC20). */
 export type PublicDocumentLink = {
   id: string;
   title: string;

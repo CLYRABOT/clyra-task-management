@@ -17,6 +17,18 @@ describe("settings search", () => {
     expect(find("  ")).toHaveLength(SETTINGS_NAV.flatMap((g) => g.items).length);
   });
 
+  it("groups pages by area, in sidebar order", () => {
+    expect(SETTINGS_NAV.map((g) => g.title)).toEqual([
+      null,
+      "Issues",
+      "Projects",
+      "Features",
+      "Integrations",
+      "Administration",
+      "Account",
+    ]);
+  });
+
   it("hides the audit log from everyone but owners", () => {
     const audit = SETTINGS_NAV.flatMap((g) => g.items).find((i) => i.label === "Audit log");
     expect(audit?.visible?.("owner")).toBe(true);

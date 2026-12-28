@@ -44,7 +44,7 @@ export function readWorkspaceFeatures(raw: unknown): WorkspaceFeatures {
   return parsed.success ? parsed.data : workspaceFeaturesSchema.parse({});
 }
 
-/** Settings → Documents → Document sharing. A field left out keeps its stored value. */
+/** Settings → Features → Document sharing. A field left out keeps its stored value. */
 export const updateDocumentSharingSchema = z.object({
   documentPublish: z.enum(PUBLISH_POLICIES).optional(),
   workspaceDocumentPublish: z.enum(PUBLISH_POLICIES).optional(),
