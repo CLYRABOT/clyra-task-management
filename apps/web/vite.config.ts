@@ -21,7 +21,7 @@ export default defineConfig({
   // IPv4 address: inside containers "localhost" can resolve differently for server and client.
   preview: { host: "127.0.0.1" },
   server: {
-    port: 5173,
+    port: 5183,
     proxy: {
       "/api": api,
       "/sync": { target: api, ws: true },
