@@ -4,6 +4,7 @@ import { Spinner } from "@clyra/ui/components/spinner";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { meQuery, type PendingInvitation } from "#/shared/lib/queries.ts";
 import { acceptInvitation, declineInvitation } from "../api.ts";
 import { WorkspaceAvatar } from "./workspace-avatar.tsx";
@@ -37,11 +38,19 @@ export function InboxInvitations({ invitations }: { invitations: PendingInvitati
     <ul aria-label="Invitations" className="shrink-0">
       {invitations.map((inv) => (
         <li key={inv.id} className="flex items-start gap-2.5 border-b px-3 py-3">
-          <WorkspaceAvatar
-            name={inv.workspace.name}
-            logoUrl={inv.workspace.logoUrl}
-            className="mt-0.5 size-6 shrink-0 rounded-md text-[11px]"
-          />
+          <span className="relative mt-0.5 shrink-0">
+            <UserAvatar
+              id={inv.inviterId}
+              name={inv.inviterName}
+              image={inv.inviterImage}
+              className="size-8"
+            />
+            <WorkspaceAvatar
+              name={inv.workspace.name}
+              logoUrl={inv.workspace.logoUrl}
+              className="absolute -right-1 -bottom-1 size-4 rounded text-[9px] ring-2 ring-background"
+            />
+          </span>
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             <div>
               <p className="text-[13px] font-medium break-words">
