@@ -10,7 +10,9 @@ export type InvitationPreview = {
   role: "admin" | "member" | "guest";
   status: "pending" | "accepted" | "revoked" | "expired";
   workspace: { id: string; name: string; urlKey: string; logoUrl: string | null };
+  inviterId: string | null;
   inviterName: string;
+  inviterImage: string | null;
 };
 
 /** `canJoin` false: this account must open the invitation link first. */

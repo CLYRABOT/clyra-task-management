@@ -36,6 +36,9 @@ test("invite by username: found in the list, and everything updates live on both
   // Neither page is reloaded from here on.
   const message = mate.getByText(`Olly Owner invited you to join Team ${a}`);
   await expect(message).toBeVisible();
+  await expect(
+    mate.getByRole("list", { name: "Invitations" }).getByTitle("Olly Owner"),
+  ).toBeVisible();
   await mate.getByRole("button", { name: "Decline" }).click();
   await expect(message).toBeHidden();
   await expect(pending).toHaveCount(0);

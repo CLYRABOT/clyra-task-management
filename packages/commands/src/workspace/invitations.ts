@@ -235,7 +235,9 @@ const previewColumns = {
   workspaceName: schema.workspace.name,
   workspaceUrlKey: schema.workspace.urlKey,
   workspaceLogoUrl: schema.workspace.logoUrl,
+  inviterId: schema.user.id,
   inviterName: schema.user.name,
+  inviterImage: schema.user.image,
 };
 
 type PreviewRow = {
@@ -248,7 +250,9 @@ type PreviewRow = {
   workspaceName: string;
   workspaceUrlKey: string;
   workspaceLogoUrl: string | null;
+  inviterId: string | null;
   inviterName: string | null;
+  inviterImage: string | null;
 };
 
 function toPreview(r: PreviewRow) {
@@ -265,7 +269,9 @@ function toPreview(r: PreviewRow) {
       urlKey: r.workspaceUrlKey,
       logoUrl: r.workspaceLogoUrl,
     },
+    inviterId: r.inviterId,
     inviterName: r.inviterName ?? "A teammate",
+    inviterImage: r.inviterImage,
   };
 }
 
