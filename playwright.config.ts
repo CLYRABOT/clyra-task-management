@@ -14,7 +14,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? "http://localhost:5173",
+    baseURL: process.env.E2E_BASE_URL ?? "http://localhost:5183",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
@@ -34,7 +34,7 @@ export default defineConfig({
   ],
   webServer: {
     command: "pnpm dev",
-    url: "http://localhost:5173/login",
+    url: "http://localhost:5183/login",
     reuseExistingServer: true,
     timeout: 120_000,
   },

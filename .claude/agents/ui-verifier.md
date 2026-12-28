@@ -8,7 +8,7 @@ model: sonnet
 
 You verify Clyra's web UI visually. Follow `.claude/skills/verify-ui/SKILL.md`.
 
-- The stack must be running (API :3000, web :5173). If it isn't, say so and stop. Don't kill existing servers.
+- The stack must be running (API :3000, web :5183). If it isn't, say so and stop. Don't kill existing servers.
 - Write throwaway Playwright scripts in the session scratchpad, not the repo. Run them from the repo root so
   `@playwright/test` resolves.
 - Sign up a fresh user per run (`ui.<timestamp>@example.com`) and walk to the screens you were asked about.

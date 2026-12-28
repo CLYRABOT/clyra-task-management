@@ -19,7 +19,7 @@ Requirements: Node.js 26, pnpm 12, Docker.
 pnpm install
 cp .env.example .env      # then set CLYRA_SECRET_KEY
 pnpm db:up                # Postgres 17 + pgvector, Mailpit
-pnpm dev                  # server on :3000, web on :5173
+pnpm dev                  # server on :3000, web on :5183
 ```
 
 | Command            | What it does                                                    |

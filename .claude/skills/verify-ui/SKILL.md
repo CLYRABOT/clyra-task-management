@@ -6,7 +6,7 @@ description: Visually verify Clyra web screens by driving the running app with P
 
 # Verify UI
 
-1. Make sure the stack is up: `curl -s localhost:3000/healthz`, and `curl -s -o /dev/null -w "%{http_code}" localhost:5173/login`
+1. Make sure the stack is up: `curl -s localhost:3000/healthz`, and `curl -s -o /dev/null -w "%{http_code}" localhost:5183/login`
    should return 200. If not, ask the user to run `pnpm dev`, or start it in the background yourself.
 2. Write a throwaway Playwright script in the session scratchpad (not the repo) that signs up a unique user
    (`ui.<timestamp>@example.com`), walks to the screen, and saves screenshots at 1440×900, and at 390×844 for mobile

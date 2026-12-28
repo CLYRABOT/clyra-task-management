@@ -9,7 +9,7 @@ Read before larger changes: `docs/design/01-system-design.md` (architecture), `d
 ## Commands
 
 ```sh
-pnpm dev            # API on :3000 (node --watch) + web on :5173 (Vite, proxies /api and /sync)
+pnpm dev            # API on :3000 (node --watch) + web on :5183 (Vite, proxies /api and /sync)
 pnpm db:up          # Postgres + Valkey (Redis) + Mailpit in Docker (use `sg docker -c "…"` if docker needs the group)
 pnpm lint           # Biome (format + lint). `pnpm format` to fix formatting
 pnpm typecheck      # tsc in every package (turbo)

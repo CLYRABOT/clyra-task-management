@@ -35,7 +35,7 @@ const certificates = z.string().transform((value, ctx) => {
 
 const envObject = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  CLYRA_URL: z.url().default("http://localhost:5173"),
+  CLYRA_URL: z.url().default("http://localhost:5183"),
   CLYRA_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   CLYRA_ROLE: z.enum(roles).default("all"),
   CLYRA_SECRET_KEY: z.string().min(32, "CLYRA_SECRET_KEY must be at least 32 characters"),
