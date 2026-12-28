@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { schema } from "@clyra/db";
 import { type InvitesInput, invitesSchema, newId, teamAncestors } from "@clyra/domain";
 import { and, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { audit } from "../audit/index.ts";
 import { requireRole } from "../shared/access.ts";
 import type { CommandContext, Tx } from "../shared/context.ts";
@@ -17,9 +18,14 @@ const hashToken = (token: string) => createHash("sha256").update(token).digest("
 
 /**
  * Create (or refresh) pending invitations. Only token hashes are stored; the plain tokens are
- * returned once so the caller can email them.
+ * returned once so the caller can email them, or (`emailed: false`) show them to the inviter.
  */
-export async function inviteMembers(ctx: CommandContext, workspaceId: string, input: InvitesInput) {
+export async function inviteMembers(
+  ctx: CommandContext,
+  workspaceId: string,
+  input: InvitesInput,
+  { emailed = true }: { emailed?: boolean } = {},
+) {
   const data = parse(invitesSchema, input);
   return ctx.db.transaction(async (tx) => {
     await requireRole(tx, workspaceId, ctx, ["owner", "admin"]);
@@ -64,6 +70,7 @@ export async function inviteMembers(ctx: CommandContext, workspaceId: string, in
         role: inv.role,
         teamIds,
         tokenHash: hashToken(token),
+        emailed,
         expiresAt: new Date(Date.now() + INVITE_TTL_MS),
         invitedBy: ctx.principalId,
       };
@@ -151,29 +158,75 @@ export async function getInvitationByToken(
   return row ? toPreview(row as PreviewRow) : null;
 }
 
-/** Live invitations addressed to this email, for the onboarding "join a workspace" choice. */
-export async function pendingInvitationsFor(db: CommandContext["db"], email: string) {
+/**
+ * Whether the inviter already works with this account in some workspace. Then they know who is
+ * behind the address, so the account may join without having verified it by email.
+ */
+async function sharesWorkspace(db: CommandContext["db"] | Tx, userId: string, inviterId: string) {
+  const mine = alias(schema.member, "mine");
+  const theirs = alias(schema.member, "theirs");
+  const [row] = await db
+    .select({ id: mine.id })
+    .from(mine)
+    .innerJoin(theirs, eq(theirs.workspaceId, mine.workspaceId))
+    .where(
+      and(
+        eq(mine.principalId, userId),
+        eq(mine.status, "active"),
+        eq(theirs.principalId, inviterId),
+        eq(theirs.status, "active"),
+      ),
+    )
+    .limit(1);
+  return Boolean(row);
+}
+
+/** Joining or declining from inside the app, without the link (see acceptInvitation). */
+async function mayAnswerInApp(
+  db: CommandContext["db"] | Tx,
+  user: { id: string; emailVerified: boolean },
+  invitedBy: string | null,
+) {
+  return (
+    user.emailVerified || (invitedBy !== null && (await sharesWorkspace(db, user.id, invitedBy)))
+  );
+}
+
+/**
+ * Live invitations addressed to this user, for the inbox and onboarding. `canJoin` is false when
+ * they need the link first.
+ */
+export async function pendingInvitationsFor(
+  db: CommandContext["db"],
+  user: { id: string; email: string; emailVerified: boolean },
+) {
   const rows = await db
-    .select(previewColumns)
+    .select({ ...previewColumns, invitedBy: schema.invitation.invitedBy })
     .from(schema.invitation)
     .innerJoin(schema.workspace, eq(schema.workspace.id, schema.invitation.workspaceId))
     .leftJoin(schema.user, eq(schema.user.id, schema.invitation.invitedBy))
     .where(
       and(
-        sql`lower(${schema.invitation.email}) = ${email.toLowerCase()}`,
+        sql`lower(${schema.invitation.email}) = ${user.email.toLowerCase()}`,
         eq(schema.invitation.status, "pending"),
         gt(schema.invitation.expiresAt, new Date()),
       ),
     );
-  return rows.map((r) => toPreview(r as PreviewRow));
+  return Promise.all(
+    rows.map(async (r) => ({
+      ...toPreview(r as PreviewRow),
+      canJoin: await mayAnswerInApp(db, user, r.invitedBy),
+    })),
+  );
 }
 
 /**
  * Join a workspace from an invitation.
- * - `{ token }`: from the emailed link. Having the token proves control of the inbox, so it
- *   also marks the email as verified.
- * - `{ invitationId }`: from inside the app. Requires a verified email; otherwise anyone could
- *   sign up with someone else's address and claim their invitations.
+ * - `{ token }`: from the link. If it was emailed, having it proves control of the inbox, so it
+ *   also marks the email as verified. A link the inviter copied proves nothing.
+ * - `{ invitationId }`: from inside the app. Requires a verified email, or an inviter who already
+ *   shares a workspace with the account; otherwise anyone could sign up with someone else's
+ *   address and claim their invitations.
  * The invitation email must match the signed-in user's email either way.
  */
 export async function acceptInvitation(
@@ -206,13 +259,11 @@ export async function acceptInvitation(
         `This invitation was sent to ${inv.email}. Sign in with that email to accept it.`,
       );
     }
-    if ("invitationId" in by && !user.emailVerified) {
-      throw new CommandError(
-        "forbidden",
-        "Verify your email first, or open the invitation link we emailed you.",
-        "email_unverified",
-      );
-    }
+    if (
+      "invitationId" in by &&
+      !(await mayAnswerInApp(tx, { ...user, id: ctx.principalId }, inv.invitedBy))
+    )
+      throw needsLink();
 
     const [ws] = await tx
       .select({
@@ -283,7 +334,7 @@ export async function acceptInvitation(
       : [];
     await markAccepted(tx, inv.id);
     await audit(tx, ctx, ws.id, "member.joined", { role: inv.role, invitationId: inv.id });
-    if ("token" in by && !user.emailVerified) {
+    if ("token" in by && inv.emailed && !user.emailVerified) {
       await tx
         .update(schema.user)
         .set({ emailVerified: true })
@@ -316,6 +367,42 @@ export async function acceptInvitation(
       })),
     ]);
     return { workspace: ws, joined: true };
+  });
+}
+
+const needsLink = () =>
+  new CommandError(
+    "forbidden",
+    "Verify your email first, or open the invitation link you were sent.",
+    "email_unverified",
+  );
+
+/** Turn down an invitation from inside the app. Same proof as joining there. */
+export async function declineInvitation(ctx: CommandContext, invitationId: string) {
+  // A key is limited to one workspace, and this may concern another.
+  if (ctx.apiKey) throw new CommandError("forbidden", "Sign in to answer invitations");
+  return ctx.db.transaction(async (tx) => {
+    const [user] = await tx
+      .select({ email: schema.user.email, emailVerified: schema.user.emailVerified })
+      .from(schema.user)
+      .where(eq(schema.user.id, ctx.principalId));
+    const [inv] = await tx
+      .select()
+      .from(schema.invitation)
+      .where(eq(schema.invitation.id, invitationId))
+      .for("update");
+    if (!user || inv?.status !== "pending" || inv.email.toLowerCase() !== user.email.toLowerCase())
+      throw new CommandError("not_found", "Invitation not found");
+    if (!(await mayAnswerInApp(tx, { ...user, id: ctx.principalId }, inv.invitedBy)))
+      throw needsLink();
+    await tx
+      .update(schema.invitation)
+      .set({ status: "revoked" })
+      .where(eq(schema.invitation.id, inv.id));
+    await audit(tx, ctx, inv.workspaceId, "member.invitation_declined", {
+      invitationId: inv.id,
+      email: inv.email,
+    });
   });
 }
 

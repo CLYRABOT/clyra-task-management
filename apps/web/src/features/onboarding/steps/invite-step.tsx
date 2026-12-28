@@ -10,12 +10,15 @@ import {
   SelectValue,
 } from "@clyra/ui/components/select";
 import { toast } from "@clyra/ui/components/sonner";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
 import type { z } from "zod";
+import { type InviteLink, InviteLinks } from "#/features/invitations/index.ts";
 import { FormAlert, toErrors, useAppForm } from "#/shared/form/index.ts";
 import { api } from "#/shared/lib/api.ts";
+import { configQuery } from "#/shared/lib/queries.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { StepFrame } from "../components/step-frame.tsx";
 import { setDraft } from "../store.ts";
@@ -32,6 +35,8 @@ const blank = () => ({ email: "", role: "member" as Role });
 export function InviteStep() {
   const me = useMe();
   const navigate = useNavigate();
+  const inviteEmails = useQuery(configQuery).data?.inviteEmails ?? true;
+  const [links, setLinks] = useState<InviteLink[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
   const workspace =
     me.workspaces.find((w) => w.id === me.onboarding.workspaceId) ?? me.workspaces[0];
@@ -68,10 +73,11 @@ export function InviteStep() {
       setFormError(null);
       const invites = value.invites.filter((i) => i.email.trim());
       try {
-        const res = await api<{ invited: string[]; skipped: string[] }>(
+        const res = await api<{ invited: string[]; skipped: string[]; links: InviteLink[] }>(
           `/api/v1/workspaces/${workspace?.id}/invitations`,
           { body: { invites } },
         );
+        if (res.links.length) return setLinks(res.links);
         toast.success(
           res.invited.length === 1 ? "Invitation sent" : `${res.invited.length} invitations sent`,
           res.skipped.length
@@ -84,6 +90,20 @@ export function InviteStep() {
       }
     },
   });
+
+  if (links.length)
+    return (
+      <StepFrame
+        step="invite"
+        title="Share the invitation links"
+        description="This server doesn't email invitations, so pass the links on yourself."
+      >
+        <InviteLinks links={links} />
+        <Button size="lg" className="mt-8 w-full" onClick={() => void done()}>
+          Continue
+        </Button>
+      </StepFrame>
+    );
 
   return (
     <StepFrame
@@ -183,7 +203,9 @@ export function InviteStep() {
             </form.Subscribe>
           </FieldGroup>
           <div className="mt-8 flex flex-col gap-2">
-            <form.SubmitButton>Send invites</form.SubmitButton>
+            <form.SubmitButton>
+              {inviteEmails ? "Send invites" : "Create invitation links"}
+            </form.SubmitButton>
             <Button type="button" variant="ghost" size="lg" onClick={() => void done()}>
               Skip for now
             </Button>

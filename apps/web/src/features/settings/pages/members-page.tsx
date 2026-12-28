@@ -1,5 +1,12 @@
 import { Button } from "@clyra/ui/components/button";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@clyra/ui/components/dialog";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -16,10 +23,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, ChevronDown, Ellipsis, Mail, Search } from "lucide-react";
 import { Fragment, type ReactNode, useMemo, useState } from "react";
+import { type InviteLink, InviteLinks } from "#/features/invitations/index.ts";
 import { useSyncStatus, useTeamMemberCounts, useTeams } from "#/features/issues/index.ts";
 import { SettingsFrame } from "#/shared/components/settings-frame.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { ApiError } from "#/shared/lib/api.ts";
+import { configQuery } from "#/shared/lib/queries.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { AdminOnly } from "../components/admin-only.tsx";
@@ -137,12 +146,15 @@ function MemberMenu({ member }: { member: WorkspaceMember }) {
 function InviteMenu({ invite }: { invite: PendingInvite }) {
   const workspace = useCurrentWorkspace();
   const queryClient = useQueryClient();
+  const inviteEmails = useQuery(configQuery).data?.inviteEmails ?? true;
+  const [links, setLinks] = useState<InviteLink[]>([]);
   const refresh = () => queryClient.invalidateQueries(invitationsQuery(workspace.id));
   const resend = useMutation({
     mutationFn: () =>
       inviteMembers(workspace.id, [{ email: invite.email, role: invite.role }], invite.teamIds),
-    onSuccess: () => {
-      toast.success(`Invitation sent to ${invite.email}`);
+    onSuccess: (res) => {
+      if (res.links.length) setLinks(res.links);
+      else toast.success(`Invitation sent to ${invite.email}`);
       void refresh();
     },
     onError: (e) => toast.error(errorText(e)),
@@ -153,30 +165,41 @@ function InviteMenu({ invite }: { invite: PendingInvite }) {
     onError: (e) => toast.error(errorText(e)),
   });
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          aria-label={`Manage invite for ${invite.email}`}
-          className="text-muted-foreground opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
-        >
-          <Ellipsis aria-hidden="true" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44">
-        <DropdownMenuItem className="text-[13px]" onSelect={() => resend.mutate()}>
-          Resend invite
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          className="text-[13px]"
-          variant="destructive"
-          onSelect={() => revoke.mutate()}
-        >
-          Revoke invite
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={`Manage invite for ${invite.email}`}
+            className="text-muted-foreground opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+          >
+            <Ellipsis aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-44">
+          <DropdownMenuItem className="text-[13px]" onSelect={() => resend.mutate()}>
+            {inviteEmails ? "Resend invite" : "New invitation link…"}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="text-[13px]"
+            variant="destructive"
+            onSelect={() => revoke.mutate()}
+          >
+            Revoke invite
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Dialog open={links.length > 0} onOpenChange={(o) => !o && setLinks([])}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>New invitation link</DialogTitle>
+            <DialogDescription>The link you made before no longer works.</DialogDescription>
+          </DialogHeader>
+          <InviteLinks links={links} />
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

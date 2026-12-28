@@ -24,6 +24,8 @@ export interface AppDeps {
     requireEmailVerification: boolean;
     /** False when the server emails invitations only (CLYRA_EMAILS). */
     accountEmails: boolean;
+    /** False when admins hand out invitation links themselves (CLYRA_EMAILS=none). */
+    inviteEmails: boolean;
   };
 }
 
@@ -50,6 +52,7 @@ export function createApp(deps: AppDeps) {
         signup: "open",
         requireEmailVerification: false,
         accountEmails: true,
+        inviteEmails: true,
       }),
       version: deps.version,
     }),

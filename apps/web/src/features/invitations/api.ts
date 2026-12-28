@@ -29,3 +29,6 @@ export type AcceptResult = {
 export function acceptInvitation(by: { token: string } | { invitationId: string }) {
   return api<AcceptResult>("/api/v1/invitations/accept", { body: by });
 }
+
+export const declineInvitation = (invitationId: string) =>
+  api(`/api/v1/invitations/${invitationId}/decline`, { method: "POST" });

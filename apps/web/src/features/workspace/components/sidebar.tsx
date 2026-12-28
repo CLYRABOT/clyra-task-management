@@ -20,6 +20,7 @@ import {
 } from "@clyra/ui/components/dropdown-menu";
 import { Kbd } from "@clyra/ui/components/kbd";
 import { cn } from "@clyra/ui/lib/utils";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import {
   Archive,
@@ -59,7 +60,7 @@ import {
   useUnreadNotificationCount,
 } from "#/features/issues/index.ts";
 import { activeClass, NavLink, navItemClass, Section } from "#/shared/components/sidebar-nav.tsx";
-import { initials } from "#/shared/lib/queries.ts";
+import { initials, meQuery } from "#/shared/lib/queries.ts";
 import { setShell, useShell } from "#/shared/lib/shell-store.ts";
 import { formatShortcut, useShortcut } from "#/shared/lib/shortcuts.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
@@ -449,6 +450,9 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
     stateTypes: ["unstarted", "started"],
   });
   const unread = useUnreadNotificationCount(workspace.id);
+  // Invitations come from other workspaces, so this one's sync stream can't announce them.
+  const invitations =
+    useQuery({ ...meQuery, refetchInterval: 60_000 }).data?.pendingInvitations.length ?? 0;
   const joinLabel = joinTeamLabel(workspace);
   const ws = { workspace: workspace.urlKey };
 
@@ -499,7 +503,7 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
             params={ws}
             icon={<Inbox className="size-4 shrink-0" aria-hidden="true" />}
             label="Inbox"
-            badge={unread}
+            badge={unread + invitations}
           />
           <NavLink
             to="/$workspace/my-issues"

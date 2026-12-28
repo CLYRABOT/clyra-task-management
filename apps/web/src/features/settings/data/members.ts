@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+import type { InviteLink } from "#/features/invitations/index.ts";
 import { api } from "#/shared/lib/api.ts";
 
 export type MemberRole = "owner" | "admin" | "member" | "guest";
@@ -68,7 +69,10 @@ export const inviteMembers = (
   invites: { email: string; role: MemberRole }[],
   teamIds: string[],
 ) =>
-  api<{ invited: string[]; skipped: string[] }>(`/api/v1/workspaces/${workspaceId}/invitations`, {
-    method: "POST",
-    body: { invites, teamIds },
-  });
+  api<{ invited: string[]; skipped: string[]; links: InviteLink[] }>(
+    `/api/v1/workspaces/${workspaceId}/invitations`,
+    {
+      method: "POST",
+      body: { invites, teamIds },
+    },
+  );

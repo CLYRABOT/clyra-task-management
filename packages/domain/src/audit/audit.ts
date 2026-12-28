@@ -14,6 +14,7 @@ export const AUDIT_EVENT_TYPES = {
   "member.invited": "Invited someone to the workspace",
   "member.joined": "Joined the workspace",
   "member.invitation_revoked": "Revoked an invitation",
+  "member.invitation_declined": "Declined an invitation",
   "member.role_changed": "Changed a member's role",
   "member.suspended": "Suspended a member",
   "member.unsuspended": "Unsuspended a member",

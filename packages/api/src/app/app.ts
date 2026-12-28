@@ -15,6 +15,7 @@ import {
   createTeam,
   createView,
   createWorkspace,
+  declineInvitation,
   deleteDocument,
   deleteDocumentTemplate,
   deleteTeam,
@@ -151,10 +152,12 @@ export function createApi(deps: {
   auth: Auth;
   files: FileStore;
   mailer: Mailer;
+  /** False: invitations aren't emailed; the inviter gets the links to pass on. */
+  inviteEmails: boolean;
   /** Public app URL, used for links in emails. */
   baseUrl: string;
 }) {
-  const { db, auth, files, mailer, baseUrl } = deps;
+  const { db, auth, files, mailer, inviteEmails, baseUrl } = deps;
   const api = new Hono<{ Variables: Vars }>();
 
   api.onError((err, c) => {
@@ -345,7 +348,7 @@ export function createApi(deps: {
           ? "team"
           : "done";
     // Also listed once you have a workspace: the workspace menu shows a count (K3).
-    const pendingInvitations = keyWs ? [] : await pendingInvitationsFor(db, user.email);
+    const pendingInvitations = keyWs ? [] : await pendingInvitationsFor(db, user);
     return c.json({
       user: {
         id: user.id,
@@ -879,7 +882,15 @@ export function createApi(deps: {
   });
 
   api.post("/api/v1/workspaces/:id/invitations", async (c) => {
-    const result = await inviteMembers(cmd(c), c.req.param("id"), await c.req.json());
+    const result = await inviteMembers(cmd(c), c.req.param("id"), await c.req.json(), {
+      emailed: inviteEmails,
+    });
+    const { invited, skipped } = result;
+    const linkTo = (token: string) => new URL(`/invite/${token}`, baseUrl).toString();
+    if (!inviteEmails) {
+      const links = result.tokens.map((t) => ({ email: t.email, url: linkTo(t.token) }));
+      return c.json({ invited, skipped, links }, 201);
+    }
     // After commit. Delivery failures are logged, not surfaced: the invite exists and can be
     // re-sent. (Moves to the job queue with M2.)
     for (const { email, token } of result.tokens) {
@@ -887,14 +898,14 @@ export function createApi(deps: {
         .send(
           invitationEmail({
             to: email,
-            url: new URL(`/invite/${token}`, baseUrl).toString(),
+            url: linkTo(token),
             inviterName: result.inviterName,
             workspaceName: result.workspaceName,
           }),
         )
         .catch((err) => console.error("invitation email failed", err));
     }
-    return c.json({ invited: result.invited, skipped: result.skipped }, 201);
+    return c.json({ invited, skipped, links: [] }, 201);
   });
 
   api.get("/api/v1/workspaces/:id/invitations", async (c) => {
@@ -921,6 +932,11 @@ export function createApi(deps: {
     if (!by) throw new CommandError("validation", "Provide token or invitationId");
     const result = await acceptInvitation(cmd(c), by);
     return c.json(result);
+  });
+
+  api.post("/api/v1/invitations/:invitationId/decline", async (c) => {
+    await declineInvitation(cmd(c), c.req.param("invitationId"));
+    return c.body(null, 204);
   });
 
   api.post("/api/v1/uploads", async (c) => {

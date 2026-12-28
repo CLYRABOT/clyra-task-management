@@ -88,8 +88,11 @@ const envObject = z.object({
     .regex(/^smtps?:\/\//, "SMTP_URL must be an smtp:// or smtps:// URL")
     .optional(),
   MAIL_FROM: z.string().default("Clyra <no-reply@clyra.local>"),
-  /** invitations: send only those. Account emails (reset, sign-in code, verify) are logged. */
-  CLYRA_EMAILS: z.enum(["all", "invitations"]).default("all"),
+  /**
+   * invitations: send only those. none: send nothing; admins copy invitation links instead.
+   * Account emails (reset, sign-in code, verify) are then logged.
+   */
+  CLYRA_EMAILS: z.enum(["all", "invitations", "none"]).default("all"),
   /** Block password sign-in until the email address is verified. */
   CLYRA_REQUIRE_EMAIL_VERIFICATION: z.stringbool().default(false),
   /** open: anyone can sign up. invite-only: the first user, then invited emails only. */
@@ -113,7 +116,7 @@ const envSchema = envObject.superRefine((env, ctx) => {
     for (const k of missing) issue(k, `required, because ${keys.find((x) => env[x])} is set`);
     if (!env.SSO_DOMAINS) issue("SSO_DOMAINS", "required for SSO, e.g. company.com");
   }
-  if (env.CLYRA_EMAILS === "invitations" && env.CLYRA_REQUIRE_EMAIL_VERIFICATION)
+  if (env.CLYRA_EMAILS !== "all" && env.CLYRA_REQUIRE_EMAIL_VERIFICATION)
     issue("CLYRA_EMAILS", "must be all when CLYRA_REQUIRE_EMAIL_VERIFICATION is on");
   // Over plain http anyone on the path could answer as the identity provider.
   for (const key of ["OIDC_ISSUER_URL", "SAML_IDP_SSO_URL"] as const) {

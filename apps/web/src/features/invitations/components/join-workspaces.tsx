@@ -69,7 +69,7 @@ export function JoinWorkspaces({
           <MailWarning className="mt-0.5 size-4 shrink-0 text-amber-600" />
           <div className="flex flex-col gap-2">
             <p>
-              Confirm it's your email first. Open the invitation link we emailed to{" "}
+              Confirm it's your email first. Open the invitation link sent to{" "}
               <span className="font-medium">{email}</span>
               {accountEmails ? ", or verify your address." : "."}
             </p>

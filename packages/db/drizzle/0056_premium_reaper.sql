@@ -1,0 +1,1 @@
+ALTER TABLE "invitation" ADD COLUMN "emailed" boolean DEFAULT true NOT NULL;

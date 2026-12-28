@@ -13,6 +13,9 @@ export type InvitationPreview = {
   inviterName: string;
 };
 
+/** `canJoin` false: this account must open the invitation link first. */
+export type PendingInvitation = InvitationPreview & { canJoin: boolean };
+
 export type Me = {
   user: {
     id: string;
@@ -26,7 +29,7 @@ export type Me = {
     /** IANA time zone last reported by a browser, if any. */
     timeZone: string | null;
   };
-  pendingInvitations: InvitationPreview[];
+  pendingInvitations: PendingInvitation[];
   workspaces: {
     id: string;
     name: string;
@@ -73,6 +76,8 @@ export type PublicConfig = {
   requireEmailVerification: boolean;
   /** False: only invitations are emailed, so don't offer reset links, codes or verification. */
   accountEmails: boolean;
+  /** False: invitations aren't emailed either, so the inviter passes on the links. */
+  inviteEmails: boolean;
   /** The running server's version (settings Overview). */
   version: string;
 };
