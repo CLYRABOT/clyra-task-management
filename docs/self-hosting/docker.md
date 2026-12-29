@@ -102,6 +102,8 @@ gh workflow run deploy.yml && sleep 5 && gh run watch
 
 - If SSH isn't on port 22, set `DEPLOY_PORT` too, and use `ssh-copy-id -p` and `ssh-keyscan -p`.
 - `gh variable set DEPLOY_ENABLED --body false` turns deploys off.
+- `DEPLOY_KNOWN_HOSTS` is optional: without it the deploy trusts whatever host key the server
+  presents at the time (with a warning in the run). Set it to pin the real key.
 - Settings stay in `deploy/docker/.env` on the server; GitHub never sees them.
 - A user who can run docker can control the whole server, so treat the key like the root password.
 - Changing a tracked file on the server by hand stops the next deploy that touches that file.

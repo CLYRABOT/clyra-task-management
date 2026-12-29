@@ -54,12 +54,20 @@ jobs:
           SSH_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
           APP_PATH: ${{ secrets.DEPLOY_PATH }}
         run: |
-          for name in SSH_KEY KNOWN_HOSTS HOST SSH_USER APP_PATH; do
+          for name in SSH_KEY HOST SSH_USER APP_PATH; do
             [ -n "${!name}" ] || { echo "::error::The secret for $name is missing"; exit 1; }
           done
           install -d -m 700 ~/.ssh
           (umask 077 && printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key)
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          if [ -n "$KNOWN_HOSTS" ]; then
+            printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            # Trust on first use: whatever answers now is taken as the server. Setting
+            # DEPLOY_KNOWN_HOSTS pins the real key and guards against a spoofed server.
+            echo "::warning::DEPLOY_KNOWN_HOSTS isn't set, so the server's host key isn't checked"
+            ssh-keyscan -p "$SSH_PORT" "$HOST" > ~/.ssh/known_hosts 2> /dev/null || true
+            [ -s ~/.ssh/known_hosts ] || { echo "::error::Couldn't reach the server over SSH"; exit 1; }
+          fi
           ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" \
             -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
             -o ServerAliveInterval=30 "$SSH_USER@$HOST" \
