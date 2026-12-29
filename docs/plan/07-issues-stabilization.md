@@ -25,7 +25,7 @@ IDs: `IS1`, `IS2`… Each item names where the problem is, so it can be picked u
       dialog shows "Moved 3 of 2" (`move-issues-dialog.tsx:54`, no clamp). Fix: claim the run (advisory
       lock or lease, `finish` only while `running`), move and count in one transaction that requires
       `issue.teamId = run.fromTeamId`, limit to issues that existed at the start.
-- [ ] **IS2 Comment text is lost when the server refuses it.** `comments.tsx:103-107` clears the editor
+- [x] **IS2 Comment text is lost when the server refuses it.** `comments.tsx:103-107` clears the editor
       before the server answers; a refusal rolls back the optimistic row and the text is gone. Keep the
       text until the comment is accepted, restore it on refusal.
 - [ ] **IS3 The comment box shows on archived issues**, which the server refuses ("conflict",

@@ -40,7 +40,7 @@ import {
   SquarePlus,
   Trash2,
 } from "lucide-react";
-import { type ComponentProps, useRef, useState } from "react";
+import { type ComponentProps, useEffect, useRef, useState } from "react";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { copyText } from "#/shared/lib/clipboard.ts";
 import { ReactionList } from "../components/reactions.tsx";
@@ -57,6 +57,7 @@ import {
 import { issuesStore } from "../data/store.ts";
 import { relativeTime } from "../lib/format.ts";
 import { openCreateIssue } from "../ui-store.ts";
+import { sendComment } from "./comment-send.ts";
 import { EmojiPicker } from "./emoji-picker.tsx";
 import { RichEditor, type RichEditorHandle } from "./rich-editor.tsx";
 
@@ -91,20 +92,51 @@ function CommentBox({
   placeholder: string;
   submitLabel: string;
   autofocus?: boolean;
-  /** Resolves when the comment is saved locally; the box clears unless it's an edit. */
+  /**
+   * Saves the comment; rejects when the server refuses it. A new comment clears the box at once
+   * and comes back into it on refusal (sendComment); an edit keeps its text.
+   */
   onSubmit: (body: JSONContent) => Promise<void> | void;
   onCancel?: () => void;
 }) {
   const editor = useRef<RichEditorHandle>(null);
+  const mounted = useRef(true);
+  useEffect(
+    () => () => {
+      mounted.current = false;
+    },
+    [],
+  );
   const [empty, setEmpty] = useState(!initial);
   const submit = () => {
     const body = editor.current?.getJSON();
     if (!body || editor.current?.isEmpty()) return;
-    void onSubmit(body);
-    if (!initial) {
-      editor.current?.clear();
-      setEmpty(true);
+    if (initial) {
+      void onSubmit(body);
+      return;
     }
+    setEmpty(true);
+    void sendComment(
+      body,
+      {
+        // Once the box is gone (the page was left) there's nowhere to put the text back.
+        isEmpty: () => mounted.current && Boolean(editor.current?.isEmpty()),
+        clear: () => editor.current?.clear(),
+        setContent: (b) => {
+          editor.current?.setContent(b);
+          setEmpty(false);
+        },
+      },
+      onSubmit,
+    ).then((refused) => {
+      if (!refused) return;
+      const why = refused.error instanceof Error ? refused.error.message : "Something went wrong";
+      if (refused.restored) toast.error(`Comment not posted: ${why}`);
+      else
+        toast.error(`Comment not posted: ${why}`, {
+          action: { label: "Copy text", onClick: () => void copyText(jsonToMarkdown(body)) },
+        });
+    });
   };
   return (
     <div className="rounded-lg border bg-background shadow-xs focus-within:border-ring/60">
@@ -292,8 +324,9 @@ export function CommentThread({ thread, ...scope }: Scope & { thread: Thread }) 
             submitLabel="Reply"
             autofocus
             onSubmit={async (body) => {
-              setReplying(false);
+              // Closes once accepted: a refused reply comes back into the open box.
               await createComment(scope.workspaceId, targetOf(scope), body, root.id);
+              setReplying(false);
             }}
             onCancel={() => setReplying(false)}
           />
@@ -565,8 +598,9 @@ function Comment({
             submitLabel="Save"
             autofocus
             onSubmit={async (body) => {
-              setEditing(false);
+              // Closes once accepted, so a refused edit keeps its text in the box.
               await updateComment(workspaceId, comment.id, body);
+              setEditing(false);
             }}
             onCancel={() => setEditing(false)}
           />

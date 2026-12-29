@@ -79,6 +79,8 @@ export type RichEditorHandle = {
   getJSON: () => JSONContent | null;
   isEmpty: () => boolean;
   clear: () => void;
+  /** Replace the text, e.g. to give back a comment the server refused. */
+  setContent: (body: JSONContent) => void;
   focus: () => void;
 };
 
@@ -180,6 +182,7 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
       return !json || isEmptyDoc(json);
     },
     clear: () => editorRef.current?.commands.clearContent(true),
+    setContent: (body) => editorRef.current?.commands.setContent(body, { emitUpdate: true }),
     focus: () => editorRef.current?.commands.focus("end"),
   }));
 
