@@ -38,6 +38,7 @@ import {
   useUsers,
 } from "#/features/issues/index.ts";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
+import { copyText } from "#/shared/lib/clipboard.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { ViewEditorDialog } from "./view-editor-dialog.tsx";
 import { ViewIcon } from "./view-icon.tsx";
@@ -89,7 +90,7 @@ export function ViewMenu({
 
   const copyUrl = () => {
     const url = `${window.location.origin}/${ws}/view/${view.id}`;
-    void navigator.clipboard.writeText(url).then(() => toast.success("Copied view URL"));
+    void copyText(url, "Copied view URL");
   };
 
   const remove = async () => {

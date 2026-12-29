@@ -44,18 +44,16 @@ import {
   useUsers,
 } from "#/features/issues/index.ts";
 import { PageHeader } from "#/shared/components/page-header.tsx";
+import { MEDIA } from "#/shared/constants/breakpoints.ts";
+import { useMediaQuery } from "#/shared/hooks/use-media-query.ts";
+import { copyItem, copyText } from "#/shared/lib/clipboard.ts";
 import { FavoriteButton } from "#/shared/lib/favorite-slot.tsx";
 import { useShortcut } from "#/shared/lib/shortcuts.ts";
 import { setPreferences, usePreferences } from "#/shared/lib/theme.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { DocumentByline } from "../components/byline.tsx";
-import {
-  type CommentDraft,
-  CommentRail,
-  removeAnchor,
-  useWideLayout,
-} from "../components/comment-rail.tsx";
+import { type CommentDraft, CommentRail, removeAnchor } from "../components/comment-rail.tsx";
 import { DocumentActionsMenu } from "../components/document-actions-menu.tsx";
 import {
   AuthorLegend,
@@ -175,7 +173,7 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
   const authors = useShownAuthors(editor, showAuthors);
   const [draft, setDraft] = useState<CommentDraft | null>(null);
   const [railPref, setRailPref] = useState<boolean | null>(null);
-  const wide = useWideLayout();
+  const wide = useMediaQuery(MEDIA.xl, false);
   const railOpen = draft !== null || (railPref ?? threadCount > 0);
   const startComment = () => {
     if (!editor || editor.state.selection.empty) return;
@@ -238,8 +236,7 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
     void navigate(documentPath(workspace.urlKey, { id, title: "" }));
   };
   const url = () => `${window.location.origin}/${workspace.urlKey}/document/${slugOf(doc)}`;
-  const copy = (text: string, what: string) =>
-    void navigator.clipboard.writeText(text).then(() => toast.success(`Copied ${what}`));
+  const copy = (text: string, what: string) => void copyText(text, `Copied ${what}`);
   // Rich text pastes as a link named by the title; plain text as "Title URL".
   const copyTitleLink = () => {
     const title = doc.title || "Untitled";
@@ -250,7 +247,7 @@ function DocumentView({ doc, docs }: { doc: SyncedDocument; docs: SyncedDocument
       "text/html": new Blob([a.outerHTML], { type: "text/html" }),
       "text/plain": new Blob([`${title} ${url()}`], { type: "text/plain" }),
     });
-    void navigator.clipboard.write([item]).then(() => toast.success("Copied title as link"));
+    void copyItem(item, "Copied title as link");
   };
   const moveTo = (place: DocumentPlace) =>
     void run(moveDocument(workspace.id, doc.id, { parentId: null, place }), "Moved");

@@ -19,6 +19,7 @@ import { useMemo } from "react";
 import { ProjectIcon, TeamIcon, useIssueLookups } from "#/features/issues/index.ts";
 import { PriorityIcon, WorkflowStateIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
+import { STATE_TYPE_LABELS } from "#/shared/constants/workflow-states.ts";
 import {
   type FacetValues,
   facetCounts,
@@ -35,15 +36,6 @@ import {
 } from "../model/filters.ts";
 import { type InboxSubject, subjectOf } from "../model/rows.ts";
 import type { FacetOption } from "./inbox-filter-menu.tsx";
-
-const STATUS_LABELS: Record<(typeof WORKFLOW_STATE_TYPES)[number], string> = {
-  triage: "Triage",
-  backlog: "Backlog",
-  unstarted: "Todo",
-  started: "In progress",
-  completed: "Done",
-  canceled: "Canceled",
-};
 
 const NO_FACTS: InboxFacts = { teamId: null, projectId: null, priority: null, statusType: null };
 
@@ -202,7 +194,7 @@ export function useInboxFacets({
       })),
       statusType: WORKFLOW_STATE_TYPES.map((t) => ({
         value: t,
-        label: STATUS_LABELS[t],
+        label: STATE_TYPE_LABELS[t],
         icon: <WorkflowStateIcon type={t} color="currentColor" />,
       })),
     };

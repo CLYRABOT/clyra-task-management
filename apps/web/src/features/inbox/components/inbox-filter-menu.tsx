@@ -30,8 +30,10 @@ import {
   Target,
   UserRound,
 } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useState, useSyncExternalStore } from "react";
+import { type KeyboardEvent, type ReactNode, useState } from "react";
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
+import { MEDIA } from "#/shared/constants/breakpoints.ts";
+import { useMediaQuery } from "#/shared/hooks/use-media-query.ts";
 import {
   FACET_LABELS,
   INBOX_FACETS,
@@ -63,21 +65,6 @@ const FACET_ICONS: Record<InboxFacet, ReactNode> = {
 };
 
 const countLabel = (n: number) => (n === 1 ? "1 notification" : `${n} notifications`);
-
-const WIDE = "(min-width: 640px)";
-const subscribeWide = (cb: () => void) => {
-  const mq = window.matchMedia(WIDE);
-  mq.addEventListener("change", cb);
-  return () => mq.removeEventListener("change", cb);
-};
-/** Room for a side submenu (sm and up). */
-function useWide() {
-  return useSyncExternalStore(
-    subscribeWide,
-    () => window.matchMedia(WIDE).matches,
-    () => true,
-  );
-}
 
 /** Menu typeahead would eat the letters typed into the search boxes. */
 const keepKeys = (e: KeyboardEvent) => {
@@ -242,7 +229,7 @@ export function InboxFilterMenu({
   filters: InboxFilters;
   onChange: (f: InboxFilters) => void;
 }) {
-  const wide = useWide();
+  const wide = useMediaQuery(MEDIA.sm);
   const [query, setQuery] = useState("");
   const [drill, setDrill] = useState<InboxFacet | null>(null);
   const q = query.trim().toLowerCase();

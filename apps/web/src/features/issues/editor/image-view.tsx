@@ -4,6 +4,7 @@ import { cn } from "@clyra/ui/lib/utils";
 import { type NodeViewProps, NodeViewWrapper } from "@tiptap/react";
 import { Copy, Download, Maximize2, Trash2 } from "lucide-react";
 import { type PointerEvent, type ReactNode, useRef, useState } from "react";
+import { copyText } from "#/shared/lib/clipboard.ts";
 
 const MIN_WIDTH = 80;
 
@@ -16,8 +17,7 @@ async function copyImage(src: string) {
     await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
     toast("Image copied");
   } catch {
-    await navigator.clipboard?.writeText(url);
-    toast("Image link copied");
+    await copyText(url, "Image link copied");
   }
 }
 

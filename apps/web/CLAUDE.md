@@ -53,8 +53,10 @@ Keep the `.ts`/`.tsx` extensions.
   adds on top: labels, colours, icons, key captions.
 - Never copy a constant or hook into a feature. If one exists in a feature and another feature needs it,
   move it to `shared/` and import it from both.
-- Some hooks still sit in `shared/lib/` (`use-me.ts`, `use-workspace.ts`, `use-media-query.ts`, `shortcuts.ts`)
-  and some duplicates still sit in features. Move them when you change that code.
+- Already shared: `useMediaQuery`/`mediaMatches` with the `MEDIA` breakpoints, `useNow` (a ticking clock),
+  `copyText`/`copyItem` in `shared/lib/clipboard.ts` (toasts failure too), `IS_MAC`/`MOD_KEY`, and the status
+  type labels (`STATE_TYPE_LABELS` for issue views, `STATE_TYPE_NAMES` for settings). Some hooks still sit in
+  `shared/lib/` (`use-me.ts`, `use-workspace.ts`, `shortcuts.ts`); move them when you change that code.
 
 ## Conventions
 

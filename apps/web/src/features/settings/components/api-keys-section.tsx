@@ -32,6 +32,7 @@ import { useState } from "react";
 import { useTeams } from "#/features/issues/index.ts";
 import { SettingsSection } from "#/shared/components/settings-frame.tsx";
 import { ApiError } from "#/shared/lib/api.ts";
+import { copyText } from "#/shared/lib/clipboard.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { apiKeysQuery, createApiKey, revokeApiKey } from "../data/api-keys.ts";
 import { membersQuery } from "../data/members.ts";
@@ -113,9 +114,7 @@ function CreateKeyDialog({
                 variant="outline"
                 size="icon"
                 aria-label="Copy key"
-                onClick={() =>
-                  void navigator.clipboard.writeText(secret).then(() => toast.success("Copied"))
-                }
+                onClick={() => void copyText(secret)}
               >
                 <Copy className="size-4" aria-hidden="true" />
               </Button>

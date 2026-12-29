@@ -12,6 +12,7 @@ import {
   type SyncedWorkflowState,
   type WorkflowStateType,
 } from "@clyra/domain";
+import { STATE_TYPE_LABELS } from "#/shared/constants/workflow-states.ts";
 
 export type Grouping =
   "none" | "status" | "statusType" | "assignee" | "project" | "priority" | "label" | "cycle";
@@ -164,15 +165,6 @@ const TYPE_ORDER: WorkflowStateType[] = [
   "completed",
   "canceled",
 ];
-
-export const STATE_TYPE_LABELS: Record<WorkflowStateType, string> = {
-  triage: "Triage",
-  backlog: "Backlog",
-  unstarted: "Todo",
-  started: "In Progress",
-  completed: "Done",
-  canceled: "Canceled",
-};
 
 const DAY = 24 * 60 * 60 * 1000;
 const WINDOW_MS: Record<CompletedWindow, number> = {

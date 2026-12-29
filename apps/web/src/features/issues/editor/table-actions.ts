@@ -10,6 +10,7 @@ import {
   selectedRect,
   type TableMap,
 } from "@tiptap/pm/tables";
+import { copyText } from "#/shared/lib/clipboard.ts";
 
 /** The table the selection is in, and the cell the selection starts at. */
 export type TableTarget = {
@@ -77,7 +78,7 @@ export async function copyCells(t: TableTarget, which: "row" | "column", index: 
     which === "row"
       ? Array.from({ length: t.map.width }, (_, c) => cellText(t, index, c)).join("\t")
       : Array.from({ length: t.map.height }, (_, r) => cellText(t, r, index)).join("\n");
-  await navigator.clipboard?.writeText(text);
+  return copyText(text, which === "row" ? "Row copied" : "Column copied");
 }
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });

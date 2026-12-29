@@ -29,6 +29,7 @@ import {
   useProjectIssues,
 } from "#/features/issues/index.ts";
 import { PageHeader } from "#/shared/components/page-header.tsx";
+import { copyText } from "#/shared/lib/clipboard.ts";
 import { FavoriteButton } from "#/shared/lib/favorite-slot.tsx";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
@@ -121,12 +122,11 @@ function ProjectDetail({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const copyLink = () => {
-    void navigator.clipboard?.writeText(
+  const copyLink = () =>
+    void copyText(
       `${window.location.origin}/${workspace.urlKey}/project/${project.id}`,
+      "Link copied",
     );
-    toast("Link copied");
-  };
   const tabs: { id: ProjectTab; label: string; count?: number }[] = [
     { id: "overview", label: "Overview" },
     { id: "activity", label: "Activity" },

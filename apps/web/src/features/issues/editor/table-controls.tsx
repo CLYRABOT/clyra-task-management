@@ -6,7 +6,6 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@clyra/ui/components/dropdown-menu";
-import { toast } from "@clyra/ui/components/sonner";
 import { type Editor, useEditorState } from "@tiptap/react";
 import {
   ArrowDown,
@@ -26,6 +25,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { type RefObject, useEffect, useState } from "react";
+import { IS_MAC } from "#/shared/constants/keyboard.ts";
 import {
   copyCells,
   hasMergedCells,
@@ -39,8 +39,7 @@ import {
   tableTarget,
 } from "./table-actions.ts";
 
-const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
-const MOVE_KEYS = isMac ? "⌃⌥⇧" : "Ctrl Alt ⇧";
+const MOVE_KEYS = IS_MAC ? "⌃⌥⇧" : "Ctrl Alt ⇧";
 
 type Box = { top: number; left: number; width: number; height: number };
 
@@ -126,7 +125,6 @@ export function TableControls({
           <DropdownMenuItem
             onSelect={run(async (t) => {
               await copyCells(t, "row", t.row);
-              toast("Row copied");
             })}
           >
             <Copy /> Copy row
@@ -199,7 +197,6 @@ export function TableControls({
           <DropdownMenuItem
             onSelect={run(async (t) => {
               await copyCells(t, "column", t.col);
-              toast("Column copied");
             })}
           >
             <Copy /> Copy column

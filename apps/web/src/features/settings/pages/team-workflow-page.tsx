@@ -31,16 +31,17 @@ import {
 } from "#/features/issues/index.ts";
 import { SettingsSection } from "#/shared/components/settings-frame.tsx";
 import { WorkflowStateIcon } from "#/shared/components/status-icon.tsx";
+import { STATE_TYPE_NAMES } from "#/shared/constants/workflow-states.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { TeamSettingsFrame } from "../components/team-settings-frame.tsx";
 
-const TYPE_LABEL: Record<WorkflowStateType, { title: string; hint: string; color: string }> = {
-  triage: { title: "Triage", hint: "New issues waiting to be reviewed.", color: "#fc7840" },
-  backlog: { title: "Backlog", hint: "Ideas and work not planned yet.", color: "#95a2b3" },
-  unstarted: { title: "Unstarted", hint: "Planned work nobody has started.", color: "#e2e2e2" },
-  started: { title: "Started", hint: "Work in progress.", color: "#f2c94c" },
-  completed: { title: "Completed", hint: "Done. Issues here count as finished.", color: "#5e6ad2" },
-  canceled: { title: "Canceled", hint: "Won't be done.", color: "#95a2b3" },
+const TYPE_META: Record<WorkflowStateType, { hint: string; color: string }> = {
+  triage: { hint: "New issues waiting to be reviewed.", color: "#fc7840" },
+  backlog: { hint: "Ideas and work not planned yet.", color: "#95a2b3" },
+  unstarted: { hint: "Planned work nobody has started.", color: "#e2e2e2" },
+  started: { hint: "Work in progress.", color: "#f2c94c" },
+  completed: { hint: "Done. Issues here count as finished.", color: "#5e6ad2" },
+  canceled: { hint: "Won't be done.", color: "#95a2b3" },
 };
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
@@ -67,7 +68,7 @@ function Workflow({ team, canManage }: { team: SyncedTeam; canManage: boolean })
     <>
       {types.map((type) => {
         const rows = states.filter((s) => s.type === type).sort((a, b) => a.position - b.position);
-        const meta = TYPE_LABEL[type];
+        const meta = { ...TYPE_META[type], title: STATE_TYPE_NAMES[type] };
         return (
           <SettingsSection
             key={type}
@@ -194,7 +195,7 @@ function NewStatusRow({
   onCreate: (name: string, color: string) => Promise<unknown>;
 }) {
   const [name, setName] = useState("");
-  const [color, setColor] = useState(TYPE_LABEL[type].color);
+  const [color, setColor] = useState(TYPE_META[type].color);
   const submit = () => {
     if (!name.trim()) return onDone();
     onCreate(name.trim(), color)

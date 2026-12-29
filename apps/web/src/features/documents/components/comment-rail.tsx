@@ -9,7 +9,7 @@ import { Switch } from "@clyra/ui/components/switch";
 import { cn } from "@clyra/ui/lib/utils";
 import type { Editor } from "@tiptap/react";
 import { MessageSquarePlus } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   type CommentThread,
   LazyCommentComposer,
@@ -23,18 +23,6 @@ export type CommentDraft = { id: string; text: string };
 const GAP = 8;
 const GUESS = 120;
 const UUID = /^[0-9a-f-]{36}$/;
-
-export function useWideLayout(query = "(min-width: 1280px)"): boolean {
-  return useSyncExternalStore(
-    (notify) => {
-      const m = window.matchMedia(query);
-      m.addEventListener("change", notify);
-      return () => m.removeEventListener("change", notify);
-    },
-    () => window.matchMedia(query).matches,
-    () => false,
-  );
-}
 
 /** Take a thread's anchor out of the body (a draft that was cancelled). */
 export function removeAnchor(editor: Editor, threadId: string) {

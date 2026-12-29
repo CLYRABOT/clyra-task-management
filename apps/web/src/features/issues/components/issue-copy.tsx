@@ -20,25 +20,15 @@ import { toast } from "@clyra/ui/components/sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@clyra/ui/components/tooltip";
 import { Copy, GitBranch, IdCard, Link2, Type } from "lucide-react";
 import type { ReactNode } from "react";
+import { MEDIA } from "#/shared/constants/breakpoints.ts";
+import { MOD_KEY as MOD } from "#/shared/constants/keyboard.ts";
+import { useMediaQuery } from "#/shared/hooks/use-media-query.ts";
+import { copyText } from "#/shared/lib/clipboard.ts";
 import { useShortcut } from "#/shared/lib/shortcuts.ts";
 import { usePreferences } from "#/shared/lib/theme.ts";
 import { useMe } from "#/shared/lib/use-me.ts";
-import { useMediaQuery } from "#/shared/lib/use-media-query.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { updateIssue } from "../data/mutations.ts";
-
-const isMac = typeof navigator !== "undefined" && /mac/i.test(navigator.platform);
-export const MOD = isMac ? "⌘" : "Ctrl";
-
-async function writeClipboard(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    toast.error("Couldn't copy to the clipboard");
-    return false;
-  }
-}
 
 /** The team's first started status (lowest position), where "start working" moves an issue. */
 function firstStarted(states: readonly SyncedWorkflowState[]): SyncedWorkflowState | undefined {
@@ -67,13 +57,14 @@ export function useIssueCopy({
   const url = `${window.location.origin}/${workspace.urlKey}/issue/${identifier}`;
 
   const copyUrl = async () => {
-    if (await writeClipboard(url)) toast(`${identifier} link copied to clipboard`);
+    await copyText(url, `${identifier} link copied to clipboard`);
   };
   const copyId = async () => {
-    if (await writeClipboard(identifier)) toast(`${identifier} copied to clipboard`);
+    await copyText(identifier, `${identifier} copied to clipboard`);
   };
   const copyBranch = async (skipStart = false) => {
-    if (!(await writeClipboard(branch))) return;
+    // Its own toast below, naming the branch.
+    if (!(await copyText(branch, ""))) return;
     let started = "";
     const current = states.find((s) => s.id === issue.stateId);
     const target = firstStarted(states);
@@ -221,7 +212,7 @@ function CopyItems({ copy, title }: { copy: ReturnType<typeof useIssueCopy>; tit
       <DropdownMenuItem
         className="text-[13px]"
         onSelect={() => {
-          void writeClipboard(title).then((ok) => ok && toast("Issue title copied to clipboard"));
+          void copyText(title, "Issue title copied to clipboard");
         }}
       >
         <Type aria-hidden="true" /> Copy issue title
@@ -241,7 +232,7 @@ export function IssueCopyMenu({
   copy: ReturnType<typeof useIssueCopy>;
   title: string;
 }) {
-  const wide = useMediaQuery("(min-width: 640px)");
+  const wide = useMediaQuery(MEDIA.sm);
   if (!wide)
     return (
       <>

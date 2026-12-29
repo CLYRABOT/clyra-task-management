@@ -32,7 +32,8 @@ import { Input } from "@clyra/ui/components/input";
 import { Label } from "@clyra/ui/components/label";
 import { toast } from "@clyra/ui/components/sonner";
 import { AlarmClock, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useNow } from "#/shared/hooks/use-now.ts";
 import { useShortcut } from "#/shared/lib/shortcuts.ts";
 import { cancelReminder, setReminder, useReminderFor } from "../data/reminders.ts";
 
@@ -44,16 +45,6 @@ const whenFormat = new Intl.DateTimeFormat(undefined, {
   minute: "2-digit",
 });
 export const formatReminder = (d: Date) => whenFormat.format(d);
-
-/** Re-renders every `ms`, for text that depends on the time ("12 hours from now"). */
-function useNow(ms = 30_000) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), ms);
-    return () => clearInterval(t);
-  }, [ms]);
-  return now;
-}
 
 /**
  * Set, move and cancel the viewer's reminder on one thing. `pick` toasts the outcome; failures
@@ -212,7 +203,7 @@ export function ReminderBadge({
     e.preventDefault();
     onCustom();
   };
-  const now = useNow();
+  const now = useNow(30_000);
   useShortcut(
     { id: "reminder.set", keys: "Shift+H", label: "Remind me", group: "Reminders" },
     () => {

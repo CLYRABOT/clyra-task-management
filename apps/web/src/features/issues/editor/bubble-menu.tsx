@@ -24,9 +24,9 @@ import {
   Unlink,
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { IS_MAC, MOD_KEY } from "#/shared/constants/keyboard.ts";
 
-const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
-const mod = isMac ? "⌘" : "Ctrl+";
+const mod = IS_MAC ? MOD_KEY : `${MOD_KEY}+`;
 
 /** Accept web, mail and in-app links only; a bare domain gets https://. */
 export function normalizeLink(input: string): string | null {

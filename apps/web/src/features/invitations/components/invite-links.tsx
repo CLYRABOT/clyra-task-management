@@ -1,8 +1,8 @@
 import { Button } from "@clyra/ui/components/button";
 import { Input } from "@clyra/ui/components/input";
-import { toast } from "@clyra/ui/components/sonner";
 import { Check, Copy } from "lucide-react";
 import { useState } from "react";
+import { copyText } from "#/shared/lib/clipboard.ts";
 
 export type InviteLink = { email: string; url: string };
 
@@ -10,13 +10,8 @@ export type InviteLink = { email: string; url: string };
 export function InviteLinks({ links }: { links: InviteLink[] }) {
   const [copied, setCopied] = useState<string | null>(null);
   async function copy(link: InviteLink) {
-    try {
-      await navigator.clipboard.writeText(link.url);
-      setCopied(link.url);
-    } catch {
-      // Browsers only allow copying on https and localhost.
-      toast.info("Select the link and copy it yourself: your browser blocked copying here.");
-    }
+    // The button turns into "Copied", so no toast on success.
+    if (await copyText(link.url, "")) setCopied(link.url);
   }
   return (
     <div className="flex flex-col gap-3">

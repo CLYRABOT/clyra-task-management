@@ -21,12 +21,12 @@ import {
   useInitiatives,
   useIssueLookups,
   useIssues,
-  useMinuteClock,
   useMyTeams,
   useNotifications,
   useProjects,
 } from "#/features/issues/index.ts";
 import { PageHeader } from "#/shared/components/page-header.tsx";
+import { useNow } from "#/shared/hooks/use-now.ts";
 import { HeaderSlotProvider } from "#/shared/lib/header-slot.tsx";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
@@ -52,7 +52,8 @@ export function InboxPage({ selected }: { selected?: string | undefined }) {
   const me = useMe();
   const invitations = me.pendingInvitations;
   const myTeams = useMyTeams(workspace.id, me.user.id);
-  const now = useMinuteClock();
+  // Every minute, so snoozed notifications come back on time.
+  const now = useNow();
   const notifications = useNotifications(workspace.id);
   const lookups = useIssueLookups(workspace.id);
   const issues = useIssues({ workspaceId: workspace.id });

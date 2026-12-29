@@ -41,6 +41,7 @@ import {
   useTeams,
 } from "#/features/issues/index.ts";
 import { PriorityIcon, WorkflowStateIcon } from "#/shared/components/status-icon.tsx";
+import { STATE_TYPE_NAMES } from "#/shared/constants/workflow-states.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 
 type Condition = ViewSetCondition<SlaRuleField>;
@@ -54,12 +55,10 @@ const FIELD_LABELS: Record<SlaRuleField, string> = {
 };
 
 /** Status types an open issue can have: closed issues never carry an SLA. */
-const STATUS_TYPES = [
-  { value: "triage", label: "Triage" },
-  { value: "backlog", label: "Backlog" },
-  { value: "unstarted", label: "Unstarted" },
-  { value: "started", label: "Started" },
-] as const;
+const STATUS_TYPES = (["triage", "backlog", "unstarted", "started"] as const).map((value) => ({
+  value,
+  label: STATE_TYPE_NAMES[value],
+}));
 
 type ValueInfo = { value: string; label: string; icon: ReactNode };
 

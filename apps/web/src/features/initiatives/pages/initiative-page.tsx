@@ -79,6 +79,7 @@ import {
 import { PageHeader } from "#/shared/components/page-header.tsx";
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
+import { copyText } from "#/shared/lib/clipboard.ts";
 import { FavoriteButton } from "#/shared/lib/favorite-slot.tsx";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { InlineInitiativeComposer } from "../components/create/inline-initiative-composer.tsx";
@@ -143,12 +144,11 @@ function InitiativeDetail({ initiative }: { initiative: SyncedInitiative }) {
   const parentLinks = links.parents.filter((l) => l.initiativeId === initiative.id);
   const byId = useMemo(() => new Map(initiatives.map((i) => [i.id, i])), [initiatives]);
 
-  const copyLink = () => {
-    void navigator.clipboard?.writeText(
+  const copyLink = () =>
+    void copyText(
       `${window.location.origin}/${workspace.urlKey}/initiative/${initiative.id}`,
+      "Link copied",
     );
-    toast("Link copied");
-  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

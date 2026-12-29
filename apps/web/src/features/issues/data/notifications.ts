@@ -1,7 +1,8 @@
 /** The inbox: the viewer's notifications, read and changed through the synced store. */
 import { isNotificationVisible, type MutateOp, type SyncedNotification } from "@clyra/domain";
 import { useSelector } from "@tanstack/react-store";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useNow } from "#/shared/hooks/use-now.ts";
 import { issuesStore } from "./store.ts";
 import { engineFor } from "./sync.ts";
 
@@ -9,16 +10,6 @@ type Draft = Record<string, unknown>;
 
 /** Server transactions hold at most 100 ops. */
 const CHUNK = 100;
-
-/** Re-renders every minute, so snoozed notifications come back on time. */
-export function useMinuteClock(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(t);
-  }, []);
-  return now;
-}
 
 /** The viewer's notifications in this workspace, newest first. */
 export function useNotifications(workspaceId: string): SyncedNotification[] {
@@ -49,7 +40,7 @@ export function useUnreadNotificationCount(workspaceId: string): number {
   const issues = useSelector(issuesStore, (s) => s.issues);
   const projects = useSelector(issuesStore, (s) => s.projects);
   const initiatives = useSelector(issuesStore, (s) => s.initiatives);
-  const now = useMinuteClock();
+  const now = useNow();
   return useMemo(() => {
     const known = new Set([
       ...issues.map((i) => `issue:${i.id}`),

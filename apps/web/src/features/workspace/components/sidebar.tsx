@@ -60,6 +60,8 @@ import {
   useUnreadNotificationCount,
 } from "#/features/issues/index.ts";
 import { activeClass, NavLink, navItemClass, Section } from "#/shared/components/sidebar-nav.tsx";
+import { MEDIA } from "#/shared/constants/breakpoints.ts";
+import { mediaMatches } from "#/shared/hooks/use-media-query.ts";
 import { initials, meQuery } from "#/shared/lib/queries.ts";
 import { setShell, useShell } from "#/shared/lib/shell-store.ts";
 import { formatShortcut, useShortcut } from "#/shared/lib/shortcuts.ts";
@@ -95,9 +97,6 @@ function WorkspaceLogo({
   );
 }
 
-const isDesktop = () =>
-  typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches;
-
 /** "G then S" for a menu row, from the same keys the shortcut registry uses. */
 const keysLabel = (keys: string) => formatShortcut(keys).join(" then ");
 
@@ -122,7 +121,7 @@ export function WorkspaceShortcuts() {
     () => {
       // The menu lives in the app sidebar: show it first if it's hidden.
       setShell(
-        isDesktop()
+        mediaMatches(MEDIA.md)
           ? { sidebarCollapsed: false, workspaceMenu: "switch" }
           : { mobileNavOpen: true, workspaceMenu: "switch" },
       );

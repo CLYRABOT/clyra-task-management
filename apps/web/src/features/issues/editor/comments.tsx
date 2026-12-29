@@ -42,6 +42,7 @@ import {
 } from "lucide-react";
 import { type ComponentProps, useRef, useState } from "react";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
+import { copyText } from "#/shared/lib/clipboard.ts";
 import { ReactionList } from "../components/reactions.tsx";
 import { subIssueDefaults } from "../components/sub-issue-composer.tsx";
 import { UserHoverCard } from "../components/user-hover-card.tsx";
@@ -377,10 +378,7 @@ function Comment({
     url.hash = commentAnchor(comment.id);
     return url.toString();
   };
-  const copy = (text: string, what: string) => {
-    void navigator.clipboard?.writeText(text);
-    toast(`${what} copied`);
-  };
+  const copy = (text: string, what: string) => void copyText(text, `${what} copied`);
   // Like quoting it: "@author said in KEY-1 Title:" (linking back to the comment), then the
   // comment itself as a quote, mentions and formatting intact.
   const newIssue = (sub: boolean) => {
