@@ -135,7 +135,9 @@ describe.skipIf(!url)("Documents: comment threads", () => {
     it("tells everyone on the document when a thread is deleted, reactions first", async () => {
       const head = await world.syncHead();
       await deleteComment(world.owner.as, world.workspaceId, rootId);
-      expect(await syncedSince(head)).toEqual([
+      // Only the thread's own models: a running worker may add notifications in between.
+      const synced = (await syncedSince(head)).filter((a) => a.startsWith("comment"));
+      expect(synced).toEqual([
         `comment_reaction:D:user:${world.owner.id},user:${other.id}`,
         `comment:D:user:${world.owner.id},user:${other.id}`,
       ]);

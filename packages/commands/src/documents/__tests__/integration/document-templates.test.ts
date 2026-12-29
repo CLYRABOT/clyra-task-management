@@ -6,15 +6,15 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   createDocument,
   createDocumentTemplate,
-  createTeam,
-  createWorkspace,
   deleteDocumentTemplate,
   listDocumentTemplates,
   updateDocumentTemplate,
 } from "../../../index.ts";
+import { aWorld, outcome, type Person, type World } from "../../../testing/index.ts";
 
 const url = process.env.DATABASE_URL ?? "";
 
+/** A template body: a heading with the given text, then a placeholder paragraph. */
 const body = (text: string) => ({
   type: "doc" as const,
   content: [
@@ -23,107 +23,121 @@ const body = (text: string) => ({
   ],
 });
 
-describe.skipIf(!url)("document templates", () => {
+describe.skipIf(!url)("Documents: templates", () => {
   const { db, pool } = createDb(url || "postgres://unused");
-  const tag = `${Date.now()}${Math.floor(Math.random() * 1e4)}`;
-  let owner = "";
-  let member = "";
-  let guest = "";
-  let ws = "";
-  let secret = "";
-  const as = (principalId: string) => ({ db, principalId });
+  let world: World;
+  let member: Person;
+  let guest: Person;
+  let privateTeamId = "";
 
-  async function makeUser(name: string) {
-    const id = newId();
-    await db
-      .insert(schema.user)
-      .values({ id, name, username: id, email: `${name}.${tag}@example.com` });
-    await db.insert(schema.principal).values({ id, kind: "user" });
-    return id;
-  }
-  const names = async (who: string) =>
-    (await listDocumentTemplates(as(who), ws)).map((t) => t.name);
+  const aTemplate = (by: Person, input: Omit<Parameters<typeof createDocumentTemplate>[2], "id">) =>
+    createDocumentTemplate(by.as, world.workspaceId, { id: newId(), ...input });
+  const templateNames = async (who: Person) =>
+    (await listDocumentTemplates(who.as, world.workspaceId)).map((t) => t.name);
 
   beforeAll(async () => {
     await runMigrations(url);
-    owner = await makeUser("owner");
-    member = await makeUser("member");
-    guest = await makeUser("guest");
-    ws =
-      (await createWorkspace(as(owner), { name: "Tpl", urlKey: `tpl-${tag}`, logoUrl: null }))
-        ?.id ?? "";
-    for (const [p, role] of [
-      [member, "member"],
-      [guest, "guest"],
-    ] as const)
-      await db.insert(schema.member).values({ id: newId(), workspaceId: ws, principalId: p, role });
-    secret = (await createTeam(as(owner), ws, { name: "Secret", key: "SEC" })).id;
-    await db.update(schema.team).set({ private: true }).where(eq(schema.team.id, secret));
+    world = await aWorld(db, "Templates");
+    member = await world.aPerson("Member", "member");
+    guest = await world.aPerson("Guest", "guest");
+    // A private team only the owner is in
+    privateTeamId = (await world.aTeam("Secret", "SEC")).id;
+    await db.update(schema.team).set({ private: true }).where(eq(schema.team.id, privateTeamId));
   });
-  afterAll(async () => {
-    await pool.end();
+  afterAll(() => pool.end());
+
+  describe("who sees which templates", () => {
+    // Given a member's workspace template and the owner's template in the private team
+    let specId = "";
+    beforeAll(async () => {
+      specId = (await aTemplate(member, { name: "Spec", icon: "📐", body: body("Goals") })).id;
+      await aTemplate(world.owner, {
+        teamId: privateTeamId,
+        name: "Secret plan",
+        body: body("Hush"),
+      });
+    });
+
+    it("shows a private team's templates only to its members", async () => {
+      expect(await templateNames(world.owner)).toEqual(["Secret plan", "Spec"]);
+      expect(await templateNames(member)).toEqual(["Spec"]);
+    });
+
+    it("shows guests no templates", async () => {
+      expect(await templateNames(guest)).toEqual([]);
+    });
+
+    it("lets an admin rename a member's template", async () => {
+      const renamed = await updateDocumentTemplate(world.owner.as, world.workspaceId, specId, {
+        name: "Tech spec",
+      });
+      expect(renamed.name).toBe("Tech spec");
+    });
+
+    it("treats a template as missing when a guest edits it", async () => {
+      expect(
+        await outcome(updateDocumentTemplate(guest.as, world.workspaceId, specId, { name: "x" })),
+      ).toBe("not_found");
+    });
   });
 
-  it("workspace templates are for members; a private team's only for its members", async () => {
-    const spec = await createDocumentTemplate(as(member), ws, {
-      id: newId(),
-      name: "Spec",
-      icon: "📐",
-      body: body("Goals"),
-    });
-    await createDocumentTemplate(as(owner), ws, {
-      id: newId(),
-      teamId: secret,
-      name: "Secret plan",
-      body: body("Hush"),
-    });
-    expect(await names(owner)).toEqual(["Secret plan", "Spec"]);
-    expect(await names(member)).toEqual(["Spec"]);
-    expect(await names(guest)).toEqual([]);
-    await expect(
-      createDocumentTemplate(as(guest), ws, { id: newId(), name: "Nope", body: body("x") }),
-    ).rejects.toMatchObject({ code: "forbidden" });
-    await expect(
-      createDocumentTemplate(as(member), ws, {
+  it("refuses a guest creating a template", async () => {
+    expect(await outcome(aTemplate(guest, { name: "Nope", body: body("x") }))).toBe("forbidden");
+  });
+
+  it("treats a private team as missing when an outsider adds a template to it", async () => {
+    expect(
+      await outcome(aTemplate(member, { teamId: privateTeamId, name: "Peek", body: body("x") })),
+    ).toBe("not_found");
+  });
+
+  describe("a document made from a template", () => {
+    // Given a Retro template, and a workspace document made from it
+    let templateId = "";
+    let documentId = "";
+    let icon: string | null = null;
+
+    beforeAll(async () => {
+      templateId = (
+        await aTemplate(member, { name: "Retro", icon: "🔁", body: body("What went well") })
+      ).id;
+      const d = await createDocument(member.as, world.workspaceId, {
         id: newId(),
-        teamId: secret,
-        name: "Peek",
-        body: body("x"),
-      }),
-    ).rejects.toMatchObject({ code: "not_found" });
-
-    const renamed = await updateDocumentTemplate(as(owner), ws, spec.id, { name: "Tech spec" });
-    expect(renamed.name).toBe("Tech spec");
-    await expect(
-      updateDocumentTemplate(as(guest), ws, spec.id, { name: "x" }),
-    ).rejects.toMatchObject({ code: "not_found" });
-  });
-
-  it("a document made from a template starts with its body and icon", async () => {
-    const t = await createDocumentTemplate(as(member), ws, {
-      id: newId(),
-      name: "Retro",
-      icon: "🔁",
-      body: body("What went well"),
+        title: "Sprint 4 retro",
+        place: { container: "workspace" },
+        templateId,
+      });
+      documentId = d.id;
+      icon = d.icon;
     });
-    const d = await createDocument(as(member), ws, {
-      id: newId(),
-      title: "Sprint 4 retro",
-      place: { container: "workspace" },
-      templateId: t.id,
-    });
-    expect(d.icon).toBe("🔁");
-    const [rich] = await db
-      .select()
-      .from(schema.richDoc)
-      .where(eq(schema.richDoc.name, `document:${d.id}:body`));
-    expect(yStateToMarkdown(rich?.state ?? new Uint8Array())).toContain("## What went well");
-    const [row] = await db.select().from(schema.document).where(eq(schema.document.id, d.id));
-    expect(row?.contentMd).toContain("Fill this in");
 
-    await deleteDocumentTemplate(as(member), ws, t.id);
-    await expect(
-      createDocument(as(member), ws, { id: newId(), title: "x", templateId: t.id }),
-    ).rejects.toMatchObject({ code: "not_found" });
+    it("takes the template's icon", () => {
+      expect(icon).toBe("🔁");
+    });
+
+    it("starts with the template's body", async () => {
+      const [rich] = await db
+        .select()
+        .from(schema.richDoc)
+        .where(eq(schema.richDoc.name, `document:${documentId}:body`));
+      expect(yStateToMarkdown(rich?.state ?? new Uint8Array())).toContain("## What went well");
+    });
+
+    it("starts with the template's text as its markdown copy", async () => {
+      const [row] = await db
+        .select()
+        .from(schema.document)
+        .where(eq(schema.document.id, documentId));
+      expect(row?.contentMd).toContain("Fill this in");
+    });
+
+    it("treats a deleted template as missing", async () => {
+      await deleteDocumentTemplate(member.as, world.workspaceId, templateId);
+      expect(
+        await outcome(
+          createDocument(member.as, world.workspaceId, { id: newId(), title: "x", templateId }),
+        ),
+      ).toBe("not_found");
+    });
   });
 });
