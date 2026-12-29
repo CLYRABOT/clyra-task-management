@@ -25,8 +25,8 @@ pnpm db:reset       # wipe the local dev DB + uploads and re-migrate (asks first
 ```
 
 Git hooks (husky, installed by `pnpm install`): pre-commit formats and lints staged files with Biome;
-pre-push runs `pnpm typecheck` and `pnpm test:unit`. Web component tests use Vitest + jsdom +
-Testing Library (`apps/web/vitest.config.ts`), next to the component as `*.test.tsx`.
+pre-push runs `pnpm typecheck` and `pnpm test:unit`. Web tests use Vitest + jsdom + Testing Library
+(`apps/web/vitest.config.ts`), in the feature's `__tests__/` folder (see Testing).
 
 Done means all of the following pass: `pnpm lint && pnpm typecheck && pnpm test && pnpm deps:check && pnpm build`.
 UI changes also need `pnpm e2e` and a look at the result (the `ui-verifier` agent or the `verify-ui` skill).
@@ -79,8 +79,6 @@ spikes/         Throwaway experiments (sync spike results in spikes/sync/RESULTS
   `erasableSyntaxOnly` is on, so no enums, namespaces or constructor parameter properties.
 - ESM only. Strict TS. Biome style: 2 spaces, width 100, double quotes.
 - Comments explain _why_, not _what_. No commented-out code.
-- Tests live in the module's `__tests__/` folder (see Package layout). Integration tests that need Postgres
-  skip without `DATABASE_URL`.
 - Don't edit generated files: `apps/web/src/routeTree.gen.ts`, `packages/db/drizzle/meta/*`.
 
 ## Package layout
@@ -94,18 +92,37 @@ packages/<pkg>/src/
     index.ts            The module's public API: re-exports only
     <module>.ts         The implementation; split into more files when it grows
     types.ts errors.ts  Module-local types and error classes, when there are enough to move out
-    __tests__/          <module>.test.ts, plus integration tests (<topic>.test.ts)
+    __tests__/          unit/ and integration/ test folders (see Testing)
   types/                Types used by several modules (only if needed)
   shared/               Small helpers used by several modules (only if needed)
 ```
 
 - Outside a module, import it only through its `index.ts`; `types/` and `shared/` are open to all.
   dependency-cruiser enforces this (`package-module-public-api`).
-- Tests import the module through `../index.ts` (or `../<module>.ts` for internals under test).
+- Tests import the module through `../../index.ts` from `__tests__/unit/` or `__tests__/integration/`
+  (or `../../<module>.ts` for internals under test); older tests directly in `__tests__/` use `../`.
 - `shared/` must not import module folders, only `types/` and other `shared/` files.
 - Every package follows this layout. A move between folders must keep the package `index.ts` exports
   identical. In `commands`, `shared/` holds the command plumbing (context, errors, validate, models,
   sync, access, policy, outbox, auto-subscribe, issue-history) that every module builds on.
+
+## Testing
+
+Tests are written as **business cases**: each one states a product rule (who can do what, what must
+happen, what must be refused) and checks it through the module's public API. They are not written to
+cover functions or branches. Follow the `write-tests` skill whenever you add, move or change a test.
+
+- Every module has `__tests__/unit/` and `__tests__/integration/`. In packages the module is
+  `packages/<pkg>/src/<module>/`; in apps/web it is `features/<feature>/` or `shared/<folder>/`.
+- **Unit:** one module's rules alone, with no database, network or real timers. Runs everywhere.
+- **Integration:** across a real boundary (a command against Postgres, an API route, sync, a job with
+  the outbox, a page with its stores). Skips without its service (`describe.skipIf(!process.env.DATABASE_URL)`).
+- `describe` names the capability; `it` states the rule as a sentence ("refuses guests outside the team").
+  Files are named after the capability, not the source file.
+- A bug fix comes with a test that fails without the fix.
+- Older tests not yet in `unit/` or `integration/`, or next to the code in apps/web, move into the new
+  layout when you change them; don't move unrelated ones in the same change.
+- Multi-page browser flows are Playwright specs in `/e2e`.
 
 ## Git
 
