@@ -24,7 +24,7 @@ const labelGroups = (workspaceId: string, teamId: string | null) =>
 
 /**
  * A label may join a group only if the group is a group, in the same scope (team or workspace),
- * and the label isn't a group itself: groups are one level deep.
+ * not archived, and the label isn't a group itself: groups are one level deep.
  */
 async function checkParent(
   tx: Tx,
@@ -38,10 +38,16 @@ async function checkParent(
   if (parentId === label.id)
     throw new CommandError("validation", "A label can't be its own group", "parentId");
   const [parent] = await tx
-    .select({ isGroup: schema.label.isGroup, teamId: schema.label.teamId })
+    .select({
+      isGroup: schema.label.isGroup,
+      teamId: schema.label.teamId,
+      archivedAt: schema.label.archivedAt,
+    })
     .from(schema.label)
     .where(and(eq(schema.label.id, parentId), eq(schema.label.workspaceId, workspaceId)));
   if (!parent?.isGroup) throw new CommandError("validation", "Pick a label group", "parentId");
+  if (parent.archivedAt)
+    throw new CommandError("validation", "This group is archived: restore it first", "parentId");
   if (parent.teamId !== label.teamId)
     throw new CommandError(
       "validation",

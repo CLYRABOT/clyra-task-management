@@ -44,8 +44,8 @@ IDs: `IS1`, `IS2`… Each item names where the problem is, so it can be picked u
       category and run the same status-change path as `updateIssue`.
 - [x] **IS8 Status position and type are looser in the API than in the UI** (`states.ts:30-39`:
       unbounded positions, no uniqueness). Validate them.
-- [ ] **IS9 New labels can go under archived groups** (`checkParent`, `labels.ts:29-51`).
-- [ ] **IS10 Moving an issue keeps labels the new team can't use.** Only labels of the old team are
+- [x] **IS9 New labels can go under archived groups** (`checkParent`, `labels.ts:29-51`).
+- [x] **IS10 Moving an issue keeps labels the new team can't use.** Only labels of the old team are
       dropped (`issues.ts:835-838`); labels inherited from an ancestor team stay.
 - [ ] **IS11 `#` restore in the team archive never fires** (`chordOf` gives `shift+3`, the page registers
       `#`) and would restore the newest item, not the focused one.

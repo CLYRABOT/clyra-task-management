@@ -833,11 +833,14 @@ export async function updateIssue(
           target: [schema.issueIdentifierAlias.workspaceId, schema.issueIdentifierAlias.identifier],
           set: { issueId },
         });
-      // Workspace labels travel as they are; team labels become the new team's label of the
-      // same name (T12), or are dropped when it has none. The new rows sync with the move below.
+      // Workspace labels travel as they are, and so do labels of a team above both (T22). Other
+      // team labels, the old team's or ones it inherited, become a label of the same name the
+      // new team can use (T12), or are dropped when it has none. The new rows sync below.
+      const usable = await labelTeamIds(tx, teamId);
       const dropped = await tx.execute<{ id: string; name: string }>(sql`
         delete from issue_label il using label l
-        where il.label_id = l.id and il.issue_id = ${issueId} and l.team_id = ${prev.teamId}
+        where il.label_id = l.id and il.issue_id = ${issueId} and l.team_id is not null
+          and l.team_id not in ${usable}
         returning il.id, l.name`);
       for (const r of dropped.rows)
         actions.push({
@@ -853,8 +856,9 @@ export async function updateIssue(
           .from(schema.label)
           .where(
             and(
-              eq(schema.label.teamId, teamId),
+              inArray(schema.label.teamId, usable),
               eq(schema.label.isGroup, false),
+              isNull(schema.label.archivedAt),
               inArray(sql`lower(${schema.label.name})`, names),
             ),
           );

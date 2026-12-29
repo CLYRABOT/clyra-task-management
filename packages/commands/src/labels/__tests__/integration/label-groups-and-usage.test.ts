@@ -3,6 +3,7 @@ import { newId } from "@clyra/domain";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  archiveLabel,
   createLabel,
   createProject,
   createProjectLabel,
@@ -67,6 +68,17 @@ describe.skipIf(!url)("Labels: groups, project labels and usage", () => {
       expect(await outcome(aLabel("Inner", { isGroup: true, parentId: type.id }))).toBe(
         "validation",
       );
+    });
+
+    it("refuses putting a label in an archived group, new or existing (IS9)", async () => {
+      // Given an archived group and a loose label
+      const old = await aGroup("Old area");
+      await archiveLabel(world.owner.as, world.workspaceId, old.id, { archived: true });
+      const loose = await aLabel("Loose one");
+      // Then neither a new label nor the loose one can go in it
+      expect(await outcome(aLabel("Under old", { parentId: old.id }))).toBe("validation");
+      const moving = updateLabel(world.owner.as, world.workspaceId, loose.id, { parentId: old.id });
+      expect(await outcome(moving)).toBe("validation");
     });
 
     it("refuses a team label inside a workspace group", async () => {
