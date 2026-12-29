@@ -35,14 +35,14 @@ IDs: `IS1`, `IS2`… Each item names where the problem is, so it can be picked u
       check `archivedAt`. One rule: an archived issue changes only by being restored.
 - [x] **IS5 `deleteReaction` checks almost nothing** (`reactions.ts:66-82`): no `issue.read`, retired
       team or deleted issue check, while `createReaction` has all three.
-- [ ] **IS6 A triage status can be created through the API and its issues vanish** from every list
+- [x] **IS6 A triage status can be created through the API and its issues vanish** from every list
       (`createStateSchema` accepts `type: "triage"`; the web hides triage). Refuse it until triage
       (IS54) exists.
-- [ ] **IS7 Deleting a status can leave a category empty.** `deleteWorkflowState` only keeps "at least
+- [x] **IS7 Deleting a status can leave a category empty.** `deleteWorkflowState` only keeps "at least
       one status"; with no completed or canceled status the close rules stop silently. Moved issues get
       no `startedAt/completedAt/canceledAt`, history, SLA recompute or close rules. Keep one per
       category and run the same status-change path as `updateIssue`.
-- [ ] **IS8 Status position and type are looser in the API than in the UI** (`states.ts:30-39`:
+- [x] **IS8 Status position and type are looser in the API than in the UI** (`states.ts:30-39`:
       unbounded positions, no uniqueness). Validate them.
 - [ ] **IS9 New labels can go under archived groups** (`checkParent`, `labels.ts:29-51`).
 - [ ] **IS10 Moving an issue keeps labels the new team can't use.** Only labels of the old team are

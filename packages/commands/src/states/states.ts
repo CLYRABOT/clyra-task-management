@@ -1,4 +1,4 @@
-import { schema } from "@clyra/db";
+import { type Database, schema } from "@clyra/db";
 import {
   newId,
   TEAM_JOIN_POLICIES,
@@ -12,6 +12,7 @@ import {
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { audit } from "../audit/index.ts";
+import { updateIssue } from "../issues/index.ts";
 import type { CommandContext, Tx } from "../shared/context.ts";
 import { CommandError } from "../shared/errors.ts";
 import { MODELS, toSyncedState, toSyncedTeam } from "../shared/models.ts";
@@ -27,11 +28,14 @@ import {
 const color = z.string().regex(/^#[0-9a-f]{6}$/i, "Use a hex color like #4f46e5");
 const stateName = z.string().trim().min(1, "Required").max(32, "At most 32 characters");
 
+/** Triage (IS54) isn't built yet: a triage status would hide its issues from every list. */
+const creatableTypes = WORKFLOW_STATE_TYPES.filter((t) => t !== "triage");
+
 const createStateSchema = z.object({
   id: z.uuid(),
   teamId: z.uuid(),
   name: stateName,
-  type: z.enum(WORKFLOW_STATE_TYPES),
+  type: z.enum(creatableTypes, "Pick backlog, unstarted, started, completed or canceled"),
   color,
 });
 const updateStateSchema = z
@@ -99,32 +103,69 @@ export async function updateWorkflowState(
     const prev = await lockState(tx, workspaceId, stateId);
     authorize(actor, "workflow.manage", { teamId: prev.teamId });
     if (Object.keys(patch).length === 0) return toSyncedState(prev);
-    const [state] = await tx
-      .update(schema.workflowState)
-      .set(patch)
-      .where(eq(schema.workflowState.id, stateId))
-      .returning();
-    if (!state) throw new Error("update failed");
-    await appendSyncActions(
-      tx,
-      workspaceId,
-      ctx.principalId,
-      [
-        {
+    const { position, ...fields } = patch;
+    const g = [groups.team(prev.teamId)];
+    const actions: PendingAction[] = [];
+    if (Object.keys(fields).length) {
+      await tx.update(schema.workflowState).set(fields).where(eq(schema.workflowState.id, stateId));
+      actions.push({
+        model: MODELS.workflowState,
+        modelId: stateId,
+        action: "U",
+        syncGroups: g,
+        data: fields,
+      });
+    }
+    if (position !== undefined)
+      for (const moved of await moveState(tx, prev.teamId, stateId, position))
+        actions.push({
           model: MODELS.workflowState,
-          modelId: stateId,
+          modelId: moved.id,
           action: "U",
-          syncGroups: [groups.team(state.teamId)],
-          data: patch,
-        },
-      ],
-      ctx.clientTxId ?? null,
-    );
+          syncGroups: g,
+          data: { position: moved.position },
+        });
+    if (actions.length)
+      await appendSyncActions(tx, workspaceId, ctx.principalId, actions, ctx.clientTxId ?? null);
+    const [state] = await tx
+      .select()
+      .from(schema.workflowState)
+      .where(eq(schema.workflowState.id, stateId));
+    if (!state) throw new Error("update failed");
     return toSyncedState(state);
   });
 }
 
-/** Issues in the deleted status move to `replacementStateId` (same team). A team keeps ≥ 1 status. */
+/**
+ * Put a status at `position` in its team's order and renumber the team's statuses 0…n-1, so no
+ * two share a position (a position past the end means last). Returns the statuses that changed.
+ */
+async function moveState(tx: Tx, teamId: string, stateId: string, position: number) {
+  const states = await tx
+    .select({ id: schema.workflowState.id, position: schema.workflowState.position })
+    .from(schema.workflowState)
+    .where(eq(schema.workflowState.teamId, teamId))
+    .orderBy(asc(schema.workflowState.position), asc(schema.workflowState.id))
+    .for("update");
+  const order = states.filter((s) => s.id !== stateId).map((s) => s.id);
+  order.splice(Math.min(position, order.length), 0, stateId);
+  const changed: { id: string; position: number }[] = [];
+  for (const [i, id] of order.entries()) {
+    if (states.find((s) => s.id === id)?.position === i) continue;
+    await tx
+      .update(schema.workflowState)
+      .set({ position: i })
+      .where(eq(schema.workflowState.id, id));
+    changed.push({ id, position: i });
+  }
+  return changed;
+}
+
+/**
+ * Issues in the deleted status move to `replacementStateId` (same team) the way a person moving
+ * them would (IS7): lifecycle dates, history, SLAs, cycles and close rules all follow. Every
+ * category keeps at least one status, since the close rules and reports rely on each one.
+ */
 export async function deleteWorkflowState(
   ctx: CommandContext,
   workspaceId: string,
@@ -143,6 +184,11 @@ export async function deleteWorkflowState(
       .orderBy(asc(schema.workflowState.position));
     if (states.length <= 1)
       throw new CommandError("validation", "A team needs at least one status");
+    if (prev.type !== "triage" && !states.some((s) => s.id !== stateId && s.type === prev.type))
+      throw new CommandError(
+        "validation",
+        "This is the last status of its kind: add another one before deleting it",
+      );
     const replacement = states.find((s) => s.id === replacementStateId && s.id !== stateId);
     if (!replacement)
       throw new CommandError(
@@ -151,27 +197,39 @@ export async function deleteWorkflowState(
         "replacementStateId",
       );
 
-    const now = new Date();
-    const moved = await tx
+    // Sub-teams sharing this workflow (T22) have issues here too, so match on the status alone.
+    const inState = await tx
+      .select({
+        id: schema.issue.id,
+        deletedAt: schema.issue.deletedAt,
+        archivedAt: schema.issue.archivedAt,
+      })
+      .from(schema.issue)
+      .where(eq(schema.issue.stateId, stateId));
+    const inner: CommandContext = { ...ctx, db: tx as unknown as Database };
+    for (const issue of inState)
+      if (!issue.deletedAt && !issue.archivedAt)
+        await updateIssue(inner, workspaceId, issue.id, { stateId: replacement.id });
+    // Deleted and archived issues aren't on anyone's screen; they only need a status that exists.
+    await tx
       .update(schema.issue)
-      .set({ stateId: replacement.id, updatedAt: now })
-      .where(eq(schema.issue.stateId, stateId))
-      .returning({ id: schema.issue.id, deletedAt: schema.issue.deletedAt });
+      .set({ stateId: replacement.id })
+      .where(eq(schema.issue.stateId, stateId));
     await tx.delete(schema.workflowState).where(eq(schema.workflowState.id, stateId));
-    const g = [groups.team(prev.teamId)];
-    const actions: PendingAction[] = [
-      ...moved
-        .filter((i) => i.deletedAt === null)
-        .map((i) => ({
-          model: MODELS.issue,
-          modelId: i.id,
-          action: "U" as const,
-          syncGroups: g,
-          data: { stateId: replacement.id, updatedAt: now.toISOString() },
-        })),
-      { model: MODELS.workflowState, modelId: stateId, action: "D", syncGroups: g },
-    ];
-    await appendSyncActions(tx, workspaceId, ctx.principalId, actions, ctx.clientTxId ?? null);
+    await appendSyncActions(
+      tx,
+      workspaceId,
+      ctx.principalId,
+      [
+        {
+          model: MODELS.workflowState,
+          modelId: stateId,
+          action: "D",
+          syncGroups: [groups.team(prev.teamId)],
+        },
+      ],
+      ctx.clientTxId ?? null,
+    );
   });
 }
 

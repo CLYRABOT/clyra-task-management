@@ -75,7 +75,9 @@ function Workflow({ team, canManage }: { team: SyncedTeam; canManage: boolean })
             title={meta.title}
             description={meta.hint}
             actions={
-              canManage && (
+              // Triage statuses come with triage itself (IS54); an old one can still be renamed.
+              canManage &&
+              type !== "triage" && (
                 <Button
                   size="icon-xs"
                   variant="ghost"
@@ -111,7 +113,13 @@ function Workflow({ team, canManage }: { team: SyncedTeam; canManage: boolean })
                       variant="ghost"
                       aria-label={`Delete ${s.name}`}
                       className="text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                      disabled={states.length <= 1}
+                      // Every category keeps a status: the close rules and reports need one.
+                      disabled={rows.length <= 1 && type !== "triage"}
+                      title={
+                        rows.length <= 1 && type !== "triage"
+                          ? "Add another status of this kind before deleting this one"
+                          : undefined
+                      }
                       onClick={() => setDeleting(s)}
                     >
                       <Trash2 aria-hidden="true" />
