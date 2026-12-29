@@ -44,10 +44,13 @@ describe.skipIf(!url)("Initiatives: planning goals across projects", () => {
       name: `Project ${newId().slice(-8)}`,
       teamIds: [teamId],
     });
-  /** Sync actions after `head` as `model:action:groups`, leaving out auto-subscriptions. */
+  /**
+   * Sync actions after `head` as `model:action:groups`, leaving out auto-subscriptions and the
+   * notifications a running worker (`pnpm dev`) may write from the outbox at any moment.
+   */
   const syncedSince = async (head: number) =>
     (await world.syncedSince(head))
-      .filter((a) => a.model !== "subscription")
+      .filter((a) => a.model !== "subscription" && a.model !== "notification")
       .map((a) => `${a.model}:${a.action}:${[...a.syncGroups].join(",")}`);
   const initiativeChange = async (head: number) =>
     (await world.syncedSince(head)).find((a) => a.model === "initiative");
