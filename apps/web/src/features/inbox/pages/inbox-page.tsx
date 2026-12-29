@@ -6,10 +6,25 @@
  */
 import { issueIdentifier } from "@clyra/domain";
 import { Button } from "@clyra/ui/components/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@clyra/ui/components/dropdown-menu";
 import { cn } from "@clyra/ui/lib/utils";
 import { useNavigate } from "@tanstack/react-router";
 import { defaultRangeExtractor, type Range, useVirtualizer } from "@tanstack/react-virtual";
-import { ArrowLeft, BellOff, FileText, Inbox, MailOpen, Target, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  BellOff,
+  Ellipsis,
+  FileText,
+  Inbox,
+  MailOpen,
+  Target,
+  Trash2,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { InboxInvitations } from "#/features/invitations/index.ts";
 import {
@@ -33,6 +48,7 @@ import {
 } from "#/features/issues/index.ts";
 import { PageHeader } from "#/shared/components/page-header.tsx";
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
+import { EmbeddedHeaderProvider } from "#/shared/lib/embedded-header.tsx";
 import { HeaderSlotProvider } from "#/shared/lib/header-slot.tsx";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
@@ -336,10 +352,12 @@ export function InboxPage({ selected }: { selected?: string | undefined }) {
                   onClick={() => setInboxView({ unreadOnly: !view.unreadOnly })}
                 >
                   <Inbox className="size-4" aria-hidden="true" />
-                  <span
-                    className="absolute top-1 right-1 size-1.5 rounded-full bg-current ring-2 ring-background"
-                    aria-hidden="true"
-                  />
+                  {view.unreadOnly && (
+                    <span
+                      className="absolute top-1 right-1 size-1.5 rounded-full bg-primary ring-2 ring-background"
+                      aria-hidden="true"
+                    />
+                  )}
                 </Button>
                 <InboxFilterMenu
                   open={filterOpen}
@@ -421,7 +439,7 @@ export function InboxPage({ selected }: { selected?: string | undefined }) {
             aria-activedescendant={current ? `inbox-row-${current.key}` : undefined}
             tabIndex={0}
             ref={listRef}
-            className="min-h-0 flex-1 overflow-y-auto pb-2 outline-none"
+            className="min-h-0 flex-1 overflow-y-auto pb-2 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
           >
             {before > 0 && <div style={{ height: before }} />}
             {visible.map((v) => {
@@ -466,48 +484,80 @@ export function InboxPage({ selected }: { selected?: string | undefined }) {
         className={cn("min-w-0 flex-1 flex-col", current ? "flex" : "hidden xl:flex")}
       >
         {current ? (
-          <>
-            <div className="flex h-10 shrink-0 items-center gap-1 border-b px-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="xl:hidden"
-                onClick={() => select(undefined)}
-              >
-                <ArrowLeft aria-hidden="true" /> Inbox
-              </Button>
-              <div className="ml-auto flex items-center gap-1">
-                <SnoozeMenu
-                  open={snoozeOpen}
-                  onOpenChange={setSnoozeOpen}
-                  disabled={false}
-                  snoozed={Boolean(current.snoozedUntil)}
-                  onSnooze={(until) => snooze(current, until)}
-                />
+          // The embedded page's header carries the inbox controls, so the pane has one header row.
+          <EmbeddedHeaderProvider
+            value={{
+              leading: (
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  className="size-7 text-muted-foreground"
-                  aria-label={current.unread ? "Mark as read" : "Mark as unread"}
-                  title="Read or unread (U)"
-                  onClick={() => toggleRead(current)}
+                  className="-ml-1 size-7 text-muted-foreground xl:hidden"
+                  aria-label="Back to inbox"
+                  onClick={() => select(undefined)}
                 >
-                  <MailOpen className="size-4" aria-hidden="true" />
+                  <ArrowLeft className="size-4" aria-hidden="true" />
                 </Button>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="size-7 text-muted-foreground"
-                  aria-label="Delete notification"
-                  title="Delete (Backspace)"
-                  onClick={() => remove(current)}
-                >
-                  <Trash2 className="size-4" aria-hidden="true" />
-                </Button>
-              </div>
-            </div>
+              ),
+              trailing: (
+                <>
+                  <SnoozeMenu
+                    open={snoozeOpen}
+                    onOpenChange={setSnoozeOpen}
+                    disabled={false}
+                    snoozed={Boolean(current.snoozedUntil)}
+                    onSnooze={(until) => snooze(current, until)}
+                  />
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="hidden size-7 text-muted-foreground sm:inline-flex"
+                    aria-label={current.unread ? "Mark as read" : "Mark as unread"}
+                    title="Read or unread (U)"
+                    onClick={() => toggleRead(current)}
+                  >
+                    <MailOpen className="size-4" aria-hidden="true" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="hidden size-7 text-muted-foreground sm:inline-flex"
+                    aria-label="Delete notification"
+                    title="Delete (Backspace)"
+                    onClick={() => remove(current)}
+                  >
+                    <Trash2 className="size-4" aria-hidden="true" />
+                  </Button>
+                  {/* Phones: read and delete fold into one menu so the title keeps its room. */}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="size-7 text-muted-foreground sm:hidden"
+                        aria-label="Notification actions"
+                      >
+                        <Ellipsis className="size-4" aria-hidden="true" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-48">
+                      <DropdownMenuItem
+                        className="text-[13px]"
+                        onSelect={() => toggleRead(current)}
+                      >
+                        <MailOpen aria-hidden="true" />
+                        {current.unread ? "Mark as read" : "Mark as unread"}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem className="text-[13px]" onSelect={() => remove(current)}>
+                        <Trash2 aria-hidden="true" /> Delete notification
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </>
+              ),
+            }}
+          >
             <InboxDetail subject={current.subject} />
-          </>
+          </EmbeddedHeaderProvider>
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center gap-5 text-muted-foreground">
             <Inbox className="size-24 stroke-[1.1]" aria-hidden="true" />

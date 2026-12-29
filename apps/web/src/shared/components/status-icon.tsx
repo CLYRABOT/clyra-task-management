@@ -94,7 +94,7 @@ export function PriorityIcon({
           width="2.4"
           height={3 + i * 3}
           rx="0.8"
-          className={i < filled ? "fill-foreground/70" : "fill-foreground/15"}
+          className={i < filled ? "fill-foreground/70" : "fill-foreground/30"}
         />
       ))}
     </svg>

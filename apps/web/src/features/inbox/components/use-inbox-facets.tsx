@@ -14,7 +14,7 @@ import {
   type SyncedTeam,
   WORKFLOW_STATE_TYPES,
 } from "@clyra/domain";
-import { FileText, Target } from "lucide-react";
+import { FileText, SquareUser, Target } from "lucide-react";
 import { useMemo } from "react";
 import { ProjectIcon, TeamIcon, useIssueLookups } from "#/features/issues/index.ts";
 import { PriorityIcon, WorkflowStateIcon } from "#/shared/components/status-icon.tsx";
@@ -160,12 +160,20 @@ export function useInboxFacets({
         ...(offered("from", SYSTEM_ACTOR) ? [{ value: SYSTEM_ACTOR, label: "Clyra" }] : []),
       ],
       team: [
-        ...(myTeamIds.length ? [{ value: "__mine", label: "My teams", values: myTeamIds }] : []),
-        ...myTeams.map((t, i) => ({
+        ...(myTeamIds.length
+          ? [
+              {
+                value: "__mine",
+                label: "All my teams",
+                values: myTeamIds,
+                icon: <SquareUser aria-hidden="true" />,
+              },
+            ]
+          : []),
+        ...myTeams.map((t) => ({
           value: t.id,
           label: t.name,
           icon: <TeamIcon team={t} className="size-4" />,
-          ...(i === 0 ? { heading: "My teams" } : {}),
         })),
         ...otherTeams.map((t, i) => ({
           value: t.id,

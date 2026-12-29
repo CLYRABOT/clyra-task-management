@@ -541,7 +541,7 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
             />
           </>
         )}
-        <h1 className="truncate text-muted-foreground">{identifier}</h1>
+        <h1 className="shrink-0 text-muted-foreground">{identifier}</h1>
         <FavoriteButton target={{ kind: "issue", issueId: issue.id }} />
       </PageHeader>
 
