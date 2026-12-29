@@ -74,7 +74,10 @@ describe("loadEnv", () => {
         // biome-ignore format: one flag per value reads worse
         ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=idp", "-keyout", "/dev/null"],
         { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
-      ).trim();
+      )
+        .trim()
+        // openssl on Windows ends lines with CRLF; the parsed certificate uses LF.
+        .replaceAll("\r\n", "\n");
       const saml = {
         ...valid,
         SSO_DOMAINS: "acme.com",
