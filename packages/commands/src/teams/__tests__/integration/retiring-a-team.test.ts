@@ -5,10 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   CommandError,
   createComment,
-  createIssue,
   createProject,
-  createTeam,
-  createWorkspace,
   deleteTeam,
   retireTeam,
   unretireTeam,
@@ -16,37 +13,33 @@ import {
   updateProject,
   updateTeam,
 } from "../../../index.ts";
+import { aWorld, type World } from "../../../testing/index.ts";
 
 const url = process.env.DATABASE_URL ?? "";
+const RETIRED = "conflict: Team is retired";
 
-describe.skipIf(!url)("retiring and restoring a team (T11)", () => {
+/** How a command ended, with the refusal's message: "conflict: Team is retired". */
+const refusal = (p: Promise<unknown>) =>
+  p.then(
+    () => "ok",
+    (e: unknown) => {
+      if (e instanceof CommandError) return `${e.code}: ${e.message}`;
+      throw e;
+    },
+  );
+
+describe.skipIf(!url)("Teams: retiring a team", () => {
   const { db, pool } = createDb(url || "postgres://unused");
-  const tag = `${Date.now()}${Math.floor(Math.random() * 1e4)}`;
-  const as = (principalId: string) => ({ db, principalId });
-  const err = (p: Promise<unknown>) =>
-    p.then(
-      () => "ok",
-      (e: unknown) => (e instanceof CommandError ? `${e.code}: ${e.message}` : String(e)),
-    );
-  let owner = "";
-  let ws = "";
-  let eng = "";
+  let world: World;
+  let active = "";
 
-  const newIssue = (teamId: string, title: string) =>
-    createIssue(as(owner), ws, {
+  const aProjectOf = (teamIds: string[]) =>
+    createProject(world.owner.as, world.workspaceId, {
       id: newId(),
-      teamId,
-      title,
-      description: null,
-      stateId: null,
-      assigneeId: null,
-      priority: 0,
-      estimate: null,
-      labelIds: [],
-      parentId: null,
-      dueDate: null,
+      name: `App ${newId().slice(-6)}`,
+      teamIds,
     });
-  const stateType = async (issueId: string) =>
+  const stateTypeOf = async (issueId: string) =>
     (
       await db
         .select({ type: schema.workflowState.type })
@@ -57,82 +50,104 @@ describe.skipIf(!url)("retiring and restoring a team (T11)", () => {
 
   beforeAll(async () => {
     await runMigrations(url);
-    owner = newId();
-    await db.insert(schema.user).values({
-      id: owner,
-      name: "Owner",
-      username: owner,
-      email: `owner.${tag}@example.com`,
-      emailVerified: true,
+    world = await aWorld(db, "Retire");
+    active = (await world.aTeam("Engineering", "ENG")).id;
+  });
+  afterAll(() => pool.end());
+
+  describe("retired with open issues canceled", () => {
+    let legacy = "";
+    let openIssue = "";
+    let ownProject = "";
+    let sharedProject = "";
+    let retired: Awaited<ReturnType<typeof retireTeam>>;
+
+    beforeAll(async () => {
+      // Given Legacy with an open issue, a project of its own and one shared with Engineering
+      legacy = (await world.aTeam("Legacy", "LEG")).id;
+      openIssue = (await world.anIssue(legacy, { title: "Still open" })).id;
+      ownProject = (await aProjectOf([legacy])).id;
+      sharedProject = (await aProjectOf([legacy, active])).id;
+      retired = await retireTeam(world.owner.as, world.workspaceId, legacy, {
+        openIssues: "cancel",
+      });
     });
-    await db.insert(schema.principal).values({ id: owner, kind: "user" });
-    ws =
-      (await createWorkspace(as(owner), { name: "Retire", urlKey: `rt-${tag}`, logoUrl: null }))
-        ?.id ?? "";
-    eng = (await createTeam(as(owner), ws, { name: "Eng", key: "ENG" }))?.id ?? "";
+
+    it("marks the team retired", () => {
+      expect(retired.retiredAt).not.toBeNull();
+    });
+
+    it("cancels its open issues", async () => {
+      expect(await stateTypeOf(openIssue)).toBe("canceled");
+    });
+
+    it("freezes its issues", async () => {
+      const edit = updateIssue(world.owner.as, world.workspaceId, openIssue, { title: "Nope" });
+      expect(await refusal(edit)).toBe(RETIRED);
+    });
+
+    it("refuses new issues in it", async () => {
+      expect(await refusal(world.anIssue(legacy, { title: "Nope" }))).toBe(RETIRED);
+    });
+
+    it("freezes the team's settings", async () => {
+      const rename = updateTeam(world.owner.as, world.workspaceId, legacy, { name: "Renamed" });
+      expect(await refusal(rename)).toBe(RETIRED);
+    });
+
+    it("refuses comments on its issues", async () => {
+      const comment = createComment(world.owner.as, world.workspaceId, {
+        id: newId(),
+        issueId: openIssue,
+        parentId: null,
+        body: {
+          type: "doc",
+          content: [{ type: "paragraph", content: [{ type: "text", text: "Hi" }] }],
+        } as never,
+      });
+      expect(await refusal(comment)).toBe(RETIRED);
+    });
+
+    it("freezes projects that belong only to it", async () => {
+      const edit = updateProject(world.owner.as, world.workspaceId, ownProject, { name: "Frozen" });
+      expect(await refusal(edit)).toBe(RETIRED);
+    });
+
+    it("keeps projects that still have an active team editable", async () => {
+      const edit = updateProject(world.owner.as, world.workspaceId, sharedProject, {
+        name: "Still live",
+      });
+      expect(await refusal(edit)).toBe("ok");
+    });
+
+    it("makes its issues editable again once the team is brought back", async () => {
+      await unretireTeam(world.owner.as, world.workspaceId, legacy);
+      const edit = updateIssue(world.owner.as, world.workspaceId, openIssue, { title: "Back" });
+      expect(await refusal(edit)).toBe("ok");
+    });
   });
 
-  afterAll(async () => {
-    await pool.end();
-  });
-
-  it("cancels open issues, then freezes the team, its issues and its only-team projects", async () => {
-    const old = (await createTeam(as(owner), ws, { name: "Legacy", key: "LEG" }))?.id ?? "";
-    const open = await newIssue(old, "Still open");
-    const project = await createProject(as(owner), ws, {
-      id: newId(),
-      name: "Legacy app",
-      teamIds: [old],
+  describe("retired with open issues kept", () => {
+    let keep = "";
+    let openIssue = "";
+    beforeAll(async () => {
+      keep = (await world.aTeam("Keep", "KEP")).id;
+      openIssue = (await world.anIssue(keep, { title: "Kept open" })).id;
+      await retireTeam(world.owner.as, world.workspaceId, keep, { openIssues: "keep" });
     });
-    const shared = await createProject(as(owner), ws, {
-      id: newId(),
-      name: "Shared",
-      teamIds: [old, eng],
+
+    it("leaves its open issues as they were", async () => {
+      expect(await stateTypeOf(openIssue)).not.toBe("canceled");
     });
-    const team = await retireTeam(as(owner), ws, old, { openIssues: "cancel" });
-    expect(team.retiredAt).not.toBeNull();
-    expect(await stateType(open?.id ?? "")).toBe("canceled");
 
-    expect(await err(updateIssue(as(owner), ws, open?.id ?? "", { title: "Nope" }))).toBe(
-      "conflict: Team is retired",
-    );
-    expect(await err(newIssue(old, "Nope"))).toBe("conflict: Team is retired");
-    expect(await err(updateTeam(as(owner), ws, old, { name: "Renamed" }))).toBe(
-      "conflict: Team is retired",
-    );
-    expect(
-      await err(
-        createComment(as(owner), ws, {
-          id: newId(),
-          issueId: open?.id ?? "",
-          parentId: null,
-          body: {
-            type: "doc",
-            content: [{ type: "paragraph", content: [{ type: "text", text: "Hi" }] }],
-          } as never,
-        }),
-      ),
-    ).toBe("conflict: Team is retired");
-    expect(await err(updateProject(as(owner), ws, project?.id ?? "", { name: "Frozen" }))).toBe(
-      "conflict: Team is retired",
-    );
-    // A project that still has an active team stays editable.
-    expect(await err(updateProject(as(owner), ws, shared?.id ?? "", { name: "Still live" }))).toBe(
-      "ok",
-    );
+    it("refuses retiring it twice", async () => {
+      const again = retireTeam(world.owner.as, world.workspaceId, keep, { openIssues: "keep" });
+      expect(await refusal(again)).toBe(RETIRED);
+    });
 
-    await unretireTeam(as(owner), ws, old);
-    expect(await err(updateIssue(as(owner), ws, open?.id ?? "", { title: "Back" }))).toBe("ok");
-  });
-
-  it("keeps open issues when asked, and a retired team can still be deleted", async () => {
-    const old = (await createTeam(as(owner), ws, { name: "Keep", key: "KEP" }))?.id ?? "";
-    const open = await newIssue(old, "Kept open");
-    await retireTeam(as(owner), ws, old, { openIssues: "keep" });
-    expect(await stateType(open?.id ?? "")).not.toBe("canceled");
-    expect(await err(retireTeam(as(owner), ws, old, { openIssues: "keep" }))).toBe(
-      "conflict: Team is retired",
-    );
-    expect(await err(deleteTeam(as(owner), ws, old, { confirmKey: "KEP" }))).toBe("ok");
+    it("can still be deleted", async () => {
+      const del = deleteTeam(world.owner.as, world.workspaceId, keep, { confirmKey: "KEP" });
+      expect(await refusal(del)).toBe("ok");
+    });
   });
 });

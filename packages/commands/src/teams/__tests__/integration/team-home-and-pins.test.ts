@@ -1,156 +1,117 @@
 import { createDb, runMigrations, schema } from "@clyra/db";
 import { newId } from "@clyra/domain";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  acceptInvitation,
-  CommandError,
-  createIssue,
-  createProject,
-  createTeam,
-  createWorkspace,
-  inviteMembers,
-  pinTeamResource,
-  unpinTeamResource,
-  updateTeam,
-} from "../../../index.ts";
+import { createProject, pinTeamResource, unpinTeamResource, updateTeam } from "../../../index.ts";
+import { aWorld, outcome, type Person, type World } from "../../../testing/index.ts";
 
 const url = process.env.DATABASE_URL ?? "";
 
-describe.skipIf(!url)("team home: description and pinned resources (T14)", () => {
+describe.skipIf(!url)("Teams: the team home's description and pinned resources", () => {
   const { db, pool } = createDb(url || "postgres://unused");
-  const tag = `${Date.now()}${Math.floor(Math.random() * 1e4)}`;
-  const as = (principalId: string) => ({ db, principalId });
-  const code = (p: Promise<unknown>) =>
-    p.then(
-      () => "ok",
-      (e: unknown) => (e instanceof CommandError ? e.code : String(e)),
-    );
-  let owner = "";
-  let guest = "";
-  let ws = "";
+  let world: World;
+  let guest: Person;
   let team = "";
   let other = "";
 
-  async function makeUser(name: string) {
-    const id = newId();
-    const email = `${name}.${tag}@example.com`;
-    await db.insert(schema.user).values({ id, name, username: id, email, emailVerified: true });
-    await db.insert(schema.principal).values({ id, kind: "user" });
-    return { id, email };
-  }
-
-  const newIssue = (teamId: string, title: string) =>
-    createIssue(as(owner), ws, {
+  const pin = (input: Parameters<typeof pinTeamResource>[3], by: Person = world.owner) =>
+    pinTeamResource(by.as, world.workspaceId, team, input);
+  const aProjectOf = (teamId: string) =>
+    createProject(world.owner.as, world.workspaceId, {
       id: newId(),
-      teamId,
-      title,
-      description: null,
-      stateId: null,
-      assigneeId: null,
-      priority: 0,
-      estimate: null,
-      labelIds: [],
-      parentId: null,
-      dueDate: null,
+      name: `Launch ${newId().slice(-6)}`,
+      teamIds: [teamId],
     });
 
   beforeAll(async () => {
     await runMigrations(url);
-    owner = (await makeUser("owner")).id;
-    ws =
-      (await createWorkspace(as(owner), { name: "Home", urlKey: `th-${tag}`, logoUrl: null }))
-        ?.id ?? "";
-    team = (await createTeam(as(owner), ws, { name: "Eng", key: "ENG" }))?.id ?? "";
-    other = (await createTeam(as(owner), ws, { name: "Ops", key: "OPS" }))?.id ?? "";
-    const g = await makeUser("guest");
-    const res = await inviteMembers(as(owner), ws, {
-      invites: [{ email: g.email, role: "guest" }],
+    world = await aWorld(db, "Home");
+    team = (await world.aTeam("Engineering", "ENG")).id;
+    other = (await world.aTeam("Ops", "OPS")).id;
+    guest = await world.aPerson("Guest", "guest");
+  });
+  afterAll(() => pool.end());
+
+  describe("description", () => {
+    it("stores the description trimmed", async () => {
+      const saved = await updateTeam(world.owner.as, world.workspaceId, team, {
+        description: "  Builds the API  ",
+      });
+      expect(saved.description).toBe("Builds the API");
     });
-    await acceptInvitation(as(g.id), { token: res.tokens[0]?.token ?? "" });
-    guest = g.id;
+
+    it("clears an empty description", async () => {
+      const saved = await updateTeam(world.owner.as, world.workspaceId, team, { description: "" });
+      expect(saved.description).toBeNull();
+    });
   });
 
-  afterAll(async () => {
-    await pool.end();
+  describe("pinning", () => {
+    it("pins a link, adding https:// when it's missing", async () => {
+      const link = await pin({ kind: "link", url: "docs.example.com/runbook", title: "Runbook" });
+      expect(link).toMatchObject({ kind: "link", url: "https://docs.example.com/runbook" });
+    });
+
+    it("puts each new pin after the last one", async () => {
+      const link = await pin({ kind: "link", url: "https://first.dev" });
+      const issue = await world.anIssue(team, { title: "Pin me" });
+      const next = await pin({ kind: "issue", targetId: issue.id });
+      expect(next.sortOrder).toBe(link.sortOrder + 1);
+    });
+
+    it("refuses pinning the same issue twice", async () => {
+      const issue = await world.anIssue(team, { title: "Pin once" });
+      await pin({ kind: "issue", targetId: issue.id });
+      expect(await outcome(pin({ kind: "issue", targetId: issue.id }))).toBe("conflict");
+    });
+
+    it("pins one of the team's projects", async () => {
+      const project = await aProjectOf(team);
+      expect(await outcome(pin({ kind: "project", targetId: project.id }))).toBe("ok");
+    });
+
+    it("syncs a pin to the team only", async () => {
+      const head = await world.syncHead();
+      const link = await pin({ kind: "link", url: "https://synced.dev" });
+      const [action] = (await world.syncedSince(head)).filter((a) => a.modelId === link.id);
+      expect(action?.syncGroups).toEqual([`team:${team}`]);
+    });
+
+    it("refuses another team's issue", async () => {
+      const foreign = await world.anIssue(other, { title: "Not ours" });
+      expect(await outcome(pin({ kind: "issue", targetId: foreign.id }))).toBe("validation");
+    });
+
+    it("refuses another team's project", async () => {
+      const elsewhere = await aProjectOf(other);
+      expect(await outcome(pin({ kind: "project", targetId: elsewhere.id }))).toBe("validation");
+    });
+
+    it("refuses a link that isn't http(s)", async () => {
+      expect(await outcome(pin({ kind: "link", url: "javascript:alert(1)" }))).toBe("validation");
+    });
+
+    it("refuses guests", async () => {
+      const attempt = pin({ kind: "link", url: "https://x.dev" }, guest);
+      expect(await outcome(attempt)).not.toBe("ok");
+    });
   });
 
-  it("stores a trimmed description and clears an empty one", async () => {
-    const saved = await updateTeam(as(owner), ws, team, { description: "  Builds the API  " });
-    expect(saved?.description).toBe("Builds the API");
-    expect((await updateTeam(as(owner), ws, team, { description: "" }))?.description).toBeNull();
-  });
+  describe("unpinning", () => {
+    it("refuses unpinning through a team that doesn't hold the pin", async () => {
+      const link = await pin({ kind: "link", url: "https://a.dev" });
+      const unpin = unpinTeamResource(world.owner.as, world.workspaceId, other, link.id);
+      expect(await outcome(unpin)).toBe("not_found");
+    });
 
-  it("pins links, the team's issues and its projects, and syncs them to the team", async () => {
-    const link = await pinTeamResource(as(owner), ws, team, {
-      kind: "link",
-      url: "docs.example.com/runbook",
-      title: "Runbook",
+    it("removes the pin", async () => {
+      const link = await pin({ kind: "link", url: "https://b.dev" });
+      await unpinTeamResource(world.owner.as, world.workspaceId, team, link.id);
+      const left = await db
+        .select()
+        .from(schema.teamResource)
+        .where(eq(schema.teamResource.id, link.id));
+      expect(left).toHaveLength(0);
     });
-    expect(link).toMatchObject({ kind: "link", url: "https://docs.example.com/runbook" });
-    const issue = await newIssue(team, "Pin me");
-    const pinned = await pinTeamResource(as(owner), ws, team, {
-      kind: "issue",
-      targetId: issue?.id ?? "",
-    });
-    expect(pinned.sortOrder).toBe(link.sortOrder + 1);
-    expect(
-      await code(
-        pinTeamResource(as(owner), ws, team, { kind: "issue", targetId: issue?.id ?? "" }),
-      ),
-    ).toBe("conflict");
-    const project = await createProject(as(owner), ws, {
-      id: newId(),
-      name: "Launch",
-      teamIds: [team],
-    });
-    expect(
-      await code(
-        pinTeamResource(as(owner), ws, team, { kind: "project", targetId: project?.id ?? "" }),
-      ),
-    ).toBe("ok");
-    const actions = await db
-      .select()
-      .from(schema.syncAction)
-      .where(and(eq(schema.syncAction.workspaceId, ws), eq(schema.syncAction.modelId, link.id)));
-    expect(actions[0]?.syncGroups).toEqual([`team:${team}`]);
-  });
-
-  it("refuses another team's issues and projects, bad links, and guests", async () => {
-    const foreign = await newIssue(other, "Not ours");
-    expect(
-      await code(
-        pinTeamResource(as(owner), ws, team, { kind: "issue", targetId: foreign?.id ?? "" }),
-      ),
-    ).toBe("validation");
-    const elsewhere = await createProject(as(owner), ws, {
-      id: newId(),
-      name: "Theirs",
-      teamIds: [other],
-    });
-    expect(
-      await code(
-        pinTeamResource(as(owner), ws, team, { kind: "project", targetId: elsewhere?.id ?? "" }),
-      ),
-    ).toBe("validation");
-    expect(
-      await code(
-        pinTeamResource(as(owner), ws, team, { kind: "link", url: "javascript:alert(1)" }),
-      ),
-    ).toBe("validation");
-    expect(
-      await code(pinTeamResource(as(guest), ws, team, { kind: "link", url: "https://x.dev" })),
-    ).not.toBe("ok");
-  });
-
-  it("unpins, and only within the team that holds the pin", async () => {
-    const link = await pinTeamResource(as(owner), ws, team, { kind: "link", url: "https://a.dev" });
-    expect(await code(unpinTeamResource(as(owner), ws, other, link.id))).toBe("not_found");
-    expect(await code(unpinTeamResource(as(owner), ws, team, link.id))).toBe("ok");
-    const left = await db
-      .select()
-      .from(schema.teamResource)
-      .where(eq(schema.teamResource.id, link.id));
-    expect(left).toHaveLength(0);
   });
 });

@@ -1,124 +1,130 @@
 import { createDb, runMigrations, schema } from "@clyra/db";
-import { newId } from "@clyra/domain";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
-  acceptInvitation,
-  CommandError,
-  createIssue,
-  createTeam,
-  createWorkspace,
   deleteTeam,
-  inviteMembers,
   listWorkspaceTeams,
   loadActor,
   purgeDeletedTeams,
   restoreTeam,
 } from "../../../index.ts";
+import { aWorld, outcome, type Person, type World } from "../../../testing/index.ts";
 
 const url = process.env.DATABASE_URL ?? "";
+const DAY = 86_400_000;
 
-describe.skipIf(!url)("deleting and restoring a team (T10)", () => {
+describe.skipIf(!url)("Teams: deleting and restoring a team", () => {
   const { db, pool } = createDb(url || "postgres://unused");
-  const tag = `${Date.now()}${Math.floor(Math.random() * 1e4)}`;
-  const as = (principalId: string) => ({ db, principalId });
-  const code = (p: Promise<unknown>) =>
-    p.then(
-      () => "ok",
-      (e: unknown) => (e instanceof CommandError ? e.code : String(e)),
-    );
-  let owner = "";
-  let member = "";
-  let ws = "";
-  let eng = "";
+  let world: World;
+  let member: Person;
 
-  async function makeUser(name: string) {
-    const id = newId();
-    const email = `${name}.${tag}@example.com`;
-    await db.insert(schema.user).values({ id, name, username: id, email, emailVerified: true });
-    await db.insert(schema.principal).values({ id, kind: "user" });
-    return { id, email };
-  }
+  const sees = async (who: Person, teamId: string) =>
+    (await loadActor(db, world.workspaceId, who.id)).teamIds.has(teamId);
 
   beforeAll(async () => {
     await runMigrations(url);
-    owner = (await makeUser("owner")).id;
-    ws =
-      (await createWorkspace(as(owner), { name: "Del", urlKey: `td-${tag}`, logoUrl: null }))?.id ??
-      "";
-    eng = (await createTeam(as(owner), ws, { name: "Eng", key: "ENG" }))?.id ?? "";
-    const m = await makeUser("member");
-    const res = await inviteMembers(as(owner), ws, {
-      invites: [{ email: m.email, role: "member" }],
-    });
-    await acceptInvitation(as(m.id), { token: res.tokens[0]?.token ?? "" });
-    member = m.id;
+    world = await aWorld(db, "Deleting");
+    member = await world.aPerson("Member");
+    await world.aTeam("Engineering", "ENG");
   });
-
-  afterAll(async () => {
-    await pool.end();
-  });
+  afterAll(() => pool.end());
 
   it("keeps the workspace's last team", async () => {
-    const only = (
-      await db
-        .select({ id: schema.team.id })
-        .from(schema.team)
-        .where(eq(schema.team.workspaceId, ws))
-    ).map((t) => t.id);
-    expect(only).toEqual([eng]);
-    expect(await code(deleteTeam(as(owner), ws, eng, { confirmKey: "ENG" }))).toBe("conflict");
+    // Given a workspace with a single team
+    const solo = await aWorld(db, "Solo");
+    const only = await solo.aTeam("Engineering", "ENG");
+    const teams = await db
+      .select({ id: schema.team.id })
+      .from(schema.team)
+      .where(eq(schema.team.workspaceId, solo.workspaceId));
+    expect(teams.map((t) => t.id)).toEqual([only.id]);
+    // Then it can't be deleted
+    const del = deleteTeam(solo.owner.as, solo.workspaceId, only.id, { confirmKey: "ENG" });
+    expect(await outcome(del)).toBe("conflict");
   });
 
-  it("needs the key typed, and an owner or admin", async () => {
-    const ops = (await createTeam(as(owner), ws, { name: "Ops", key: "OPS" }))?.id ?? "";
-    expect(await code(deleteTeam(as(owner), ws, ops, { confirmKey: "ENG" }))).toBe("validation");
-    expect(await code(deleteTeam(as(member), ws, ops, { confirmKey: "OPS" }))).toBe("forbidden");
+  it("needs the team's key typed to confirm", async () => {
+    const ops = await world.aTeam("Ops", "OPS");
+    const del = deleteTeam(world.owner.as, world.workspaceId, ops.id, { confirmKey: "ENG" });
+    expect(await outcome(del)).toBe("validation");
   });
 
-  it("hides a deleted team from access, lists it as deleted, and restores it", async () => {
-    const tmp = (await createTeam(as(owner), ws, { name: "Temp", key: "TMP" }))?.id ?? "";
-    await createIssue(as(owner), ws, {
-      id: newId(),
-      teamId: tmp,
-      title: "Inside",
-      description: null,
-      stateId: null,
-      assigneeId: null,
-      priority: 0,
-      estimate: null,
-      labelIds: [],
-      parentId: null,
-      dueDate: null,
+  it("refuses members", async () => {
+    const ops = await world.aTeam("Ops", "OPZ");
+    const del = deleteTeam(member.as, world.workspaceId, ops.id, { confirmKey: "OPZ" });
+    expect(await outcome(del)).toBe("forbidden");
+  });
+
+  describe("a deleted team", () => {
+    let tmp = "";
+    let deleted = "";
+    let syncHead = 0;
+    beforeAll(async () => {
+      // Given a team with an issue, deleted by the owner, the key typed in lower case
+      tmp = (await world.aTeam("Temp", "TMP")).id;
+      await world.anIssue(tmp);
+      syncHead = await world.syncHead();
+      deleted = await outcome(
+        deleteTeam(world.owner.as, world.workspaceId, tmp, { confirmKey: "tmp" }),
+      );
     });
-    expect(await code(deleteTeam(as(owner), ws, tmp, { confirmKey: "tmp" }))).toBe("ok");
-    expect((await loadActor(db, ws, member)).teamIds.has(tmp)).toBe(false);
-    expect((await loadActor(db, ws, owner)).teamIds.has(tmp)).toBe(false);
-    const listed = (await listWorkspaceTeams(as(owner), ws)).find((t) => t.id === tmp);
-    expect(listed?.deletedAt).not.toBeNull();
-    // Everyone re-derives access, so the team leaves open replicas.
-    const regroups = await db
-      .select()
-      .from(schema.syncAction)
-      .where(eq(schema.syncAction.modelId, tmp));
-    expect(regroups.filter((a) => a.action === "G").length).toBeGreaterThanOrEqual(2);
 
-    expect(await code(restoreTeam(as(member), ws, tmp))).toBe("forbidden");
-    const back = await restoreTeam(as(owner), ws, tmp);
-    expect(back.key).toBe("TMP");
-    expect((await loadActor(db, ws, member)).teamIds.has(tmp)).toBe(true);
+    it("accepts the key in any case", () => {
+      expect(deleted).toBe("ok");
+    });
+
+    it("gives members no access to it", async () => {
+      expect(await sees(member, tmp)).toBe(false);
+    });
+
+    it("gives admins no access to it either", async () => {
+      expect(await sees(world.owner, tmp)).toBe(false);
+    });
+
+    it("is still listed to admins, marked deleted", async () => {
+      const listed = (await listWorkspaceTeams(world.owner.as, world.workspaceId)).find(
+        (t) => t.id === tmp,
+      );
+      expect(listed?.deletedAt).not.toBeNull();
+    });
+
+    it("tells everyone's replicas to recheck access, so it leaves open apps", async () => {
+      const regroups = (await world.syncedSince(syncHead)).filter(
+        (a) => a.modelId === tmp && a.action === "G",
+      );
+      expect(regroups.length).toBeGreaterThanOrEqual(2);
+    });
+
+    it("can't be restored by members", async () => {
+      expect(await outcome(restoreTeam(member.as, world.workspaceId, tmp))).toBe("forbidden");
+    });
+
+    it("comes back with its key when an admin restores it, and members see it again", async () => {
+      const back = await restoreTeam(world.owner.as, world.workspaceId, tmp);
+      expect(back.key).toBe("TMP");
+      expect(await sees(member, tmp)).toBe(true);
+    });
   });
 
-  it("refuses a restore after the window, and the prune purges the team", async () => {
-    const old = (await createTeam(as(owner), ws, { name: "Old", key: "OLD" }))?.id ?? "";
-    await deleteTeam(as(owner), ws, old, { confirmKey: "OLD" });
-    await db
-      .update(schema.team)
-      .set({ deletedAt: new Date(Date.now() - 31 * 86_400_000) })
-      .where(eq(schema.team.id, old));
-    expect(await code(restoreTeam(as(owner), ws, old))).toBe("conflict");
-    expect(await purgeDeletedTeams(db, { workspaceId: ws })).toBe(1);
-    const left = await db.select().from(schema.team).where(eq(schema.team.id, old));
-    expect(left).toHaveLength(0);
+  describe("after the 30-day restore window", () => {
+    let old = "";
+    beforeAll(async () => {
+      old = (await world.aTeam("Old", "OLD")).id;
+      await deleteTeam(world.owner.as, world.workspaceId, old, { confirmKey: "OLD" });
+      await db
+        .update(schema.team)
+        .set({ deletedAt: new Date(Date.now() - 31 * DAY) })
+        .where(eq(schema.team.id, old));
+    });
+
+    it("refuses a restore", async () => {
+      expect(await outcome(restoreTeam(world.owner.as, world.workspaceId, old))).toBe("conflict");
+    });
+
+    it("lets the prune purge the team for good", async () => {
+      expect(await purgeDeletedTeams(db, { workspaceId: world.workspaceId })).toBe(1);
+      const left = await db.select().from(schema.team).where(eq(schema.team.id, old));
+      expect(left).toHaveLength(0);
+    });
   });
 });
