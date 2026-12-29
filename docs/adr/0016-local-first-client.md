@@ -43,8 +43,17 @@ server side was built that way. The browser side wasn't finished:
    The server already runs each `clientTxId` exactly once.
 6. **A service worker caches the app shell** (HTML, JS, CSS, fonts), never data. A returning visit
    renders from the stored workspace first and authenticates on the first sync call.
-7. **Signing out deletes the user's databases.** If the browser refuses storage, the engine runs in
-   memory as it does today.
+7. **Every engine lives in a package.** `@clyra/sync-client` (pool, transaction queue, resolver,
+   loader, local database, connection), `@clyra/sync-react` (hooks), `@clyra/client-models` (model
+   actions: ops plus the optimistic change), `@clyra/graphql-client` and `@clyra/app-shell` (service
+   worker, boot script). `apps/web` holds routes and feature UI only, and never touches IndexedDB,
+   the WebSocket, `/sync` or the store's collections. Layout and boundaries: design 04 §3.
+8. **Model stores hold confirmed data only.** An optimistic edit lives in memory and in
+   `_transactions`; bootstrap, batch loads and deltas write the model stores.
+9. **Writes stay on HTTP** (`POST /sync/mutate`), as Linear's do. The WebSocket carries server packets
+   only.
+10. **Signing out deletes the user's databases.** If the browser refuses storage, the engine runs in
+    memory as it does today.
 
 ## Consequences
 

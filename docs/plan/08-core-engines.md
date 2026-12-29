@@ -14,7 +14,10 @@ doesn't serve read from one typed GraphQL schema.
 We measure before changing anything (CE1), then fix the store (CE2), because that is the likely cause
 of today's lag and every later step builds on it. Each item is one PR-sized change with business-case
 tests (`write-tests` skill) and passes the full gate. Items that change behaviour users can see also
-get an e2e spec.
+get an e2e spec. After each step we record the numbers from design 04 §10 and compare a Performance
+trace (switch views, change a status) with the same trace in Linear.
+
+Every engine goes in a package (design 04 §3): `apps/web` ends with routes and feature UI only.
 
 IDs: `CE1`, `CE2`… The design 03 item each one comes from is given in brackets.
 
@@ -28,9 +31,13 @@ IDs: `CE1`, `CE2`… The design 03 item each one comes from is given in brackets
       benchmark in `packages/sync-client` comparing today's mirror, TanStack DB live queries and a
       plain object pool on: one field update, filtering 20,000 issues, opening a team list. Record the
       numbers in `docs/design/03-sync-engine.md` §12 and decide option A or B there.
-- [ ] **CE2 Fine-grained store** [SE2]. Remove `mirror()` and `issuesStore` from
-      `apps/web/src/features/issues/data/sync.ts`. Lists and pages read collections through live
-      queries with indexes (team, status, assignee, project, cycle, parent). A change re-renders only
+- [ ] **CE2 Fine-grained store, `@clyra/sync-react` and `@clyra/client-models`** [SE2]. Create both
+      packages over the current engine, with the dependency-cruiser rules from design 04 §3.2.
+      Move screens onto `useQuery`/`useModel` and the model actions area by area (issues, comments,
+      labels, projects, initiatives, cycles, documents, views, notifications), moving
+      `features/issues/data/*` into the packages as they go. Remove `mirror()` and `issuesStore`
+      when the last screen has moved. Lists and pages read collections through live queries with
+      indexes (team, status, assignee, project, cycle, parent). A change re-renders only
       the components that read the changed rows. Targets from §12: an edit paints in under 16 ms at
       20,000 issues; no long task over 50 ms while scrolling.
 - [ ] **CE3 Model registry** [SE3]. `packages/domain/src/models/`: `defineModels` with load strategy,
@@ -51,9 +58,10 @@ IDs: `CE1`, `CE2`… The design 03 item each one comes from is given in brackets
 
 ## Stage C: keep it in the browser
 
-- [ ] **CE6 IndexedDB persistence and local bootstrap** [SE6]. `sync-client/persistence` with the
+- [ ] **CE6 IndexedDB persistence and local bootstrap** [SE6]. `sync-client/local-db` with the
       layout from ADR-0016: `clyra_databases`, one database per (user, workspace), model stores,
-      `<model>_partial`, `_meta`. Only the leader tab writes; delta writes use relaxed durability.
+      `<model>_partial`, `_meta`. Model stores hold confirmed data only. Only the leader tab writes; delta
+      writes use relaxed durability.
       A returning visit loads from IndexedDB, renders, then catches up from `lastSyncId`. A new
       `SCHEMA_HASH` or a server `databaseVersion` change rebuilds the database. Sign-out deletes it.
       Falls back to memory when storage is refused.
@@ -79,7 +87,7 @@ IDs: `CE1`, `CE2`… The design 03 item each one comes from is given in brackets
       the team archive, issue and project history, audit log, admin settings. Query resolvers use the
       same visibility rules as bootstrap. Keyset pagination with Relay-style connections [SE10];
       document search gets an index.
-- [ ] **CE12 Web client.** `apps/web/src/shared/lib/graphql.ts` with gql.tada and `fetch` through
+- [ ] **CE12 `@clyra/graphql-client`.** A browser package with gql.tada documents and `fetch` through
       TanStack Query. Persisted queries in production builds.
 - [ ] **CE13 Move REST reads over.** Screen by screen, the reads in CE11 move from `/api/v1` to
       GraphQL. The REST route stays until its screen has moved and it has a deprecation notice in
@@ -90,10 +98,10 @@ IDs: `CE1`, `CE2`… The design 03 item each one comes from is given in brackets
 
 ## Stage E: startup and polish
 
-- [ ] **CE15 Service worker for the app shell** [SE9]. Precache HTML, JS, CSS and fonts; never data
+- [ ] **CE15 `@clyra/app-shell`: service worker** [SE9]. Precache HTML, JS, CSS and fonts; never data
       or `/api`, `/sync`, `/graphql`. Check Vite 8 support of vite-plugin-pwa first; otherwise a small
       hand-written worker built by Vite. A new version activates on the next reload, with a "new
-      version" toast.
+      version" prompt (`useAppUpdate`). Playwright specs for the offline table in design 04 §9.
 - [ ] **CE16 Startup** [SE12]. Inline boot script that sets the theme from `localStorage` before the
       first paint; render from IndexedDB before authenticating, and authenticate on the first sync
       call; `modulepreload` for the entry chunks; font preload. Motion audit: only `transform` and
