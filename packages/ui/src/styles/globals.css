@@ -20,7 +20,7 @@
   --app-font-sans:
     "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  --background: oklch(1 0 0);
+  --background: oklch(0.985 0 0);
   --foreground: oklch(0.21 0.006 285.9);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.21 0.006 285.9);
@@ -46,7 +46,7 @@
 
   /* Surfaces used by app chrome */
   --subtle: oklch(0.975 0.001 286.4);
-  --sidebar: oklch(0.985 0 0);
+  --sidebar: oklch(1 0 0);
   --sidebar-foreground: oklch(0.21 0.006 285.9);
   --sidebar-border: oklch(0.92 0.004 286.3);
   --sidebar-accent: oklch(0.955 0.002 286.3);
@@ -54,7 +54,7 @@
 }
 
 .dark {
-  --background: oklch(0.17 0.004 285.9);
+  --background: oklch(0.19 0.005 285.9);
   --foreground: oklch(0.96 0.002 286.3);
   --card: oklch(0.2 0.005 285.9);
   --card-foreground: oklch(0.96 0.002 286.3);
@@ -78,7 +78,7 @@
   --ring: oklch(0.623 0.188 259.8);
 
   --subtle: oklch(0.2 0.005 285.9);
-  --sidebar: oklch(0.19 0.005 285.9);
+  --sidebar: oklch(0.17 0.004 285.9);
   --sidebar-foreground: oklch(0.96 0.002 286.3);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-accent: oklch(0.27 0.006 286);
