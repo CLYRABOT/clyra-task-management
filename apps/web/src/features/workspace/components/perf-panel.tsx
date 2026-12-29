@@ -12,12 +12,19 @@ import { copyText } from "#/shared/lib/clipboard.ts";
 import { useShortcut } from "#/shared/lib/shortcuts.ts";
 
 /**
- * CE1 measuring (design 04 §10), development builds only: React commit times for the whole app,
- * long tasks, and the sync engine's own timings, so a slow edit can be traced to the store, the
- * engine or rendering. Ctrl+Alt+Shift+P shows the panel. Dev React is slower than production;
- * compare runs with each other, not with the targets.
+ * CE1 measuring (design 04 §10): React commit times for the whole app, long tasks, and the sync
+ * engine's own timings, so a slow edit can be traced to the store, the engine or rendering.
+ * Ctrl+Alt+Shift+P shows the panel. Dev React is slower than production; compare runs with each
+ * other, not with the targets.
+ *
+ * Production builds have it too once switched on in the browser console, then reloaded:
+ *   localStorage.setItem("clyra.perf", "1")
+ * There React reports no commit times (only development and profiling builds do), but long tasks
+ * and the engine's timings are the real numbers.
  */
-const ENABLED = import.meta.env.DEV;
+const ENABLED =
+  import.meta.env.DEV ||
+  (typeof localStorage !== "undefined" && localStorage.getItem("clyra.perf") === "1");
 
 function onRender(_id: string, phase: string, actualDuration: number) {
   record(phase === "mount" ? "react.mount" : "react.commit", actualDuration);
