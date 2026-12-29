@@ -8,6 +8,7 @@ import {
 } from "@clyra/sync-client";
 import { Button } from "@clyra/ui/components/button";
 import { Profiler, type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import { copyText } from "#/shared/lib/clipboard.ts";
 import { useShortcut } from "#/shared/lib/shortcuts.ts";
 
 /**
@@ -36,14 +37,32 @@ function useLongTasks(on: boolean) {
 
 const fmt = (n: number) => (n >= 100 ? n.toFixed(0) : n.toFixed(1));
 
+// Under this worst case a step is noise; it stays hidden unless "Show all" is on.
+const NOISE_MS = 0.5;
+
+function asText(names: string[], stats: ReadonlyMap<string, PerfStat>) {
+  const lines = names.flatMap((n) => {
+    const s = stats.get(n);
+    return s
+      ? [
+          `${n}\tn=${s.count}\tlast=${fmt(s.last)}\tmedian=${fmt(recentMedian(s))}\tmax=${fmt(s.max)}\ttotal=${fmt(s.total)}`,
+        ]
+      : [];
+  });
+  return `Performance (ms)\n${lines.join("\n")}`;
+}
+
 function Row({ name, stat }: { name: string; stat: PerfStat }) {
   return (
     <tr>
-      <td className="pr-3 font-mono">{name}</td>
+      <td className="max-w-0 truncate pr-3 font-mono" title={name}>
+        {name}
+      </td>
       <td className="pr-3 text-right tabular-nums">{stat.count}</td>
       <td className="pr-3 text-right tabular-nums">{fmt(stat.last)}</td>
       <td className="pr-3 text-right tabular-nums">{fmt(recentMedian(stat))}</td>
-      <td className="text-right tabular-nums">{fmt(stat.max)}</td>
+      <td className="pr-3 text-right tabular-nums">{fmt(stat.max)}</td>
+      <td className="text-right tabular-nums">{fmt(stat.total)}</td>
     </tr>
   );
 }
@@ -51,15 +70,21 @@ function Row({ name, stat }: { name: string; stat: PerfStat }) {
 function Panel({ onClose }: { onClose: () => void }) {
   const stats = useSyncExternalStore(subscribePerf, perfSnapshot, perfSnapshot);
   useLongTasks(true);
+  const [all, setAll] = useState(false);
   const names = [...stats.keys()].sort();
+  const shown = all ? names : names.filter((n) => (stats.get(n)?.max ?? 0) >= NOISE_MS);
+  const hidden = names.length - shown.length;
   return (
     <section
       aria-label="Performance"
-      className="fixed right-3 bottom-3 z-50 w-96 rounded-lg border bg-popover p-3 text-popover-foreground text-xs shadow-lg"
+      className="fixed right-3 bottom-3 z-50 flex max-h-[70vh] w-[34rem] max-w-[calc(100vw-1.5rem)] flex-col rounded-lg border bg-popover p-3 text-popover-foreground text-xs shadow-lg"
     >
       <div className="mb-2 flex items-center justify-between">
         <h2 className="font-medium">Performance (ms)</h2>
         <div className="flex gap-1">
+          <Button size="sm" variant="ghost" onClick={() => void copyText(asText(names, stats))}>
+            Copy
+          </Button>
           <Button size="sm" variant="ghost" onClick={resetPerf}>
             Reset
           </Button>
@@ -73,23 +98,39 @@ function Panel({ onClose }: { onClose: () => void }) {
           Nothing measured yet. Change an issue or switch views.
         </p>
       ) : (
-        <table className="w-full">
-          <thead className="text-muted-foreground">
-            <tr>
-              <th className="pr-3 text-left font-normal">step</th>
-              <th className="pr-3 text-right font-normal">n</th>
-              <th className="pr-3 text-right font-normal">last</th>
-              <th className="pr-3 text-right font-normal">median</th>
-              <th className="text-right font-normal">max</th>
-            </tr>
-          </thead>
-          <tbody>
-            {names.map((n) => {
-              const stat = stats.get(n);
-              return stat ? <Row key={n} name={n} stat={stat} /> : null;
-            })}
-          </tbody>
-        </table>
+        <div className="min-h-0 overflow-auto">
+          <table className="w-full table-fixed">
+            <colgroup>
+              <col />
+              <col className="w-12" />
+              <col className="w-14" />
+              <col className="w-16" />
+              <col className="w-14" />
+              <col className="w-16" />
+            </colgroup>
+            <thead className="text-muted-foreground">
+              <tr>
+                <th className="pr-3 text-left font-normal">step</th>
+                <th className="pr-3 text-right font-normal">n</th>
+                <th className="pr-3 text-right font-normal">last</th>
+                <th className="pr-3 text-right font-normal">median</th>
+                <th className="pr-3 text-right font-normal">max</th>
+                <th className="text-right font-normal">total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((n) => {
+                const stat = stats.get(n);
+                return stat ? <Row key={n} name={n} stat={stat} /> : null;
+              })}
+            </tbody>
+          </table>
+          {(hidden > 0 || all) && (
+            <Button size="sm" variant="ghost" className="mt-1" onClick={() => setAll((a) => !a)}>
+              {all ? "Hide steps under 0.5 ms" : `Show all (${hidden} under 0.5 ms hidden)`}
+            </Button>
+          )}
+        </div>
       )}
     </section>
   );
