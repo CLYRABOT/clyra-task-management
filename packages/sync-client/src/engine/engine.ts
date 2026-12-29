@@ -19,6 +19,7 @@ import {
 } from "@clyra/domain";
 import { createCollection, createTransaction } from "@tanstack/db";
 import { startTimer, timed } from "../perf/index.ts";
+import { type RowSource, rowSource } from "../pool/index.ts";
 import {
   Replica,
   type Row,
@@ -436,8 +437,20 @@ export function createSyncEngine(opts: SyncEngineOptions) {
 
   void start();
 
+  // One row source per model, made on first use (design 04 §4.2).
+  const sources = new Map<StoredModel, RowSource<Row>>();
+  function source<R extends Row = Row>(model: StoredModel): RowSource<R> {
+    let s = sources.get(model);
+    if (!s) {
+      s = rowSource<Row>(collections[model]);
+      sources.set(model, s);
+    }
+    return s as unknown as RowSource<R>;
+  }
+
   return {
     collections,
+    source,
     mutate,
     batch,
     getStatus: () => status,
@@ -457,6 +470,7 @@ export function createSyncEngine(opts: SyncEngineOptions) {
       socket?.close(1000);
       channel?.close();
       releaseLock?.();
+      for (const s of sources.values()) s.dispose();
       for (const c of Object.values(collections)) void c.cleanup();
     },
   };

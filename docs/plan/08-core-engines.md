@@ -47,6 +47,11 @@ IDs: `CE1`, `CE2`… The design 03 item each one comes from is given in brackets
       _Done so far:_ the browser numbers (CE1) showed the lag is React mounting rows (commits up to
       531 ms, long tasks up to 1 s) while the store copy stays under 1 ms. Rows and cards now mount
       their pickers only when someone reaches for a cell, and are memoised (`958691f`).
+      `@clyra/sync-react` exists (`useRow`, `useRows`, `useRowsBy`) over row sources from
+      `sync-client/pool` (`engine.source(model)`, with field indexes), with the dependency-cruiser
+      rules from design 04 §3.2. `useIssue`, `useIssues`, `useSubIssues`, `useIssueByIdentifier` and
+      `useIssueCountsByTeam` read it. _Next:_ the other hooks that read `s.issues` (projects, cycles,
+      notifications, relations, pickers, editor), then the other models, then removing the mirror.
 - [ ] **CE3 Model registry** [SE3]. `packages/domain/src/models/`: `defineModels` with load strategy,
       sync group, indexes, references and covering keys per model, and `SCHEMA_HASH`. Bootstrap,
       `/sync/batch`, the client collections and (later) the IndexedDB layout are built from it. Drop

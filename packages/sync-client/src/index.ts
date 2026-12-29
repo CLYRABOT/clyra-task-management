@@ -17,4 +17,11 @@ export {
   subscribePerf,
   timed,
 } from "./perf/index.ts";
+export {
+  type CollectionLike,
+  combineSources,
+  emptySource,
+  type RowSource,
+  rowSource,
+} from "./pool/index.ts";
 export { Replica, type Row, STORED_MODELS, type StoredModel } from "./replica/index.ts";

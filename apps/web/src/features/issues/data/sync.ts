@@ -4,14 +4,18 @@
  */
 
 import {
+  combineSources,
   createSyncEngine,
+  emptySource,
+  type RowSource,
+  type StoredModel,
   type SyncEngine,
   SyncRejectedError,
   type SyncStatus,
   timed,
 } from "@clyra/sync-client";
 import { toast } from "@clyra/ui/components/sonner";
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { type IssuesState, issuesStore } from "./store.ts";
 
 // A caller that catches a rejected change shows its own message; one nobody catches gets a toast
@@ -65,6 +69,44 @@ const MODEL_TO_KEY = {
 } as const satisfies Partial<Record<keyof SyncEngine["collections"], StoreKey>>;
 
 const engines = new Map<string, SyncEngine>();
+
+// Hooks that read row sources re-pick them when a workspace's engine opens or closes.
+let enginesVersion = 0;
+const enginesListeners = new Set<() => void>();
+function enginesChanged() {
+  enginesVersion++;
+  for (const l of enginesListeners) l();
+}
+const subscribeEngines = (l: () => void) => {
+  enginesListeners.add(l);
+  return () => {
+    enginesListeners.delete(l);
+  };
+};
+
+/**
+ * The row source of a model (design 04 §4.2), for the hooks in @clyra/sync-react: one
+ * workspace's, or every open workspace's when only a row id is known (ids are unique).
+ */
+export function useSource<R extends { id: string }>(
+  model: StoredModel,
+  workspaceId?: string,
+): RowSource<R> {
+  const version = useSyncExternalStore(
+    subscribeEngines,
+    () => enginesVersion,
+    () => 0,
+  );
+  return useMemo(() => {
+    // `version` changes when the set of open engines does.
+    void version;
+    if (workspaceId)
+      return (
+        (engines.get(workspaceId)?.source(model) as RowSource<R> | undefined) ?? emptySource<R>()
+      );
+    return combineSources([...engines.values()].map((e) => e.source(model) as RowSource<R>));
+  }, [version, model, workspaceId]);
+}
 
 type InvitationsListener = (scope: "mine" | "workspace", workspaceId: string) => void;
 const invitationsListeners = new Set<InvitationsListener>();
@@ -125,6 +167,7 @@ export function engineFor(workspaceId: string): SyncEngine {
     },
   });
   engines.set(workspaceId, engine);
+  enginesChanged();
   mirror(workspaceId, engine);
   return engine;
 }
@@ -162,4 +205,5 @@ export function useSyncStatus(workspaceId: string | undefined): SyncStatus {
 export function disposeEngines() {
   for (const e of engines.values()) e.dispose();
   engines.clear();
+  enginesChanged();
 }

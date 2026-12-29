@@ -16,6 +16,7 @@
     "@clyra/domain": "workspace:*",
     "@clyra/richtext": "workspace:*",
     "@clyra/sync-client": "workspace:*",
+    "@clyra/sync-react": "workspace:*",
     "@clyra/ui": "workspace:*",
     "@floating-ui/dom": "^1.8.1",
     "@fontsource-variable/geist": "^5.3.1",

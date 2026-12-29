@@ -29,6 +29,22 @@ module.exports = {
       to: { path: "^packages/(?!richtext/)|^apps/|node_modules/(pg|pino|drizzle-orm|ioredis)/" },
     },
     {
+      name: "sync-engine-has-no-react",
+      comment:
+        "The sync engine runs in tests, workers and other shells: React bindings live in sync-react (design 04 §3.2).",
+      severity: "error",
+      from: { path: "^packages/sync-client/" },
+      to: { path: "^react(-dom)?$|node_modules/(\\.pnpm/)?react(-dom)?[@/]" },
+    },
+    {
+      name: "sync-react-reads-row-sources",
+      comment:
+        "Hooks read the pool through RowSource, so the store under it can change (design 04 §4.2).",
+      severity: "error",
+      from: { path: "^packages/sync-react/" },
+      to: { path: "^@tanstack/db$|node_modules/(\\.pnpm/@tanstack\\+db@|@tanstack/db/)" },
+    },
+    {
       name: "web-is-client-only",
       comment: "The browser bundle must not pull in server packages.",
       severity: "error",

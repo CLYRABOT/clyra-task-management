@@ -15,11 +15,16 @@ import type {
   WorkflowStateType,
 } from "@clyra/domain";
 import { statesTeamId, teamAncestors, teamDescendants, teamForKey } from "@clyra/domain";
+import { useRow, useRows, useRowsBy } from "@clyra/sync-react";
 import { useSelector } from "@tanstack/react-store";
 import { useMemo } from "react";
 import { usePreferences } from "#/shared/lib/theme.ts";
 import { assignableUsers } from "../lib/assignable.ts";
 import { issuesStore } from "./store.ts";
+import { useSource } from "./sync.ts";
+
+const sameCounts = (a: Map<string, number>, b: Map<string, number>) =>
+  a.size === b.size && [...a].every(([k, v]) => b.get(k) === v);
 
 export type IssuesQuery = {
   workspaceId: string;
@@ -89,25 +94,31 @@ export function useAllWorkflowStates(workspaceId: string): SyncedWorkflowState[]
   return useMemo(() => states.filter((s) => s.workspaceId === workspaceId), [states, workspaceId]);
 }
 
+// Reads the workspace's issue source, so the list re-renders only when an issue it returns
+// changes, not on every change to any issue (plan 08, CE2).
 export function useIssues(query: IssuesQuery): SyncedIssue[] {
-  const issues = useSelector(issuesStore, (s) => s.issues);
+  const source = useSource<SyncedIssue>("issue", query.workspaceId);
   const states = useSelector(issuesStore, (s) => s.states);
-  const { workspaceId, teamId, assigneeId, creatorId } = query;
+  const { teamId, assigneeId, creatorId } = query;
   const typesKey = query.stateTypes?.join(",");
   const alsoKey = query.alsoTeamIds?.join(",") ?? "";
-  return useMemo(() => {
-    const types = typesKey ? new Set(typesKey.split(",")) : null;
-    const typeOf = new Map(states.map((s) => [s.id, s.type]));
-    const also = new Set(alsoKey ? alsoKey.split(",") : []);
-    return issues.filter(
-      (i) =>
-        i.workspaceId === workspaceId &&
-        (teamId === undefined || i.teamId === teamId || also.has(i.teamId)) &&
-        (assigneeId === undefined || i.assigneeId === assigneeId) &&
-        (creatorId === undefined || i.creatorId === creatorId) &&
-        (!types || types.has(typeOf.get(i.stateId) ?? "")),
-    );
-  }, [issues, states, workspaceId, teamId, alsoKey, assigneeId, creatorId, typesKey]);
+  const typeOf = useMemo(() => new Map(states.map((s) => [s.id, s.type])), [states]);
+  const issues = useRows(
+    source,
+    (rows) => {
+      const types = typesKey ? new Set(typesKey.split(",")) : null;
+      const also = new Set(alsoKey ? alsoKey.split(",") : []);
+      return rows.filter(
+        (i) =>
+          (teamId === undefined || i.teamId === teamId || also.has(i.teamId)) &&
+          (assigneeId === undefined || i.assigneeId === assigneeId) &&
+          (creatorId === undefined || i.creatorId === creatorId) &&
+          (!types || types.has(typeOf.get(i.stateId) ?? "")),
+      );
+    },
+    [teamId, alsoKey, assigneeId, creatorId, typesKey, typeOf],
+  );
+  return issues as SyncedIssue[];
 }
 
 /** Looks up "ENG-12" (case-insensitive team key). */
@@ -115,19 +126,25 @@ export function useIssueByIdentifier(
   workspaceId: string,
   identifier: string,
 ): SyncedIssue | undefined {
-  const issues = useSelector(issuesStore, (s) => s.issues);
+  const source = useSource<SyncedIssue>("issue", workspaceId);
   const teams = useSelector(issuesStore, (s) => s.teams);
-  return useMemo(() => {
+  const target = useMemo(() => {
     const m = identifier.match(/^([A-Za-z0-9]+)-(\d+)$/);
     if (!m) return undefined;
     const team = teamForKey(
       teams.filter((t) => t.workspaceId === workspaceId),
       m[1] ?? "",
     );
-    if (!team) return undefined;
-    const number = Number(m[2]);
-    return issues.find((i) => i.teamId === team.id && i.number === number);
-  }, [issues, teams, workspaceId, identifier]);
+    return team ? { teamId: team.id, number: Number(m[2]) } : undefined;
+  }, [teams, workspaceId, identifier]);
+  return useRows(
+    source,
+    (rows) =>
+      target
+        ? rows.find((i) => i.teamId === target.teamId && i.number === target.number)
+        : undefined,
+    [target?.teamId, target?.number],
+  );
 }
 
 export function useLabels(workspaceId: string): SyncedLabel[] {
@@ -252,11 +269,8 @@ export function pickableUsers(users: SyncedUser[], keep: readonly (string | null
 }
 
 export function useSubIssues(issueId: string): SyncedIssue[] {
-  const issues = useSelector(issuesStore, (s) => s.issues);
-  return useMemo(
-    () => issues.filter((i) => i.parentId === issueId).sort((a, b) => a.number - b.number),
-    [issues, issueId],
-  );
+  const children = useRowsBy(useSource<SyncedIssue>("issue"), "parentId", issueId);
+  return useMemo(() => [...children].sort((a, b) => a.number - b.number), [children]);
 }
 
 /** issueId → its labels, for filtering many issues at once. */
@@ -283,9 +297,9 @@ export function useTeam(teamId: string | undefined): SyncedTeam | undefined {
   return useMemo(() => teams.find((t) => t.id === teamId), [teams, teamId]);
 }
 
+/** One issue; its component re-renders only when this issue changes. */
 export function useIssue(issueId: string | null | undefined): SyncedIssue | undefined {
-  const issues = useSelector(issuesStore, (s) => s.issues);
-  return useMemo(() => issues.find((i) => i.id === issueId), [issues, issueId]);
+  return useRow(useSource<SyncedIssue>("issue"), issueId);
 }
 
 /** An issue as instant search sees it: identifier, state category and the ids filters use. */
@@ -411,11 +425,14 @@ export function useTeamSizes(workspaceId: string): Map<string, number> {
 
 /** Issue count per team, from the replica (which holds no deleted issues). */
 export function useIssueCountsByTeam(workspaceId: string): Map<string, number> {
-  const issues = useSelector(issuesStore, (s) => s.issues);
-  return useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const i of issues)
-      if (i.workspaceId === workspaceId) counts.set(i.teamId, (counts.get(i.teamId) ?? 0) + 1);
-    return counts;
-  }, [issues, workspaceId]);
+  return useRows(
+    useSource<SyncedIssue>("issue", workspaceId),
+    (rows) => {
+      const counts = new Map<string, number>();
+      for (const i of rows) counts.set(i.teamId, (counts.get(i.teamId) ?? 0) + 1);
+      return counts;
+    },
+    [],
+    sameCounts,
+  );
 }
