@@ -17,7 +17,7 @@ import { Flame } from "lucide-react";
 import { type ReactElement, useEffect, useState } from "react";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { updateIssue } from "../data/mutations.ts";
-import { CellButton } from "./issue-card-pickers.tsx";
+import { CellButton, OnIntent } from "./issue-card-pickers.tsx";
 import { OptionPicker } from "./pickers.tsx";
 
 /** The time, refreshed every minute, so "Breaches in 3h" counts down while the page is open. */
@@ -124,10 +124,13 @@ export function SlaCell({ issue }: { issue: SyncedIssue }) {
   const enabled = useSlaEnabled(issue);
   if (!enabled || !issue.slaBreachesAt) return null;
   return (
-    <SlaPicker issue={issue}>
-      <CellButton aria-label="SLA" className="rounded-full">
-        <SlaBadge issue={issue} compact />
-      </CellButton>
-    </SlaPicker>
+    <OnIntent
+      cell={
+        <CellButton aria-label="SLA" className="rounded-full">
+          <SlaBadge issue={issue} compact />
+        </CellButton>
+      }
+      picker={(cell) => <SlaPicker issue={issue}>{cell}</SlaPicker>}
+    />
   );
 }

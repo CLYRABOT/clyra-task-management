@@ -2,7 +2,7 @@ import { issueIdentifier, type SyncedIssue, type SyncedUser } from "@clyra/domai
 import { cn } from "@clyra/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
 import { Diamond } from "lucide-react";
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { PriorityIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import type { DisplayProperty } from "../lib/display.ts";
@@ -100,7 +100,9 @@ function CycleChip({ issue, lookups }: { issue: SyncedIssue; lookups: IssueLooku
  * card underneath; the content lets the pointer through to it, except the property triggers,
  * which open their pickers in place (status, priority, assignee, labels, project…).
  */
-export function IssueCard({ issue, lookups, workspaceKey }: Props) {
+// Memoised: a list re-renders on every store change, but a card only when its own issue (or the
+// shared lookups) did. Rows keep their identity in the store until they change.
+export const IssueCard = memo(function IssueCard({ issue, lookups, workspaceKey }: Props) {
   const shown = useShown();
   const team = lookups.teams.get(issue.teamId);
   const identifier = issueIdentifier(team?.key ?? "?", issue.number);
@@ -152,7 +154,7 @@ export function IssueCard({ issue, lookups, workspaceKey }: Props) {
       <CardDates issue={issue} shown={shown} />
     </div>
   );
-}
+});
 
 /** The card's identifier and assignee, above the title; absent when neither is shown. */
 function CardTopLine({
@@ -200,7 +202,7 @@ function CardDates({
 }
 
 /** List row: one dense line per issue. */
-export function IssueRow({
+export const IssueRow = memo(function IssueRow({
   issue,
   lookups,
   workspaceKey,
@@ -287,4 +289,4 @@ export function IssueRow({
       )}
     </div>
   );
-}
+});
