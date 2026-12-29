@@ -479,6 +479,43 @@ Targets, on the 5,000-issue workspace with 4× CPU throttling:
 | First visit (full bootstrap) to usable         | under 3 s (the ADR-0002 target) |
 | Open an issue with 50 comments, not yet loaded | under 300 ms                    |
 
+### 12.1 First results (CE1, 2026-12-29)
+
+`pnpm --filter @clyra/sync-client bench` (`packages/sync-client/bench/store-options.ts`) runs in Node
+without throttling and measures only the store's work, not React's. Medians in ms:
+
+| Issues | Option           | Load | First list | Delta → list | Optimistic edit → list |
+| ------ | ---------------- | ---- | ---------- | ------------ | ---------------------- |
+| 500    | today (mirror)   | 10.7 | 0.01       | 0.39         | 0.39                   |
+| 500    | A (live queries) | 2.1  | 4.4        | 0.06         | 0.08                   |
+| 500    | B (map pool)     | 0.3  | 0.02       | 0.00         | 0.00                   |
+| 5,000  | today (mirror)   | 24.3 | 0.08       | 2.8          | 3.1                    |
+| 5,000  | A (live queries) | 11.2 | 9.0        | 0.04         | 0.06                   |
+| 5,000  | B (map pool)     | 1.9  | 0.08       | 0.00         | 0.00                   |
+| 20,000 | today (mirror)   | 87.6 | 0.43       | 14.4         | 14.5                   |
+| 20,000 | A (live queries) | 54.1 | 31.4       | 0.06         | 0.07                   |
+| 20,000 | B (map pool)     | 5.3  | 0.66       | 0.00         | 0.00                   |
+
+"today" uses 40 list selectors. With all 118 of today's selectors, a change at 20,000 issues costs
+31 ms. Throttled 4×, that is about 60 to 120 ms before React renders anything.
+
+What this says:
+
+1. **At 500 issues the store isn't the lag.** The mirror costs 0.4 ms per change; the time goes to
+   rendering. Every change to an issue gives a new `issues` array, so the 12 hooks that select it and
+   every visible row re-render: rows aren't memoised, and lists build a new `lookups` object each
+   time. The dev panel (Ctrl+Alt+Shift+P, row `react.commit`) shows how long that takes in the
+   browser.
+2. **At 5,000 and 20,000 issues the mirror alone misses the 16 ms budget.**
+3. **Option A is fast on changes and slow on a cold query.** Building one team's live query takes
+   31 ms at 20,000 issues, over 100 ms throttled, so switching to a view whose query isn't live yet
+   would miss the 50 ms target. It would need queries kept alive per team.
+4. **Option B is fastest everywhere** in this simple form. The benchmark leaves out an optimistic
+   layer and general queries, which TanStack DB gives us, so B's real cost is higher.
+
+Next: a browser trace on a seeded workspace (`seed-demo.ts --issues 5000`), then the choice
+between A and B (§14, question 1).
+
 ## 13. Plan
 
 Each step ends with the full gate, its tests and before/after numbers.

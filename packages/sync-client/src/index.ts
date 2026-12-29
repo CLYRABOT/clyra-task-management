@@ -6,4 +6,15 @@ export {
   SyncRejectedError,
   type SyncStatus,
 } from "./engine/index.ts";
+export {
+  type PerfName,
+  type PerfStat,
+  perfSnapshot,
+  recentMedian,
+  record,
+  resetPerf,
+  startTimer,
+  subscribePerf,
+  timed,
+} from "./perf/index.ts";
 export { Replica, type Row, STORED_MODELS, type StoredModel } from "./replica/index.ts";

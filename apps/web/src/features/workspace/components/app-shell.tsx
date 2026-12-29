@@ -19,6 +19,7 @@ import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { useReportTimeZone } from "../time-zone.ts";
 import { useLiveInvitations } from "../use-live-invitations.ts";
 import { LiveBar } from "./live-bar.tsx";
+import { PerfProfiler } from "./perf-panel.tsx";
 import { Sidebar, WorkspaceShortcuts } from "./sidebar.tsx";
 import { SidebarFrame } from "./sidebar-frame.tsx";
 import { TeamShortcuts } from "./team-shortcuts.tsx";
@@ -91,7 +92,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </>
               }
             >
-              {children}
+              <PerfProfiler>{children}</PerfProfiler>
             </HeaderSlotProvider>
           </SaveViewSlotProvider>
         </FavoriteSlotProvider>

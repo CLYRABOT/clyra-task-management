@@ -18,6 +18,7 @@ import {
   type SyncAction,
 } from "@clyra/domain";
 import { createCollection, createTransaction } from "@tanstack/db";
+import { startTimer, timed } from "../perf/index.ts";
 import {
   Replica,
   type Row,
@@ -83,11 +84,15 @@ export function createSyncEngine(opts: SyncEngineOptions) {
 
   async function fetchBootstrap(teams?: string[]) {
     const q = teams ? `&teams=${teams.join(",")}` : "";
+    const fetched = startTimer("bootstrap.fetch");
     const text = await (await get(`/sync/bootstrap?workspaceId=${opts.workspaceId}${q}`)).text();
-    const lines = text
-      .split("\n")
-      .filter(Boolean)
-      .map((l) => JSON.parse(l) as BootstrapLine);
+    fetched();
+    const lines = timed("bootstrap.parse", () =>
+      text
+        .split("\n")
+        .filter(Boolean)
+        .map((l) => JSON.parse(l) as BootstrapLine),
+    );
     const meta = lines.at(-1);
     if (!meta || !("meta" in meta)) throw new Error("bootstrap: missing meta line");
     if (meta.meta.schemaVersion !== SYNC_SCHEMA_VERSION) opts.onReloadRequired?.();
@@ -109,7 +114,7 @@ export function createSyncEngine(opts: SyncEngineOptions) {
         buffered.push(msg.actions);
         return;
       }
-      replica.apply(msg.actions.filter((a) => a.syncId > cursor));
+      timed("delta.apply", () => replica.apply(msg.actions.filter((a) => a.syncId > cursor)));
       advance(msg.lastSyncId);
     } else if (msg.t === "groups") {
       replica.dropTeams(teamsOf(msg.removed));
@@ -155,7 +160,7 @@ export function createSyncEngine(opts: SyncEngineOptions) {
   async function fullBootstrap() {
     const run = (async () => {
       const { lines, meta } = await fetchBootstrap();
-      replica.loadSnapshot(lines);
+      timed("bootstrap.load", () => replica.loadSnapshot(lines));
       cursor = Math.max(cursor, meta.lastSyncId);
       const held = buffered.flat().filter((a) => a.syncId > meta.lastSyncId);
       buffered = [];
@@ -380,9 +385,13 @@ export function createSyncEngine(opts: SyncEngineOptions) {
   async function mutate(ops: MutateOp[], apply: () => void): Promise<void> {
     const clientTxId = newId();
     const persist = async () => {
+      const roundtrip = startTimer("mutate.roundtrip");
       const result = await send(clientTxId, ops);
+      roundtrip();
       if (!result.ok) throw new SyncRejectedError(result.code, result.message, result.field);
+      const settle = startTimer("mutate.settle");
       await observe(result.syncId);
+      settle();
     };
     setStatus({ pending: status.pending + 1 });
     try {

@@ -8,6 +8,7 @@ import {
   type SyncEngine,
   SyncRejectedError,
   type SyncStatus,
+  timed,
 } from "@clyra/sync-client";
 import { toast } from "@clyra/ui/components/sonner";
 import { useSyncExternalStore } from "react";
@@ -86,14 +87,17 @@ function mirror(workspaceId: string, engine: SyncEngine) {
     let scheduled = false;
     const flush = () => {
       scheduled = false;
-      const rows = collection.toArray as unknown as IssuesState[StoreKey];
-      issuesStore.setState((s) => ({
-        ...s,
-        [key]: [
-          ...(s[key] as { workspaceId: string }[]).filter((r) => r.workspaceId !== workspaceId),
-          ...rows,
-        ],
-      }));
+      // Measured for CE1: the copy plus every selector that re-runs on the new state.
+      timed(`store.mirror.${model}`, () => {
+        const rows = collection.toArray as unknown as IssuesState[StoreKey];
+        issuesStore.setState((s) => ({
+          ...s,
+          [key]: [
+            ...(s[key] as { workspaceId: string }[]).filter((r) => r.workspaceId !== workspaceId),
+            ...rows,
+          ],
+        }));
+      });
     };
     // Many changes in one tick (a delta, a bootstrap) become one store update.
     collection.subscribeChanges(

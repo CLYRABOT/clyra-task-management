@@ -31,6 +31,10 @@ IDs: `CE1`, `CE2`… The design 03 item each one comes from is given in brackets
       benchmark in `packages/sync-client` comparing today's mirror, TanStack DB live queries and a
       plain object pool on: one field update, filtering 20,000 issues, opening a team list. Record the
       numbers in `docs/design/03-sync-engine.md` §12 and decide option A or B there.
+      _Done so far:_ the Node benchmark (`pnpm --filter @clyra/sync-client bench`, results in 03
+      §12.1), engine timings in `sync-client/perf`, and the dev panel (Ctrl+Alt+Shift+P) with React
+      commit times and long tasks. _Still open:_ a committed seed script (`seed-demo.ts --issues N`
+      is local only), the browser trace on a seeded workspace, and the choice between A and B.
 - [ ] **CE2 Fine-grained store, `@clyra/sync-react` and `@clyra/client-models`** [SE2]. Create both
       packages over the current engine, with the dependency-cruiser rules from design 04 §3.2.
       Move screens onto `useQuery`/`useModel` and the model actions area by area (issues, comments,
