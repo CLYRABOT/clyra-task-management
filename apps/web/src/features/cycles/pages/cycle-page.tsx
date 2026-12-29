@@ -1,4 +1,11 @@
-import { cycleName, cyclePhase, type SyncedCycle } from "@clyra/domain";
+import {
+  type CyclePhase,
+  type CycleStats,
+  cycleName,
+  cyclePhase,
+  type SyncedCycle,
+  type SyncedIssue,
+} from "@clyra/domain";
 import { Button } from "@clyra/ui/components/button";
 import { Input } from "@clyra/ui/components/input";
 import { Link } from "@tanstack/react-router";
@@ -47,18 +54,7 @@ export function CyclePage({ teamKey, number }: { teamKey: string; number: number
         actions={
           cycle &&
           phase !== "past" &&
-          canEdit && (
-            <Button
-              size="xs"
-              variant="outline"
-              className="h-7 gap-1.5"
-              aria-label="New issue in this cycle"
-              onClick={() => openCreateIssue({ teamId: team.id, cycleId: cycle.id })}
-            >
-              <Plus className="size-3.5" aria-hidden="true" />
-              New issue
-            </Button>
-          )
+          canEdit && <NewCycleIssueButton teamId={team.id} cycleId={cycle.id} />
         }
       >
         <TeamIcon team={team} />
@@ -82,38 +78,83 @@ export function CyclePage({ teamKey, number }: { teamKey: string; number: number
           <p className="text-[13px] text-muted-foreground">This cycle doesn't exist.</p>
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col">
-          <div className="flex flex-col gap-4 border-b px-4 py-5 md:px-6">
-            <div className="flex flex-wrap items-center gap-2 text-[13px]">
-              <CycleIcon
-                phase={phase}
-                progress={cycleElapsed(cycle, cycles.today)}
-                className="size-4"
-              />
-              <span className="text-muted-foreground">{cycleRange(cycle)}</span>
-              <span className="text-muted-foreground" aria-hidden="true">
-                ·
-              </span>
-              <span className="text-muted-foreground">{daysLeftLabel(cycle, cycles.today)}</span>
-            </div>
-            {canEdit && <CycleNameField cycle={cycle} />}
-            {phase !== "upcoming" && (
-              <>
-                <CycleProgressBar stats={cycle.stats ?? live} className="max-w-xl" />
-                <CycleNumbers stats={cycle.stats ?? live} />
-              </>
-            )}
-          </div>
-          {sorted.length === 0 ? (
-            <p className="px-6 py-8 text-center text-[13px] text-muted-foreground">
-              {phase === "past" && cycle.stats?.scope
-                ? "Issues closed more than 30 days ago aren't loaded on this device."
-                : "No issues in this cycle yet. Add one from an issue's Cycle field."}
-            </p>
-          ) : (
-            <CrossTeamIssueList issues={sorted} lookups={lookups} workspaceKey={workspace.urlKey} />
-          )}
+        <CycleDetail
+          cycle={cycle}
+          phase={phase}
+          today={cycles.today}
+          canEdit={canEdit}
+          live={live}
+          issues={sorted}
+          lookups={lookups}
+          workspaceKey={workspace.urlKey}
+        />
+      )}
+    </div>
+  );
+}
+
+function NewCycleIssueButton({ teamId, cycleId }: { teamId: string; cycleId: string }) {
+  return (
+    <Button
+      size="xs"
+      variant="outline"
+      className="h-7 gap-1.5"
+      aria-label="New issue in this cycle"
+      onClick={() => openCreateIssue({ teamId, cycleId })}
+    >
+      <Plus className="size-3.5" aria-hidden="true" />
+      New issue
+    </Button>
+  );
+}
+
+/** A cycle that exists: its dates, name, progress and issues. */
+function CycleDetail({
+  cycle,
+  phase,
+  today,
+  canEdit,
+  live,
+  issues,
+  lookups,
+  workspaceKey,
+}: {
+  cycle: SyncedCycle;
+  phase: CyclePhase;
+  today: string;
+  canEdit: boolean;
+  live: CycleStats;
+  issues: SyncedIssue[];
+  lookups: ReturnType<typeof useIssueLookups>;
+  workspaceKey: string;
+}) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex flex-col gap-4 border-b px-4 py-5 md:px-6">
+        <div className="flex flex-wrap items-center gap-2 text-[13px]">
+          <CycleIcon phase={phase} progress={cycleElapsed(cycle, today)} className="size-4" />
+          <span className="text-muted-foreground">{cycleRange(cycle)}</span>
+          <span className="text-muted-foreground" aria-hidden="true">
+            ·
+          </span>
+          <span className="text-muted-foreground">{daysLeftLabel(cycle, today)}</span>
         </div>
+        {canEdit && <CycleNameField cycle={cycle} />}
+        {phase !== "upcoming" && (
+          <>
+            <CycleProgressBar stats={cycle.stats ?? live} className="max-w-xl" />
+            <CycleNumbers stats={cycle.stats ?? live} />
+          </>
+        )}
+      </div>
+      {issues.length === 0 ? (
+        <p className="px-6 py-8 text-center text-[13px] text-muted-foreground">
+          {phase === "past" && cycle.stats?.scope
+            ? "Issues closed more than 30 days ago aren't loaded on this device."
+            : "No issues in this cycle yet. Add one from an issue's Cycle field."}
+        </p>
+      ) : (
+        <CrossTeamIssueList issues={issues} lookups={lookups} workspaceKey={workspaceKey} />
       )}
     </div>
   );

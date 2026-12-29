@@ -17,6 +17,58 @@ import { getIssueMove, startIssueMove, type TeamIssueMove } from "../data/admin-
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
 
+/** The move the dialog started, polled while the job runs; toasts the outcome when it ends. */
+function useIssueMoveProgress(workspaceId: string, targetName: string) {
+  const [move, setMove] = useState<TeamIssueMove | null>(null);
+  const moveId = move?.id;
+  const running = move?.status === "running";
+  useEffect(() => {
+    if (!moveId || !running) return;
+    const timer = setInterval(() => {
+      getIssueMove(workspaceId, moveId)
+        .then((m) => {
+          setMove(m);
+          if (m.status === "done")
+            toast.success(
+              m.failed
+                ? `Moved ${m.moved} issues; ${m.failed} couldn't move`
+                : `Moved ${m.moved} ${m.moved === 1 ? "issue" : "issues"} to ${targetName}`,
+            );
+          if (m.status === "failed") toast.error(m.error ?? "The move stopped");
+        })
+        .catch(() => {});
+    }, 800);
+    return () => clearInterval(timer);
+  }, [moveId, running, workspaceId, targetName]);
+  return { move, setMove, running };
+}
+
+function progressText(move: TeamIssueMove) {
+  if (move.status === "done")
+    return `Done: ${move.moved} moved${move.failed ? `, ${move.failed} couldn't move` : ""}.`;
+  if (move.status === "failed") return move.error ?? "The move stopped.";
+  return `Moved ${move.moved} of ${move.total}…`;
+}
+
+function MoveProgress({ move }: { move: TeamIssueMove }) {
+  const pct = move.total ? Math.round(((move.moved + move.failed) / move.total) * 100) : 0;
+  return (
+    <div className="flex flex-col gap-2" aria-live="polite">
+      <div
+        role="progressbar"
+        aria-label="Moving issues"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+        className="h-2 overflow-hidden rounded-full bg-muted"
+      >
+        <div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} />
+      </div>
+      <p className="text-[13px] text-muted-foreground">{progressText(move)}</p>
+    </div>
+  );
+}
+
 export function MoveIssuesDialog({
   team,
   issueCount,
@@ -31,30 +83,9 @@ export function MoveIssuesDialog({
   const workspace = useCurrentWorkspace();
   const teams = useActiveTeams(workspace.id).filter((t) => t.id !== team.id);
   const [target, setTarget] = useState("");
-  const [move, setMove] = useState<TeamIssueMove | null>(null);
-  const [busy, setBusy] = useState(false);
   const targetName = teams.find((t) => t.id === target)?.name ?? "the other team";
-
-  const moveId = move?.id;
-  const running = move?.status === "running";
-  useEffect(() => {
-    if (!moveId || !running) return;
-    const timer = setInterval(() => {
-      getIssueMove(workspace.id, moveId)
-        .then((m) => {
-          setMove(m);
-          if (m.status === "done")
-            toast.success(
-              m.failed
-                ? `Moved ${m.moved} issues; ${m.failed} couldn't move`
-                : `Moved ${m.moved} ${m.moved === 1 ? "issue" : "issues"} to ${targetName}`,
-            );
-          if (m.status === "failed") toast.error(m.error ?? "The move stopped");
-        })
-        .catch(() => {});
-    }, 800);
-    return () => clearInterval(timer);
-  }, [moveId, running, workspace.id, targetName]);
+  const { move, setMove, running } = useIssueMoveProgress(workspace.id, targetName);
+  const [busy, setBusy] = useState(false);
 
   const start = () => {
     setBusy(true);
@@ -71,8 +102,6 @@ export function MoveIssuesDialog({
       setTarget("");
     }
   };
-  const pct = move?.total ? Math.round(((move.moved + move.failed) / move.total) * 100) : 0;
-
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="sm:max-w-md">
@@ -85,25 +114,7 @@ export function MoveIssuesDialog({
           </DialogDescription>
         </DialogHeader>
         {move ? (
-          <div className="flex flex-col gap-2" aria-live="polite">
-            <div
-              role="progressbar"
-              aria-label="Moving issues"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={pct}
-              className="h-2 overflow-hidden rounded-full bg-muted"
-            >
-              <div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} />
-            </div>
-            <p className="text-[13px] text-muted-foreground">
-              {move.status === "done"
-                ? `Done: ${move.moved} moved${move.failed ? `, ${move.failed} couldn't move` : ""}.`
-                : move.status === "failed"
-                  ? (move.error ?? "The move stopped.")
-                  : `Moved ${move.moved} of ${move.total}…`}
-            </p>
-          </div>
+          <MoveProgress move={move} />
         ) : (
           <SelectPicker
             searchPlaceholder="Search teams…"

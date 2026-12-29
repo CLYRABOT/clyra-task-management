@@ -70,34 +70,19 @@ function anchorsOf(editor: Editor, base: number): Map<string, number> {
 const sameAnchors = (a: Map<string, number>, b: Map<string, number>) =>
   a.size === b.size && [...a].every(([k, v]) => Math.abs((b.get(k) ?? -1) - v) < 1);
 
-export function CommentRail({
-  workspaceId,
-  documentId,
-  viewerId,
-  editor,
-  draft,
-  onDraftDone,
-  margin,
-}: {
-  workspaceId: string;
-  documentId: string;
-  viewerId: string;
-  editor: Editor | null;
-  draft: CommentDraft | null;
-  /** `saved` keeps the anchor; otherwise it's removed. */
-  onDraftDone: (saved: boolean) => void;
-  /** Cards beside their text (wide screens), or a plain list under the body. */
-  margin: boolean;
-}) {
-  const threads = useDocumentCommentThreads(documentId);
-  const [showResolved, setShowResolved] = useState(false);
-  const [active, setActive] = useState<string | null>(null);
-  const [writing, setWriting] = useState(false);
-  const [anchors, setAnchors] = useState<Map<string, number>>(() => new Map());
-  const [heights, setHeights] = useState<Record<string, number>>({});
+/**
+ * Where each anchor is, relative to the top of the rail (`rail` is its ref), again after every
+ * edit, resize or layout shift above the body.
+ */
+function useAnchorTops(
+  editor: Editor | null,
+  onSelectThread: (id: string) => void,
+  threadCount: number,
+  draftId: string | undefined,
+  margin: boolean,
+) {
   const rail = useRef<HTMLDivElement>(null);
-
-  // Where each anchor is, again after every edit, resize or layout shift above the body.
+  const [anchors, setAnchors] = useState<Map<string, number>>(() => new Map());
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when threads come and go
   useEffect(() => {
     if (!editor) return;
@@ -110,7 +95,7 @@ export function CommentRail({
       const { $from } = editor.state.selection;
       const marks = [...$from.marks(), ...(editor.state.doc.nodeAt($from.pos)?.marks ?? [])];
       const mark = marks.find((m) => m.type.name === "commentThread");
-      if (mark) setActive(mark.attrs.threadId as string);
+      if (mark) onSelectThread(mark.attrs.threadId as string);
     };
     measure();
     editor.on("update", measure);
@@ -125,9 +110,13 @@ export function CommentRail({
       observer.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [editor, threads.length, draft?.id, margin]);
+  }, [editor, onSelectThread, threadCount, draftId, margin]);
+  return { rail, anchors };
+}
 
-  // Card heights, for stacking them without overlap.
+/** Card heights, for stacking them without overlap. `track` is the ref callback for a card. */
+function useCardHeights() {
+  const [heights, setHeights] = useState<Record<string, number>>({});
   const cards = useMemo(
     () =>
       typeof ResizeObserver === "undefined"
@@ -153,31 +142,40 @@ export function CommentRail({
   const track = (el: HTMLElement | null) => {
     if (el) cards?.observe(el);
   };
+  return { heights, track };
+}
 
-  const shown = threads.filter((t) => showResolved || !t.root.resolvedAt || t.root.id === active);
-  const anchored = shown
-    .filter((t) => anchors.has(t.root.id))
-    .sort((a, b) => (anchors.get(a.root.id) ?? 0) - (anchors.get(b.root.id) ?? 0));
-  const loose = shown.filter((t) => !anchors.has(t.root.id));
-  const resolvedCount = threads.filter((t) => t.root.resolvedAt).length;
-
-  // Stack: each card at its anchor, or just under the card above it.
-  const items: { id: string; desired: number }[] = [
-    ...(draft ? [{ id: draft.id, desired: anchors.get(draft.id) ?? 0 }] : []),
-    ...anchored.map((t) => ({ id: t.root.id, desired: anchors.get(t.root.id) ?? 0 })),
-  ].sort((a, b) => a.desired - b.desired);
+/**
+ * Stack: each anchored card at its anchor, or just under the card above it. Loose threads go
+ * after the anchored ones; in the margin they continue the stack. `bottom` is the stack's height.
+ */
+function stackCards(
+  anchoredIds: string[],
+  looseIds: string[],
+  anchors: Map<string, number>,
+  heights: Record<string, number>,
+): { tops: Map<string, number>; bottom: number } {
   const tops = new Map<string, number>();
+  const items = anchoredIds
+    .map((id) => ({ id, desired: anchors.get(id) ?? 0 }))
+    .sort((a, b) => a.desired - b.desired);
   let bottom = 0;
   for (const it of items) {
     const top = Math.max(it.desired, bottom);
     tops.set(it.id, top);
     bottom = top + (heights[it.id] ?? GUESS) + GAP;
   }
+  for (const id of looseIds) {
+    tops.set(id, bottom);
+    bottom += (heights[id] ?? GUESS) + GAP;
+  }
+  return { tops, bottom };
+}
 
-  const highlighted = [...shown.map((t) => t.root.id), ...(draft ? [draft.id] : [])].filter((id) =>
-    UUID.test(id),
-  );
-  const style = [
+/** Highlights for the threads shown, stronger for the active one. */
+function highlightCss(threadIds: string[], active: string | null): string {
+  const highlighted = threadIds.filter((id) => UUID.test(id));
+  return [
     highlighted.length
       ? `${highlighted.map((id) => `.rich-text [data-comment-thread="${id}"]`).join(",")}{background-color:color-mix(in oklab,var(--color-amber-400) 28%,transparent);border-bottom:2px solid color-mix(in oklab,var(--color-amber-500) 70%,transparent)}`
       : "",
@@ -185,6 +183,50 @@ export function CommentRail({
       ? `.rich-text [data-comment-thread="${active}"]{background-color:color-mix(in oklab,var(--color-amber-400) 55%,transparent)}`
       : "",
   ].join("");
+}
+
+export function CommentRail({
+  workspaceId,
+  documentId,
+  viewerId,
+  editor,
+  draft,
+  onDraftDone,
+  margin,
+}: {
+  workspaceId: string;
+  documentId: string;
+  viewerId: string;
+  editor: Editor | null;
+  draft: CommentDraft | null;
+  /** `saved` keeps the anchor; otherwise it's removed. */
+  onDraftDone: (saved: boolean) => void;
+  /** Cards beside their text (wide screens), or a plain list under the body. */
+  margin: boolean;
+}) {
+  const threads = useDocumentCommentThreads(documentId);
+  const [showResolved, setShowResolved] = useState(false);
+  const [active, setActive] = useState<string | null>(null);
+  const [writing, setWriting] = useState(false);
+  const { rail, anchors } = useAnchorTops(editor, setActive, threads.length, draft?.id, margin);
+  const { heights, track } = useCardHeights();
+
+  const shown = threads.filter((t) => showResolved || !t.root.resolvedAt || t.root.id === active);
+  const anchored = shown
+    .filter((t) => anchors.has(t.root.id))
+    .sort((a, b) => (anchors.get(a.root.id) ?? 0) - (anchors.get(b.root.id) ?? 0));
+  const loose = shown.filter((t) => !anchors.has(t.root.id));
+  const resolvedCount = threads.filter((t) => t.root.resolvedAt).length;
+  const { tops, bottom } = stackCards(
+    [...(draft ? [draft.id] : []), ...anchored.map((t) => t.root.id)],
+    loose.map((t) => t.root.id),
+    anchors,
+    heights,
+  );
+  const style = highlightCss(
+    [...shown.map((t) => t.root.id), ...(draft ? [draft.id] : [])],
+    active,
+  );
 
   const card = (t: CommentThread) => {
     const orphan = !anchors.has(t.root.id) && t.root.anchorText;
@@ -218,43 +260,18 @@ export function CommentRail({
     );
   };
 
-  // Loose threads go after the anchored ones; in the margin they continue the stack.
-  const looseTop = bottom;
-  let looseOffset = 0;
-  const looseCards = loose.map((t) => {
-    const top = looseTop + looseOffset;
-    looseOffset += (heights[t.root.id] ?? GUESS) + GAP;
-    tops.set(t.root.id, top);
-    return card(t);
-  });
-  const height = margin ? looseTop + looseOffset : undefined;
+  const height = margin ? bottom : undefined;
 
   return (
     <section aria-label="Comments" className={cn(!margin && "mt-12 border-t pt-6")}>
       <style>{style}</style>
-      <div className="mb-3 flex items-center gap-2">
-        <h2 className="text-[13px] font-semibold">Comments</h2>
-        {resolvedCount > 0 && (
-          <div className="ml-auto flex items-center gap-1.5 text-[12px] text-muted-foreground">
-            <Switch
-              id={`resolved-${documentId}`}
-              checked={showResolved}
-              onCheckedChange={setShowResolved}
-              size="sm"
-            />
-            <label htmlFor={`resolved-${documentId}`}>Show resolved</label>
-          </div>
-        )}
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className={cn("size-6 text-muted-foreground", resolvedCount === 0 && "ml-auto")}
-          aria-label="Comment on the document"
-          onClick={() => setWriting(true)}
-        >
-          <MessageSquarePlus className="size-3.5" aria-hidden="true" />
-        </Button>
-      </div>
+      <RailToolbar
+        documentId={documentId}
+        resolvedCount={resolvedCount}
+        showResolved={showResolved}
+        onShowResolved={setShowResolved}
+        onWrite={() => setWriting(true)}
+      />
       {writing && (
         <div className="mb-3">
           <LazyCommentComposer
@@ -272,29 +289,21 @@ export function CommentRail({
         style={{ height }}
       >
         {draft && (
-          <div
-            data-thread={draft.id}
-            ref={track}
-            className={cn(margin && "absolute inset-x-0")}
-            style={margin ? { top: tops.get(draft.id) ?? 0 } : undefined}
-          >
-            <p className="mb-1 truncate px-1 text-[12px] text-muted-foreground">“{draft.text}”</p>
-            <LazyCommentComposer
-              workspaceId={workspaceId}
-              documentId={documentId}
-              id={draft.id}
-              anchorText={draft.text}
-              autofocus
-              onSubmit={() => {
-                setActive(draft.id);
-                onDraftDone(true);
-              }}
-              onCancel={() => onDraftDone(false)}
-            />
-          </div>
+          <DraftCard
+            draft={draft}
+            workspaceId={workspaceId}
+            documentId={documentId}
+            track={track}
+            top={margin ? (tops.get(draft.id) ?? 0) : undefined}
+            onSaved={() => {
+              setActive(draft.id);
+              onDraftDone(true);
+            }}
+            onCancel={() => onDraftDone(false)}
+          />
         )}
         {anchored.map(card)}
-        {looseCards}
+        {loose.map(card)}
         {!draft && shown.length === 0 && !writing && (
           <p className="text-[13px] text-muted-foreground">
             Select text and press the comment button to start a thread.
@@ -302,5 +311,85 @@ export function CommentRail({
         )}
       </div>
     </section>
+  );
+}
+
+function RailToolbar({
+  documentId,
+  resolvedCount,
+  showResolved,
+  onShowResolved,
+  onWrite,
+}: {
+  documentId: string;
+  resolvedCount: number;
+  showResolved: boolean;
+  onShowResolved: (show: boolean) => void;
+  onWrite: () => void;
+}) {
+  return (
+    <div className="mb-3 flex items-center gap-2">
+      <h2 className="text-[13px] font-semibold">Comments</h2>
+      {resolvedCount > 0 && (
+        <div className="ml-auto flex items-center gap-1.5 text-[12px] text-muted-foreground">
+          <Switch
+            id={`resolved-${documentId}`}
+            checked={showResolved}
+            onCheckedChange={onShowResolved}
+            size="sm"
+          />
+          <label htmlFor={`resolved-${documentId}`}>Show resolved</label>
+        </div>
+      )}
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className={cn("size-6 text-muted-foreground", resolvedCount === 0 && "ml-auto")}
+        aria-label="Comment on the document"
+        onClick={onWrite}
+      >
+        <MessageSquarePlus className="size-3.5" aria-hidden="true" />
+      </Button>
+    </div>
+  );
+}
+
+/** The composer for a thread being started on the selected text. */
+function DraftCard({
+  draft,
+  workspaceId,
+  documentId,
+  track,
+  top,
+  onSaved,
+  onCancel,
+}: {
+  draft: CommentDraft;
+  workspaceId: string;
+  documentId: string;
+  track: (el: HTMLElement | null) => void;
+  /** Its place in the margin; undefined in the plain list. */
+  top: number | undefined;
+  onSaved: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div
+      data-thread={draft.id}
+      ref={track}
+      className={cn(top !== undefined && "absolute inset-x-0")}
+      style={top !== undefined ? { top } : undefined}
+    >
+      <p className="mb-1 truncate px-1 text-[12px] text-muted-foreground">“{draft.text}”</p>
+      <LazyCommentComposer
+        workspaceId={workspaceId}
+        documentId={documentId}
+        id={draft.id}
+        anchorText={draft.text}
+        autofocus
+        onSubmit={onSaved}
+        onCancel={onCancel}
+      />
+    </div>
   );
 }

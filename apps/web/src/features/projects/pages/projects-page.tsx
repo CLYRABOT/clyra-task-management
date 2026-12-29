@@ -27,8 +27,8 @@ import { TableView } from "../views/components/table-view.tsx";
 import { TimelineView } from "../views/components/timeline-view.tsx";
 import { ViewTabs } from "../views/components/view-tabs.tsx";
 import { WorkloadView } from "../views/components/workload-view.tsx";
-import { filterRows, groupRows, sortRows } from "../views/model/query.ts";
-import { useProjectRows } from "../views/model/rows.ts";
+import { filterRows, groupRows, type RowGroup, sortRows } from "../views/model/query.ts";
+import { type ProjectRow, useProjectRows } from "../views/model/rows.ts";
 import type { ProjectsView, QuickFilter } from "../views/model/views.ts";
 import { updateView, useProjectViews } from "../views/store/views-store.ts";
 
@@ -80,9 +80,7 @@ export function ProjectsPage({ teamKey }: { teamKey?: string }) {
     () => ({ users, teams, labels, initiatives }),
     [users, teams, labels, initiatives],
   );
-  const narrowed =
-    view.filters.length > 0 || view.quick.length > 0 || view.hideClosed || search.trim() !== "";
-  const grouped = view.groupBy !== "none";
+  const narrowed = isNarrowed(view, search);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -97,15 +95,7 @@ export function ProjectsPage({ teamKey }: { teamKey?: string }) {
           )
         }
       >
-        {team && (
-          <>
-            <TeamIcon team={team} />
-            <span className="font-medium">{team.name}</span>
-            <span className="text-muted-foreground">›</span>
-          </>
-        )}
-        <h1 className="font-medium">Projects</h1>
-        {!team && <FavoriteButton target={{ kind: "page", view: "projects" }} />}
+        <PageTitle team={team} />
       </PageHeader>
 
       {all.length === 0 ? (
@@ -115,48 +105,12 @@ export function ProjectsPage({ teamKey }: { teamKey?: string }) {
           <div className="flex h-11 shrink-0 items-center gap-2 border-b px-3 md:px-4">
             <ViewTabs workspaceId={workspace.id} views={views} activeId={view.id} />
             <div className="ml-auto flex shrink-0 items-center gap-1">
-              {searching || search ? (
-                <span className="flex h-7 items-center gap-1.5 rounded-md border px-2 focus-within:ring-2 focus-within:ring-ring/40">
-                  <Search className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                  <input
-                    // biome-ignore lint/a11y/noAutofocus: opened by the search button on purpose
-                    autoFocus
-                    aria-label="Search projects"
-                    placeholder="Search projects…"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    onBlur={() => setSearching(false)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Escape") {
-                        setSearch("");
-                        e.currentTarget.blur();
-                      }
-                    }}
-                    className="w-32 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground md:w-44"
-                  />
-                  {search && (
-                    <button
-                      type="button"
-                      aria-label="Clear search"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => setSearch("")}
-                      className="text-muted-foreground hover:text-foreground"
-                    >
-                      <X className="size-3.5" aria-hidden="true" />
-                    </button>
-                  )}
-                </span>
-              ) : (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="size-7 text-muted-foreground"
-                  aria-label="Search projects"
-                  onClick={() => setSearching(true)}
-                >
-                  <Search className="size-3.5" aria-hidden="true" />
-                </Button>
-              )}
+              <SearchBox
+                search={search}
+                onSearch={setSearch}
+                searching={searching}
+                onSearching={setSearching}
+              />
               <FilterMenu
                 view={view}
                 sources={sources}
@@ -196,73 +150,27 @@ export function ProjectsPage({ teamKey }: { teamKey?: string }) {
           </div>
 
           {rows.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-              <p className="text-[13px] text-muted-foreground">No projects match this view.</p>
-              <Button
-                size="xs"
-                variant="outline"
-                className="h-7"
-                onClick={() => {
-                  setSearch("");
-                  change({ filters: [], quick: [], hideClosed: false });
-                }}
-              >
-                Clear filters
-              </Button>
-            </div>
+            <NoMatches
+              onClear={() => {
+                setSearch("");
+                change({ filters: [], quick: [], hideClosed: false });
+              }}
+            />
           ) : (
-            <div className="flex min-h-0 flex-1 flex-col">
-              {view.layout === "table" && (
-                <TableView
-                  view={view}
-                  groups={groups}
-                  rows={rows}
-                  ctx={ctx}
-                  sources={sources}
-                  onChange={change}
-                  onCreate={create}
-                />
-              )}
-              {view.layout === "portfolio" && (
-                <PortfolioView groups={groups} grouped={grouped} workspaceKey={workspace.urlKey} />
-              )}
-              {view.layout === "board" && (
-                <BoardView
-                  rows={rows}
-                  hideClosed={view.hideClosed}
-                  canEdit={canEdit}
-                  workspaceKey={workspace.urlKey}
-                  onCreate={create}
-                />
-              )}
-              {view.layout === "gallery" && (
-                <GalleryView groups={groups} grouped={grouped} workspaceKey={workspace.urlKey} />
-              )}
-              {view.layout === "timeline" && (
-                <TimelineView
-                  groups={groups}
-                  grouped={grouped}
-                  scale={view.timelineScale}
-                  canEdit={canEdit}
-                  workspaceKey={workspace.urlKey}
-                  onScale={(timelineScale) => change({ timelineScale })}
-                />
-              )}
-              {view.layout === "calendar" && (
-                <CalendarView rows={rows} canEdit={canEdit} workspaceKey={workspace.urlKey} />
-              )}
-              {view.layout === "workload" && (
-                <WorkloadView
-                  workspaceId={workspace.id}
-                  workspaceKey={workspace.urlKey}
-                  rows={rows}
-                  users={users}
-                  teams={teams}
-                  view={view}
-                  onChange={change}
-                />
-              )}
-            </div>
+            <ViewLayout
+              view={view}
+              rows={rows}
+              groups={groups}
+              ctx={ctx}
+              sources={sources}
+              canEdit={canEdit}
+              workspaceId={workspace.id}
+              workspaceKey={workspace.urlKey}
+              users={users}
+              teams={teams}
+              onChange={change}
+              onCreate={create}
+            />
           )}
 
           <ManageView
@@ -275,6 +183,181 @@ export function ProjectsPage({ teamKey }: { teamKey?: string }) {
             onChange={change}
           />
         </>
+      )}
+    </div>
+  );
+}
+
+const isNarrowed = (view: ProjectsView, search: string) =>
+  view.filters.length > 0 || view.quick.length > 0 || view.hideClosed || search.trim() !== "";
+
+function PageTitle({ team }: { team: ReturnType<typeof useTeamByKey> }) {
+  if (!team)
+    return (
+      <>
+        <h1 className="font-medium">Projects</h1>
+        <FavoriteButton target={{ kind: "page", view: "projects" }} />
+      </>
+    );
+  return (
+    <>
+      <TeamIcon team={team} />
+      <span className="font-medium">{team.name}</span>
+      <span className="text-muted-foreground">›</span>
+      <h1 className="font-medium">Projects</h1>
+    </>
+  );
+}
+
+/** The search button, which becomes a field while it has focus or text. */
+function SearchBox({
+  search,
+  onSearch,
+  searching,
+  onSearching,
+}: {
+  search: string;
+  onSearch: (search: string) => void;
+  searching: boolean;
+  onSearching: (searching: boolean) => void;
+}) {
+  if (!searching && !search)
+    return (
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="size-7 text-muted-foreground"
+        aria-label="Search projects"
+        onClick={() => onSearching(true)}
+      >
+        <Search className="size-3.5" aria-hidden="true" />
+      </Button>
+    );
+  return (
+    <span className="flex h-7 items-center gap-1.5 rounded-md border px-2 focus-within:ring-2 focus-within:ring-ring/40">
+      <Search className="size-3.5 text-muted-foreground" aria-hidden="true" />
+      <input
+        // biome-ignore lint/a11y/noAutofocus: opened by the search button on purpose
+        autoFocus
+        aria-label="Search projects"
+        placeholder="Search projects…"
+        value={search}
+        onChange={(e) => onSearch(e.target.value)}
+        onBlur={() => onSearching(false)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            onSearch("");
+            e.currentTarget.blur();
+          }
+        }}
+        className="w-32 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground md:w-44"
+      />
+      {search && (
+        <button
+          type="button"
+          aria-label="Clear search"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => onSearch("")}
+          className="text-muted-foreground hover:text-foreground"
+        >
+          <X className="size-3.5" aria-hidden="true" />
+        </button>
+      )}
+    </span>
+  );
+}
+
+function NoMatches({ onClear }: { onClear: () => void }) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
+      <p className="text-[13px] text-muted-foreground">No projects match this view.</p>
+      <Button size="xs" variant="outline" className="h-7" onClick={onClear}>
+        Clear filters
+      </Button>
+    </div>
+  );
+}
+
+/** The active view's layout over the matching rows. */
+function ViewLayout({
+  view,
+  rows,
+  groups,
+  ctx,
+  sources,
+  canEdit,
+  workspaceId,
+  workspaceKey,
+  users,
+  teams,
+  onChange,
+  onCreate,
+}: {
+  view: ProjectsView;
+  rows: ProjectRow[];
+  groups: RowGroup[];
+  ctx: CellContext;
+  sources: FilterSources;
+  canEdit: boolean;
+  workspaceId: string;
+  workspaceKey: string;
+  users: ReturnType<typeof useUsers>;
+  teams: ReturnType<typeof useTeams>;
+  onChange: (patch: Partial<ProjectsView>) => void;
+  onCreate: (() => void) | undefined;
+}) {
+  const grouped = view.groupBy !== "none";
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {view.layout === "table" && (
+        <TableView
+          view={view}
+          groups={groups}
+          rows={rows}
+          ctx={ctx}
+          sources={sources}
+          onChange={onChange}
+          onCreate={onCreate}
+        />
+      )}
+      {view.layout === "portfolio" && (
+        <PortfolioView groups={groups} grouped={grouped} workspaceKey={workspaceKey} />
+      )}
+      {view.layout === "board" && (
+        <BoardView
+          rows={rows}
+          hideClosed={view.hideClosed}
+          canEdit={canEdit}
+          workspaceKey={workspaceKey}
+          onCreate={onCreate}
+        />
+      )}
+      {view.layout === "gallery" && (
+        <GalleryView groups={groups} grouped={grouped} workspaceKey={workspaceKey} />
+      )}
+      {view.layout === "timeline" && (
+        <TimelineView
+          groups={groups}
+          grouped={grouped}
+          scale={view.timelineScale}
+          canEdit={canEdit}
+          workspaceKey={workspaceKey}
+          onScale={(timelineScale) => onChange({ timelineScale })}
+        />
+      )}
+      {view.layout === "calendar" && (
+        <CalendarView rows={rows} canEdit={canEdit} workspaceKey={workspaceKey} />
+      )}
+      {view.layout === "workload" && (
+        <WorkloadView
+          workspaceId={workspaceId}
+          workspaceKey={workspaceKey}
+          rows={rows}
+          users={users}
+          teams={teams}
+          view={view}
+          onChange={onChange}
+        />
       )}
     </div>
   );

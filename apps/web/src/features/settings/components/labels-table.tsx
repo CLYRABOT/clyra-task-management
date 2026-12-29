@@ -61,7 +61,16 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { Fragment, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type Dispatch,
+  Fragment,
+  type KeyboardEvent,
+  type SetStateAction,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useShortcut } from "#/shared/lib/shortcuts.ts";
 
 export type LabelRow = {
@@ -81,6 +90,8 @@ export type LabelRow = {
 export type LabelUsageView = { count: number; lastAppliedAt: string | null };
 
 type SortKey = "name" | "description" | "usedIn" | "count" | "lastApplied" | "created";
+type Sort = { key: SortKey; dir: 1 | -1 };
+type Grouping = "none" | "usedIn";
 type Patch = {
   name?: string;
   color?: string;
@@ -357,13 +368,8 @@ function RowMenu({
   actions: RowActions;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
-  const sameScope = groupRows.filter((g) => (g.teamId ?? null) === (label.teamId ?? null));
-  const canMove = editable && showGroups && !label.isGroup && !label.archivedAt;
-  const canConvert =
-    editable && !!actions.convert && !label.isGroup && !label.parentId && !label.archivedAt;
   const { bulk } = actions;
   if (!bulk && !editable && !deletable) return null;
-  const item = "gap-2 text-[13px]";
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -389,107 +395,152 @@ function RowMenu({
         }}
       >
         {bulk ? (
-          <>
-            {bulk.group && (
-              <DropdownMenuItem className={item} onSelect={bulk.group}>
-                <Group aria-hidden="true" />
-                Create new group…
-              </DropdownMenuItem>
-            )}
-            {bulk.merge && (
-              <DropdownMenuItem className={item} onSelect={bulk.merge}>
-                <Merge aria-hidden="true" />
-                Merge labels…
-              </DropdownMenuItem>
-            )}
-            {(bulk.group || bulk.merge) && (bulk.archive || bulk.remove) && (
-              <DropdownMenuSeparator />
-            )}
-            {bulk.archive && (
-              <DropdownMenuItem className={item} onSelect={bulk.archive}>
-                {bulk.allArchived ? (
-                  <ArchiveRestore aria-hidden="true" />
-                ) : (
-                  <Archive aria-hidden="true" />
-                )}
-                {bulk.allArchived ? "Unarchive" : "Archive"}
-              </DropdownMenuItem>
-            )}
-            {bulk.remove && (
-              <DropdownMenuItem className={item} variant="destructive" onSelect={bulk.remove}>
-                <Trash2 aria-hidden="true" />
-                Delete…
-              </DropdownMenuItem>
-            )}
-          </>
+          <BulkMenuItems bulk={bulk} />
         ) : (
-          <>
-            {editable && !label.archivedAt && (
-              <DropdownMenuItem className={item} onSelect={actions.editName}>
-                <Pencil aria-hidden="true" />
-                Edit {label.isGroup ? "group" : "label"} name…
-                <Kbd className="ml-auto">E</Kbd>
-              </DropdownMenuItem>
-            )}
-            {canConvert && (
-              <DropdownMenuItem className={item} onSelect={actions.convert}>
-                <Group aria-hidden="true" />
-                Convert to label group
-              </DropdownMenuItem>
-            )}
-            {canMove && (
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger className={item}>
-                  <FolderInput aria-hidden="true" />
-                  Move to group
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent>
-                  {sameScope.map((g) => (
-                    <DropdownMenuItem key={g.id} onSelect={() => actions.move(g.id)}>
-                      {g.name}
-                      {label.parentId === g.id && (
-                        <Check className="ml-auto size-3.5" aria-hidden="true" />
-                      )}
-                    </DropdownMenuItem>
-                  ))}
-                  {sameScope.length === 0 && (
-                    <DropdownMenuItem disabled>No groups yet</DropdownMenuItem>
-                  )}
-                  {label.parentId && (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onSelect={() => actions.move(null)}>
-                        Remove from group
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-            )}
-            {(editable || deletable) && <DropdownMenuSeparator />}
-            {editable && actions.archive && (
-              <DropdownMenuItem
-                className={item}
-                onSelect={() => actions.archive?.(!label.archivedAt)}
-              >
-                {label.archivedAt ? (
-                  <ArchiveRestore aria-hidden="true" />
-                ) : (
-                  <Archive aria-hidden="true" />
-                )}
-                {label.archivedAt ? "Unarchive" : "Archive"}
-              </DropdownMenuItem>
-            )}
-            {deletable && (
-              <DropdownMenuItem className={item} variant="destructive" onSelect={actions.remove}>
-                <Trash2 aria-hidden="true" />
-                Delete…
-              </DropdownMenuItem>
-            )}
-          </>
+          <LabelMenuItems
+            label={label}
+            editable={editable}
+            deletable={deletable}
+            groupRows={groupRows}
+            showGroups={showGroups}
+            actions={actions}
+          />
         )}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+const MENU_ITEM = "gap-2 text-[13px]";
+
+function ArchiveMenuItem({ archived, onSelect }: { archived: boolean; onSelect: () => void }) {
+  return (
+    <DropdownMenuItem className={MENU_ITEM} onSelect={onSelect}>
+      {archived ? <ArchiveRestore aria-hidden="true" /> : <Archive aria-hidden="true" />}
+      {archived ? "Unarchive" : "Archive"}
+    </DropdownMenuItem>
+  );
+}
+
+function DeleteMenuItem({ onSelect }: { onSelect: () => void }) {
+  return (
+    <DropdownMenuItem className={MENU_ITEM} variant="destructive" onSelect={onSelect}>
+      <Trash2 aria-hidden="true" />
+      Delete…
+    </DropdownMenuItem>
+  );
+}
+
+/** The row menu while the row is one of several selected: it acts on the whole selection. */
+function BulkMenuItems({ bulk }: { bulk: NonNullable<RowActions["bulk"]> }) {
+  return (
+    <>
+      {bulk.group && (
+        <DropdownMenuItem className={MENU_ITEM} onSelect={bulk.group}>
+          <Group aria-hidden="true" />
+          Create new group…
+        </DropdownMenuItem>
+      )}
+      {bulk.merge && (
+        <DropdownMenuItem className={MENU_ITEM} onSelect={bulk.merge}>
+          <Merge aria-hidden="true" />
+          Merge labels…
+        </DropdownMenuItem>
+      )}
+      {(bulk.group || bulk.merge) && (bulk.archive || bulk.remove) && <DropdownMenuSeparator />}
+      {bulk.archive && <ArchiveMenuItem archived={bulk.allArchived} onSelect={bulk.archive} />}
+      {bulk.remove && <DeleteMenuItem onSelect={bulk.remove} />}
+    </>
+  );
+}
+
+type LabelMenuProps = {
+  label: LabelRow;
+  groupRows: LabelRow[];
+  showGroups: boolean;
+  actions: RowActions;
+};
+
+/** The row menu for the label on its own. */
+function LabelMenuItems({
+  editable,
+  deletable,
+  ...props
+}: LabelMenuProps & { editable: boolean; deletable: boolean }) {
+  const { label, actions } = props;
+  return (
+    <>
+      {editable && <EditMenuItems {...props} />}
+      {(editable || deletable) && <DropdownMenuSeparator />}
+      {editable && actions.archive && (
+        <ArchiveMenuItem
+          archived={!!label.archivedAt}
+          onSelect={() => actions.archive?.(!label.archivedAt)}
+        />
+      )}
+      {deletable && <DeleteMenuItem onSelect={actions.remove} />}
+    </>
+  );
+}
+
+/** Rename, convert and move: what an editable label offers before archive and delete. */
+function EditMenuItems({ label, groupRows, showGroups, actions }: LabelMenuProps) {
+  const canConvert = !!actions.convert && !label.isGroup && !label.parentId && !label.archivedAt;
+  return (
+    <>
+      {!label.archivedAt && (
+        <DropdownMenuItem className={MENU_ITEM} onSelect={actions.editName}>
+          <Pencil aria-hidden="true" />
+          Edit {label.isGroup ? "group" : "label"} name…
+          <Kbd className="ml-auto">E</Kbd>
+        </DropdownMenuItem>
+      )}
+      {canConvert && (
+        <DropdownMenuItem className={MENU_ITEM} onSelect={actions.convert}>
+          <Group aria-hidden="true" />
+          Convert to label group
+        </DropdownMenuItem>
+      )}
+      {showGroups && !label.isGroup && !label.archivedAt && (
+        <MoveToGroupSub label={label} groupRows={groupRows} onMove={actions.move} />
+      )}
+    </>
+  );
+}
+
+/** Groups of the label's own scope (its team, or the workspace) to move it into. */
+function MoveToGroupSub({
+  label,
+  groupRows,
+  onMove,
+}: {
+  label: LabelRow;
+  groupRows: LabelRow[];
+  onMove: (parentId: string | null) => void;
+}) {
+  const sameScope = groupRows.filter((g) => (g.teamId ?? null) === (label.teamId ?? null));
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger className={MENU_ITEM}>
+        <FolderInput aria-hidden="true" />
+        Move to group
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent>
+        {sameScope.map((g) => (
+          <DropdownMenuItem key={g.id} onSelect={() => onMove(g.id)}>
+            {g.name}
+            {label.parentId === g.id && <Check className="ml-auto size-3.5" aria-hidden="true" />}
+          </DropdownMenuItem>
+        ))}
+        {sameScope.length === 0 && <DropdownMenuItem disabled>No groups yet</DropdownMenuItem>}
+        {label.parentId && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => onMove(null)}>Remove from group</DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
   );
 }
 
@@ -531,8 +582,8 @@ export function LabelsTable({
   const [actionsOpen, setActionsOpen] = useState(false);
   const [editRequest, setEditRequest] = useState({ id: "", n: 0 });
   const hovered = useRef<string | null>(null);
-  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "name", dir: 1 });
-  const [grouping, setGrouping] = useState<"none" | "usedIn">("none");
+  const [sort, setSort] = useState<Sort>({ key: "name", dir: 1 });
+  const [grouping, setGrouping] = useState<Grouping>("none");
   const [showTeamLabels, setShowTeamLabels] = useState(true);
   const [usedInFilter, setUsedInFilter] = useState<Set<string>>(new Set());
   const [confirm, setConfirm] = useState<LabelRow[] | null>(null);
@@ -682,30 +733,6 @@ export function LabelsTable({
     openActions,
     chosen.length > 0,
   );
-  const onSort = (k: SortKey) =>
-    setSort((s) => (s.key === k ? { key: k, dir: s.dir === 1 ? -1 : 1 } : { key: k, dir: 1 }));
-
-  const header = (k: SortKey, label: string, className?: string) => {
-    const active = sort.key === k;
-    const Icon = sort.dir === 1 ? ArrowDown : ArrowUp;
-    return (
-      <th
-        scope="col"
-        aria-sort={active ? (sort.dir === 1 ? "ascending" : "descending") : "none"}
-        className={cn("py-2 pr-3 text-left font-normal", className)}
-      >
-        <button
-          type="button"
-          onClick={() => onSort(k)}
-          className="inline-flex items-center gap-1 rounded outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
-        >
-          {label}
-          {active && <Icon className="size-3" aria-hidden="true" />}
-        </button>
-      </th>
-    );
-  };
-
   return (
     <div className="-mx-3 flex flex-col">
       <div className="mb-1 flex h-10 items-center gap-2 px-3">
@@ -718,174 +745,33 @@ export function LabelsTable({
           className="h-8 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
           onChange={(e) => setFilter(e.target.value)}
         />
-        {teams && (
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Filter"
-                className={cn(
-                  "rounded-full border text-muted-foreground",
-                  usedInFilter.size > 0 && "border-primary text-primary",
-                )}
-              >
-                <ListFilter className="size-4" aria-hidden="true" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-56 p-2">
-              <p className="px-2 pb-1 text-[12px] text-muted-foreground">Used in</p>
-              {[{ id: "workspace", name: "Workspace" }, ...teams].map((t) => {
-                const on = usedInFilter.has(t.id);
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    role="menuitemcheckbox"
-                    aria-checked={on}
-                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-accent"
-                    onClick={() => setUsedInFilter((s) => toggle(s, t.id))}
-                  >
-                    <span className="flex-1 truncate">{t.name}</span>
-                    {on && <Check className="size-3.5" aria-hidden="true" />}
-                  </button>
-                );
-              })}
-              {usedInFilter.size > 0 && (
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  className="mt-1 w-full"
-                  onClick={() => setUsedInFilter(new Set())}
-                >
-                  Clear filter
-                </Button>
-              )}
-            </PopoverContent>
-          </Popover>
-        )}
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Display options"
-              className="rounded-full border text-muted-foreground"
-            >
-              <SlidersHorizontal className="size-4" aria-hidden="true" />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent align="end" className="flex w-80 flex-col gap-3 p-3 text-[13px]">
-            {teams && (
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-muted-foreground">Grouping</span>
-                <Select value={grouping} onValueChange={(v) => setGrouping(v as typeof grouping)}>
-                  <SelectTrigger aria-label="Grouping" size="sm" className="w-40 text-[13px]">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">No grouping</SelectItem>
-                    <SelectItem value="usedIn">Used in</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-muted-foreground">Ordering</span>
-              <div className="flex items-center gap-1">
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={sort.dir === 1 ? "Ascending" : "Descending"}
-                  onClick={() => setSort((s) => ({ ...s, dir: s.dir === 1 ? -1 : 1 }))}
-                >
-                  {sort.dir === 1 ? (
-                    <ArrowDownNarrowWide className="size-4" aria-hidden="true" />
-                  ) : (
-                    <ArrowDownWideNarrow className="size-4" aria-hidden="true" />
-                  )}
-                </Button>
-                <Select
-                  value={sort.key}
-                  onValueChange={(v) => setSort((s) => ({ ...s, key: v as SortKey }))}
-                >
-                  <SelectTrigger aria-label="Ordering" size="sm" className="w-40 text-[13px]">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(Object.keys(SORT_LABELS) as SortKey[])
-                      .filter((k) => teams || k !== "usedIn")
-                      .map((k) => (
-                        <SelectItem key={k} value={k}>
-                          {k === "count" ? countLabel : SORT_LABELS[k]}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            {onArchive && (
-              <div className="flex items-center justify-between gap-3">
-                <Label htmlFor="labels-show-archived" className="font-normal text-muted-foreground">
-                  Show archived labels
-                </Label>
-                <Switch
-                  id="labels-show-archived"
-                  checked={showArchived}
-                  onCheckedChange={setShowArchived}
-                />
-              </div>
-            )}
-            {teams && (
-              <div className="flex items-center justify-between gap-3">
-                <Label htmlFor="labels-show-team" className="font-normal text-muted-foreground">
-                  Show team labels
-                </Label>
-                <Switch
-                  id="labels-show-team"
-                  checked={showTeamLabels}
-                  onCheckedChange={setShowTeamLabels}
-                />
-              </div>
-            )}
-          </PopoverContent>
-        </Popover>
+        {teams && <UsedInFilter teams={teams} value={usedInFilter} onChange={setUsedInFilter} />}
+        <DisplayOptions
+          countLabel={countLabel}
+          withTeams={!!teams}
+          withArchived={!!onArchive}
+          grouping={grouping}
+          onGroupingChange={setGrouping}
+          sort={sort}
+          onSortChange={setSort}
+          showArchived={showArchived}
+          onShowArchivedChange={setShowArchived}
+          showTeamLabels={showTeamLabels}
+          onShowTeamLabelsChange={setShowTeamLabels}
+        />
       </div>
 
       <div className="overflow-x-auto">
         <table className="w-full border-separate border-spacing-0 text-[13px]">
-          <thead className="text-[12px] text-muted-foreground">
-            <tr>
-              <th scope="col" className="w-10 py-2 pr-2 pl-3 align-middle">
-                {selectable.length > 0 && (
-                  <input
-                    type="checkbox"
-                    aria-label="Select all labels"
-                    className={cn(
-                      "block size-3.5 accent-primary",
-                      selected.size === 0 &&
-                        "opacity-0 hover:opacity-100 focus-visible:opacity-100",
-                    )}
-                    checked={selected.size > 0 && selected.size === selectable.length}
-                    onChange={(e) =>
-                      setSelected(
-                        e.target.checked ? new Set(selectable.map((l) => l.id)) : new Set(),
-                      )
-                    }
-                  />
-                )}
-              </th>
-              {header("name", "Name", "w-[30%]")}
-              {header("description", "Description", "hidden sm:table-cell pl-2")}
-              {teams && header("usedIn", "Used in", "hidden md:table-cell")}
-              {header("count", countLabel)}
-              {header("lastApplied", "Last applied", "hidden md:table-cell")}
-              {header("created", "Created", "hidden md:table-cell")}
-              <th scope="col" className="w-10">
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
+          <LabelsTableHead
+            countLabel={countLabel}
+            withTeams={!!teams}
+            sort={sort}
+            onSortChange={setSort}
+            selectable={selectable}
+            selected={selected}
+            onSelectedChange={setSelected}
+          />
           <tbody>
             {creating && (
               <NewLabelRow
@@ -1061,164 +947,36 @@ export function LabelsTable({
               </Fragment>
             ))}
             {allRows.length === 0 && !creating && (
-              <tr>
-                <td colSpan={colsAfterName + 3} className="py-10 text-center text-muted-foreground">
-                  {filter ? `No labels match “${filter}”.` : "No labels yet."}
-                </td>
-              </tr>
+              <EmptyRow colSpan={colsAfterName + 3} filter={filter} />
             )}
           </tbody>
         </table>
       </div>
 
-      <Dialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {confirm?.length === 1
-                ? `Delete “${confirm[0]?.name}”?`
-                : `Delete ${confirm?.length ?? 0} labels?`}
-            </DialogTitle>
-            <DialogDescription>
-              {(() => {
-                if (!confirm) return null;
-                const used = confirm.reduce((n, l) => n + (l.isGroup ? 0 : countOf(l)), 0);
-                const groupNote = confirm.some((l) => l.isGroup)
-                  ? "Labels in a deleted group stay, without a group. "
-                  : "";
-                const one = confirm.length === 1;
-                const useNote =
-                  used > 0
-                    ? `${one ? "It's" : "They're"} on ${used} ${countLabel.toLowerCase()} and ${one ? "comes" : "come"} off all of them. `
-                    : one && !confirm[0]?.isGroup
-                      ? "It isn't used anywhere. "
-                      : "";
-                return `${groupNote}${useNote}This can't be undone.`;
-              })()}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setConfirm(null)}>
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                const targets = confirm ?? [];
-                setConfirm(null);
-                clearSelection();
-                if (onDeleteMany && targets.length > 1) run(onDeleteMany(targets.map((t) => t.id)));
-                else for (const t of targets) run(onDelete(t.id));
-              }}
-            >
-              Delete
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DeleteLabelsDialog
+        rows={confirm}
+        countOf={countOf}
+        countLabel={countLabel}
+        onClose={() => setConfirm(null)}
+        onDelete={(targets) => {
+          setConfirm(null);
+          clearSelection();
+          if (onDeleteMany && targets.length > 1) run(onDeleteMany(targets.map((t) => t.id)));
+          else for (const t of targets) run(onDelete(t.id));
+        }}
+      />
 
-      {chosen.length > 0 && (
-        <div
-          role="toolbar"
-          aria-label="Selected labels"
-          className="fixed bottom-6 left-1/2 z-40 flex h-11 -translate-x-1/2 items-center gap-1 rounded-xl border bg-popover py-1 pr-1 pl-4 text-[13px] text-popover-foreground shadow-lg"
-        >
-          <span className="pr-2 font-medium tabular-nums">{chosen.length} selected</span>
-          <Button variant="secondary" size="sm" className="gap-1.5" onClick={openActions}>
-            <CommandIcon className="size-3.5" aria-hidden="true" />
-            Actions
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Clear selection"
-            className="text-muted-foreground"
-            onClick={clearSelection}
-          >
-            <X aria-hidden="true" />
-          </Button>
-        </div>
-      )}
+      <SelectionBar count={chosen.length} onActions={openActions} onClear={clearSelection} />
 
-      <CommandDialog
+      <LabelActionsDialog
         open={actionsOpen}
         onOpenChange={setActionsOpen}
-        title="Label actions"
-        description={`Actions for ${chosen.length} selected labels`}
-        showCloseButton={false}
-        className="top-[20%] translate-y-0 sm:max-w-xl"
-      >
-        <div className="flex px-3 pt-3">
-          <span className="rounded-md bg-subtle px-2 py-0.5 text-[12px] font-medium">
-            {chosen.length} {chosen.length === 1 ? "label" : "labels"}
-          </span>
-        </div>
-        <CommandInput placeholder="Type a command or search…" />
-        <CommandList>
-          <CommandEmpty>No matching actions.</CommandEmpty>
-          {chosen.length === 1 && chosen[0] && canEdit(chosen[0]) && !chosen[0].archivedAt && (
-            <CommandItem
-              onSelect={() => {
-                setActionsOpen(false);
-                const id = chosen[0]?.id;
-                if (id) editName(id);
-              }}
-            >
-              <Pencil aria-hidden="true" />
-              Edit label name…
-            </CommandItem>
-          )}
-          {bulkActions.group && (
-            <CommandItem
-              onSelect={() => {
-                setActionsOpen(false);
-                bulkActions.group?.();
-              }}
-            >
-              <Group aria-hidden="true" />
-              Create new group…
-            </CommandItem>
-          )}
-          {bulkActions.merge && (
-            <CommandItem
-              onSelect={() => {
-                setActionsOpen(false);
-                bulkActions.merge?.();
-              }}
-            >
-              <Merge aria-hidden="true" />
-              Merge labels…
-            </CommandItem>
-          )}
-          {bulkActions.archive && (
-            <CommandItem
-              onSelect={() => {
-                setActionsOpen(false);
-                bulkActions.archive?.();
-              }}
-            >
-              {can.allArchived ? (
-                <ArchiveRestore aria-hidden="true" />
-              ) : (
-                <Archive aria-hidden="true" />
-              )}
-              {can.allArchived ? "Unarchive labels" : "Archive labels"}
-            </CommandItem>
-          )}
-          {bulkActions.remove && (
-            <CommandItem
-              className="text-destructive data-[selected=true]:text-destructive"
-              onSelect={() => {
-                setActionsOpen(false);
-                bulkActions.remove?.();
-              }}
-            >
-              <Trash2 aria-hidden="true" className="text-destructive" />
-              Delete labels…
-            </CommandItem>
-          )}
-        </CommandList>
-      </CommandDialog>
+        chosen={chosen}
+        canEdit={canEdit}
+        onEditName={editName}
+        actions={bulkActions}
+        allArchived={can.allArchived}
+      />
 
       <MergeDialog
         rows={merging}
@@ -1262,6 +1020,460 @@ export function LabelsTable({
         }}
       />
     </div>
+  );
+}
+
+/** The "Used in" filter: workspace labels and each team's. */
+function UsedInFilter({
+  teams,
+  value,
+  onChange,
+}: {
+  teams: { id: string; name: string }[];
+  value: Set<string>;
+  onChange: Dispatch<SetStateAction<Set<string>>>;
+}) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Filter"
+          className={cn(
+            "rounded-full border text-muted-foreground",
+            value.size > 0 && "border-primary text-primary",
+          )}
+        >
+          <ListFilter className="size-4" aria-hidden="true" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-56 p-2">
+        <p className="px-2 pb-1 text-[12px] text-muted-foreground">Used in</p>
+        {[{ id: "workspace", name: "Workspace" }, ...teams].map((t) => {
+          const on = value.has(t.id);
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={on}
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-accent"
+              onClick={() => onChange((s) => toggle(s, t.id))}
+            >
+              <span className="flex-1 truncate">{t.name}</span>
+              {on && <Check className="size-3.5" aria-hidden="true" />}
+            </button>
+          );
+        })}
+        {value.size > 0 && (
+          <Button
+            variant="ghost"
+            size="xs"
+            className="mt-1 w-full"
+            onClick={() => onChange(new Set())}
+          >
+            Clear filter
+          </Button>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** Grouping, ordering and which labels show (archived, team labels). */
+function DisplayOptions({
+  countLabel,
+  withTeams,
+  withArchived,
+  grouping,
+  onGroupingChange,
+  sort,
+  onSortChange,
+  showArchived,
+  onShowArchivedChange,
+  showTeamLabels,
+  onShowTeamLabelsChange,
+}: {
+  countLabel: string;
+  withTeams: boolean;
+  withArchived: boolean;
+  grouping: Grouping;
+  onGroupingChange: (g: Grouping) => void;
+  sort: Sort;
+  onSortChange: Dispatch<SetStateAction<Sort>>;
+  showArchived: boolean;
+  onShowArchivedChange: (on: boolean) => void;
+  showTeamLabels: boolean;
+  onShowTeamLabelsChange: (on: boolean) => void;
+}) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Display options"
+          className="rounded-full border text-muted-foreground"
+        >
+          <SlidersHorizontal className="size-4" aria-hidden="true" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="flex w-80 flex-col gap-3 p-3 text-[13px]">
+        {withTeams && (
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-muted-foreground">Grouping</span>
+            <Select value={grouping} onValueChange={(v) => onGroupingChange(v as Grouping)}>
+              <SelectTrigger aria-label="Grouping" size="sm" className="w-40 text-[13px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No grouping</SelectItem>
+                <SelectItem value="usedIn">Used in</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-muted-foreground">Ordering</span>
+          <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={sort.dir === 1 ? "Ascending" : "Descending"}
+              onClick={() => onSortChange((s) => ({ ...s, dir: s.dir === 1 ? -1 : 1 }))}
+            >
+              {sort.dir === 1 ? (
+                <ArrowDownNarrowWide className="size-4" aria-hidden="true" />
+              ) : (
+                <ArrowDownWideNarrow className="size-4" aria-hidden="true" />
+              )}
+            </Button>
+            <Select
+              value={sort.key}
+              onValueChange={(v) => onSortChange((s) => ({ ...s, key: v as SortKey }))}
+            >
+              <SelectTrigger aria-label="Ordering" size="sm" className="w-40 text-[13px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(Object.keys(SORT_LABELS) as SortKey[])
+                  .filter((k) => withTeams || k !== "usedIn")
+                  .map((k) => (
+                    <SelectItem key={k} value={k}>
+                      {k === "count" ? countLabel : SORT_LABELS[k]}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        {withArchived && (
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="labels-show-archived" className="font-normal text-muted-foreground">
+              Show archived labels
+            </Label>
+            <Switch
+              id="labels-show-archived"
+              checked={showArchived}
+              onCheckedChange={onShowArchivedChange}
+            />
+          </div>
+        )}
+        {withTeams && (
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="labels-show-team" className="font-normal text-muted-foreground">
+              Show team labels
+            </Label>
+            <Switch
+              id="labels-show-team"
+              checked={showTeamLabels}
+              onCheckedChange={onShowTeamLabelsChange}
+            />
+          </div>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** Column headers that sort on click, after a checkbox that selects every selectable row. */
+function LabelsTableHead({
+  countLabel,
+  withTeams,
+  sort,
+  onSortChange,
+  selectable,
+  selected,
+  onSelectedChange,
+}: {
+  countLabel: string;
+  withTeams: boolean;
+  sort: Sort;
+  onSortChange: Dispatch<SetStateAction<Sort>>;
+  selectable: LabelRow[];
+  selected: Set<string>;
+  onSelectedChange: (selected: Set<string>) => void;
+}) {
+  const onSort = (k: SortKey) =>
+    onSortChange((s) => (s.key === k ? { key: k, dir: s.dir === 1 ? -1 : 1 } : { key: k, dir: 1 }));
+
+  const header = (k: SortKey, label: string, className?: string) => {
+    const active = sort.key === k;
+    const Icon = sort.dir === 1 ? ArrowDown : ArrowUp;
+    return (
+      <th
+        scope="col"
+        aria-sort={active ? (sort.dir === 1 ? "ascending" : "descending") : "none"}
+        className={cn("py-2 pr-3 text-left font-normal", className)}
+      >
+        <button
+          type="button"
+          onClick={() => onSort(k)}
+          className="inline-flex items-center gap-1 rounded outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          {label}
+          {active && <Icon className="size-3" aria-hidden="true" />}
+        </button>
+      </th>
+    );
+  };
+
+  return (
+    <thead className="text-[12px] text-muted-foreground">
+      <tr>
+        <th scope="col" className="w-10 py-2 pr-2 pl-3 align-middle">
+          {selectable.length > 0 && (
+            <input
+              type="checkbox"
+              aria-label="Select all labels"
+              className={cn(
+                "block size-3.5 accent-primary",
+                selected.size === 0 && "opacity-0 hover:opacity-100 focus-visible:opacity-100",
+              )}
+              checked={selected.size > 0 && selected.size === selectable.length}
+              onChange={(e) =>
+                onSelectedChange(
+                  e.target.checked ? new Set(selectable.map((l) => l.id)) : new Set(),
+                )
+              }
+            />
+          )}
+        </th>
+        {header("name", "Name", "w-[30%]")}
+        {header("description", "Description", "hidden sm:table-cell pl-2")}
+        {withTeams && header("usedIn", "Used in", "hidden md:table-cell")}
+        {header("count", countLabel)}
+        {header("lastApplied", "Last applied", "hidden md:table-cell")}
+        {header("created", "Created", "hidden md:table-cell")}
+        <th scope="col" className="w-10">
+          <span className="sr-only">Actions</span>
+        </th>
+      </tr>
+    </thead>
+  );
+}
+
+function EmptyRow({ colSpan, filter }: { colSpan: number; filter: string }) {
+  return (
+    <tr>
+      <td colSpan={colSpan} className="py-10 text-center text-muted-foreground">
+        {filter ? `No labels match “${filter}”.` : "No labels yet."}
+      </td>
+    </tr>
+  );
+}
+
+/** Confirms deleting one or more labels, saying what they come off. */
+function DeleteLabelsDialog({
+  rows,
+  countOf,
+  countLabel,
+  onClose,
+  onDelete,
+}: {
+  rows: LabelRow[] | null;
+  countOf: (l: LabelRow) => number;
+  countLabel: string;
+  onClose: () => void;
+  onDelete: (rows: LabelRow[]) => void;
+}) {
+  return (
+    <Dialog open={!!rows} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            {rows?.length === 1
+              ? `Delete “${rows[0]?.name}”?`
+              : `Delete ${rows?.length ?? 0} labels?`}
+          </DialogTitle>
+          <DialogDescription>
+            {(() => {
+              if (!rows) return null;
+              const used = rows.reduce((n, l) => n + (l.isGroup ? 0 : countOf(l)), 0);
+              const groupNote = rows.some((l) => l.isGroup)
+                ? "Labels in a deleted group stay, without a group. "
+                : "";
+              const one = rows.length === 1;
+              const useNote =
+                used > 0
+                  ? `${one ? "It's" : "They're"} on ${used} ${countLabel.toLowerCase()} and ${one ? "comes" : "come"} off all of them. `
+                  : one && !rows[0]?.isGroup
+                    ? "It isn't used anywhere. "
+                    : "";
+              return `${groupNote}${useNote}This can't be undone.`;
+            })()}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="destructive" onClick={() => onDelete(rows ?? [])}>
+            Delete
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** The floating bar while labels are selected. */
+function SelectionBar({
+  count,
+  onActions,
+  onClear,
+}: {
+  count: number;
+  onActions: () => void;
+  onClear: () => void;
+}) {
+  if (count === 0) return null;
+  return (
+    <div
+      role="toolbar"
+      aria-label="Selected labels"
+      className="fixed bottom-6 left-1/2 z-40 flex h-11 -translate-x-1/2 items-center gap-1 rounded-xl border bg-popover py-1 pr-1 pl-4 text-[13px] text-popover-foreground shadow-lg"
+    >
+      <span className="pr-2 font-medium tabular-nums">{count} selected</span>
+      <Button variant="secondary" size="sm" className="gap-1.5" onClick={onActions}>
+        <CommandIcon className="size-3.5" aria-hidden="true" />
+        Actions
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label="Clear selection"
+        className="text-muted-foreground"
+        onClick={onClear}
+      >
+        <X aria-hidden="true" />
+      </Button>
+    </div>
+  );
+}
+
+type BulkActions = {
+  group?: () => void;
+  merge?: () => void;
+  archive?: () => void;
+  remove?: () => void;
+};
+
+/** ⌘K for the selected labels: the bulk actions they allow, plus rename for a single label. */
+function LabelActionsDialog({
+  open,
+  onOpenChange,
+  chosen,
+  canEdit,
+  onEditName,
+  actions,
+  allArchived,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  chosen: LabelRow[];
+  canEdit: (label: LabelRow) => boolean;
+  onEditName: (id: string) => void;
+  actions: BulkActions;
+  allArchived: boolean;
+}) {
+  return (
+    <CommandDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Label actions"
+      description={`Actions for ${chosen.length} selected labels`}
+      showCloseButton={false}
+      className="top-[20%] translate-y-0 sm:max-w-xl"
+    >
+      <div className="flex px-3 pt-3">
+        <span className="rounded-md bg-subtle px-2 py-0.5 text-[12px] font-medium">
+          {chosen.length} {chosen.length === 1 ? "label" : "labels"}
+        </span>
+      </div>
+      <CommandInput placeholder="Type a command or search…" />
+      <CommandList>
+        <CommandEmpty>No matching actions.</CommandEmpty>
+        {chosen.length === 1 && chosen[0] && canEdit(chosen[0]) && !chosen[0].archivedAt && (
+          <CommandItem
+            onSelect={() => {
+              onOpenChange(false);
+              const id = chosen[0]?.id;
+              if (id) onEditName(id);
+            }}
+          >
+            <Pencil aria-hidden="true" />
+            Edit label name…
+          </CommandItem>
+        )}
+        {actions.group && (
+          <CommandItem
+            onSelect={() => {
+              onOpenChange(false);
+              actions.group?.();
+            }}
+          >
+            <Group aria-hidden="true" />
+            Create new group…
+          </CommandItem>
+        )}
+        {actions.merge && (
+          <CommandItem
+            onSelect={() => {
+              onOpenChange(false);
+              actions.merge?.();
+            }}
+          >
+            <Merge aria-hidden="true" />
+            Merge labels…
+          </CommandItem>
+        )}
+        {actions.archive && (
+          <CommandItem
+            onSelect={() => {
+              onOpenChange(false);
+              actions.archive?.();
+            }}
+          >
+            {allArchived ? <ArchiveRestore aria-hidden="true" /> : <Archive aria-hidden="true" />}
+            {allArchived ? "Unarchive labels" : "Archive labels"}
+          </CommandItem>
+        )}
+        {actions.remove && (
+          <CommandItem
+            className="text-destructive data-[selected=true]:text-destructive"
+            onSelect={() => {
+              onOpenChange(false);
+              actions.remove?.();
+            }}
+          >
+            <Trash2 aria-hidden="true" className="text-destructive" />
+            Delete labels…
+          </CommandItem>
+        )}
+      </CommandList>
+    </CommandDialog>
   );
 }
 

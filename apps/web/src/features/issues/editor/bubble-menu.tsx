@@ -39,6 +39,39 @@ export function normalizeLink(input: string): string | null {
 
 type Menu = "style" | "list" | "more" | null;
 
+function formatState(e: Editor) {
+  return {
+    bold: e.isActive("bold"),
+    italic: e.isActive("italic"),
+    underline: e.isActive("underline"),
+    strike: e.isActive("strike"),
+    code: e.isActive("code"),
+    highlight: e.isActive("highlight"),
+    link: e.isActive("link"),
+    href: (e.getAttributes("link").href as string | undefined) ?? "",
+    h1: e.isActive("heading", { level: 1 }),
+    h2: e.isActive("heading", { level: 2 }),
+    h3: e.isActive("heading", { level: 3 }),
+    bullet: e.isActive("bulletList"),
+    ordered: e.isActive("orderedList"),
+    task: e.isActive("taskList"),
+    quote: e.isActive("blockquote"),
+  };
+}
+
+type FormatState = ReturnType<typeof formatState>;
+/** A focused command chain on the editor. */
+type Chain = () => ReturnType<Editor["chain"]>;
+/** Wraps a menu action so it closes the menu after running. */
+type Act = (run: () => unknown) => () => void;
+
+function textStyle(s: FormatState): string {
+  if (s.h1) return "Heading 1";
+  if (s.h2) return "Heading 2";
+  if (s.h3) return "Heading 3";
+  return "Text";
+}
+
 /** Formatting toolbar over a text selection. Buttons keep focus in the editor (mousedown). */
 export function EditorBubbleMenu({
   editor,
@@ -52,26 +85,7 @@ export function EditorBubbleMenu({
 }) {
   const [menu, setMenu] = useState<Menu>(null);
   const [linking, setLinking] = useState(false);
-  const s = useEditorState({
-    editor,
-    selector: ({ editor: e }) => ({
-      bold: e.isActive("bold"),
-      italic: e.isActive("italic"),
-      underline: e.isActive("underline"),
-      strike: e.isActive("strike"),
-      code: e.isActive("code"),
-      highlight: e.isActive("highlight"),
-      link: e.isActive("link"),
-      href: (e.getAttributes("link").href as string | undefined) ?? "",
-      h1: e.isActive("heading", { level: 1 }),
-      h2: e.isActive("heading", { level: 2 }),
-      h3: e.isActive("heading", { level: 3 }),
-      bullet: e.isActive("bulletList"),
-      ordered: e.isActive("orderedList"),
-      task: e.isActive("taskList"),
-      quote: e.isActive("blockquote"),
-    }),
-  });
+  const s = useEditorState({ editor, selector: ({ editor: e }) => formatState(e) });
 
   // A new selection starts with the menus closed.
   const { from, to } = editor.state.selection;
@@ -86,12 +100,10 @@ export function EditorBubbleMenu({
   }, [linkRequest]);
 
   const chain = () => editor.chain().focus();
-  /** Run a menu action, then close the menu. */
-  const act = (run: () => unknown) => () => {
+  const act: Act = (run) => () => {
     run();
     setMenu(null);
   };
-  const style = s.h1 ? "Heading 1" : s.h2 ? "Heading 2" : s.h3 ? "Heading 3" : "Text";
 
   return (
     <BubbleMenu
@@ -122,159 +134,184 @@ export function EditorBubbleMenu({
             }}
           />
         ) : (
-          <>
-            <MenuButton
-              label="Text style"
-              onClick={() => setMenu(menu === "style" ? null : "style")}
-              wide
-            >
-              <span className="text-[12px]">
-                {style === "Text" ? "Aa" : style.replace("Heading ", "H")}
-              </span>
-              <ChevronDown className="size-3" />
-            </MenuButton>
-            <MenuButton label="List" onClick={() => setMenu(menu === "list" ? null : "list")} wide>
-              {s.ordered ? <ListOrdered /> : s.task ? <ListChecks /> : <List />}
-              <ChevronDown className="size-3" />
-            </MenuButton>
-            <MenuDivider />
-            <MenuButton
-              label={`Bold (${mod}B)`}
-              active={s.bold}
-              onClick={() => chain().toggleBold().run()}
-            >
-              <Bold />
-            </MenuButton>
-            <MenuButton
-              label={`Italic (${mod}I)`}
-              active={s.italic}
-              onClick={() => chain().toggleItalic().run()}
-            >
-              <Italic />
-            </MenuButton>
-            <MenuButton
-              label={`Strikethrough (${mod}Shift+S)`}
-              active={s.strike}
-              onClick={() => chain().toggleStrike().run()}
-            >
-              <Strikethrough />
-            </MenuButton>
-            <MenuButton
-              label={`Code (${mod}E)`}
-              active={s.code}
-              onClick={() => chain().toggleCode().run()}
-            >
-              <Code />
-            </MenuButton>
-            <MenuButton
-              label={`Highlight (${mod}Shift+H)`}
-              active={s.highlight}
-              onClick={() => chain().toggleHighlight().run()}
-            >
-              <Highlighter />
-            </MenuButton>
-            <MenuButton
-              label={s.link ? "Edit link" : `Link (${mod}K)`}
-              active={s.link}
-              onClick={() => setLinking(true)}
-            >
-              <Link2 />
-            </MenuButton>
-            {onComment && (
-              <MenuButton label={`Comment (${mod}Alt+M)`} onClick={onComment}>
-                <MessageSquarePlus />
-              </MenuButton>
-            )}
-            <MenuButton label="More" onClick={() => setMenu(menu === "more" ? null : "more")}>
-              <Ellipsis />
-            </MenuButton>
-          </>
+          <FormattingButtons
+            s={s}
+            chain={chain}
+            onToggleMenu={(m) => setMenu(menu === m ? null : m)}
+            onLink={() => setLinking(true)}
+            onComment={onComment}
+          />
         )}
 
-        {menu === "style" && (
-          <Dropdown>
-            {(
-              [
-                ["Text", !s.h1 && !s.h2 && !s.h3, () => chain().setParagraph().run()],
-                ["Heading 1", s.h1, () => chain().setHeading({ level: 1 }).run()],
-                ["Heading 2", s.h2, () => chain().setHeading({ level: 2 }).run()],
-                ["Heading 3", s.h3, () => chain().setHeading({ level: 3 }).run()],
-              ] as const
-            ).map(([label, active, run]) => (
-              <DropdownItem key={label} active={active} onClick={act(() => run())}>
-                {label}
-              </DropdownItem>
-            ))}
-          </Dropdown>
-        )}
-        {menu === "list" && (
-          <Dropdown offset={36}>
-            <DropdownItem
-              icon={<List />}
-              active={s.bullet}
-              onClick={act(() => chain().toggleBulletList().run())}
-            >
-              Bulleted list
-            </DropdownItem>
-            <DropdownItem
-              icon={<ListOrdered />}
-              active={s.ordered}
-              onClick={act(() => chain().toggleOrderedList().run())}
-            >
-              Numbered list
-            </DropdownItem>
-            <DropdownItem
-              icon={<ListChecks />}
-              active={s.task}
-              onClick={act(() => chain().toggleTaskList().run())}
-            >
-              Checklist
-            </DropdownItem>
-          </Dropdown>
-        )}
-        {menu === "more" && (
-          <Dropdown align="end">
-            <DropdownItem
-              icon={<Underline />}
-              active={s.underline}
-              onClick={act(() => chain().toggleUnderline().run())}
-            >
-              Underline
-            </DropdownItem>
-            <DropdownItem
-              icon={<Quote />}
-              active={s.quote}
-              onClick={act(() => chain().toggleBlockquote().run())}
-            >
-              Quote
-            </DropdownItem>
-            <DropdownItem
-              icon={<Info />}
-              onClick={() => {
-                chain().wrapIn("callout").run();
-                setMenu(null);
-              }}
-            >
-              Callout
-            </DropdownItem>
-            {s.link && (
-              <DropdownItem
-                icon={<Unlink />}
-                onClick={act(() => chain().extendMarkRange("link").unsetLink().run())}
-              >
-                Remove link
-              </DropdownItem>
-            )}
-            <DropdownItem
-              icon={<RemoveFormatting />}
-              onClick={act(() => chain().unsetAllMarks().clearNodes().run())}
-            >
-              Clear formatting
-            </DropdownItem>
-          </Dropdown>
-        )}
+        {menu === "style" && <StyleDropdown s={s} chain={chain} act={act} />}
+        {menu === "list" && <ListDropdown s={s} chain={chain} act={act} />}
+        {menu === "more" && <MoreDropdown s={s} chain={chain} act={act} />}
       </div>
     </BubbleMenu>
+  );
+}
+
+function FormattingButtons({
+  s,
+  chain,
+  onToggleMenu,
+  onLink,
+  onComment,
+}: {
+  s: FormatState;
+  chain: Chain;
+  onToggleMenu: (menu: Exclude<Menu, null>) => void;
+  onLink: () => void;
+  onComment?: () => void;
+}) {
+  const style = textStyle(s);
+  return (
+    <>
+      <MenuButton label="Text style" onClick={() => onToggleMenu("style")} wide>
+        <span className="text-[12px]">
+          {style === "Text" ? "Aa" : style.replace("Heading ", "H")}
+        </span>
+        <ChevronDown className="size-3" />
+      </MenuButton>
+      <MenuButton label="List" onClick={() => onToggleMenu("list")} wide>
+        {s.ordered ? <ListOrdered /> : s.task ? <ListChecks /> : <List />}
+        <ChevronDown className="size-3" />
+      </MenuButton>
+      <MenuDivider />
+      <MenuButton
+        label={`Bold (${mod}B)`}
+        active={s.bold}
+        onClick={() => chain().toggleBold().run()}
+      >
+        <Bold />
+      </MenuButton>
+      <MenuButton
+        label={`Italic (${mod}I)`}
+        active={s.italic}
+        onClick={() => chain().toggleItalic().run()}
+      >
+        <Italic />
+      </MenuButton>
+      <MenuButton
+        label={`Strikethrough (${mod}Shift+S)`}
+        active={s.strike}
+        onClick={() => chain().toggleStrike().run()}
+      >
+        <Strikethrough />
+      </MenuButton>
+      <MenuButton
+        label={`Code (${mod}E)`}
+        active={s.code}
+        onClick={() => chain().toggleCode().run()}
+      >
+        <Code />
+      </MenuButton>
+      <MenuButton
+        label={`Highlight (${mod}Shift+H)`}
+        active={s.highlight}
+        onClick={() => chain().toggleHighlight().run()}
+      >
+        <Highlighter />
+      </MenuButton>
+      <MenuButton label={s.link ? "Edit link" : `Link (${mod}K)`} active={s.link} onClick={onLink}>
+        <Link2 />
+      </MenuButton>
+      {onComment && (
+        <MenuButton label={`Comment (${mod}Alt+M)`} onClick={onComment}>
+          <MessageSquarePlus />
+        </MenuButton>
+      )}
+      <MenuButton label="More" onClick={() => onToggleMenu("more")}>
+        <Ellipsis />
+      </MenuButton>
+    </>
+  );
+}
+
+type DropdownProps = { s: FormatState; chain: Chain; act: Act };
+
+function StyleDropdown({ s, chain, act }: DropdownProps) {
+  return (
+    <Dropdown>
+      {(
+        [
+          ["Text", !s.h1 && !s.h2 && !s.h3, () => chain().setParagraph().run()],
+          ["Heading 1", s.h1, () => chain().setHeading({ level: 1 }).run()],
+          ["Heading 2", s.h2, () => chain().setHeading({ level: 2 }).run()],
+          ["Heading 3", s.h3, () => chain().setHeading({ level: 3 }).run()],
+        ] as const
+      ).map(([label, active, run]) => (
+        <DropdownItem key={label} active={active} onClick={act(() => run())}>
+          {label}
+        </DropdownItem>
+      ))}
+    </Dropdown>
+  );
+}
+
+function ListDropdown({ s, chain, act }: DropdownProps) {
+  return (
+    <Dropdown offset={36}>
+      <DropdownItem
+        icon={<List />}
+        active={s.bullet}
+        onClick={act(() => chain().toggleBulletList().run())}
+      >
+        Bulleted list
+      </DropdownItem>
+      <DropdownItem
+        icon={<ListOrdered />}
+        active={s.ordered}
+        onClick={act(() => chain().toggleOrderedList().run())}
+      >
+        Numbered list
+      </DropdownItem>
+      <DropdownItem
+        icon={<ListChecks />}
+        active={s.task}
+        onClick={act(() => chain().toggleTaskList().run())}
+      >
+        Checklist
+      </DropdownItem>
+    </Dropdown>
+  );
+}
+
+function MoreDropdown({ s, chain, act }: DropdownProps) {
+  return (
+    <Dropdown align="end">
+      <DropdownItem
+        icon={<Underline />}
+        active={s.underline}
+        onClick={act(() => chain().toggleUnderline().run())}
+      >
+        Underline
+      </DropdownItem>
+      <DropdownItem
+        icon={<Quote />}
+        active={s.quote}
+        onClick={act(() => chain().toggleBlockquote().run())}
+      >
+        Quote
+      </DropdownItem>
+      <DropdownItem icon={<Info />} onClick={act(() => chain().wrapIn("callout").run())}>
+        Callout
+      </DropdownItem>
+      {s.link && (
+        <DropdownItem
+          icon={<Unlink />}
+          onClick={act(() => chain().extendMarkRange("link").unsetLink().run())}
+        >
+          Remove link
+        </DropdownItem>
+      )}
+      <DropdownItem
+        icon={<RemoveFormatting />}
+        onClick={act(() => chain().unsetAllMarks().clearNodes().run())}
+      >
+        Clear formatting
+      </DropdownItem>
+    </Dropdown>
   );
 }
 

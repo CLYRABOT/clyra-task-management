@@ -16,7 +16,7 @@ import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@tanstack/react-store";
 import { CircleCheck, CircleX, UserRound } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { ImagePicker } from "#/shared/components/image-picker.tsx";
 import { SettingsFrame, SettingsSection } from "#/shared/components/settings-frame.tsx";
 import { applyServerError, FormAlert, useAppForm } from "#/shared/form/index.ts";
@@ -114,6 +114,32 @@ function ProfileForm() {
   );
 }
 
+/** The availability line under the username; null until there's a result, so the hint shows. */
+function availabilityStatus(
+  pending: boolean,
+  result: { username: string; available: boolean } | undefined,
+): ReactNode {
+  if (pending)
+    return (
+      <FieldDescription className="flex items-center gap-1.5">
+        <Spinner className="size-3" /> Checking availability…
+      </FieldDescription>
+    );
+  if (result?.available)
+    return (
+      <FieldDescription className="flex items-center gap-1.5 text-success">
+        <CircleCheck className="size-3.5" aria-hidden="true" /> {result.username} is available
+      </FieldDescription>
+    );
+  if (result)
+    return (
+      <FieldDescription className="flex items-center gap-1.5 text-destructive">
+        <CircleX className="size-3.5" aria-hidden="true" /> That username is taken
+      </FieldDescription>
+    );
+  return null;
+}
+
 function UsernameForm() {
   const me = useMe();
   const queryClient = useQueryClient();
@@ -138,20 +164,7 @@ function UsernameForm() {
   const unchanged = debounced === me.user.username;
   const check = useQuery({ ...usernameCheckQuery(debounced), enabled: valid && !unchanged });
   const pending = value !== debounced || check.isFetching;
-  const status =
-    !value || unchanged || !valid ? null : pending ? (
-      <FieldDescription className="flex items-center gap-1.5">
-        <Spinner className="size-3" /> Checking availability…
-      </FieldDescription>
-    ) : check.data?.available ? (
-      <FieldDescription className="flex items-center gap-1.5 text-success">
-        <CircleCheck className="size-3.5" aria-hidden="true" /> {check.data.username} is available
-      </FieldDescription>
-    ) : check.data ? (
-      <FieldDescription className="flex items-center gap-1.5 text-destructive">
-        <CircleX className="size-3.5" aria-hidden="true" /> That username is taken
-      </FieldDescription>
-    ) : null;
+  const status = !value || unchanged || !valid ? null : availabilityStatus(pending, check.data);
   return (
     <form
       noValidate

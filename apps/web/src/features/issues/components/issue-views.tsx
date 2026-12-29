@@ -99,79 +99,96 @@ function moveIssue(
   });
 }
 
-/** The glyph in front of a group's name. */
-export function GroupIcon({
-  group,
-  lookups,
-  teamStates,
-}: {
+type GroupIconProps = {
   group: IssueGroup;
   lookups: IssueLookups;
   teamStates?: SyncedWorkflowState[];
-}) {
-  const v = group.value;
-  switch (group.field) {
-    case "status": {
-      const state = typeof v === "string" ? lookups.states.get(v) : undefined;
-      return <StateIcon state={state} states={teamStates ?? []} />;
-    }
-    case "statusType":
-      return (
-        <WorkflowStateIcon
-          type={v as SyncedWorkflowState["type"]}
-          color={
-            v === "started" ? "#f2c94c" : v === "completed" ? "#5e6ad2" : "var(--muted-foreground)"
-          }
-        />
-      );
-    case "assignee": {
-      const u = typeof v === "string" ? lookups.users.get(v) : undefined;
-      return u ? (
-        <UserAvatar id={u.id} name={u.name} image={u.image} className="size-4" />
-      ) : (
-        <span
-          aria-hidden="true"
-          className="size-4 shrink-0 rounded-full border border-dashed border-muted-foreground/50"
-        />
-      );
-    }
-    case "project": {
-      const p = typeof v === "string" ? lookups.projects.get(v) : undefined;
-      return p ? (
-        <ProjectIcon project={p} className="size-3.5" />
-      ) : (
-        <Box className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-      );
-    }
-    case "priority":
-      return (
-        <PriorityIcon level={v as SyncedIssue["priority"]} className="text-muted-foreground" />
-      );
-    case "label": {
-      const label =
-        typeof v === "string"
-          ? [...lookups.labelsByIssue.values()].flat().find((l) => l.id === v)
-          : undefined;
-      return (
-        <span
-          aria-hidden="true"
-          className={cn(
-            "size-2.5 shrink-0 rounded-full",
-            !label && "border border-dashed border-muted-foreground/50",
-          )}
-          style={label ? { backgroundColor: label.color } : undefined}
-        />
-      );
-    }
-    case "cycle": {
-      const c = typeof v === "string" ? lookups.cycles.get(v) : undefined;
-      return (
-        <CycleIcon phase={c ? (c.completedAt ? "past" : "current") : "none"} className="size-3.5" />
-      );
-    }
-    default:
-      return null;
-  }
+};
+
+/** The group's value as an id, for the groupings whose value is a row id. */
+function groupId(group: IssueGroup): string | undefined {
+  return typeof group.value === "string" ? group.value : undefined;
+}
+
+function statusTypeColor(type: unknown): string {
+  if (type === "started") return "#f2c94c";
+  if (type === "completed") return "#5e6ad2";
+  return "var(--muted-foreground)";
+}
+
+function cyclePhaseOf(cycle: { completedAt: string | null } | undefined) {
+  if (!cycle) return "none";
+  return cycle.completedAt ? "past" : "current";
+}
+
+/** One renderer per grouping; "none" has no glyph. */
+const GROUP_ICONS: Partial<Record<Grouping, (p: GroupIconProps) => React.ReactNode>> = {
+  status: ({ group, lookups, teamStates }) => {
+    const id = groupId(group);
+    const state = id === undefined ? undefined : lookups.states.get(id);
+    return <StateIcon state={state} states={teamStates ?? []} />;
+  },
+  statusType: ({ group }) => (
+    <WorkflowStateIcon
+      type={group.value as SyncedWorkflowState["type"]}
+      color={statusTypeColor(group.value)}
+    />
+  ),
+  assignee: ({ group, lookups }) => {
+    const id = groupId(group);
+    const u = id === undefined ? undefined : lookups.users.get(id);
+    return u ? (
+      <UserAvatar id={u.id} name={u.name} image={u.image} className="size-4" />
+    ) : (
+      <span
+        aria-hidden="true"
+        className="size-4 shrink-0 rounded-full border border-dashed border-muted-foreground/50"
+      />
+    );
+  },
+  project: ({ group, lookups }) => {
+    const id = groupId(group);
+    const p = id === undefined ? undefined : lookups.projects.get(id);
+    return p ? (
+      <ProjectIcon project={p} className="size-3.5" />
+    ) : (
+      <Box className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+    );
+  },
+  priority: ({ group }) => (
+    <PriorityIcon
+      level={group.value as SyncedIssue["priority"]}
+      className="text-muted-foreground"
+    />
+  ),
+  label: ({ group, lookups }) => {
+    const id = groupId(group);
+    const label =
+      id === undefined
+        ? undefined
+        : [...lookups.labelsByIssue.values()].flat().find((l) => l.id === id);
+    return (
+      <span
+        aria-hidden="true"
+        className={cn(
+          "size-2.5 shrink-0 rounded-full",
+          !label && "border border-dashed border-muted-foreground/50",
+        )}
+        style={label ? { backgroundColor: label.color } : undefined}
+      />
+    );
+  },
+  cycle: ({ group, lookups }) => {
+    const id = groupId(group);
+    const c = id === undefined ? undefined : lookups.cycles.get(id);
+    return <CycleIcon phase={cyclePhaseOf(c)} className="size-3.5" />;
+  },
+};
+
+/** The glyph in front of a group's name. */
+export function GroupIcon(props: GroupIconProps) {
+  const render = GROUP_ICONS[props.group.field];
+  return render ? render(props) : null;
 }
 
 function useCollapsed() {

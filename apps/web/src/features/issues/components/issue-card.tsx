@@ -1,4 +1,4 @@
-import { issueIdentifier, type SyncedIssue } from "@clyra/domain";
+import { issueIdentifier, type SyncedIssue, type SyncedUser } from "@clyra/domain";
 import { cn } from "@clyra/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
 import { Diamond } from "lucide-react";
@@ -59,28 +59,39 @@ function PropertyChips({
   shown,
 }: Props & { shown: (p: DisplayProperty) => boolean }) {
   const labels = lookups.labelsByIssue.get(issue.id) ?? [];
-  const milestone = issue.milestoneId ? lookups.milestones.get(issue.milestoneId) : undefined;
-  const cycle = issue.cycleId ? lookups.cycles.get(issue.cycleId) : undefined;
   return (
     <>
       {shown("labels") && <LabelsCell issue={issue} labels={labels} />}
       {shown("project") && <ProjectCell issue={issue} chipClassName={chipClass} />}
-      {shown("milestone") && milestone && (
-        <Chip title={`Milestone: ${milestone.name}`}>
-          <Diamond className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span className="truncate">{milestone.name}</span>
-        </Chip>
-      )}
-      {shown("cycle") && cycle && (
-        <Chip title={`Cycle: ${cycle.name ?? `Cycle ${cycle.number}`}`}>
-          <CycleIcon phase={cycle.completedAt ? "past" : "current"} className="size-3" />
-          <span className="truncate">{cycle.name ?? `Cycle ${cycle.number}`}</span>
-        </Chip>
-      )}
+      {shown("milestone") && <MilestoneChip issue={issue} lookups={lookups} />}
+      {shown("cycle") && <CycleChip issue={issue} lookups={lookups} />}
       {shown("dueDate") && <DueDateCell issue={issue} done={isDone(issue)} />}
       {shown("sla") && <SlaCell issue={issue} />}
       {shown("estimate") && <EstimateCell issue={issue} />}
     </>
+  );
+}
+
+function MilestoneChip({ issue, lookups }: { issue: SyncedIssue; lookups: IssueLookups }) {
+  const milestone = issue.milestoneId ? lookups.milestones.get(issue.milestoneId) : undefined;
+  if (!milestone) return null;
+  return (
+    <Chip title={`Milestone: ${milestone.name}`}>
+      <Diamond className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <span className="truncate">{milestone.name}</span>
+    </Chip>
+  );
+}
+
+function CycleChip({ issue, lookups }: { issue: SyncedIssue; lookups: IssueLookups }) {
+  const cycle = issue.cycleId ? lookups.cycles.get(issue.cycleId) : undefined;
+  if (!cycle) return null;
+  const name = cycle.name ?? `Cycle ${cycle.number}`;
+  return (
+    <Chip title={`Cycle: ${name}`}>
+      <CycleIcon phase={cycle.completedAt ? "past" : "current"} className="size-3" />
+      <span className="truncate">{name}</span>
+    </Chip>
   );
 }
 
@@ -97,8 +108,6 @@ export function IssueCard({ issue, lookups, workspaceKey }: Props) {
   const chips = (
     <PropertyChips issue={issue} lookups={lookups} workspaceKey={workspaceKey} shown={shown} />
   );
-
-  const dated = shown("created") || shown("updated");
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: dragging is a pointer shortcut; the status picker on the card moves it by keyboard
@@ -119,18 +128,7 @@ export function IssueCard({ issue, lookups, workspaceKey }: Props) {
         aria-label={`${identifier} ${issue.title}`}
         className="absolute inset-0 rounded-lg outline-none"
       />
-      {(shown("id") || shown("assignee")) && (
-        <div className="pointer-events-none flex h-5 items-center gap-2">
-          {shown("id") && (
-            <span className="text-[12px] text-muted-foreground tabular-nums">{identifier}</span>
-          )}
-          {shown("assignee") && (
-            <span className="ml-auto flex shrink-0">
-              <AssigneeCell issue={issue} assignee={assignee} />
-            </span>
-          )}
-        </div>
-      )}
+      <CardTopLine issue={issue} identifier={identifier} assignee={assignee} shown={shown} />
       <div className="pointer-events-none flex items-start gap-2">
         {shown("status") && <StatusCell issue={issue} className="-m-0.5 mt-[1px]" />}
         <p
@@ -151,14 +149,53 @@ export function IssueCard({ issue, lookups, workspaceKey }: Props) {
         )}
         {chips}
       </div>
-      {dated && (
-        <p className="pointer-events-none mt-0.5 text-[12px] text-muted-foreground">
-          {shown("created") && <span>Created {shortDate(issue.createdAt)}</span>}
-          {shown("created") && shown("updated") && " · "}
-          {shown("updated") && <span>Updated {relativeTime(issue.updatedAt)}</span>}
-        </p>
+      <CardDates issue={issue} shown={shown} />
+    </div>
+  );
+}
+
+/** The card's identifier and assignee, above the title; absent when neither is shown. */
+function CardTopLine({
+  issue,
+  identifier,
+  assignee,
+  shown,
+}: {
+  issue: SyncedIssue;
+  identifier: string;
+  assignee: SyncedUser | undefined;
+  shown: (p: DisplayProperty) => boolean;
+}) {
+  if (!shown("id") && !shown("assignee")) return null;
+  return (
+    <div className="pointer-events-none flex h-5 items-center gap-2">
+      {shown("id") && (
+        <span className="text-[12px] text-muted-foreground tabular-nums">{identifier}</span>
+      )}
+      {shown("assignee") && (
+        <span className="ml-auto flex shrink-0">
+          <AssigneeCell issue={issue} assignee={assignee} />
+        </span>
       )}
     </div>
+  );
+}
+
+/** Created and updated dates at the bottom of the card; absent when neither is shown. */
+function CardDates({
+  issue,
+  shown,
+}: {
+  issue: SyncedIssue;
+  shown: (p: DisplayProperty) => boolean;
+}) {
+  if (!shown("created") && !shown("updated")) return null;
+  return (
+    <p className="pointer-events-none mt-0.5 text-[12px] text-muted-foreground">
+      {shown("created") && <span>Created {shortDate(issue.createdAt)}</span>}
+      {shown("created") && shown("updated") && " · "}
+      {shown("updated") && <span>Updated {relativeTime(issue.updatedAt)}</span>}
+    </p>
   );
 }
 

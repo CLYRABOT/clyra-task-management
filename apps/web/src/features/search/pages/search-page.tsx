@@ -5,6 +5,7 @@ import {
   parseSearchQuery,
   rankIssues,
   type SearchSort,
+  type SyncedProject,
   stateGroupRank,
 } from "@clyra/domain";
 import { Badge } from "@clyra/ui/components/badge";
@@ -262,132 +263,176 @@ export function SearchPage({ initialQuery = "" }: { initialQuery?: string }) {
           ) : (
             <div className="flex flex-col gap-6">
               {(shownTab === "all" || shownTab === "issues") && (
-                <section aria-labelledby="search-issues">
-                  <h2
-                    id="search-issues"
-                    className="mb-2 text-[12px] font-medium text-muted-foreground"
-                  >
-                    Issues
-                    {server.isFetching && <span className="ml-2">Searching…</span>}
-                  </h2>
-                  {issueRows.length ? (
-                    <ul aria-label="Issue results" className="divide-y rounded-lg border">
-                      {issueRows.map((r) => (
-                        <li key={r.id}>
-                          <Link
-                            to="/$workspace/issue/$identifier"
-                            params={{ workspace: workspace.urlKey, identifier: r.identifier }}
-                            onClick={remember}
-                            className="flex items-center gap-3 px-4 py-2.5 text-[13px] outline-none hover:bg-accent/50 focus-visible:bg-accent/50"
-                          >
-                            <span className="w-16 shrink-0 font-mono text-[12px] text-muted-foreground">
-                              {r.identifier}
-                            </span>
-                            <span className="min-w-0 flex-1 truncate">
-                              <Highlight text={r.title} words={words} />
-                            </span>
-                            {r.matchedIn === "comment" && (
-                              <span className="shrink-0 text-[11px] text-muted-foreground">
-                                in a comment
-                              </span>
-                            )}
-                            {r.archived && <Badge variant="secondary">Archived</Badge>}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="rounded-lg border px-4 py-6 text-center text-[13px] text-muted-foreground">
-                      {server.isFetching ? "Searching…" : "No issues match."}
-                    </p>
-                  )}
-                </section>
+                <IssueResults
+                  rows={issueRows}
+                  words={words}
+                  fetching={server.isFetching}
+                  workspaceKey={workspace.urlKey}
+                  onOpen={remember}
+                />
               )}
               {(shownTab === "all" || shownTab === "projects") && (
-                <section aria-labelledby="search-projects">
-                  <h2
-                    id="search-projects"
-                    className="mb-2 text-[12px] font-medium text-muted-foreground"
-                  >
-                    Projects
-                  </h2>
-                  {projectRows.length ? (
-                    <ul aria-label="Project results" className="divide-y rounded-lg border">
-                      {projectRows.map((p) => (
-                        <li key={p.id}>
-                          <Link
-                            to="/$workspace/project/$projectId"
-                            params={{ workspace: workspace.urlKey, projectId: p.id }}
-                            onClick={remember}
-                            className="flex items-center gap-3 px-4 py-2.5 text-[13px] outline-none hover:bg-accent/50 focus-visible:bg-accent/50"
-                          >
-                            <ProjectResultIcon project={projects.find((x) => x.id === p.id)} />
-                            <span className="min-w-0 flex-1 truncate">
-                              <Highlight text={p.name} words={words} />
-                            </span>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="rounded-lg border px-4 py-6 text-center text-[13px] text-muted-foreground">
-                      No projects match.
-                    </p>
-                  )}
-                </section>
+                <ProjectResults
+                  rows={projectRows}
+                  projects={projects}
+                  words={words}
+                  workspaceKey={workspace.urlKey}
+                  onOpen={remember}
+                />
               )}
               {(shownTab === "all" || shownTab === "documents") && (
-                <section aria-labelledby="search-documents">
-                  <h2
-                    id="search-documents"
-                    className="mb-2 text-[12px] font-medium text-muted-foreground"
-                  >
-                    Documents
-                  </h2>
-                  {documentRows.length ? (
-                    <ul aria-label="Document results" className="divide-y rounded-lg border">
-                      {documentRows.map((d) => (
-                        <li key={d.id}>
-                          <Link
-                            to="/$workspace/document/$slugId"
-                            params={{ workspace: workspace.urlKey, slugId: documentSlug(d) }}
-                            onClick={remember}
-                            className="flex items-center gap-3 px-4 py-2.5 text-[13px] outline-none hover:bg-accent/50 focus-visible:bg-accent/50"
-                          >
-                            {d.icon ? (
-                              <span className="w-4 text-center text-[14px] leading-none">
-                                {d.icon}
-                              </span>
-                            ) : (
-                              <FileText
-                                className="size-4 shrink-0 text-muted-foreground"
-                                aria-hidden="true"
-                              />
-                            )}
-                            <span className="min-w-0 flex-1 truncate">
-                              <Highlight text={d.title || "Untitled"} words={words} />
-                            </span>
-                            {d.inBody && (
-                              <span className="shrink-0 text-[11px] text-muted-foreground">
-                                in the text
-                              </span>
-                            )}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="rounded-lg border px-4 py-6 text-center text-[13px] text-muted-foreground">
-                      {server.isFetching ? "Searching…" : "No documents match."}
-                    </p>
-                  )}
-                </section>
+                <DocumentResults
+                  rows={documentRows}
+                  words={words}
+                  fetching={server.isFetching}
+                  workspaceKey={workspace.urlKey}
+                  onOpen={remember}
+                />
               )}
             </div>
           )}
         </div>
       </div>
     </div>
+  );
+}
+
+type ResultsProps = { words: string[]; workspaceKey: string; onOpen: () => void };
+
+function IssueResults({
+  rows,
+  words,
+  fetching,
+  workspaceKey,
+  onOpen,
+}: ResultsProps & { rows: Row[]; fetching: boolean }) {
+  return (
+    <section aria-labelledby="search-issues">
+      <h2 id="search-issues" className="mb-2 text-[12px] font-medium text-muted-foreground">
+        Issues
+        {fetching && <span className="ml-2">Searching…</span>}
+      </h2>
+      {rows.length ? (
+        <ul aria-label="Issue results" className="divide-y rounded-lg border">
+          {rows.map((r) => (
+            <li key={r.id}>
+              <Link
+                to="/$workspace/issue/$identifier"
+                params={{ workspace: workspaceKey, identifier: r.identifier }}
+                onClick={onOpen}
+                className="flex items-center gap-3 px-4 py-2.5 text-[13px] outline-none hover:bg-accent/50 focus-visible:bg-accent/50"
+              >
+                <span className="w-16 shrink-0 font-mono text-[12px] text-muted-foreground">
+                  {r.identifier}
+                </span>
+                <span className="min-w-0 flex-1 truncate">
+                  <Highlight text={r.title} words={words} />
+                </span>
+                {r.matchedIn === "comment" && (
+                  <span className="shrink-0 text-[11px] text-muted-foreground">in a comment</span>
+                )}
+                {r.archived && <Badge variant="secondary">Archived</Badge>}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="rounded-lg border px-4 py-6 text-center text-[13px] text-muted-foreground">
+          {fetching ? "Searching…" : "No issues match."}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function ProjectResults({
+  rows,
+  projects,
+  words,
+  workspaceKey,
+  onOpen,
+}: ResultsProps & {
+  rows: { id: string; name: string }[];
+  projects: SyncedProject[];
+}) {
+  return (
+    <section aria-labelledby="search-projects">
+      <h2 id="search-projects" className="mb-2 text-[12px] font-medium text-muted-foreground">
+        Projects
+      </h2>
+      {rows.length ? (
+        <ul aria-label="Project results" className="divide-y rounded-lg border">
+          {rows.map((p) => (
+            <li key={p.id}>
+              <Link
+                to="/$workspace/project/$projectId"
+                params={{ workspace: workspaceKey, projectId: p.id }}
+                onClick={onOpen}
+                className="flex items-center gap-3 px-4 py-2.5 text-[13px] outline-none hover:bg-accent/50 focus-visible:bg-accent/50"
+              >
+                <ProjectResultIcon project={projects.find((x) => x.id === p.id)} />
+                <span className="min-w-0 flex-1 truncate">
+                  <Highlight text={p.name} words={words} />
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="rounded-lg border px-4 py-6 text-center text-[13px] text-muted-foreground">
+          No projects match.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function DocumentResults({
+  rows,
+  words,
+  fetching,
+  workspaceKey,
+  onOpen,
+}: ResultsProps & {
+  rows: { id: string; title: string; icon: string | null; inBody: boolean }[];
+  fetching: boolean;
+}) {
+  return (
+    <section aria-labelledby="search-documents">
+      <h2 id="search-documents" className="mb-2 text-[12px] font-medium text-muted-foreground">
+        Documents
+      </h2>
+      {rows.length ? (
+        <ul aria-label="Document results" className="divide-y rounded-lg border">
+          {rows.map((d) => (
+            <li key={d.id}>
+              <Link
+                to="/$workspace/document/$slugId"
+                params={{ workspace: workspaceKey, slugId: documentSlug(d) }}
+                onClick={onOpen}
+                className="flex items-center gap-3 px-4 py-2.5 text-[13px] outline-none hover:bg-accent/50 focus-visible:bg-accent/50"
+              >
+                {d.icon ? (
+                  <span className="w-4 text-center text-[14px] leading-none">{d.icon}</span>
+                ) : (
+                  <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                )}
+                <span className="min-w-0 flex-1 truncate">
+                  <Highlight text={d.title || "Untitled"} words={words} />
+                </span>
+                {d.inBody && (
+                  <span className="shrink-0 text-[11px] text-muted-foreground">in the text</span>
+                )}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="rounded-lg border px-4 py-6 text-center text-[13px] text-muted-foreground">
+          {fetching ? "Searching…" : "No documents match."}
+        </p>
+      )}
+    </section>
   );
 }
 

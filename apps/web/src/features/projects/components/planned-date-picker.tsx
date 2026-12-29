@@ -73,64 +73,16 @@ function PlannedDatePanel({
   onChange: (value: PlannedDate | null) => void;
 }) {
   const now = new Date();
-  const [text, setText] = useState("");
   const [resolution, setResolution] = useState<DateResolution>(value?.resolution ?? "day");
   const [year, setYear] = useState(() =>
     value ? Number(value.date.slice(0, 4)) : now.getFullYear(),
   );
-  const parsed = text.trim() ? parsePlannedDate(text, now) : null;
   const selected = value?.resolution === resolution ? value.date : null;
   const pick = (date: string) => onChange({ date: periodStart(date, resolution), resolution });
 
-  const cell = (date: string, labelText: string) => (
-    <button
-      key={date}
-      type="button"
-      aria-pressed={selected === date}
-      onClick={() => pick(date)}
-      className={cn(
-        "h-8 rounded-md text-[13px] transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
-        selected === date && "bg-primary text-primary-foreground hover:bg-primary/90",
-      )}
-    >
-      {labelText}
-    </button>
-  );
-
   return (
     <div>
-      <div className="border-b p-2">
-        <div className="relative">
-          <input
-            // biome-ignore lint/a11y/noAutofocus: the popover opens to type or pick a date
-            autoFocus
-            aria-label="Type a date"
-            placeholder="Try: May 2027, Q4, 05/20/2027"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && parsed) {
-                e.preventDefault();
-                onChange(parsed);
-              }
-            }}
-            className="h-8 w-full rounded-md bg-transparent px-2 text-[13px] outline-none placeholder:text-muted-foreground"
-          />
-        </div>
-        {text.trim() && (
-          <button
-            type="button"
-            disabled={!parsed}
-            onClick={() => parsed && onChange(parsed)}
-            className="mt-1 flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] hover:bg-accent disabled:cursor-default disabled:text-muted-foreground disabled:hover:bg-transparent"
-          >
-            {parsed ? formatPeriod(parsed.date, parsed.resolution) : "Not a date we understand"}
-            {parsed && (
-              <CornerDownLeft className="ml-auto size-3.5 text-muted-foreground" aria-hidden />
-            )}
-          </button>
-        )}
-      </div>
+      <TypedDate onChange={onChange} />
 
       <fieldset className="flex gap-0.5 border-b p-1.5" aria-label="Precision">
         {RESOLUTIONS.map((r) => (
@@ -160,52 +112,24 @@ function PlannedDatePanel({
           />
         ) : resolution === "year" ? (
           <div className="grid grid-cols-3 gap-1">
-            {Array.from({ length: 9 }, (_, i) => now.getFullYear() - 1 + i).map((y) =>
-              cell(iso(y, 1, 1), String(y)),
-            )}
+            {Array.from({ length: 9 }, (_, i) => now.getFullYear() - 1 + i).map((y) => (
+              <PeriodCell
+                key={y}
+                date={iso(y, 1, 1)}
+                label={String(y)}
+                selected={selected}
+                onPick={pick}
+              />
+            ))}
           </div>
         ) : (
-          <>
-            <div className="mb-2 flex items-center justify-between px-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="size-7"
-                aria-label="Previous year"
-                onClick={() => setYear((y) => y - 1)}
-              >
-                <ChevronLeft className="size-4" aria-hidden="true" />
-              </Button>
-              <span className="text-[13px] font-medium tabular-nums">{year}</span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="size-7"
-                aria-label="Next year"
-                onClick={() => setYear((y) => y + 1)}
-              >
-                <ChevronRight className="size-4" aria-hidden="true" />
-              </Button>
-            </div>
-            {resolution === "month" && (
-              <div className="grid grid-cols-3 gap-1">
-                {MONTHS.map((m, i) => cell(iso(year, i + 1, 1), m))}
-              </div>
-            )}
-            {resolution === "quarter" && (
-              <div className="grid grid-cols-2 gap-1">
-                {[1, 2, 3, 4].map((q) => cell(iso(year, (q - 1) * 3 + 1, 1), `Q${q}`))}
-              </div>
-            )}
-            {resolution === "half" && (
-              <div className="grid grid-cols-2 gap-1">
-                {cell(iso(year, 1, 1), "H1")}
-                {cell(iso(year, 7, 1), "H2")}
-              </div>
-            )}
-          </>
+          <PeriodGrid
+            resolution={resolution}
+            year={year}
+            onYear={setYear}
+            selected={selected}
+            onPick={pick}
+          />
         )}
       </div>
 
@@ -223,5 +147,133 @@ function PlannedDatePanel({
         </div>
       )}
     </div>
+  );
+}
+
+/** Typed text read by the domain parser; Enter or a click on the reading picks it. */
+function TypedDate({ onChange }: { onChange: (value: PlannedDate) => void }) {
+  const [text, setText] = useState("");
+  const parsed = text.trim() ? parsePlannedDate(text, new Date()) : null;
+  return (
+    <div className="border-b p-2">
+      <div className="relative">
+        <input
+          // biome-ignore lint/a11y/noAutofocus: the popover opens to type or pick a date
+          autoFocus
+          aria-label="Type a date"
+          placeholder="Try: May 2027, Q4, 05/20/2027"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && parsed) {
+              e.preventDefault();
+              onChange(parsed);
+            }
+          }}
+          className="h-8 w-full rounded-md bg-transparent px-2 text-[13px] outline-none placeholder:text-muted-foreground"
+        />
+      </div>
+      {text.trim() && (
+        <button
+          type="button"
+          disabled={!parsed}
+          onClick={() => parsed && onChange(parsed)}
+          className="mt-1 flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] hover:bg-accent disabled:cursor-default disabled:text-muted-foreground disabled:hover:bg-transparent"
+        >
+          {parsed ? formatPeriod(parsed.date, parsed.resolution) : "Not a date we understand"}
+          {parsed && (
+            <CornerDownLeft className="ml-auto size-3.5 text-muted-foreground" aria-hidden />
+          )}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Months, quarters or halves of one year, with the year stepper above. */
+function PeriodGrid({
+  resolution,
+  year,
+  onYear,
+  selected,
+  onPick,
+}: {
+  resolution: Exclude<DateResolution, "day" | "year">;
+  year: number;
+  onYear: (update: (y: number) => number) => void;
+  selected: string | null;
+  onPick: (date: string) => void;
+}) {
+  const cell = (date: string, label: string) => (
+    <PeriodCell key={date} date={date} label={label} selected={selected} onPick={onPick} />
+  );
+  return (
+    <>
+      <div className="mb-2 flex items-center justify-between px-1">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className="size-7"
+          aria-label="Previous year"
+          onClick={() => onYear((y) => y - 1)}
+        >
+          <ChevronLeft className="size-4" aria-hidden="true" />
+        </Button>
+        <span className="text-[13px] font-medium tabular-nums">{year}</span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className="size-7"
+          aria-label="Next year"
+          onClick={() => onYear((y) => y + 1)}
+        >
+          <ChevronRight className="size-4" aria-hidden="true" />
+        </Button>
+      </div>
+      {resolution === "month" && (
+        <div className="grid grid-cols-3 gap-1">
+          {MONTHS.map((m, i) => cell(iso(year, i + 1, 1), m))}
+        </div>
+      )}
+      {resolution === "quarter" && (
+        <div className="grid grid-cols-2 gap-1">
+          {[1, 2, 3, 4].map((q) => cell(iso(year, (q - 1) * 3 + 1, 1), `Q${q}`))}
+        </div>
+      )}
+      {resolution === "half" && (
+        <div className="grid grid-cols-2 gap-1">
+          {cell(iso(year, 1, 1), "H1")}
+          {cell(iso(year, 7, 1), "H2")}
+        </div>
+      )}
+    </>
+  );
+}
+
+function PeriodCell({
+  date,
+  label,
+  selected,
+  onPick,
+}: {
+  date: string;
+  label: string;
+  selected: string | null;
+  onPick: (date: string) => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected === date}
+      onClick={() => onPick(date)}
+      className={cn(
+        "h-8 rounded-md text-[13px] transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+        selected === date && "bg-primary text-primary-foreground hover:bg-primary/90",
+      )}
+    >
+      {label}
+    </button>
   );
 }

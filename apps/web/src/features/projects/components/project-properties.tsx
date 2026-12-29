@@ -14,6 +14,7 @@ import {
   ArrowRight,
   CalendarClock,
   CalendarPlus,
+  type LucideIcon,
   Tag,
   UserRound,
   Users,
@@ -56,6 +57,10 @@ const planned = (date: string | null, resolution: PlannedDate["resolution"] | nu
 /** Rejections are toasted by the sync engine; nothing else to do here. */
 const ignore = () => {};
 
+type User = ReturnType<typeof useUsers>[number];
+type Team = ReturnType<typeof useTeams>[number];
+type Label = ReturnType<typeof useProjectLabels>[number];
+
 export function ProjectProperties({
   project,
   variant,
@@ -82,10 +87,12 @@ export function ProjectProperties({
   const start = planned(project.startDate, project.startDateResolution);
   const target = planned(project.targetDate, project.targetDateResolution);
   const priority = project.priority as Priority;
-  const Trigger = variant === "chips" ? Chip : RowButton;
+  const rows = variant === "rows";
+  const Trigger = rows ? RowButton : Chip;
+  const dateClass = rows ? "w-auto" : undefined;
 
   const field = (label: string, control: ReactNode, key = label) =>
-    variant === "rows" ? (
+    rows ? (
       <Row key={key} label={label}>
         {control}
       </Row>
@@ -144,12 +151,7 @@ export function ProjectProperties({
             </LeadPicker>
           ),
           <Trigger aria-label={`Lead: ${lead?.name ?? "None"}`} disabled={!canEdit}>
-            {lead ? (
-              <UserAvatar id={lead.id} name={lead.name} image={lead.image} className="size-4" />
-            ) : (
-              <UserRound className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            )}
-            <span className={cn(!lead && "text-muted-foreground")}>{lead?.name ?? "Add lead"}</span>
+            <LeadValue lead={lead} />
           </Trigger>,
         ),
       )}
@@ -166,28 +168,7 @@ export function ProjectProperties({
             </MembersPicker>
           ),
           <Trigger aria-label={`Members: ${members.length}`} disabled={!canEdit}>
-            {members.length ? (
-              <span className="flex -space-x-1">
-                {members.slice(0, 4).map((m) => (
-                  <UserAvatar
-                    key={m.id}
-                    id={m.id}
-                    name={m.name}
-                    image={m.image}
-                    className="size-4 ring-2 ring-background"
-                  />
-                ))}
-              </span>
-            ) : (
-              <Users className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            )}
-            <span className={cn(!members.length && "text-muted-foreground")}>
-              {members.length === 0
-                ? "Add members"
-                : members.length === 1
-                  ? members[0]?.name
-                  : `${members.length} members`}
-            </span>
+            <MembersValue members={members} />
           </Trigger>,
         ),
       )}
@@ -207,12 +188,9 @@ export function ProjectProperties({
             <Trigger
               aria-label={`Start date: ${formatPlanned(start) ?? "None"}`}
               disabled={!canEdit}
-              className={variant === "rows" ? "w-auto" : undefined}
+              className={dateClass}
             >
-              <CalendarPlus className="size-3.5 text-muted-foreground" aria-hidden="true" />
-              <span className={cn(!start && "text-muted-foreground")}>
-                {formatPlanned(start) ?? "Start"}
-              </span>
+              <DateValue icon={CalendarPlus} date={start} placeholder="Start" />
             </Trigger>,
           )}
           <ArrowRight className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -229,12 +207,9 @@ export function ProjectProperties({
             <Trigger
               aria-label={`Target date: ${formatPlanned(target) ?? "None"}`}
               disabled={!canEdit}
-              className={variant === "rows" ? "w-auto" : undefined}
+              className={dateClass}
             >
-              <CalendarClock className="size-3.5 text-muted-foreground" aria-hidden="true" />
-              <span className={cn(!target && "text-muted-foreground")}>
-                {formatPlanned(target) ?? "Target"}
-              </span>
+              <DateValue icon={CalendarClock} date={target} placeholder="Target" />
             </Trigger>,
           )}
         </span>,
@@ -252,18 +227,7 @@ export function ProjectProperties({
             </TeamsPicker>
           ),
           <Trigger aria-label="Teams" disabled={!canEdit}>
-            {projectTeams.length ? (
-              projectTeams.slice(0, 3).map((t) => <TeamIcon key={t.id} team={t} />)
-            ) : (
-              <UsersRound className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            )}
-            <span>
-              {projectTeams.length === 1
-                ? projectTeams[0]?.name
-                : projectTeams.length
-                  ? `${projectTeams.length} teams`
-                  : "Private team"}
-            </span>
+            <TeamsValue teams={projectTeams} />
           </Trigger>,
         ),
       )}
@@ -283,30 +247,116 @@ export function ProjectProperties({
           <Trigger
             aria-label="Labels"
             disabled={!canEdit}
-            className={variant === "rows" ? "h-auto min-h-7 flex-wrap py-1" : undefined}
+            className={rows ? "h-auto min-h-7 flex-wrap py-1" : undefined}
           >
-            {projectLabels.length ? (
-              projectLabels.map((l) => (
-                <span key={l.id} className="flex items-center gap-1.5">
-                  <span
-                    aria-hidden="true"
-                    className="size-2 rounded-full"
-                    style={{ backgroundColor: l.color }}
-                  />
-                  {l.name}
-                </span>
-              ))
-            ) : (
-              <>
-                <Tag className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                <span className="text-muted-foreground">Add label</span>
-              </>
-            )}
+            <LabelsValue labels={projectLabels} />
           </Trigger>,
         ),
       )}
     </>
   );
+}
+
+// The *Value parts render fragments: the trigger styles its direct spans (truncation).
+
+function LeadValue({ lead }: { lead: User | undefined }) {
+  return (
+    <>
+      {lead ? (
+        <UserAvatar id={lead.id} name={lead.name} image={lead.image} className="size-4" />
+      ) : (
+        <UserRound className="size-3.5 text-muted-foreground" aria-hidden="true" />
+      )}
+      <span className={cn(!lead && "text-muted-foreground")}>{lead?.name ?? "Add lead"}</span>
+    </>
+  );
+}
+
+function MembersValue({ members }: { members: User[] }) {
+  return (
+    <>
+      {members.length ? (
+        <span className="flex -space-x-1">
+          {members.slice(0, 4).map((m) => (
+            <UserAvatar
+              key={m.id}
+              id={m.id}
+              name={m.name}
+              image={m.image}
+              className="size-4 ring-2 ring-background"
+            />
+          ))}
+        </span>
+      ) : (
+        <Users className="size-3.5 text-muted-foreground" aria-hidden="true" />
+      )}
+      <span className={cn(!members.length && "text-muted-foreground")}>
+        {members.length === 0
+          ? "Add members"
+          : members.length === 1
+            ? members[0]?.name
+            : `${members.length} members`}
+      </span>
+    </>
+  );
+}
+
+function DateValue({
+  icon: Icon,
+  date,
+  placeholder,
+}: {
+  icon: LucideIcon;
+  date: PlannedDate | null;
+  placeholder: string;
+}) {
+  return (
+    <>
+      <Icon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+      <span className={cn(!date && "text-muted-foreground")}>
+        {formatPlanned(date) ?? placeholder}
+      </span>
+    </>
+  );
+}
+
+function TeamsValue({ teams }: { teams: Team[] }) {
+  return (
+    <>
+      {teams.length ? (
+        teams.slice(0, 3).map((t) => <TeamIcon key={t.id} team={t} />)
+      ) : (
+        <UsersRound className="size-3.5 text-muted-foreground" aria-hidden="true" />
+      )}
+      <span>
+        {teams.length === 1
+          ? teams[0]?.name
+          : teams.length
+            ? `${teams.length} teams`
+            : "Private team"}
+      </span>
+    </>
+  );
+}
+
+function LabelsValue({ labels }: { labels: Label[] }) {
+  if (!labels.length)
+    return (
+      <>
+        <Tag className="size-3.5 text-muted-foreground" aria-hidden="true" />
+        <span className="text-muted-foreground">Add label</span>
+      </>
+    );
+  return labels.map((l) => (
+    <span key={l.id} className="flex items-center gap-1.5">
+      <span
+        aria-hidden="true"
+        className="size-2 rounded-full"
+        style={{ backgroundColor: l.color }}
+      />
+      {l.name}
+    </span>
+  ));
 }
 
 /** "Blocked by" and "Blocking" rows: linked projects, each removable, plus a picker to add. */

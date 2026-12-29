@@ -43,6 +43,36 @@ function withTable(editor: Editor, fn: (t: TableTarget) => boolean): boolean {
   return t ? fn(t) : false;
 }
 
+/** Yjs co-editing with carets and author highlights, or local undo history without it. */
+function syncExtensions(
+  collab: { doc: Y.Doc; provider: HocuspocusProvider } | undefined,
+  userName: string,
+): AnyExtension[] {
+  if (!collab) return [UndoRedo];
+  return [
+    Collaboration.configure({ document: collab.doc, field: FRAGMENT }),
+    CollaborationCaret.configure({
+      provider: collab.provider,
+      user: { name: userName, color: userHexColor(userName) },
+    }),
+    AuthorHighlight.configure({ doc: collab.doc }),
+  ];
+}
+
+function editorAttributes(
+  label: string,
+  canEdit: boolean,
+  className: string | undefined,
+): Record<string, string> {
+  return {
+    role: "textbox",
+    "aria-label": label,
+    "aria-multiline": "true",
+    ...(canEdit ? {} : { "aria-readonly": "true" }),
+    class: `rich-text outline-none ${className ?? ""}`,
+  };
+}
+
 export type RichEditorHandle = {
   /** Open the file picker and insert the chosen files at the cursor. */
   pickFiles: (kind: "image" | "file") => void;
@@ -153,17 +183,6 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
     focus: () => editorRef.current?.commands.focus("end"),
   }));
 
-  const sync: AnyExtension[] = collab
-    ? [
-        Collaboration.configure({ document: collab.doc, field: FRAGMENT }),
-        CollaborationCaret.configure({
-          provider: collab.provider,
-          user: { name: me.user.name, color: userHexColor(me.user.name) },
-        }),
-        AuthorHighlight.configure({ doc: collab.doc }),
-      ]
-    : [UndoRedo];
-
   const editor = useEditor(
     {
       editable: canEdit,
@@ -187,7 +206,7 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
           entityMentionView: ReactNodeViewRenderer(EntityMentionView),
         }),
         appLinkPaste(workspaceKey),
-        ...sync,
+        ...syncExtensions(collab, me.user.name),
         Placeholder.configure({
           placeholder: ({ node }) =>
             node.type.name === "detailsSummary" ? "Summary" : placeholder,
@@ -240,15 +259,7 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
           }),
         }),
       ],
-      editorProps: {
-        attributes: {
-          role: "textbox",
-          "aria-label": label,
-          "aria-multiline": "true",
-          ...(canEdit ? {} : { "aria-readonly": "true" }),
-          class: `rich-text outline-none ${className ?? ""}`,
-        },
-      },
+      editorProps: { attributes: editorAttributes(label, canEdit, className) },
     },
     [collab?.doc, collab?.provider],
   );
@@ -288,6 +299,8 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
     else chain.deleteBlockMath({ pos: edit.pos }).run();
   };
 
+  const comment = onComment ? () => handlers.current.onComment?.() : undefined;
+
   return (
     <>
       <div ref={container} className="relative">
@@ -295,19 +308,15 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
         {editor && canEdit && <TableControls editor={editor} container={container} />}
       </div>
       {editor && canEdit && (
-        <EditorBubbleMenu
-          editor={editor}
-          linkRequest={linkRequest}
-          onComment={onComment ? () => handlers.current.onComment?.() : undefined}
-        />
-      )}
-      {editor && canEdit && (
-        <LinkMenu
-          editor={editor}
-          workspaceKey={workspaceKey}
-          onEdit={() => setLinkRequest((n) => n + 1)}
-          onComment={onComment ? () => handlers.current.onComment?.() : undefined}
-        />
+        <>
+          <EditorBubbleMenu editor={editor} linkRequest={linkRequest} onComment={comment} />
+          <LinkMenu
+            editor={editor}
+            workspaceKey={workspaceKey}
+            onEdit={() => setLinkRequest((n) => n + 1)}
+            onComment={comment}
+          />
+        </>
       )}
       <input
         ref={fileInput}

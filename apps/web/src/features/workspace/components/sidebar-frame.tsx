@@ -148,48 +148,70 @@ export function SidebarFrame({
       >
         {children}
         {!floating && (
-          <Tooltip delayDuration={400}>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                aria-label="Resize sidebar, or click to collapse"
-                onPointerDown={onPointerDown}
-                onKeyDown={(e) => {
-                  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-                    e.preventDefault();
-                    setShell({
-                      sidebarWidth: clampSidebarWidth(width + (e.key === "ArrowLeft" ? -16 : 16)),
-                    });
-                  }
-                }}
-                onClick={(e) => {
-                  // Pointer clicks are handled on release; this is the keyboard's Enter/Space.
-                  if (e.detail === 0) toggle();
-                }}
-                className={cn(
-                  "group/resize absolute inset-y-0 -right-1.5 z-10 w-3 cursor-col-resize outline-none",
-                  resizing && "cursor-col-resize",
-                )}
-              >
-                <span
-                  className={cn(
-                    "absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-transparent transition-colors group-hover/resize:bg-border group-focus-visible/resize:bg-ring",
-                    resizing && "bg-ring",
-                  )}
-                />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="right" className="flex flex-col items-start gap-0.5 text-xs">
-              <span>
-                <strong>Drag</strong> to resize
-              </span>
-              <span className="flex items-center gap-1.5">
-                <strong>Click</strong> to collapse <Kbd>[</Kbd>
-              </span>
-            </TooltipContent>
-          </Tooltip>
+          <ResizeHandle
+            width={width}
+            resizing={resizing}
+            onPointerDown={onPointerDown}
+            onToggle={toggle}
+          />
         )}
       </aside>
     </div>
+  );
+}
+
+/** The open sidebar's right edge: drag (or arrow keys) to resize, click (or Enter) to collapse. */
+function ResizeHandle({
+  width,
+  resizing,
+  onPointerDown,
+  onToggle,
+}: {
+  width: number;
+  resizing: boolean;
+  onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => void;
+  onToggle: () => void;
+}) {
+  return (
+    <Tooltip delayDuration={400}>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label="Resize sidebar, or click to collapse"
+          onPointerDown={onPointerDown}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+              e.preventDefault();
+              setShell({
+                sidebarWidth: clampSidebarWidth(width + (e.key === "ArrowLeft" ? -16 : 16)),
+              });
+            }
+          }}
+          onClick={(e) => {
+            // Pointer clicks are handled on release; this is the keyboard's Enter/Space.
+            if (e.detail === 0) onToggle();
+          }}
+          className={cn(
+            "group/resize absolute inset-y-0 -right-1.5 z-10 w-3 cursor-col-resize outline-none",
+            resizing && "cursor-col-resize",
+          )}
+        >
+          <span
+            className={cn(
+              "absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-transparent transition-colors group-hover/resize:bg-border group-focus-visible/resize:bg-ring",
+              resizing && "bg-ring",
+            )}
+          />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="right" className="flex flex-col items-start gap-0.5 text-xs">
+        <span>
+          <strong>Drag</strong> to resize
+        </span>
+        <span className="flex items-center gap-1.5">
+          <strong>Click</strong> to collapse <Kbd>[</Kbd>
+        </span>
+      </TooltipContent>
+    </Tooltip>
   );
 }

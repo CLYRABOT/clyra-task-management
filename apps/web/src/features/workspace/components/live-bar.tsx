@@ -55,13 +55,7 @@ function SyncIndicator({
 }) {
   if (connection === "online" && pending === 0) return null;
   const offline = connection === "offline";
-  const label = offline
-    ? pending > 0
-      ? `Offline. ${pending} ${pending === 1 ? "change" : "changes"} will sync when you're back online`
-      : "Offline. Changes will sync when you're back online"
-    : pending > 0
-      ? `Saving ${pending} ${pending === 1 ? "change" : "changes"}…`
-      : "Connecting…";
+  const label = syncLabel(offline, pending);
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -87,6 +81,15 @@ function SyncIndicator({
       <TooltipContent>{label}</TooltipContent>
     </Tooltip>
   );
+}
+
+function syncLabel(offline: boolean, pending: number) {
+  const changes = `${pending} ${pending === 1 ? "change" : "changes"}`;
+  if (offline)
+    return pending > 0
+      ? `Offline. ${changes} will sync when you're back online`
+      : "Offline. Changes will sync when you're back online";
+  return pending > 0 ? `Saving ${changes}…` : "Connecting…";
 }
 
 function OnlineUsers({ users, meId }: { users: SyncedUser[]; meId: string }) {

@@ -10,6 +10,8 @@ import {
   newId,
   PRIORITIES,
   type Priority,
+  type SyncedProjectLabel,
+  type SyncedUser,
 } from "@clyra/domain";
 import { Button } from "@clyra/ui/components/button";
 import { Kbd } from "@clyra/ui/components/kbd";
@@ -54,6 +56,8 @@ const NO_DEFAULTS: ComposerDefaults = {
 
 /** How long to wait for the server before treating the create as queued (offline). */
 const SETTLE_MS = 4000;
+
+type PlannedValue = Parameters<typeof PlannedDatePicker>[0]["value"];
 
 export function InlineInitiativeComposer({
   workspaceId,
@@ -151,9 +155,6 @@ export function InlineInitiativeComposer({
   const values = useStore(form.store, (s) => s.values);
   const status = (values.status ?? "planned") as InitiativeStatus;
   const priority = (values.priority ?? 0) as Priority;
-  const owner = users.find((u) => u.id === values.ownerId);
-  const labelIds = values.labelIds ?? [];
-  const firstLabel = labels.find((l) => l.id === labelIds[0]);
 
   return (
     <form
@@ -249,57 +250,21 @@ export function InlineInitiativeComposer({
             {PRIORITIES[priority]?.label}
           </Pill>
         </PriorityPicker>
-        <PersonPicker
-          label="Set owner"
-          noneLabel="No owner"
+        <OwnerField
           users={users}
           value={values.ownerId ?? null}
           onChange={(id) => form.setFieldValue("ownerId", id)}
-        >
-          <Pill aria-label={`Owner: ${owner?.name ?? "None"}`}>
-            {owner ? (
-              <UserAvatar id={owner.id} name={owner.name} image={owner.image} className="size-4" />
-            ) : (
-              <UserRound className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            )}
-            {owner?.name ?? "Owner"}
-          </Pill>
-        </PersonPicker>
-        <PlannedDatePicker
-          label="Target date"
+        />
+        <TargetDateField
           value={values.targetDate ?? null}
           onChange={(d) => form.setFieldValue("targetDate", d)}
-        >
-          <Pill aria-label={`Target date: ${formatPlanned(values.targetDate) ?? "None"}`}>
-            <CalendarClock className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            {formatPlanned(values.targetDate) ?? "Target date"}
-          </Pill>
-        </PlannedDatePicker>
-        <ProjectLabelsPicker
+        />
+        <LabelsField
           labels={labels}
-          value={labelIds}
+          value={values.labelIds ?? []}
           onChange={(ids) => form.setFieldValue("labelIds", ids)}
           onCreate={(name, color) => createProjectLabel(workspaceId, { name, color })}
-        >
-          <Pill
-            aria-label={`Labels: ${labelIds.length === 0 ? "None" : labelIds.length === 1 ? firstLabel?.name : `${labelIds.length} labels`}`}
-          >
-            {firstLabel ? (
-              <span
-                aria-hidden="true"
-                className="size-2 rounded-full"
-                style={{ backgroundColor: firstLabel.color }}
-              />
-            ) : (
-              <Tag className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            )}
-            {labelIds.length === 0
-              ? "Labels"
-              : labelIds.length === 1
-                ? firstLabel?.name
-                : `${labelIds.length} labels`}
-          </Pill>
-        </ProjectLabelsPicker>
+        />
 
         <div className="ml-auto flex items-center gap-1.5">
           <Button
@@ -336,5 +301,88 @@ export function InlineInitiativeComposer({
         </div>
       )}
     </form>
+  );
+}
+
+function OwnerField({
+  users,
+  value,
+  onChange,
+}: {
+  users: SyncedUser[];
+  value: string | null;
+  onChange: (id: string | null) => void;
+}) {
+  const owner = users.find((u) => u.id === value);
+  return (
+    <PersonPicker
+      label="Set owner"
+      noneLabel="No owner"
+      users={users}
+      value={value}
+      onChange={onChange}
+    >
+      <Pill aria-label={`Owner: ${owner?.name ?? "None"}`}>
+        {owner ? (
+          <UserAvatar id={owner.id} name={owner.name} image={owner.image} className="size-4" />
+        ) : (
+          <UserRound className="size-3.5 text-muted-foreground" aria-hidden="true" />
+        )}
+        {owner?.name ?? "Owner"}
+      </Pill>
+    </PersonPicker>
+  );
+}
+
+function TargetDateField({
+  value,
+  onChange,
+}: {
+  value: PlannedValue;
+  onChange: (date: PlannedValue) => void;
+}) {
+  return (
+    <PlannedDatePicker label="Target date" value={value} onChange={onChange}>
+      <Pill aria-label={`Target date: ${formatPlanned(value) ?? "None"}`}>
+        <CalendarClock className="size-3.5 text-muted-foreground" aria-hidden="true" />
+        {formatPlanned(value) ?? "Target date"}
+      </Pill>
+    </PlannedDatePicker>
+  );
+}
+
+function LabelsField({
+  labels,
+  value: labelIds,
+  onChange,
+  onCreate,
+}: {
+  labels: SyncedProjectLabel[];
+  value: string[];
+  onChange: (ids: string[]) => void;
+  onCreate: (name: string, color: string) => SyncedProjectLabel;
+}) {
+  const firstLabel = labels.find((l) => l.id === labelIds[0]);
+  return (
+    <ProjectLabelsPicker labels={labels} value={labelIds} onChange={onChange} onCreate={onCreate}>
+      <Pill
+        aria-label={`Labels: ${labelIds.length === 0 ? "None" : labelIds.length === 1 ? firstLabel?.name : `${labelIds.length} labels`}`}
+      >
+        {firstLabel ? (
+          <span
+            aria-hidden="true"
+            className="size-2 rounded-full"
+            style={{ backgroundColor: firstLabel.color }}
+          />
+        ) : (
+          <Tag className="size-3.5 text-muted-foreground" aria-hidden="true" />
+        )}
+        {labelIds.length === 0
+          ? "Labels"
+          : labelIds.length === 1
+            ? firstLabel?.name
+            : `${labelIds.length} labels`}
+      </Pill>
+    </ProjectLabelsPicker>
   );
 }

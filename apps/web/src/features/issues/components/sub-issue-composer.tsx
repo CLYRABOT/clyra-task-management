@@ -1,11 +1,4 @@
-import {
-  createIssueSchema,
-  cycleName,
-  cyclePhase,
-  newId,
-  PRIORITIES,
-  type SyncedIssue,
-} from "@clyra/domain";
+import { createIssueSchema, cycleName, newId, PRIORITIES, type SyncedIssue } from "@clyra/domain";
 import { Button } from "@clyra/ui/components/button";
 import {
   DropdownMenu,
@@ -15,10 +8,8 @@ import {
 } from "@clyra/ui/components/dropdown-menu";
 import { toast } from "@clyra/ui/components/sonner";
 import { cn } from "@clyra/ui/lib/utils";
-import { Box, CalendarClock, MoreHorizontal, Tag, Triangle, UserRound } from "lucide-react";
+import { CalendarClock, MoreHorizontal, Triangle } from "lucide-react";
 import { type ComponentProps, type KeyboardEvent, useRef, useState } from "react";
-import { PriorityIcon } from "#/shared/components/status-icon.tsx";
-import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { useCycle, useTeamCycles } from "../data/cycles.ts";
 import {
   useAssignableUsers,
@@ -31,10 +22,9 @@ import {
 import { createIssue } from "../data/mutations.ts";
 import { useProjects } from "../data/project-hooks.ts";
 import { issuesStore } from "../data/store.ts";
-import { dueInfo } from "../lib/format.ts";
 import { orderedStates } from "../lib/view.ts";
 import { StateIcon, TeamIcon } from "./bits.tsx";
-import { CycleIcon, CyclePicker } from "./cycle-bits.tsx";
+import { CyclePicker } from "./cycle-bits.tsx";
 import {
   AssigneePicker,
   DueDatePicker,
@@ -45,7 +35,15 @@ import {
   StatusPicker,
   TeamPicker,
 } from "./pickers.tsx";
-import { ProjectIcon } from "./project-bits.tsx";
+import {
+  AssigneeChipContent,
+  CycleChipContent,
+  DueDateChipContent,
+  EstimateChipContent,
+  LabelsChipContent,
+  PriorityChipContent,
+  ProjectChipContent,
+} from "./property-chip-content.tsx";
 
 type Draft = {
   teamId: string;
@@ -107,15 +105,10 @@ export function SubIssueComposer({
     ...subIssueDefaults(parent, teamId),
   });
   const [draft, setDraft] = useState<Draft>(() => fresh(parent.teamId));
-  const [extra, setExtra] = useState<{ estimate: boolean; due: boolean }>({
-    estimate: false,
-    due: false,
-  });
+  const optional = useOptionalChips();
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
-  const estimateChip = useRef<HTMLButtonElement>(null);
-  const dueChip = useRef<HTMLButtonElement>(null);
 
   const teams = useTeams(workspaceId);
   const users = useUsers(workspaceId);
@@ -134,14 +127,6 @@ export function SubIssueComposer({
   const teamCycles = useTeamCycles(team);
   const cycle = useCycle(draft.cycleId);
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
-
-  // Set by the "more" menu; its picker opens once the menu has closed.
-  const pending = useRef<"estimate" | "due" | null>(null);
-  /** Show an optional property's chip; its picker opens when the menu finishes closing. */
-  const reveal = (key: "estimate" | "due") => {
-    pending.current = key;
-    setExtra((e) => ({ ...e, [key]: true }));
-  };
 
   const submit = async () => {
     if (saving) return;
@@ -275,8 +260,7 @@ export function SubIssueComposer({
         )}
         <PriorityPicker value={draft.priority as 0} onChange={(p) => set({ priority: p })}>
           <Chip aria-label={`Priority: ${PRIORITIES[draft.priority]?.label}`}>
-            <PriorityIcon level={draft.priority as 0} className="text-muted-foreground" />
-            {draft.priority === 0 ? "Priority" : PRIORITIES[draft.priority]?.label}
+            <PriorityChipContent priority={draft.priority} />
           </Chip>
         </PriorityPicker>
         <AssigneePicker
@@ -285,17 +269,7 @@ export function SubIssueComposer({
           onChange={(id) => set({ assigneeId: id })}
         >
           <Chip aria-label={`Assignee: ${assignee?.name ?? "None"}`}>
-            {assignee ? (
-              <UserAvatar
-                id={assignee.id}
-                name={assignee.name}
-                image={assignee.image}
-                className="size-4"
-              />
-            ) : (
-              <UserRound className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            )}
-            {assignee?.name ?? "Assignee"}
+            <AssigneeChipContent assignee={assignee} />
           </Chip>
         </AssigneePicker>
         <LabelsPicker
@@ -304,25 +278,7 @@ export function SubIssueComposer({
           onChange={(ids) => set({ labelIds: ids })}
         >
           <Chip aria-label="Labels">
-            {chosenLabels.length > 0 ? (
-              <span className="flex -space-x-0.5">
-                {chosenLabels.map((l) => (
-                  <span
-                    key={l.id}
-                    aria-hidden="true"
-                    className="size-2 rounded-full ring-1 ring-background"
-                    style={{ backgroundColor: l.color }}
-                  />
-                ))}
-              </span>
-            ) : (
-              <Tag className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            )}
-            {chosenLabels.length === 0
-              ? "Labels"
-              : chosenLabels.length === 1
-                ? chosenLabels[0]?.name
-                : `${chosenLabels.length} labels`}
+            <LabelsChipContent labels={chosenLabels} />
           </Chip>
         </LabelsPicker>
         <ProjectPicker
@@ -336,12 +292,7 @@ export function SubIssueComposer({
           }
         >
           <Chip aria-label={`Project: ${project?.name ?? "None"}`}>
-            {project ? (
-              <ProjectIcon project={project} className="size-3.5" />
-            ) : (
-              <Box className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            )}
-            <span className="truncate">{project?.name ?? "Project"}</span>
+            <ProjectChipContent project={project} truncate />
           </Chip>
         </ProjectPicker>
         {team?.cyclesEnabled && (
@@ -352,53 +303,17 @@ export function SubIssueComposer({
             onChange={(id) => set({ cycleId: id })}
           >
             <Chip aria-label={`Cycle: ${cycle ? cycleName(cycle) : "None"}`}>
-              <CycleIcon phase={cycle ? cyclePhase(cycle, teamCycles.today) : "none"} />
-              {cycle ? cycleName(cycle) : "Cycle"}
+              <CycleChipContent cycle={cycle} today={teamCycles.today} />
             </Chip>
           </CyclePicker>
         )}
-        {(extra.estimate || draft.estimate !== null) && (
-          <EstimatePicker value={draft.estimate} onChange={(v) => set({ estimate: v })}>
-            <Chip ref={estimateChip} aria-label={`Estimate: ${draft.estimate ?? "None"}`}>
-              <Triangle className="size-3 text-muted-foreground" aria-hidden="true" />
-              {draft.estimate === null ? "Estimate" : `${draft.estimate} pts`}
-            </Chip>
-          </EstimatePicker>
-        )}
-        {(extra.due || draft.dueDate !== null) && (
-          <DueDatePicker value={draft.dueDate} onChange={(d) => set({ dueDate: d })}>
-            <Chip ref={dueChip} aria-label={`Due date: ${draft.dueDate ?? "None"}`}>
-              <CalendarClock className="size-3.5 text-muted-foreground" aria-hidden="true" />
-              {draft.dueDate ? dueInfo(draft.dueDate).label : "Due date"}
-            </Chip>
-          </DueDatePicker>
-        )}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Chip aria-label="More properties" className="px-1.5">
-              <MoreHorizontal className="size-3.5" aria-hidden="true" />
-            </Chip>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="start"
-            className="w-44"
-            onCloseAutoFocus={(e) => {
-              const key = pending.current;
-              if (!key) return;
-              // Returning focus to the menu button would dismiss the picker as it opens.
-              e.preventDefault();
-              pending.current = null;
-              (key === "due" ? dueChip : estimateChip).current?.click();
-            }}
-          >
-            <DropdownMenuItem className="text-[13px]" onSelect={() => reveal("due")}>
-              <CalendarClock aria-hidden="true" /> Set due date
-            </DropdownMenuItem>
-            <DropdownMenuItem className="text-[13px]" onSelect={() => reveal("estimate")}>
-              <Triangle aria-hidden="true" /> Set estimate
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <OptionalPropertyChips
+          chips={optional}
+          estimate={draft.estimate}
+          dueDate={draft.dueDate}
+          onEstimateChange={(v) => set({ estimate: v })}
+          onDueDateChange={(d) => set({ dueDate: d })}
+        />
 
         <div className="ml-auto flex items-center gap-1.5">
           <Button type="button" variant="ghost" size="xs" onClick={onClose}>
@@ -416,6 +331,88 @@ export function SubIssueComposer({
         </div>
       </div>
     </section>
+  );
+}
+
+type OptionalKey = "estimate" | "due";
+
+/**
+ * Estimate and due date start hidden behind the "more" menu. Picking one there shows its chip
+ * and opens its picker once the menu has finished closing.
+ */
+function useOptionalChips() {
+  const [extra, setExtra] = useState<Record<OptionalKey, boolean>>({
+    estimate: false,
+    due: false,
+  });
+  const estimateChip = useRef<HTMLButtonElement>(null);
+  const dueChip = useRef<HTMLButtonElement>(null);
+  // Set by the "more" menu; its picker opens once the menu has closed.
+  const pending = useRef<OptionalKey | null>(null);
+  const reveal = (key: OptionalKey) => {
+    pending.current = key;
+    setExtra((e) => ({ ...e, [key]: true }));
+  };
+  const onMenuCloseAutoFocus = (e: Event) => {
+    const key = pending.current;
+    if (!key) return;
+    // Returning focus to the menu button would dismiss the picker as it opens.
+    e.preventDefault();
+    pending.current = null;
+    (key === "due" ? dueChip : estimateChip).current?.click();
+  };
+  return { extra, estimateChip, dueChip, reveal, onMenuCloseAutoFocus };
+}
+
+function OptionalPropertyChips({
+  chips,
+  estimate,
+  dueDate,
+  onEstimateChange,
+  onDueDateChange,
+}: {
+  chips: ReturnType<typeof useOptionalChips>;
+  estimate: number | null;
+  dueDate: string | null;
+  onEstimateChange: (estimate: number | null) => void;
+  onDueDateChange: (dueDate: string | null) => void;
+}) {
+  return (
+    <>
+      {(chips.extra.estimate || estimate !== null) && (
+        <EstimatePicker value={estimate} onChange={onEstimateChange}>
+          <Chip ref={chips.estimateChip} aria-label={`Estimate: ${estimate ?? "None"}`}>
+            <EstimateChipContent estimate={estimate} />
+          </Chip>
+        </EstimatePicker>
+      )}
+      {(chips.extra.due || dueDate !== null) && (
+        <DueDatePicker value={dueDate} onChange={onDueDateChange}>
+          <Chip ref={chips.dueChip} aria-label={`Due date: ${dueDate ?? "None"}`}>
+            <DueDateChipContent dueDate={dueDate} />
+          </Chip>
+        </DueDatePicker>
+      )}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Chip aria-label="More properties" className="px-1.5">
+            <MoreHorizontal className="size-3.5" aria-hidden="true" />
+          </Chip>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="start"
+          className="w-44"
+          onCloseAutoFocus={chips.onMenuCloseAutoFocus}
+        >
+          <DropdownMenuItem className="text-[13px]" onSelect={() => chips.reveal("due")}>
+            <CalendarClock aria-hidden="true" /> Set due date
+          </DropdownMenuItem>
+          <DropdownMenuItem className="text-[13px]" onSelect={() => chips.reveal("estimate")}>
+            <Triangle aria-hidden="true" /> Set estimate
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
   );
 }
 

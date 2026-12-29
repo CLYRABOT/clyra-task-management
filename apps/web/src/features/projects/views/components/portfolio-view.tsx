@@ -62,11 +62,6 @@ export function PortfolioView({
 }
 
 function PortfolioRow({ row: r, workspaceKey }: { row: ProjectRow; workspaceKey: string }) {
-  const due = dueText(r);
-  const target =
-    r.project.targetDate && r.project.targetDateResolution
-      ? formatPlanned({ date: r.project.targetDate, resolution: r.project.targetDateResolution })
-      : null;
   return (
     <li>
       <Link
@@ -77,41 +72,7 @@ function PortfolioRow({ row: r, workspaceKey }: { row: ProjectRow; workspaceKey:
           "min-h-16 border-b px-4 py-2.5 text-[13px] outline-none hover:bg-accent/40 focus-visible:bg-accent/40 md:px-6",
         )}
       >
-        <span className="flex min-w-0 items-center gap-3">
-          <span
-            className="flex size-8 shrink-0 items-center justify-center rounded-lg border"
-            style={{ backgroundColor: `${r.project.color ?? "#71717a"}14` }}
-          >
-            <ProjectIcon project={r.project} />
-          </span>
-          <span className="flex min-w-0 flex-col">
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="truncate font-medium">{r.project.name}</span>
-              {r.teams.map((t) => (
-                <span key={t.id} className="shrink-0 font-mono text-[11px] text-muted-foreground">
-                  {t.key}
-                </span>
-              ))}
-            </span>
-            <span className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
-              {r.lead && (
-                <>
-                  <UserAvatar
-                    id={r.lead.id}
-                    name={r.lead.name}
-                    image={r.lead.image}
-                    className="size-4"
-                  />
-                  <span className="truncate">{r.lead.name}</span>
-                  <span aria-hidden="true">·</span>
-                </>
-              )}
-              <span className={cn("shrink-0", r.stale && "text-amber-600 dark:text-amber-400")}>
-                {r.lastUpdateAt ? `Updated ${relativeTime(r.lastUpdateAt)}` : "No updates yet"}
-              </span>
-            </span>
-          </span>
-        </span>
+        <ProjectCell row={r} />
         <span className="hidden md:block">
           <Health health={r.health} tinted className="text-[12px] font-medium" />
         </span>
@@ -121,52 +82,113 @@ function PortfolioRow({ row: r, workspaceKey }: { row: ProjectRow; workspaceKey:
             {r.stats.total ? `${Math.round(r.progress * 100)}%` : "—"}
           </span>
         </span>
-        <span className="hidden text-right tabular-nums md:block">
-          {r.stats.total ? (
-            <>
-              {r.stats.done}
-              <span className="text-muted-foreground">/{r.stats.total}</span>
-              {r.stats.overdue > 0 && (
-                <span className="block text-[11px] text-red-600 dark:text-red-400">
-                  {r.stats.overdue} overdue
-                </span>
-              )}
-            </>
-          ) : (
-            <span className="text-muted-foreground">—</span>
-          )}
-        </span>
-        <span className="hidden min-w-0 items-center gap-1.5 md:flex">
-          {r.nextMilestone ? (
-            <>
-              <Diamond className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-              <span className="truncate">{r.nextMilestone.name}</span>
-              {r.nextMilestone.targetDate && (
-                <span className="shrink-0 text-[12px] text-muted-foreground">
-                  {shortDay(r.nextMilestone.targetDate)}
-                </span>
-              )}
-            </>
-          ) : (
-            <span className="text-muted-foreground">—</span>
-          )}
-        </span>
-        <span className="flex flex-col items-end text-right md:items-start md:text-left">
-          <span className={cn("text-[13px]", !target && "text-muted-foreground")}>
-            {target ?? "—"}
-          </span>
-          {due && (
-            <span
-              className={cn(
-                "text-[11px]",
-                due.late ? "text-red-600 dark:text-red-400" : "text-muted-foreground",
-              )}
-            >
-              {due.text}
-            </span>
-          )}
-        </span>
+        <IssuesCell stats={r.stats} />
+        <MilestoneCell milestone={r.nextMilestone} />
+        <TargetCell row={r} />
       </Link>
     </li>
+  );
+}
+
+function ProjectCell({ row: r }: { row: ProjectRow }) {
+  return (
+    <span className="flex min-w-0 items-center gap-3">
+      <span
+        className="flex size-8 shrink-0 items-center justify-center rounded-lg border"
+        style={{ backgroundColor: `${r.project.color ?? "#71717a"}14` }}
+      >
+        <ProjectIcon project={r.project} />
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="truncate font-medium">{r.project.name}</span>
+          {r.teams.map((t) => (
+            <span key={t.id} className="shrink-0 font-mono text-[11px] text-muted-foreground">
+              {t.key}
+            </span>
+          ))}
+        </span>
+        <span className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
+          {r.lead && (
+            <>
+              <UserAvatar
+                id={r.lead.id}
+                name={r.lead.name}
+                image={r.lead.image}
+                className="size-4"
+              />
+              <span className="truncate">{r.lead.name}</span>
+              <span aria-hidden="true">·</span>
+            </>
+          )}
+          <span className={cn("shrink-0", r.stale && "text-amber-600 dark:text-amber-400")}>
+            {r.lastUpdateAt ? `Updated ${relativeTime(r.lastUpdateAt)}` : "No updates yet"}
+          </span>
+        </span>
+      </span>
+    </span>
+  );
+}
+
+function IssuesCell({ stats }: { stats: ProjectRow["stats"] }) {
+  return (
+    <span className="hidden text-right tabular-nums md:block">
+      {stats.total ? (
+        <>
+          {stats.done}
+          <span className="text-muted-foreground">/{stats.total}</span>
+          {stats.overdue > 0 && (
+            <span className="block text-[11px] text-red-600 dark:text-red-400">
+              {stats.overdue} overdue
+            </span>
+          )}
+        </>
+      ) : (
+        <span className="text-muted-foreground">—</span>
+      )}
+    </span>
+  );
+}
+
+function MilestoneCell({ milestone }: { milestone: ProjectRow["nextMilestone"] }) {
+  return (
+    <span className="hidden min-w-0 items-center gap-1.5 md:flex">
+      {milestone ? (
+        <>
+          <Diamond className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="truncate">{milestone.name}</span>
+          {milestone.targetDate && (
+            <span className="shrink-0 text-[12px] text-muted-foreground">
+              {shortDay(milestone.targetDate)}
+            </span>
+          )}
+        </>
+      ) : (
+        <span className="text-muted-foreground">—</span>
+      )}
+    </span>
+  );
+}
+
+function TargetCell({ row: r }: { row: ProjectRow }) {
+  const due = dueText(r);
+  const target =
+    r.project.targetDate && r.project.targetDateResolution
+      ? formatPlanned({ date: r.project.targetDate, resolution: r.project.targetDateResolution })
+      : null;
+  return (
+    <span className="flex flex-col items-end text-right md:items-start md:text-left">
+      <span className={cn("text-[13px]", !target && "text-muted-foreground")}>{target ?? "—"}</span>
+      {due && (
+        <span
+          className={cn(
+            "text-[11px]",
+            due.late ? "text-red-600 dark:text-red-400" : "text-muted-foreground",
+          )}
+        >
+          {due.text}
+        </span>
+      )}
+    </span>
   );
 }

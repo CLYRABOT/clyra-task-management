@@ -4,6 +4,7 @@
  * Restore. Restoring puts the old body into the live editor, so it reaches collaborators like any
  * edit and Undo takes it back; the server keeps the body it replaces as a version first.
  */
+import type { DocumentVersion, SyncedUser } from "@clyra/domain";
 import type { JSONContent } from "@clyra/richtext";
 import { Button } from "@clyra/ui/components/button";
 import {
@@ -116,8 +117,6 @@ export function VersionHistoryDialog({
     }
   }
 
-  const userOf = (id: string) => users.find((u) => u.id === id);
-
   return (
     <Dialog
       open={open}
@@ -141,12 +140,7 @@ export function VersionHistoryDialog({
                 <Switch id="version-compare" checked={compare} onCheckedChange={setCompare} />
                 <Label htmlFor="version-compare">Highlight changes</Label>
               </div>
-              {compare && preview && (preview.changed > 0 || preview.addedSince > 0) && (
-                <span className="text-muted-foreground">
-                  {preview.changed} block{preview.changed === 1 ? "" : "s"} differ
-                  {preview.addedSince > 0 && ` · ${preview.addedSince} added since`}
-                </span>
-              )}
+              {compare && preview && <ChangeSummary preview={preview} />}
               {canEdit && (
                 <Button
                   size="sm"
@@ -159,79 +153,125 @@ export function VersionHistoryDialog({
               )}
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-8 py-6">
-              {preview ? (
-                <LazyRichEditor
-                  key={`${selected}-${compare}`}
-                  content={preview.doc}
-                  canEdit={false}
-                  workspaceId={workspaceId}
-                  label="Version preview"
-                  className="text-[15px] leading-relaxed"
-                />
-              ) : (
-                !isPending &&
-                versions?.length === 0 && (
-                  <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-sm text-muted-foreground">
-                    <History className="size-8" aria-hidden="true" />
-                    No versions yet. One is saved a few minutes after the document is edited.
-                  </div>
-                )
-              )}
+              <VersionPreview
+                previewKey={`${selected}-${compare}`}
+                preview={preview}
+                empty={!isPending && versions?.length === 0}
+                workspaceId={workspaceId}
+              />
             </div>
           </div>
-          <nav
-            aria-label="Versions"
-            className="w-64 shrink-0 overflow-y-auto border-l bg-subtle/40 p-2"
-          >
-            {groups.map((g) => (
-              <div key={g.day} className="mb-3">
-                <div className="px-2 py-1 text-xs font-medium text-muted-foreground">{g.day}</div>
-                {g.items.map((v) => {
-                  const kind = KIND_LABEL[v.kind];
-                  return (
-                    <button
-                      key={v.id}
-                      type="button"
-                      aria-current={v.id === selected ? "true" : undefined}
-                      onClick={() => setPicked(v.id)}
-                      className={cn(
-                        "flex w-full flex-col gap-1 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent",
-                        v.id === selected && "bg-accent",
-                      )}
-                    >
-                      <span className="flex items-center gap-2">
-                        {timeLabel(v.createdAt)}
-                        {kind && <span className="text-xs text-muted-foreground">{kind}</span>}
-                      </span>
-                      {v.authorIds.length > 0 && (
-                        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                          <span className="flex -space-x-1">
-                            {v.authorIds.slice(0, 3).map((id) => {
-                              const u = userOf(id);
-                              return (
-                                <UserAvatar
-                                  key={id}
-                                  id={id}
-                                  name={u?.name ?? "Someone"}
-                                  image={u?.image ?? null}
-                                  className="size-4 ring-1 ring-background"
-                                />
-                              );
-                            })}
-                          </span>
-                          <span className="truncate">
-                            {v.authorIds.map((id) => userOf(id)?.name ?? "Someone").join(", ")}
-                          </span>
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
-          </nav>
+          <VersionList groups={groups} selected={selected} users={users} onPick={setPicked} />
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+type Preview = ReturnType<typeof highlightChanges>;
+
+function ChangeSummary({ preview }: { preview: Preview }) {
+  if (preview.changed === 0 && preview.addedSince === 0) return null;
+  return (
+    <span className="text-muted-foreground">
+      {preview.changed} block{preview.changed === 1 ? "" : "s"} differ
+      {preview.addedSince > 0 && ` · ${preview.addedSince} added since`}
+    </span>
+  );
+}
+
+function VersionPreview({
+  previewKey,
+  preview,
+  empty,
+  workspaceId,
+}: {
+  /** Remounts the read-only editor when the version or the highlighting changes. */
+  previewKey: string;
+  preview: Preview | null;
+  empty: boolean;
+  workspaceId: string;
+}) {
+  if (preview)
+    return (
+      <LazyRichEditor
+        key={previewKey}
+        content={preview.doc}
+        canEdit={false}
+        workspaceId={workspaceId}
+        label="Version preview"
+        className="text-[15px] leading-relaxed"
+      />
+    );
+  if (!empty) return null;
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-sm text-muted-foreground">
+      <History className="size-8" aria-hidden="true" />
+      No versions yet. One is saved a few minutes after the document is edited.
+    </div>
+  );
+}
+
+function VersionList({
+  groups,
+  selected,
+  users,
+  onPick,
+}: {
+  groups: { day: string; items: DocumentVersion[] }[];
+  selected: string | null;
+  users: SyncedUser[];
+  onPick: (id: string) => void;
+}) {
+  const userOf = (id: string) => users.find((u) => u.id === id);
+  return (
+    <nav aria-label="Versions" className="w-64 shrink-0 overflow-y-auto border-l bg-subtle/40 p-2">
+      {groups.map((g) => (
+        <div key={g.day} className="mb-3">
+          <div className="px-2 py-1 text-xs font-medium text-muted-foreground">{g.day}</div>
+          {g.items.map((v) => {
+            const kind = KIND_LABEL[v.kind];
+            return (
+              <button
+                key={v.id}
+                type="button"
+                aria-current={v.id === selected ? "true" : undefined}
+                onClick={() => onPick(v.id)}
+                className={cn(
+                  "flex w-full flex-col gap-1 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent",
+                  v.id === selected && "bg-accent",
+                )}
+              >
+                <span className="flex items-center gap-2">
+                  {timeLabel(v.createdAt)}
+                  {kind && <span className="text-xs text-muted-foreground">{kind}</span>}
+                </span>
+                {v.authorIds.length > 0 && (
+                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <span className="flex -space-x-1">
+                      {v.authorIds.slice(0, 3).map((id) => {
+                        const u = userOf(id);
+                        return (
+                          <UserAvatar
+                            key={id}
+                            id={id}
+                            name={u?.name ?? "Someone"}
+                            image={u?.image ?? null}
+                            className="size-4 ring-1 ring-background"
+                          />
+                        );
+                      })}
+                    </span>
+                    <span className="truncate">
+                      {v.authorIds.map((id) => userOf(id)?.name ?? "Someone").join(", ")}
+                    </span>
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      ))}
+    </nav>
   );
 }

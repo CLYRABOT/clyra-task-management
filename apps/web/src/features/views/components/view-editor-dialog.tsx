@@ -60,6 +60,40 @@ export type ViewEditorTarget =
     }
   | { mode: "edit"; view: SyncedView };
 
+/** Who can see a new view. Guests can only make personal views. */
+function ScopeField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const workspace = useCurrentWorkspace();
+  const teams = useTeams(workspace.id);
+  const guest = workspace.role === "guest";
+  return (
+    <Field>
+      <FieldLabel htmlFor="view-scope">Who can see it</FieldLabel>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger id="view-scope" className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="personal">Only me</SelectItem>
+          {!guest && <SelectItem value="workspace">Everyone in the workspace</SelectItem>}
+          {!guest && teams.length > 0 && (
+            <>
+              <SelectSeparator />
+              <SelectGroup>
+                <SelectLabel>Team</SelectLabel>
+                {teams.map((t) => (
+                  <SelectItem key={t.id} value={`team:${t.id}`}>
+                    {t.name}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </>
+          )}
+        </SelectContent>
+      </Select>
+    </Field>
+  );
+}
+
 export function ViewEditorDialog({
   open,
   onOpenChange,
@@ -70,9 +104,7 @@ export function ViewEditorDialog({
   target: ViewEditorTarget;
 }) {
   const workspace = useCurrentWorkspace();
-  const teams = useTeams(workspace.id);
   const navigate = useNavigate();
-  const guest = workspace.role === "guest";
   const editing = target.mode === "edit" ? target.view : null;
   const kind = editing?.kind ?? (target.mode === "create" ? target.kind : "issue");
   const [look, setLook] = useState({
@@ -167,33 +199,7 @@ export function ViewEditorDialog({
           <form.AppField name="description">
             {(f) => <f.TextField label="Description" placeholder="Optional" />}
           </form.AppField>
-          {!editing && (
-            <Field>
-              <FieldLabel htmlFor="view-scope">Who can see it</FieldLabel>
-              <Select value={placement} onValueChange={setPlacement}>
-                <SelectTrigger id="view-scope" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="personal">Only me</SelectItem>
-                  {!guest && <SelectItem value="workspace">Everyone in the workspace</SelectItem>}
-                  {!guest && teams.length > 0 && (
-                    <>
-                      <SelectSeparator />
-                      <SelectGroup>
-                        <SelectLabel>Team</SelectLabel>
-                        {teams.map((t) => (
-                          <SelectItem key={t.id} value={`team:${t.id}`}>
-                            {t.name}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </>
-                  )}
-                </SelectContent>
-              </Select>
-            </Field>
-          )}
+          {!editing && <ScopeField value={placement} onChange={setPlacement} />}
           <FormAlert message={formError} />
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>

@@ -2,7 +2,7 @@ import { Command as CommandPrimitive } from "cmdk";
 import { Check, ChevronRight } from "lucide-react";
 import { type ReactNode, useContext, useEffect, useRef } from "react";
 import { cn } from "../../lib/utils.ts";
-import { PickerSubTriggerContext, usePicker } from "./context.ts";
+import { type PickerContextValue, PickerSubTriggerContext, usePicker } from "./context.ts";
 import { RowPreview } from "./preview.tsx";
 
 export type PickerItemProps = {
@@ -66,29 +66,8 @@ export function PickerItem({
     onSelect?.(value);
     if (closeOnSelect ?? picker.closeOnSelect) picker.setOpen(false);
   };
-  // The registered handler must see the latest props without re-registering every render.
-  const pickRef = useRef(pick);
-  pickRef.current = pick;
-
-  const { registerShortcut, registerRowText } = picker;
-  useEffect(() => {
-    if (!shortcut || disabled) return;
-    return registerShortcut(shortcut, () => pickRef.current());
-  }, [shortcut, disabled, registerShortcut]);
-
   const text = textValue ?? (typeof children === "string" ? children : "");
-  useEffect(() => (text ? registerRowText(text) : undefined), [text, registerRowText]);
-
-  // Inside a PickerSub's trigger: ArrowRight or the ▸ opens the submenu.
-  const sub = useContext(PickerSubTriggerContext);
-  const subRef = useRef(sub);
-  subRef.current = sub;
-  const hasSub = sub !== null;
-  const { registerSub } = picker;
-  useEffect(() => {
-    if (!hasSub || disabled) return;
-    return registerSub(value, () => subRef.current?.setOpen(true));
-  }, [hasSub, disabled, value, registerSub]);
+  const sub = useRowRegistration({ picker, value, text, shortcut, disabled, pick });
 
   const row = (
     <CommandPrimitive.Item
@@ -111,32 +90,7 @@ export function PickerItem({
       )}
       <span className="min-w-0 truncate font-medium">{children}</span>
       {suffix && <span className="shrink-0 text-xs text-muted-foreground">{suffix}</span>}
-      <span className="ml-auto flex shrink-0 items-center gap-2 pl-2">
-        {meta && <span className="text-xs text-muted-foreground">{meta}</span>}
-        {!picker.multiple && checked && <Check className="size-3.5" aria-hidden="true" />}
-        {shortcut && (
-          <span className="w-3 text-center font-mono text-xs text-muted-foreground tabular-nums">
-            {shortcut}
-          </span>
-        )}
-        {sub && (
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-label="Open submenu"
-            data-slot="picker-sub-chevron"
-            // The row picks on click; the ▸ only opens the submenu.
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              sub.setOpen(!sub.open);
-            }}
-            className="-mr-1 flex size-5 items-center justify-center rounded text-muted-foreground hover:bg-background/60 hover:text-foreground"
-          >
-            <ChevronRight className="size-3.5" aria-hidden="true" />
-          </button>
-        )}
-      </span>
+      <RowEnd meta={meta} checked={!picker.multiple && checked} shortcut={shortcut} sub={sub} />
     </CommandPrimitive.Item>
   );
   if (!preview) return row;
@@ -144,6 +98,90 @@ export function PickerItem({
     <RowPreview value={value} preview={preview} className={previewClassName}>
       {row}
     </RowPreview>
+  );
+}
+
+type SubTrigger = { open: boolean; setOpen: (open: boolean) => void } | null;
+
+/** Registers the row's digit shortcut and search text, and the submenu when it owns one. */
+function useRowRegistration({
+  picker,
+  value,
+  text,
+  shortcut,
+  disabled,
+  pick,
+}: {
+  picker: PickerContextValue;
+  value: string;
+  text: string;
+  shortcut?: string;
+  disabled?: boolean;
+  pick: () => void;
+}): SubTrigger {
+  // The registered handler must see the latest props without re-registering every render.
+  const pickRef = useRef(pick);
+  pickRef.current = pick;
+
+  const { registerShortcut, registerRowText, registerSub } = picker;
+  useEffect(() => {
+    if (!shortcut || disabled) return;
+    return registerShortcut(shortcut, () => pickRef.current());
+  }, [shortcut, disabled, registerShortcut]);
+
+  useEffect(() => (text ? registerRowText(text) : undefined), [text, registerRowText]);
+
+  // Inside a PickerSub's trigger: ArrowRight or the ▸ opens the submenu.
+  const sub = useContext(PickerSubTriggerContext);
+  const subRef = useRef(sub);
+  subRef.current = sub;
+  const hasSub = sub !== null;
+  useEffect(() => {
+    if (!hasSub || disabled) return;
+    return registerSub(value, () => subRef.current?.setOpen(true));
+  }, [hasSub, disabled, value, registerSub]);
+  return sub;
+}
+
+/** The row's right side: meta, the single-choice check, the shortcut digit and the submenu ▸. */
+function RowEnd({
+  meta,
+  checked,
+  shortcut,
+  sub,
+}: {
+  meta?: ReactNode;
+  checked: boolean;
+  shortcut?: string;
+  sub: SubTrigger;
+}) {
+  return (
+    <span className="ml-auto flex shrink-0 items-center gap-2 pl-2">
+      {meta && <span className="text-xs text-muted-foreground">{meta}</span>}
+      {checked && <Check className="size-3.5" aria-hidden="true" />}
+      {shortcut && (
+        <span className="w-3 text-center font-mono text-xs text-muted-foreground tabular-nums">
+          {shortcut}
+        </span>
+      )}
+      {sub && (
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label="Open submenu"
+          data-slot="picker-sub-chevron"
+          // The row picks on click; the ▸ only opens the submenu.
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            sub.setOpen(!sub.open);
+          }}
+          className="-mr-1 flex size-5 items-center justify-center rounded text-muted-foreground hover:bg-background/60 hover:text-foreground"
+        >
+          <ChevronRight className="size-3.5" aria-hidden="true" />
+        </button>
+      )}
+    </span>
   );
 }
 

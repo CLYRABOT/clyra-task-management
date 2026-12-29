@@ -1,63 +1,32 @@
-import {
-  type CreateProjectInput,
-  createProjectSchema,
-  type MilestoneInput,
-  newId,
-  PRIORITIES,
-  PROJECT_STATUSES,
-  type Priority,
-} from "@clyra/domain";
+import type { MilestoneInput } from "@clyra/domain";
 import { Button } from "@clyra/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@clyra/ui/components/dialog";
 import { Kbd } from "@clyra/ui/components/kbd";
-import { toast } from "@clyra/ui/components/sonner";
 import { useStore } from "@tanstack/react-form";
 import { useParams } from "@tanstack/react-router";
+import { ChevronRight, Diamond, Plus, X } from "lucide-react";
+import { useState } from "react";
 import {
-  CalendarClock,
-  CalendarPlus,
-  ChevronRight,
-  Diamond,
-  Link2,
-  Plus,
-  Tag,
-  UserRound,
-  Users,
-  X,
-} from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import {
-  createProject,
-  createProjectLabel,
   LazyRichEditor,
-  Pill,
-  PriorityPicker,
   ProjectIcon,
-  ProjectStatusIcon,
-  type RichEditorHandle,
-  TeamIcon,
   useActiveTeams,
   useProjectLabels,
   useProjects,
   useUsers,
 } from "#/features/issues/index.ts";
-import { PriorityIcon } from "#/shared/components/status-icon.tsx";
-import { UserAvatar } from "#/shared/components/user-avatar.tsx";
-import { FormAlert, toErrors, useAppForm } from "#/shared/form/index.ts";
+import { FormAlert, toErrors } from "#/shared/form/index.ts";
 import { useShortcut } from "#/shared/lib/shortcuts.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { closeCreateProject, openCreateProject, useProjectsUi } from "../ui-store.ts";
+import { PropertyPills, TeamsField } from "./create-project-fields.tsx";
 import { ProjectIconPicker } from "./icon-picker.tsx";
 import { MilestoneComposer } from "./milestone-composer.tsx";
-import { formatPlanned, PlannedDatePicker } from "./planned-date-picker.tsx";
+import { formatPlanned } from "./planned-date-picker.tsx";
 import {
-  DependenciesPicker,
-  LeadPicker,
-  MembersPicker,
-  ProjectLabelsPicker,
-  ProjectStatusPicker,
-  TeamsPicker,
-} from "./project-pickers.tsx";
+  type CreateProjectFormApi,
+  useCreateProjectForm,
+  withDefaults,
+} from "./use-create-project-form.ts";
 
 /**
  * The create-project dialog plus its "N then P" shortcut. Mount once in the app shell; open it
@@ -95,96 +64,9 @@ function CreateProjectForm({ workspaceId, teamId }: { workspaceId: string; teamI
   const users = useUsers(workspaceId);
   const labels = useProjectLabels(workspaceId);
   const projects = useProjects(workspaceId);
-  const editor = useRef<RichEditorHandle>(null);
-  const [formError, setFormError] = useState<string | null>(null);
-
-  // Computed once per mount: a new defaultValues object on every render would reset the form.
-  const [initial] = useState<CreateProjectInput>(() => ({
-    id: newId(),
-    name: "",
-    summary: "",
-    icon: null,
-    color: null,
-    status: "backlog",
-    priority: 0,
-    leadId: null,
-    teamIds: [teamId],
-    memberIds: [],
-    labelIds: [],
-    startDate: null,
-    targetDate: null,
-    description: null,
-    milestones: [],
-    blockedByIds: [],
-  }));
-
-  const form = useAppForm({
-    defaultValues: initial,
-    validators: { onSubmit: createProjectSchema },
-    onSubmit: async ({ value, formApi }) => {
-      setFormError(null);
-      const description = editor.current?.isEmpty() ? null : (editor.current?.getJSON() ?? null);
-      const saving = createProject(workspaceId, {
-        ...value,
-        summary: value.summary?.trim() || null,
-        description: description as Record<string, unknown> | null,
-      });
-      // Wait briefly for the server so a taken name shows on the field; offline, the change is
-      // queued and the dialog closes anyway (a later rejection still shows as a toast).
-      const settled = await Promise.race([
-        saving.then(
-          () => "ok" as const,
-          (e: unknown) => e,
-        ),
-        new Promise<"queued">((r) => setTimeout(() => r("queued"), 4000)),
-      ]);
-      if (settled === "ok" || settled === "queued") {
-        toast.success(`Created ${value.name.trim()}`);
-        closeCreateProject();
-        return;
-      }
-      const err = settled as { message?: string; field?: string };
-      if (err.field === "name")
-        formApi.setFieldMeta("name", (m) => ({
-          ...m,
-          isTouched: true,
-          errorMap: { ...m.errorMap, onSubmit: err.message },
-        }));
-      else setFormError(err.message ?? "Couldn't create the project");
-    },
-  });
-
-  // ⌘/Ctrl+Enter submits from anywhere in the dialog.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault();
-        void form.handleSubmit();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [form]);
-
-  const values = useStore(form.store, (s) => s.values);
-  // Defaults are set at mount; these only satisfy the schema's optional input type.
-  const v = {
-    ...values,
-    status: values.status ?? "backlog",
-    priority: values.priority ?? 0,
-    teamIds: values.teamIds ?? [],
-    memberIds: values.memberIds ?? [],
-    labelIds: values.labelIds ?? [],
-    milestones: values.milestones ?? [],
-    blockedByIds: values.blockedByIds ?? [],
-  };
+  const { form, editor, formError } = useCreateProjectForm(workspaceId, teamId);
+  const v = withDefaults(useStore(form.store, (s) => s.values));
   const startError = useStore(form.store, (s) => s.fieldMeta.startDate?.errors);
-  const chosenTeams = teams.filter((t) => v.teamIds.includes(t.id));
-  const status = PROJECT_STATUSES.find((s) => s.id === v.status) ?? PROJECT_STATUSES[0];
-  const lead = users.find((u) => u.id === v.leadId);
-  const members = users.filter((u) => v.memberIds.includes(u.id));
-  const chosenLabels = labels.filter((l) => v.labelIds.includes(l.id));
-  const blockers = projects.filter((p) => v.blockedByIds.includes(p.id));
 
   return (
     <form
@@ -196,30 +78,11 @@ function CreateProjectForm({ workspaceId, teamId }: { workspaceId: string; teamI
       }}
     >
       <div className="flex items-center gap-1.5 px-4 pt-4 text-[13px]">
-        <TeamsPicker
+        <TeamsField
           teams={teams}
           value={v.teamIds}
           onChange={(ids) => form.setFieldValue("teamIds", ids)}
-        >
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            className="h-6 gap-1.5 px-1.5 text-[12px] font-medium"
-            aria-label={`Teams: ${chosenTeams.map((t) => t.name).join(", ")}`}
-          >
-            <span className="flex -space-x-1">
-              {chosenTeams.slice(0, 3).map((t) => (
-                <TeamIcon
-                  key={t.id}
-                  team={t}
-                  className="size-3.5 text-[8px] ring-1 ring-background"
-                />
-              ))}
-            </span>
-            {chosenTeams.length === 1 ? chosenTeams[0]?.key : `${chosenTeams.length} teams`}
-          </Button>
-        </TeamsPicker>
+        />
         <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
         <DialogTitle className="text-[13px] font-medium">New project</DialogTitle>
         <DialogDescription className="sr-only">
@@ -240,8 +103,8 @@ function CreateProjectForm({ workspaceId, teamId }: { workspaceId: string; teamI
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="px-6 pt-5">
           <ProjectIconPicker
-            icon={v.icon ?? null}
-            color={v.color ?? null}
+            icon={v.icon}
+            color={v.color}
             onChange={(next) => {
               form.setFieldValue("icon", next.icon);
               form.setFieldValue("color", next.color);
@@ -253,172 +116,22 @@ function CreateProjectForm({ workspaceId, teamId }: { workspaceId: string; teamI
               className="flex size-10 items-center justify-center rounded-lg border bg-subtle shadow-xs transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50"
             >
               <ProjectIcon
-                project={{ icon: v.icon ?? null, color: v.color ?? null }}
+                project={{ icon: v.icon, color: v.color }}
                 className="size-5 text-[18px]"
               />
             </button>
           </ProjectIconPicker>
-
-          <form.Field name="name">
-            {(f) => {
-              const invalid = f.state.meta.isTouched && !f.state.meta.isValid;
-              return (
-                <>
-                  <input
-                    // biome-ignore lint/a11y/noAutofocus: the dialog exists to name a project
-                    autoFocus
-                    aria-label="Project name"
-                    aria-invalid={invalid}
-                    placeholder="Project name"
-                    value={f.state.value}
-                    onChange={(e) => f.handleChange(e.target.value)}
-                    onBlur={f.handleBlur}
-                    className="mt-4 w-full bg-transparent text-2xl font-semibold tracking-tight outline-none placeholder:text-muted-foreground/50"
-                  />
-                  {invalid && (
-                    <p role="alert" className="mt-1 text-xs text-destructive">
-                      {toErrors(f.state.meta.errors)[0]?.message}
-                    </p>
-                  )}
-                </>
-              );
-            }}
-          </form.Field>
-          <form.Field name="summary">
-            {(f) => (
-              <input
-                aria-label="Summary"
-                placeholder="Add a short summary…"
-                value={f.state.value ?? ""}
-                onChange={(e) => f.handleChange(e.target.value)}
-                maxLength={255}
-                className="mt-1.5 w-full bg-transparent text-[15px] text-muted-foreground outline-none placeholder:text-muted-foreground/50"
-              />
-            )}
-          </form.Field>
+          <NameFields form={form} />
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 px-6 pt-4">
-          <ProjectStatusPicker value={v.status} onChange={(s) => form.setFieldValue("status", s)}>
-            <Pill aria-label={`Status: ${status.label}`}>
-              <ProjectStatusIcon status={v.status} />
-              {status.label}
-            </Pill>
-          </ProjectStatusPicker>
-          <PriorityPicker
-            value={v.priority as Priority}
-            onChange={(p) => form.setFieldValue("priority", p)}
-          >
-            <Pill aria-label={`Priority: ${PRIORITIES[v.priority as Priority]?.label}`}>
-              <PriorityIcon level={v.priority as Priority} className="text-muted-foreground" />
-              {PRIORITIES[v.priority as Priority]?.label}
-            </Pill>
-          </PriorityPicker>
-          <LeadPicker
-            users={users}
-            value={v.leadId ?? null}
-            onChange={(id) => form.setFieldValue("leadId", id)}
-          >
-            <Pill aria-label={`Lead: ${lead?.name ?? "None"}`}>
-              {lead ? (
-                <UserAvatar id={lead.id} name={lead.name} image={lead.image} className="size-4" />
-              ) : (
-                <UserRound className="size-3.5 text-muted-foreground" aria-hidden="true" />
-              )}
-              {lead?.name ?? "Lead"}
-            </Pill>
-          </LeadPicker>
-          <MembersPicker
-            users={users}
-            value={v.memberIds}
-            onChange={(ids) => form.setFieldValue("memberIds", ids)}
-          >
-            <Pill aria-label="Members">
-              {members.length ? (
-                <span className="flex -space-x-1">
-                  {members.slice(0, 3).map((u) => (
-                    <UserAvatar
-                      key={u.id}
-                      id={u.id}
-                      name={u.name}
-                      image={u.image}
-                      className="size-4 ring-1 ring-background"
-                    />
-                  ))}
-                </span>
-              ) : (
-                <Users className="size-3.5 text-muted-foreground" aria-hidden="true" />
-              )}
-              {members.length === 0
-                ? "Members"
-                : members.length === 1
-                  ? members[0]?.name
-                  : `${members.length} members`}
-            </Pill>
-          </MembersPicker>
-          <PlannedDatePicker
-            label="Start date"
-            value={v.startDate ?? null}
-            onChange={(d) => form.setFieldValue("startDate", d)}
-          >
-            <Pill aria-label={`Start date: ${formatPlanned(v.startDate) ?? "None"}`}>
-              <CalendarPlus className="size-3.5 text-muted-foreground" aria-hidden="true" />
-              {formatPlanned(v.startDate) ?? "Start"}
-            </Pill>
-          </PlannedDatePicker>
-          <PlannedDatePicker
-            label="Target date"
-            value={v.targetDate ?? null}
-            onChange={(d) => form.setFieldValue("targetDate", d)}
-          >
-            <Pill aria-label={`Target date: ${formatPlanned(v.targetDate) ?? "None"}`}>
-              <CalendarClock className="size-3.5 text-muted-foreground" aria-hidden="true" />
-              {formatPlanned(v.targetDate) ?? "Target"}
-            </Pill>
-          </PlannedDatePicker>
-          <ProjectLabelsPicker
-            labels={labels}
-            value={v.labelIds}
-            onChange={(ids) => form.setFieldValue("labelIds", ids)}
-            onCreate={(name, color) => createProjectLabel(workspaceId, { name, color })}
-          >
-            <Pill aria-label="Labels">
-              {chosenLabels.length ? (
-                <span className="flex -space-x-0.5">
-                  {chosenLabels.map((l) => (
-                    <span
-                      key={l.id}
-                      aria-hidden="true"
-                      className="size-2 rounded-full ring-1 ring-background"
-                      style={{ backgroundColor: l.color }}
-                    />
-                  ))}
-                </span>
-              ) : (
-                <Tag className="size-3.5 text-muted-foreground" aria-hidden="true" />
-              )}
-              {chosenLabels.length === 0
-                ? "Labels"
-                : chosenLabels.length === 1
-                  ? chosenLabels[0]?.name
-                  : `${chosenLabels.length} labels`}
-            </Pill>
-          </ProjectLabelsPicker>
-          <DependenciesPicker
-            projects={projects}
-            value={v.blockedByIds}
-            onChange={(ids) => form.setFieldValue("blockedByIds", ids)}
-          >
-            <Pill aria-label="Dependencies">
-              <Link2 className="size-3.5 text-muted-foreground" aria-hidden="true" />
-              {blockers.length === 0
-                ? "Dependencies"
-                : blockers.length === 1
-                  ? `Blocked by ${blockers[0]?.name}`
-                  : `Blocked by ${blockers.length}`}
-            </Pill>
-          </DependenciesPicker>
-        </div>
+        <PropertyPills
+          form={form}
+          v={v}
+          workspaceId={workspaceId}
+          users={users}
+          labels={labels}
+          projects={projects}
+        />
         {startError && startError.length > 0 && (
           <p role="alert" className="px-6 pt-2 text-xs text-destructive">
             {toErrors(startError)[0]?.message}
@@ -472,6 +185,50 @@ function CreateProjectForm({ workspaceId, teamId }: { workspaceId: string; teamI
         </form.Subscribe>
       </div>
     </form>
+  );
+}
+
+function NameFields({ form }: { form: CreateProjectFormApi }) {
+  return (
+    <>
+      <form.Field name="name">
+        {(f) => {
+          const invalid = f.state.meta.isTouched && !f.state.meta.isValid;
+          return (
+            <>
+              <input
+                // biome-ignore lint/a11y/noAutofocus: the dialog exists to name a project
+                autoFocus
+                aria-label="Project name"
+                aria-invalid={invalid}
+                placeholder="Project name"
+                value={f.state.value}
+                onChange={(e) => f.handleChange(e.target.value)}
+                onBlur={f.handleBlur}
+                className="mt-4 w-full bg-transparent text-2xl font-semibold tracking-tight outline-none placeholder:text-muted-foreground/50"
+              />
+              {invalid && (
+                <p role="alert" className="mt-1 text-xs text-destructive">
+                  {toErrors(f.state.meta.errors)[0]?.message}
+                </p>
+              )}
+            </>
+          );
+        }}
+      </form.Field>
+      <form.Field name="summary">
+        {(f) => (
+          <input
+            aria-label="Summary"
+            placeholder="Add a short summary…"
+            value={f.state.value ?? ""}
+            onChange={(e) => f.handleChange(e.target.value)}
+            maxLength={255}
+            className="mt-1.5 w-full bg-transparent text-[15px] text-muted-foreground outline-none placeholder:text-muted-foreground/50"
+          />
+        )}
+      </form.Field>
+    </>
   );
 }
 

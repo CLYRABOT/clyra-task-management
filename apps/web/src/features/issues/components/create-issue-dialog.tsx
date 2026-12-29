@@ -2,10 +2,11 @@ import {
   type CreateIssueInput,
   createIssueSchema,
   cycleName,
-  cyclePhase,
   issueIdentifier,
   newId,
   PRIORITIES,
+  type SyncedProject,
+  type SyncedTeam,
 } from "@clyra/domain";
 import type { JSONContent } from "@clyra/richtext";
 import { Button } from "@clyra/ui/components/button";
@@ -24,21 +25,8 @@ import { cn } from "@clyra/ui/lib/utils";
 import { useStore } from "@tanstack/react-form";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
-import {
-  Box,
-  CalendarClock,
-  ChevronRight,
-  Link2,
-  Maximize2,
-  Minimize2,
-  Tag,
-  Triangle,
-  UserRound,
-  X,
-} from "lucide-react";
+import { ChevronRight, Link2, Maximize2, Minimize2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { PriorityIcon } from "#/shared/components/status-icon.tsx";
-import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { FormAlert, toErrors, useAppForm } from "#/shared/form/index.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { useCycle, useTeamCycles } from "../data/cycles.ts";
@@ -53,7 +41,6 @@ import { createIssue } from "../data/mutations.ts";
 import { useProjects } from "../data/project-hooks.ts";
 import { issuesStore } from "../data/store.ts";
 import { RichEditor, type RichEditorHandle } from "../editor/rich-editor.tsx";
-import { dueInfo } from "../lib/format.ts";
 import { orderedStates } from "../lib/view.ts";
 import {
   type CreateIssueDefaults,
@@ -63,7 +50,7 @@ import {
   useIssuesUi,
 } from "../ui-store.ts";
 import { Pill, StateIcon, TeamIcon } from "./bits.tsx";
-import { CycleIcon, CyclePicker } from "./cycle-bits.tsx";
+import { CyclePicker } from "./cycle-bits.tsx";
 import {
   AssigneePicker,
   DueDatePicker,
@@ -74,7 +61,15 @@ import {
   StatusPicker,
   TeamPicker,
 } from "./pickers.tsx";
-import { ProjectIcon } from "./project-bits.tsx";
+import {
+  AssigneeChipContent,
+  CycleChipContent,
+  DueDateChipContent,
+  EstimateChipContent,
+  LabelsChipContent,
+  PriorityChipContent,
+  ProjectChipContent,
+} from "./property-chip-content.tsx";
 
 function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -147,6 +142,8 @@ export function CreateIssueDialog() {
   );
 }
 
+type SetField = <K extends keyof CreateIssueInput>(name: K, value: CreateIssueInput[K]) => void;
+
 function CreateIssueForm({
   workspaceId,
   workspaceKey,
@@ -162,8 +159,6 @@ function CreateIssueForm({
 }) {
   const navigate = useNavigate();
   const teams = useActiveTeams(workspaceId);
-  const users = useUsers(workspaceId);
-  const labels = useLabels(workspaceId);
   const projects = useProjects(workspaceId);
   const createMore = useCreateMore();
   const [formError, setFormError] = useState<string | null>(null);
@@ -235,28 +230,22 @@ function CreateIssueForm({
   }, [form]);
 
   const v = useStore(form.store, (s) => s.values);
-  const assignable = useAssignableUsers(workspaceId, v.teamId);
-  const states = useWorkflowStates(v.teamId);
   const team = teams.find((t) => t.id === v.teamId);
-  const state =
-    states.find((s) => s.id === v.stateId) ??
-    orderedStates(states).find((s) => s.type === "unstarted" || s.type === "backlog");
-  const assignee = users.find((u) => u.id === v.assigneeId);
-  const chosenLabels = labels.filter((l) => v.labelIds.includes(l.id));
-  const teamProjects = projects.filter((p) => p.teamIds.includes(v.teamId));
-  const project = projects.find((p) => p.id === v.projectId);
-  const teamCycles = useTeamCycles(team);
-  const cycle = useCycle(v.cycleId);
-  const parent = useSelector(issuesStore, (s) =>
-    v.parentId ? s.issues.find((i) => i.id === v.parentId) : undefined,
-  );
-  const parentKey = parent && teams.find((t) => t.id === parent.teamId)?.key;
-  const allIssues = useSelector(issuesStore, (s) => s.issues);
-  const relatedIssues = related.flatMap((id) => {
-    const issue = allIssues.find((i) => i.id === id);
-    const key = issue && teams.find((t) => t.id === issue.teamId)?.key;
-    return issue && key ? [{ issue, identifier: issueIdentifier(key, issue.number) }] : [];
-  });
+  // The form types each field by its path; for a top-level key that is the input's own type.
+  const setField: SetField = (name, value) => form.setFieldValue(name, value as never);
+
+  const changeTeam = (id: string) => {
+    form.setFieldValue("teamId", id);
+    form.setFieldValue("stateId", null);
+    // Cycles belong to one team.
+    form.setFieldValue("cycleId", null);
+    // A project not shared with the new team can't hold the issue.
+    const p = projects.find((x) => x.id === form.getFieldValue("projectId"));
+    if (p && !p.teamIds.includes(id)) {
+      form.setFieldValue("projectId", null);
+      form.setFieldValue("milestoneId", null);
+    }
+  };
 
   return (
     <form
@@ -267,58 +256,14 @@ function CreateIssueForm({
         void form.handleSubmit();
       }}
     >
-      <div className="flex items-center gap-1.5 px-4 pt-4 text-[13px]">
-        {team && (
-          <TeamPicker
-            teams={teams}
-            value={v.teamId}
-            onChange={(id) => {
-              form.setFieldValue("teamId", id);
-              form.setFieldValue("stateId", null);
-              // Cycles belong to one team.
-              form.setFieldValue("cycleId", null);
-              // A project not shared with the new team can't hold the issue.
-              const p = projects.find((x) => x.id === form.getFieldValue("projectId"));
-              if (p && !p.teamIds.includes(id)) {
-                form.setFieldValue("projectId", null);
-                form.setFieldValue("milestoneId", null);
-              }
-            }}
-          >
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              className="h-6 gap-1.5 px-1.5 text-[12px] font-medium"
-              aria-label={`Team: ${team.name}`}
-            >
-              <TeamIcon team={team} className="size-3.5 text-[8px]" />
-              {team.key}
-            </Button>
-          </TeamPicker>
-        )}
-        <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
-        <DialogTitle className="text-[13px] font-medium">New issue</DialogTitle>
-        {parent && parentKey && (
-          <span className="ml-1 truncate rounded-md bg-subtle px-1.5 py-0.5 text-[12px] text-muted-foreground">
-            Sub-issue of {issueIdentifier(parentKey, parent.number)}
-          </span>
-        )}
-        <DialogDescription className="sr-only">
-          Give the issue a title, then set its properties.
-        </DialogDescription>
-        <div className="ml-auto flex items-center gap-0.5">
-          <HeaderButton
-            label={expanded ? "Collapse dialog" : "Expand dialog"}
-            onClick={() => onExpandedChange(!expanded)}
-          >
-            {expanded ? <Minimize2 /> : <Maximize2 />}
-          </HeaderButton>
-          <HeaderButton label="Close" onClick={closeCreateIssue}>
-            <X />
-          </HeaderButton>
-        </div>
-      </div>
+      <CreateIssueHeader
+        team={team}
+        teams={teams}
+        parentId={v.parentId}
+        onTeamChange={changeTeam}
+        expanded={expanded}
+        onExpandedChange={onExpandedChange}
+      />
 
       <div className={cn("px-4 pt-3", expanded && "flex min-h-0 flex-1 flex-col")}>
         <form.Field name="title">
@@ -365,134 +310,18 @@ function CreateIssueForm({
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5 px-4 pb-3">
-        <StatusPicker
-          states={states}
-          value={state?.id ?? null}
-          onChange={(id) => form.setFieldValue("stateId", id)}
-        >
-          <Pill aria-label={`Status: ${state?.name ?? "None"}`}>
-            <StateIcon state={state} states={states} />
-            {state?.name ?? "Status"}
-          </Pill>
-        </StatusPicker>
-        <PriorityPicker value={v.priority as 0} onChange={(p) => form.setFieldValue("priority", p)}>
-          <Pill aria-label={`Priority: ${PRIORITIES[v.priority]?.label}`}>
-            <PriorityIcon level={v.priority as 0} className="text-muted-foreground" />
-            {v.priority === 0 ? "Priority" : PRIORITIES[v.priority]?.label}
-          </Pill>
-        </PriorityPicker>
-        <AssigneePicker
-          users={assignable}
-          value={v.assigneeId}
-          onChange={(id) => form.setFieldValue("assigneeId", id)}
-        >
-          <Pill aria-label={`Assignee: ${assignee?.name ?? "None"}`}>
-            {assignee ? (
-              <UserAvatar
-                id={assignee.id}
-                name={assignee.name}
-                image={assignee.image}
-                className="size-4"
-              />
-            ) : (
-              <UserRound className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            )}
-            {assignee?.name ?? "Assignee"}
-          </Pill>
-        </AssigneePicker>
-        <LabelsPicker
-          labels={labels}
-          value={v.labelIds}
-          onChange={(ids) => form.setFieldValue("labelIds", ids)}
-        >
-          <Pill aria-label="Labels">
-            {chosenLabels.length > 0 ? (
-              <span className="flex -space-x-0.5">
-                {chosenLabels.map((l) => (
-                  <span
-                    key={l.id}
-                    aria-hidden="true"
-                    className="size-2 rounded-full ring-1 ring-background"
-                    style={{ backgroundColor: l.color }}
-                  />
-                ))}
-              </span>
-            ) : (
-              <Tag className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            )}
-            {chosenLabels.length === 0
-              ? "Labels"
-              : chosenLabels.length === 1
-                ? chosenLabels[0]?.name
-                : `${chosenLabels.length} labels`}
-          </Pill>
-        </LabelsPicker>
-        <ProjectPicker
-          projects={teamProjects}
-          value={v.projectId ?? null}
-          onChange={(id) => {
-            form.setFieldValue("projectId", id);
-            // A milestone belongs to its project.
-            form.setFieldValue("milestoneId", null);
-          }}
-        >
-          <Pill aria-label={`Project: ${project?.name ?? "None"}`}>
-            {project ? (
-              <ProjectIcon project={project} className="size-3.5" />
-            ) : (
-              <Box className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            )}
-            {project?.name ?? "Project"}
-          </Pill>
-        </ProjectPicker>
-        {team?.cyclesEnabled && (
-          <CyclePicker
-            cycles={[...(teamCycles.current ? [teamCycles.current] : []), ...teamCycles.upcoming]}
-            timeZone={team.timeZone}
-            value={v.cycleId ?? null}
-            onChange={(id) => form.setFieldValue("cycleId", id)}
-          >
-            <Pill aria-label={`Cycle: ${cycle ? cycleName(cycle) : "None"}`}>
-              <CycleIcon phase={cycle ? cyclePhase(cycle, teamCycles.today) : "none"} />
-              {cycle ? cycleName(cycle) : "Cycle"}
-            </Pill>
-          </CyclePicker>
-        )}
-        <EstimatePicker value={v.estimate} onChange={(e) => form.setFieldValue("estimate", e)}>
-          <Pill aria-label={`Estimate: ${v.estimate ?? "None"}`}>
-            <Triangle className="size-3 text-muted-foreground" aria-hidden="true" />
-            {v.estimate === null ? "Estimate" : `${v.estimate} pts`}
-          </Pill>
-        </EstimatePicker>
-        <DueDatePicker value={v.dueDate} onChange={(d) => form.setFieldValue("dueDate", d)}>
-          <Pill aria-label={`Due date: ${v.dueDate ?? "None"}`}>
-            <CalendarClock className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            {v.dueDate ? dueInfo(v.dueDate).label : "Due date"}
-          </Pill>
-        </DueDatePicker>
-        {relatedIssues.length > 0 && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Pill aria-label={`Related issues: ${relatedIssues.length}`}>
-                <Link2 className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                {relatedIssues.length} related
-              </Pill>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-72">
-              {relatedIssues.map(({ issue, identifier }) => (
-                <DropdownMenuItem
-                  key={issue.id}
-                  className="text-[13px]"
-                  onSelect={() => setRelated((r) => r.filter((id) => id !== issue.id))}
-                >
-                  <span className="shrink-0 text-muted-foreground">{identifier}</span>
-                  <span className="min-w-0 truncate">{issue.title}</span>
-                  <X className="ml-auto" aria-label={`Remove ${identifier}`} />
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+        <CreateIssueProperties
+          workspaceId={workspaceId}
+          values={v}
+          team={team}
+          projects={projects}
+          setField={setField}
+        />
+        <RelatedIssuesMenu
+          related={related}
+          teams={teams}
+          onRemove={(issueId) => setRelated((r) => r.filter((id) => id !== issueId))}
+        />
       </div>
 
       {formError && (
@@ -530,6 +359,211 @@ function CreateIssueForm({
         </form.Subscribe>
       </div>
     </form>
+  );
+}
+
+/** Team, title, the parent when it's a sub-issue, and the expand and close buttons. */
+function CreateIssueHeader({
+  team,
+  teams,
+  parentId,
+  onTeamChange,
+  expanded,
+  onExpandedChange,
+}: {
+  team: SyncedTeam | undefined;
+  teams: SyncedTeam[];
+  parentId: string | null | undefined;
+  onTeamChange: (id: string) => void;
+  expanded: boolean;
+  onExpandedChange: (expanded: boolean) => void;
+}) {
+  const parent = useSelector(issuesStore, (s) =>
+    parentId ? s.issues.find((i) => i.id === parentId) : undefined,
+  );
+  const parentKey = parent && teams.find((t) => t.id === parent.teamId)?.key;
+  return (
+    <div className="flex items-center gap-1.5 px-4 pt-4 text-[13px]">
+      {team && (
+        <TeamPicker teams={teams} value={team.id} onChange={onTeamChange}>
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            className="h-6 gap-1.5 px-1.5 text-[12px] font-medium"
+            aria-label={`Team: ${team.name}`}
+          >
+            <TeamIcon team={team} className="size-3.5 text-[8px]" />
+            {team.key}
+          </Button>
+        </TeamPicker>
+      )}
+      <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
+      <DialogTitle className="text-[13px] font-medium">New issue</DialogTitle>
+      {parent && parentKey && (
+        <span className="ml-1 truncate rounded-md bg-subtle px-1.5 py-0.5 text-[12px] text-muted-foreground">
+          Sub-issue of {issueIdentifier(parentKey, parent.number)}
+        </span>
+      )}
+      <DialogDescription className="sr-only">
+        Give the issue a title, then set its properties.
+      </DialogDescription>
+      <div className="ml-auto flex items-center gap-0.5">
+        <HeaderButton
+          label={expanded ? "Collapse dialog" : "Expand dialog"}
+          onClick={() => onExpandedChange(!expanded)}
+        >
+          {expanded ? <Minimize2 /> : <Maximize2 />}
+        </HeaderButton>
+        <HeaderButton label="Close" onClick={closeCreateIssue}>
+          <X />
+        </HeaderButton>
+      </div>
+    </div>
+  );
+}
+
+/** The property pills under the description; each opens its picker. */
+function CreateIssueProperties({
+  workspaceId,
+  values: v,
+  team,
+  projects,
+  setField,
+}: {
+  workspaceId: string;
+  values: CreateIssueInput;
+  team: SyncedTeam | undefined;
+  projects: SyncedProject[];
+  setField: SetField;
+}) {
+  const users = useUsers(workspaceId);
+  const labels = useLabels(workspaceId);
+  const assignable = useAssignableUsers(workspaceId, v.teamId);
+  const states = useWorkflowStates(v.teamId);
+  const state =
+    states.find((s) => s.id === v.stateId) ??
+    orderedStates(states).find((s) => s.type === "unstarted" || s.type === "backlog");
+  const assignee = users.find((u) => u.id === v.assigneeId);
+  const chosenLabels = labels.filter((l) => v.labelIds.includes(l.id));
+  const teamProjects = projects.filter((p) => p.teamIds.includes(v.teamId));
+  const project = projects.find((p) => p.id === v.projectId);
+  const teamCycles = useTeamCycles(team);
+  const cycle = useCycle(v.cycleId);
+
+  return (
+    <>
+      <StatusPicker
+        states={states}
+        value={state?.id ?? null}
+        onChange={(id) => setField("stateId", id)}
+      >
+        <Pill aria-label={`Status: ${state?.name ?? "None"}`}>
+          <StateIcon state={state} states={states} />
+          {state?.name ?? "Status"}
+        </Pill>
+      </StatusPicker>
+      <PriorityPicker value={v.priority as 0} onChange={(p) => setField("priority", p)}>
+        <Pill aria-label={`Priority: ${PRIORITIES[v.priority]?.label}`}>
+          <PriorityChipContent priority={v.priority} />
+        </Pill>
+      </PriorityPicker>
+      <AssigneePicker
+        users={assignable}
+        value={v.assigneeId}
+        onChange={(id) => setField("assigneeId", id)}
+      >
+        <Pill aria-label={`Assignee: ${assignee?.name ?? "None"}`}>
+          <AssigneeChipContent assignee={assignee} />
+        </Pill>
+      </AssigneePicker>
+      <LabelsPicker
+        labels={labels}
+        value={v.labelIds}
+        onChange={(ids) => setField("labelIds", ids)}
+      >
+        <Pill aria-label="Labels">
+          <LabelsChipContent labels={chosenLabels} />
+        </Pill>
+      </LabelsPicker>
+      <ProjectPicker
+        projects={teamProjects}
+        value={v.projectId ?? null}
+        onChange={(id) => {
+          setField("projectId", id);
+          // A milestone belongs to its project.
+          setField("milestoneId", null);
+        }}
+      >
+        <Pill aria-label={`Project: ${project?.name ?? "None"}`}>
+          <ProjectChipContent project={project} />
+        </Pill>
+      </ProjectPicker>
+      {team?.cyclesEnabled && (
+        <CyclePicker
+          cycles={[...(teamCycles.current ? [teamCycles.current] : []), ...teamCycles.upcoming]}
+          timeZone={team.timeZone}
+          value={v.cycleId ?? null}
+          onChange={(id) => setField("cycleId", id)}
+        >
+          <Pill aria-label={`Cycle: ${cycle ? cycleName(cycle) : "None"}`}>
+            <CycleChipContent cycle={cycle} today={teamCycles.today} />
+          </Pill>
+        </CyclePicker>
+      )}
+      <EstimatePicker value={v.estimate} onChange={(e) => setField("estimate", e)}>
+        <Pill aria-label={`Estimate: ${v.estimate ?? "None"}`}>
+          <EstimateChipContent estimate={v.estimate} />
+        </Pill>
+      </EstimatePicker>
+      <DueDatePicker value={v.dueDate} onChange={(d) => setField("dueDate", d)}>
+        <Pill aria-label={`Due date: ${v.dueDate ?? "None"}`}>
+          <DueDateChipContent dueDate={v.dueDate} />
+        </Pill>
+      </DueDatePicker>
+    </>
+  );
+}
+
+/** The issues the new one will be related to, each removable; hidden while there are none. */
+function RelatedIssuesMenu({
+  related,
+  teams,
+  onRemove,
+}: {
+  related: string[];
+  teams: SyncedTeam[];
+  onRemove: (issueId: string) => void;
+}) {
+  const allIssues = useSelector(issuesStore, (s) => s.issues);
+  const relatedIssues = related.flatMap((id) => {
+    const issue = allIssues.find((i) => i.id === id);
+    const key = issue && teams.find((t) => t.id === issue.teamId)?.key;
+    return issue && key ? [{ issue, identifier: issueIdentifier(key, issue.number) }] : [];
+  });
+  if (relatedIssues.length === 0) return null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Pill aria-label={`Related issues: ${relatedIssues.length}`}>
+          <Link2 className="size-3.5 text-muted-foreground" aria-hidden="true" />
+          {relatedIssues.length} related
+        </Pill>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-72">
+        {relatedIssues.map(({ issue, identifier }) => (
+          <DropdownMenuItem
+            key={issue.id}
+            className="text-[13px]"
+            onSelect={() => onRemove(issue.id)}
+          >
+            <span className="shrink-0 text-muted-foreground">{identifier}</span>
+            <span className="min-w-0 truncate">{issue.title}</span>
+            <X className="ml-auto" aria-label={`Remove ${identifier}`} />
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

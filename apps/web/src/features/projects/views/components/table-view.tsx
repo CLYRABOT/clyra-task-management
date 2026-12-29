@@ -509,22 +509,16 @@ function HeaderCell({
   const Icon = COLUMNS[id].icon;
   const field = FIELDS[id];
   const sort = column.getIsSorted();
-  const filtered = view.filters.some((f) => f.column === id);
   const isName = id === "name";
-  const last = count - 1;
-  const move = (to: number) => table.setColumnOrder(moveColumn(view, id, to));
   const lastPinned = column.getIsPinned() === "start" && column.getIsLastColumn("start");
-  const pinTo = (n: number) => {
-    const visible = table.getVisibleLeafColumns().map((c) => c.id);
-    table.setColumnPinning({ start: visible.slice(0, n), end: [] });
-  };
+  const filterable = FILTERABLE.includes(id);
   const resize = header.getResizeHandler();
 
   return (
     <th
       scope="col"
       style={style}
-      aria-sort={sort === "asc" ? "ascending" : sort === "desc" ? "descending" : undefined}
+      aria-sort={sort ? ARIA_SORT[sort] : undefined}
       draggable={!isName && !column.getIsResizing()}
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = "move";
@@ -544,18 +538,8 @@ function HeaderCell({
         className,
       )}
     >
-      {dropBefore && (
-        <span
-          aria-hidden="true"
-          className="absolute inset-y-1 -left-px z-10 w-0.5 rounded bg-primary"
-        />
-      )}
-      {dropAfter && (
-        <span
-          aria-hidden="true"
-          className="absolute inset-y-1 -right-px z-10 w-0.5 rounded bg-primary"
-        />
-      )}
+      {dropBefore && <DropMarker side="before" />}
+      {dropAfter && <DropMarker side="after" />}
       <button
         ref={headerButton}
         type="button"
@@ -571,19 +555,11 @@ function HeaderCell({
       >
         <Icon className="size-3.5 shrink-0" aria-hidden="true" />
         <span className="truncate">{field.label}</span>
-        {sort === "asc" && (
-          <ArrowUp className="size-3 shrink-0 text-foreground" aria-label="Sorted ascending" />
-        )}
-        {sort === "desc" && (
-          <ArrowDown className="size-3 shrink-0 text-foreground" aria-label="Sorted descending" />
-        )}
-        {filtered && <ListFilter className="size-3 shrink-0 text-primary" aria-label="Filtered" />}
-        {lastPinned && (
-          <Pin
-            className="ml-auto size-3 shrink-0 opacity-0 group-hover/th:opacity-60"
-            aria-label="Pinned"
-          />
-        )}
+        <HeaderMarks
+          sort={sort}
+          filtered={view.filters.some((f) => f.column === id)}
+          pinned={lastPinned}
+        />
       </button>
       <DropdownMenu open={menu} onOpenChange={setMenu}>
         {/* The menu opens from the header button's click: a Radix trigger acts on pointer down and
@@ -602,79 +578,21 @@ function HeaderCell({
             } else headerButton.current?.focus();
           }}
         >
-          <DropdownMenuLabel className="text-[11px] text-muted-foreground">
-            {field.label}
-          </DropdownMenuLabel>
-          <DropdownMenuItem onSelect={() => column.toggleSorting(false)}>
-            <ArrowUpNarrowWide aria-hidden="true" />
-            Ascending
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => column.toggleSorting(true)}>
-            <ArrowDownNarrowWide aria-hidden="true" />
-            Descending
-          </DropdownMenuItem>
-          {sort && (
-            <DropdownMenuItem onSelect={() => column.clearSorting()}>
-              <X aria-hidden="true" />
-              No sorting
-            </DropdownMenuItem>
-          )}
-          {FILTERABLE.includes(id) && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onSelect={() => {
-                  toFilter.current = true;
-                }}
-              >
-                <ListFilter aria-hidden="true" />
-                Filter column…
-              </DropdownMenuItem>
-            </>
-          )}
-          {!isName && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem disabled={index <= 1} onSelect={() => move(index - 1)}>
-                <ChevronLeft aria-hidden="true" />
-                Move left
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={index >= last} onSelect={() => move(index + 1)}>
-                <ChevronRight aria-hidden="true" />
-                Move right
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={index <= 1} onSelect={() => move(1)}>
-                <ArrowLeftToLine aria-hidden="true" />
-                Move to start
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={index >= last} onSelect={() => move(last)}>
-                <ArrowRightToLine aria-hidden="true" />
-                Move to end
-              </DropdownMenuItem>
-            </>
-          )}
-          <DropdownMenuSeparator />
-          {index < 3 && (
-            <DropdownMenuItem onSelect={() => pinTo(lastPinned ? index : index + 1)}>
-              {lastPinned ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />}
-              {lastPinned ? "Unpin column" : "Pin up to here"}
-            </DropdownMenuItem>
-          )}
-          {view.widths[id] && (
-            <DropdownMenuItem onSelect={() => column.resetSize()}>
-              <ArrowLeftToLine aria-hidden="true" />
-              Reset width
-            </DropdownMenuItem>
-          )}
-          {column.getCanHide() && (
-            <DropdownMenuItem onSelect={() => column.toggleVisibility(false)}>
-              <EyeOff aria-hidden="true" />
-              Hide column
-            </DropdownMenuItem>
-          )}
+          <HeaderMenuItems
+            column={column}
+            index={index}
+            count={count}
+            table={table}
+            view={view}
+            filterable={filterable}
+            pinned={lastPinned}
+            onFilter={() => {
+              toFilter.current = true;
+            }}
+          />
         </DropdownMenuContent>
       </DropdownMenu>
-      {FILTERABLE.includes(id) && (
+      {filterable && (
         <ColumnFilterPicker
           column={id}
           view={view}
@@ -707,6 +625,150 @@ function HeaderCell({
         className="absolute inset-y-0 -right-1 z-10 w-2 cursor-col-resize touch-none after:absolute after:inset-y-2 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:rounded after:bg-primary after:opacity-0 hover:after:opacity-100 data-[resizing]:after:opacity-100"
       />
     </th>
+  );
+}
+
+const ARIA_SORT = { asc: "ascending", desc: "descending" } as const;
+
+function DropMarker({ side }: { side: "before" | "after" }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "absolute inset-y-1 z-10 w-0.5 rounded bg-primary",
+        side === "before" ? "-left-px" : "-right-px",
+      )}
+    />
+  );
+}
+
+/** Sort, filter and pin markers after the column name. */
+function HeaderMarks({
+  sort,
+  filtered,
+  pinned,
+}: {
+  sort: false | "asc" | "desc";
+  filtered: boolean;
+  pinned: boolean;
+}) {
+  return (
+    <>
+      {sort === "asc" && (
+        <ArrowUp className="size-3 shrink-0 text-foreground" aria-label="Sorted ascending" />
+      )}
+      {sort === "desc" && (
+        <ArrowDown className="size-3 shrink-0 text-foreground" aria-label="Sorted descending" />
+      )}
+      {filtered && <ListFilter className="size-3 shrink-0 text-primary" aria-label="Filtered" />}
+      {pinned && (
+        <Pin
+          className="ml-auto size-3 shrink-0 opacity-0 group-hover/th:opacity-60"
+          aria-label="Pinned"
+        />
+      )}
+    </>
+  );
+}
+
+/** The header menu: sort, filter, move, pin, width and visibility for one column. */
+function HeaderMenuItems({
+  column,
+  index,
+  count,
+  table,
+  view,
+  filterable,
+  pinned,
+  onFilter,
+}: {
+  column: TableColumn;
+  index: number;
+  count: number;
+  table: ProjectsTable;
+  view: ProjectsView;
+  filterable: boolean;
+  /** The column is the last pinned one. */
+  pinned: boolean;
+  onFilter: () => void;
+}) {
+  const id = column.id as ColumnId;
+  const sort = column.getIsSorted();
+  const last = count - 1;
+  const move = (to: number) => table.setColumnOrder(moveColumn(view, id, to));
+  const pinTo = (n: number) => {
+    const visible = table.getVisibleLeafColumns().map((c) => c.id);
+    table.setColumnPinning({ start: visible.slice(0, n), end: [] });
+  };
+  return (
+    <>
+      <DropdownMenuLabel className="text-[11px] text-muted-foreground">
+        {FIELDS[id].label}
+      </DropdownMenuLabel>
+      <DropdownMenuItem onSelect={() => column.toggleSorting(false)}>
+        <ArrowUpNarrowWide aria-hidden="true" />
+        Ascending
+      </DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => column.toggleSorting(true)}>
+        <ArrowDownNarrowWide aria-hidden="true" />
+        Descending
+      </DropdownMenuItem>
+      {sort && (
+        <DropdownMenuItem onSelect={() => column.clearSorting()}>
+          <X aria-hidden="true" />
+          No sorting
+        </DropdownMenuItem>
+      )}
+      {filterable && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={onFilter}>
+            <ListFilter aria-hidden="true" />
+            Filter column…
+          </DropdownMenuItem>
+        </>
+      )}
+      {id !== "name" && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem disabled={index <= 1} onSelect={() => move(index - 1)}>
+            <ChevronLeft aria-hidden="true" />
+            Move left
+          </DropdownMenuItem>
+          <DropdownMenuItem disabled={index >= last} onSelect={() => move(index + 1)}>
+            <ChevronRight aria-hidden="true" />
+            Move right
+          </DropdownMenuItem>
+          <DropdownMenuItem disabled={index <= 1} onSelect={() => move(1)}>
+            <ArrowLeftToLine aria-hidden="true" />
+            Move to start
+          </DropdownMenuItem>
+          <DropdownMenuItem disabled={index >= last} onSelect={() => move(last)}>
+            <ArrowRightToLine aria-hidden="true" />
+            Move to end
+          </DropdownMenuItem>
+        </>
+      )}
+      <DropdownMenuSeparator />
+      {index < 3 && (
+        <DropdownMenuItem onSelect={() => pinTo(pinned ? index : index + 1)}>
+          {pinned ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />}
+          {pinned ? "Unpin column" : "Pin up to here"}
+        </DropdownMenuItem>
+      )}
+      {view.widths[id] && (
+        <DropdownMenuItem onSelect={() => column.resetSize()}>
+          <ArrowLeftToLine aria-hidden="true" />
+          Reset width
+        </DropdownMenuItem>
+      )}
+      {column.getCanHide() && (
+        <DropdownMenuItem onSelect={() => column.toggleVisibility(false)}>
+          <EyeOff aria-hidden="true" />
+          Hide column
+        </DropdownMenuItem>
+      )}
+    </>
   );
 }
 

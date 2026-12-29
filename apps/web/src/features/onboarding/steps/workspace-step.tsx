@@ -29,6 +29,49 @@ const urlCheckQuery = (key: string) =>
 
 const host = typeof window === "undefined" ? "clyra.app/" : `${window.location.host}/`;
 
+/** The URL field's availability line: checking, available, or taken with a suggestion. */
+function UrlStatus({
+  pending,
+  check,
+  onUse,
+}: {
+  pending: boolean;
+  check: UrlCheck | undefined;
+  onUse: (suggestion: string) => void;
+}) {
+  if (pending)
+    return (
+      <FieldDescription className="flex items-center gap-1.5">
+        <Spinner className="size-3" /> Checking availability…
+      </FieldDescription>
+    );
+  if (!check) return null;
+  if (check.available)
+    return (
+      <FieldDescription className="flex items-center gap-1.5 text-success">
+        <CircleCheck className="size-3.5" /> {host}
+        {check.key} is available
+      </FieldDescription>
+    );
+  const { suggestion } = check;
+  return (
+    <FieldDescription className="flex flex-wrap items-center gap-1.5 text-destructive">
+      <CircleX className="size-3.5" /> {check.reason}
+      {suggestion && (
+        <Button
+          type="button"
+          variant="link"
+          size="xs"
+          className="h-auto px-0 text-sm"
+          onClick={() => onUse(suggestion)}
+        >
+          Use {suggestion}
+        </Button>
+      )}
+    </FieldDescription>
+  );
+}
+
 export function WorkspaceStep() {
   const me = useMe();
   // No workspace is open yet, so no live connection: ask often enough to feel live.
@@ -73,37 +116,15 @@ export function WorkspaceStep() {
   const check = useQuery({ ...urlCheckQuery(debouncedKey), enabled: debouncedKey.length >= 3 });
   const pending = urlKey !== debouncedKey || check.isFetching;
 
+  // Null leaves room for the field's description.
   const status =
-    urlKey.length < 3 ? null : pending ? (
-      <FieldDescription className="flex items-center gap-1.5">
-        <Spinner className="size-3" /> Checking availability…
-      </FieldDescription>
-    ) : check.data?.available ? (
-      <FieldDescription className="flex items-center gap-1.5 text-success">
-        <CircleCheck className="size-3.5" /> {host}
-        {check.data.key} is available
-      </FieldDescription>
-    ) : check.data ? (
-      <FieldDescription className="flex flex-wrap items-center gap-1.5 text-destructive">
-        <CircleX className="size-3.5" /> {check.data.reason}
-        {check.data.suggestion && (
-          <Button
-            type="button"
-            variant="link"
-            size="xs"
-            className="h-auto px-0 text-sm"
-            onClick={() =>
-              form.setFieldValue(
-                "urlKey",
-                check.data && !check.data.available ? (check.data.suggestion ?? "") : "",
-              )
-            }
-          >
-            Use {check.data.suggestion}
-          </Button>
-        )}
-      </FieldDescription>
-    ) : null;
+    urlKey.length < 3 || (!pending && !check.data) ? null : (
+      <UrlStatus
+        pending={pending}
+        check={check.data}
+        onUse={(suggestion) => form.setFieldValue("urlKey", suggestion)}
+      />
+    );
 
   return (
     <StepFrame

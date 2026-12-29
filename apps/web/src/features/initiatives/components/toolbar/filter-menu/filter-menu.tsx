@@ -59,6 +59,21 @@ type Page =
 
 const ROOT: Page = { kind: "root" };
 
+function placeholderFor(page: Page) {
+  switch (page.kind) {
+    case "set":
+      return `${SET_FIELD_META[page.field].label}…`;
+    case "date":
+      return `${DATE_FIELD_META[page.field].label}…`;
+    case "dates":
+      return "Dates…";
+    case "text":
+      return "Search title and summary…";
+    default:
+      return "Add filter…";
+  }
+}
+
 export function FilterMenu({
   workspaceId,
   filter,
@@ -119,16 +134,7 @@ export function FilterMenu({
   const toggle = (field: SetField, value: string) =>
     updateFilter(workspaceId, (f) => toggleSetValue(f, field, value));
 
-  const placeholder =
-    page.kind === "set"
-      ? `${SET_FIELD_META[page.field].label}…`
-      : page.kind === "date"
-        ? `${DATE_FIELD_META[page.field].label}…`
-        : page.kind === "dates"
-          ? "Dates…"
-          : page.kind === "text"
-            ? "Search title and summary…"
-            : "Add filter…";
+  const placeholder = placeholderFor(page);
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
@@ -158,71 +164,17 @@ export function FilterMenu({
             )}
 
             {page.kind === "root" && (
-              <>
-                <CommandGroup>
-                  <CommandItem
-                    value="Advanced filter"
-                    onSelect={() => {
-                      onOpenChange(false);
-                      onAdvanced();
-                    }}
-                    className="gap-2 text-[13px]"
-                  >
-                    <ListTree className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                    Advanced filter
-                  </CommandItem>
-                </CommandGroup>
-                <CommandSeparator />
-                <CommandGroup>
-                  {MENU_SET_FIELDS.map((field) => (
-                    <FieldItem
-                      key={field}
-                      label={SET_FIELD_META[field].label}
-                      icon={SET_FIELD_META[field].icon}
-                      onSelect={() => go({ kind: "set", field })}
-                    />
-                  ))}
-                  <FieldItem
-                    label="Dates"
-                    icon={DATES_ICON}
-                    onSelect={() => go({ kind: "dates" })}
-                  />
-                </CommandGroup>
-                <CommandSeparator />
-                <CommandGroup>
-                  <FieldItem
-                    label={TEXT_LABEL}
-                    icon={TEXT_ICON}
-                    onSelect={() => go({ kind: "text" })}
-                  />
-                </CommandGroup>
-                {search.trim() !== "" && (
-                  <CommandGroup heading="Values">
-                    {MENU_SET_FIELDS.flatMap((field) => {
-                      const picked = selectedValues(filter, field);
-                      return valueOptions(field, lookups).map((o) => (
-                        <CommandItem
-                          key={`${field}:${o.value}`}
-                          value={`${SET_FIELD_META[field].label} ${o.label}`}
-                          onSelect={() => toggle(field, o.value)}
-                          className="gap-2 text-[13px]"
-                        >
-                          {o.icon}
-                          <span className="truncate">
-                            <span className="text-muted-foreground">
-                              {SET_FIELD_META[field].label}:
-                            </span>{" "}
-                            {o.label}
-                          </span>
-                          {picked.includes(o.value) && (
-                            <Check className="ml-auto size-3.5" aria-hidden="true" />
-                          )}
-                        </CommandItem>
-                      ));
-                    })}
-                  </CommandGroup>
-                )}
-              </>
+              <RootPage
+                search={search}
+                filter={filter}
+                lookups={lookups}
+                go={go}
+                onAdvanced={() => {
+                  onOpenChange(false);
+                  onAdvanced();
+                }}
+                onToggle={toggle}
+              />
             )}
 
             {page.kind === "set" && (
@@ -306,6 +258,74 @@ export function FilterMenu({
         </Command>
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** The top level: advanced filter, the fields, and (while searching) values across fields. */
+function RootPage({
+  search,
+  filter,
+  lookups,
+  go,
+  onAdvanced,
+  onToggle,
+}: {
+  search: string;
+  filter: FilterGroup;
+  lookups: InitiativeLookups;
+  go: (next: Page) => void;
+  onAdvanced: () => void;
+  onToggle: (field: SetField, value: string) => void;
+}) {
+  return (
+    <>
+      <CommandGroup>
+        <CommandItem value="Advanced filter" onSelect={onAdvanced} className="gap-2 text-[13px]">
+          <ListTree className="size-3.5 text-muted-foreground" aria-hidden="true" />
+          Advanced filter
+        </CommandItem>
+      </CommandGroup>
+      <CommandSeparator />
+      <CommandGroup>
+        {MENU_SET_FIELDS.map((field) => (
+          <FieldItem
+            key={field}
+            label={SET_FIELD_META[field].label}
+            icon={SET_FIELD_META[field].icon}
+            onSelect={() => go({ kind: "set", field })}
+          />
+        ))}
+        <FieldItem label="Dates" icon={DATES_ICON} onSelect={() => go({ kind: "dates" })} />
+      </CommandGroup>
+      <CommandSeparator />
+      <CommandGroup>
+        <FieldItem label={TEXT_LABEL} icon={TEXT_ICON} onSelect={() => go({ kind: "text" })} />
+      </CommandGroup>
+      {search.trim() !== "" && (
+        <CommandGroup heading="Values">
+          {MENU_SET_FIELDS.flatMap((field) => {
+            const picked = selectedValues(filter, field);
+            return valueOptions(field, lookups).map((o) => (
+              <CommandItem
+                key={`${field}:${o.value}`}
+                value={`${SET_FIELD_META[field].label} ${o.label}`}
+                onSelect={() => onToggle(field, o.value)}
+                className="gap-2 text-[13px]"
+              >
+                {o.icon}
+                <span className="truncate">
+                  <span className="text-muted-foreground">{SET_FIELD_META[field].label}:</span>{" "}
+                  {o.label}
+                </span>
+                {picked.includes(o.value) && (
+                  <Check className="ml-auto size-3.5" aria-hidden="true" />
+                )}
+              </CommandItem>
+            ));
+          })}
+        </CommandGroup>
+      )}
+    </>
   );
 }
 

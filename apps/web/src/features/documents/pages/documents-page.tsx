@@ -2,7 +2,7 @@
  * The Documents page (DOC8): Recent, My documents, Shared with me and Workspace, with pinned
  * documents first, expandable pages, and a local filter over the synced rows.
  */
-import type { DocumentContainer, SyncedDocument } from "@clyra/domain";
+import type { DocumentContainer, SyncedDocument, SyncedTeam, SyncedUser } from "@clyra/domain";
 import { Button } from "@clyra/ui/components/button";
 import {
   DropdownMenu,
@@ -47,6 +47,7 @@ import {
   ancestorTitles,
   buildTrees,
   DOCUMENT_TABS,
+  type DocumentFilter,
   type DocumentTab,
   EMPTY_DOCUMENT_FILTER,
   type FilterKey,
@@ -212,30 +213,11 @@ export function DocumentsPage({ tab }: { tab: DocumentTab }) {
     create,
   );
 
-  const count = filterCount(view.filter);
-  const setFilter = (key: FilterKey, value: string) =>
-    setDocumentsView({ filter: toggleFilter(view.filter, key, value) });
-  const filterOptions: { key: FilterKey; label: string; items: { id: string; label: string }[] }[] =
-    [
-      { key: "teamIds", label: "Team", items: teams.map((t) => ({ id: t.id, label: t.name })) },
-      {
-        key: "creatorIds",
-        label: "Creator",
-        items: users.map((u) => ({ id: u.id, label: u.name })),
-      },
-      { key: "ownerIds", label: "Owner", items: users.map((u) => ({ id: u.id, label: u.name })) },
-      {
-        key: "containers",
-        label: "Visibility",
-        items: Object.entries(CONTAINER_LABELS).map(([id, label]) => ({ id, label })),
-      },
-    ];
   const [filterOpen, setFilterOpen] = useState(false);
   useShortcut({ id: "documents.filter", keys: "F", label: "Filter", group: "Documents" }, () =>
     setFilterOpen(true),
   );
 
-  const empty = EMPTY[tab];
   const pathOf = (d: SyncedDocument) => (tab === "recent" ? ancestorTitles(d, docs) : []);
 
   return (
@@ -289,112 +271,26 @@ export function DocumentsPage({ tab }: { tab: DocumentTab }) {
             </Link>
           ))}
         </nav>
-        <DropdownMenu open={filterOpen} onOpenChange={setFilterOpen}>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label={count ? `Filter (${count} active)` : "Filter"}
-              className={cn(
-                "h-7 gap-1.5 rounded-full px-2 text-muted-foreground",
-                count > 0 && "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15",
-              )}
-            >
-              <ListFilter className="size-3.5" aria-hidden="true" />
-              {count > 0 && <span className="text-[12px] tabular-nums">{count}</span>}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-52">
-            {filterOptions.map((o) => (
-              <DropdownMenuSub key={o.key}>
-                <DropdownMenuSubTrigger>{o.label}</DropdownMenuSubTrigger>
-                <DropdownMenuSubContent className="max-h-72 overflow-y-auto">
-                  {o.items.length === 0 && (
-                    <DropdownMenuLabel className="font-normal text-muted-foreground">
-                      Nothing to filter by
-                    </DropdownMenuLabel>
-                  )}
-                  {o.items.map((item) => (
-                    <DropdownMenuCheckboxItem
-                      key={item.id}
-                      checked={(view.filter[o.key] as ReadonlySet<string>).has(item.id)}
-                      onSelect={(e) => e.preventDefault()}
-                      onCheckedChange={() => setFilter(o.key, item.id)}
-                    >
-                      {item.label}
-                    </DropdownMenuCheckboxItem>
-                  ))}
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-            ))}
-            {count > 0 && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onSelect={() => setDocumentsView({ filter: EMPTY_DOCUMENT_FILTER })}
-                >
-                  Clear filters
-                </DropdownMenuItem>
-              </>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label="Display options"
-              className="h-7 gap-1.5 rounded-full px-2 text-muted-foreground"
-            >
-              <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-64">
-            <DropdownMenuCheckboxItem
-              checked={view.showViewed}
-              onSelect={(e) => e.preventDefault()}
-              onCheckedChange={(v) => setDocumentsView({ showViewed: v === true })}
-            >
-              Show viewed documents
-            </DropdownMenuCheckboxItem>
-            <DropdownMenuCheckboxItem
-              checked={view.showNonMatchingParents}
-              onSelect={(e) => e.preventDefault()}
-              onCheckedChange={(v) => setDocumentsView({ showNonMatchingParents: v === true })}
-            >
-              Show non-matching parent documents
-            </DropdownMenuCheckboxItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <DocumentsFilterMenu
+          filter={view.filter}
+          teams={teams}
+          users={users}
+          open={filterOpen}
+          onOpenChange={setFilterOpen}
+        />
+        <DisplayOptionsMenu
+          showViewed={view.showViewed}
+          showNonMatchingParents={view.showNonMatchingParents}
+        />
       </div>
 
       {rows.length === 0 && pinned.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 pb-16 text-center">
-          <FileText className="size-8 text-muted-foreground" aria-hidden="true" />
-          <div>
-            <p className="font-medium">{total > 0 ? "No matching documents" : empty.title}</p>
-            <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-              {total > 0 ? "Try a different filter." : empty.body}
-            </p>
-          </div>
-          {total > 0 ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setDocumentsView({ filter: EMPTY_DOCUMENT_FILTER })}
-            >
-              Clear filters
-            </Button>
-          ) : (
-            tab !== "recent" &&
-            tab !== "shared" && (
-              <Button size="sm" onClick={create}>
-                New document
-              </Button>
-            )
-          )}
-        </div>
+        <DocumentsEmpty
+          filtered={total > 0}
+          empty={EMPTY[tab]}
+          canCreate={tab !== "recent" && tab !== "shared"}
+          onCreate={create}
+        />
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto">
           {tab === "recent" && (
@@ -465,6 +361,168 @@ export function DocumentsPage({ tab }: { tab: DocumentTab }) {
         open={deletedOpen}
         onOpenChange={setDeletedOpen}
       />
+    </div>
+  );
+}
+
+function DocumentsFilterMenu({
+  filter,
+  teams,
+  users,
+  open,
+  onOpenChange,
+}: {
+  filter: DocumentFilter;
+  teams: SyncedTeam[];
+  users: SyncedUser[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const count = filterCount(filter);
+  const setFilter = (key: FilterKey, value: string) =>
+    setDocumentsView({ filter: toggleFilter(filter, key, value) });
+  const filterOptions: { key: FilterKey; label: string; items: { id: string; label: string }[] }[] =
+    [
+      { key: "teamIds", label: "Team", items: teams.map((t) => ({ id: t.id, label: t.name })) },
+      {
+        key: "creatorIds",
+        label: "Creator",
+        items: users.map((u) => ({ id: u.id, label: u.name })),
+      },
+      { key: "ownerIds", label: "Owner", items: users.map((u) => ({ id: u.id, label: u.name })) },
+      {
+        key: "containers",
+        label: "Visibility",
+        items: Object.entries(CONTAINER_LABELS).map(([id, label]) => ({ id, label })),
+      },
+    ];
+  return (
+    <DropdownMenu open={open} onOpenChange={onOpenChange}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label={count ? `Filter (${count} active)` : "Filter"}
+          className={cn(
+            "h-7 gap-1.5 rounded-full px-2 text-muted-foreground",
+            count > 0 && "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15",
+          )}
+        >
+          <ListFilter className="size-3.5" aria-hidden="true" />
+          {count > 0 && <span className="text-[12px] tabular-nums">{count}</span>}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        {filterOptions.map((o) => (
+          <DropdownMenuSub key={o.key}>
+            <DropdownMenuSubTrigger>{o.label}</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="max-h-72 overflow-y-auto">
+              {o.items.length === 0 && (
+                <DropdownMenuLabel className="font-normal text-muted-foreground">
+                  Nothing to filter by
+                </DropdownMenuLabel>
+              )}
+              {o.items.map((item) => (
+                <DropdownMenuCheckboxItem
+                  key={item.id}
+                  checked={(filter[o.key] as ReadonlySet<string>).has(item.id)}
+                  onSelect={(e) => e.preventDefault()}
+                  onCheckedChange={() => setFilter(o.key, item.id)}
+                >
+                  {item.label}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        ))}
+        {count > 0 && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => setDocumentsView({ filter: EMPTY_DOCUMENT_FILTER })}>
+              Clear filters
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function DisplayOptionsMenu({
+  showViewed,
+  showNonMatchingParents,
+}: {
+  showViewed: boolean;
+  showNonMatchingParents: boolean;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label="Display options"
+          className="h-7 gap-1.5 rounded-full px-2 text-muted-foreground"
+        >
+          <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-64">
+        <DropdownMenuCheckboxItem
+          checked={showViewed}
+          onSelect={(e) => e.preventDefault()}
+          onCheckedChange={(v) => setDocumentsView({ showViewed: v === true })}
+        >
+          Show viewed documents
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem
+          checked={showNonMatchingParents}
+          onSelect={(e) => e.preventDefault()}
+          onCheckedChange={(v) => setDocumentsView({ showNonMatchingParents: v === true })}
+        >
+          Show non-matching parent documents
+        </DropdownMenuCheckboxItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** Nothing to list: either the filter hides everything, or the tab is empty. */
+function DocumentsEmpty({
+  filtered,
+  empty,
+  canCreate,
+  onCreate,
+}: {
+  filtered: boolean;
+  empty: { title: string; body: string };
+  canCreate: boolean;
+  onCreate: () => void;
+}) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 pb-16 text-center">
+      <FileText className="size-8 text-muted-foreground" aria-hidden="true" />
+      <div>
+        <p className="font-medium">{filtered ? "No matching documents" : empty.title}</p>
+        <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+          {filtered ? "Try a different filter." : empty.body}
+        </p>
+      </div>
+      {filtered ? (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setDocumentsView({ filter: EMPTY_DOCUMENT_FILTER })}
+        >
+          Clear filters
+        </Button>
+      ) : (
+        canCreate && (
+          <Button size="sm" onClick={onCreate}>
+            New document
+          </Button>
+        )
+      )}
     </div>
   );
 }

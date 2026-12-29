@@ -376,76 +376,97 @@ export function DocumentMentionView({ node }: ReactNodeViewProps) {
  * an issue at most, never a title or a name.
  */
 export function EntityMentionView({ node }: ReactNodeViewProps) {
-  const attrs = node.attrs as {
-    kind: EntityKind;
-    id: string | null;
-    label: string;
-    href: string | null;
-  };
-  const target = useSelector(issuesStore, (s) => {
-    if (attrs.kind === "issue") {
-      const issue = s.issues.find((i) => i.id === attrs.id);
-      if (!issue) return null;
-      const team = s.teams.find((t) => t.id === issue.teamId);
-      const state = s.states.find((st) => st.id === issue.stateId);
-      return { kind: "issue" as const, issue, team, state, states: s.states };
-    }
-    if (attrs.kind === "project") {
-      const project = s.projects.find((p) => p.id === attrs.id);
-      return project ? { kind: "project" as const, project } : null;
-    }
-    const initiative = s.initiatives.find((i) => i.id === attrs.id);
-    return initiative ? { kind: "initiative" as const, initiative } : null;
-  });
+  const attrs = node.attrs as EntityAttrs;
+  const target = useSelector(issuesStore, (s) => mentionTarget(s, attrs));
   const workspaceKey = attrs.href?.split("/")[1] ?? "";
 
-  if (!target)
+  if (!target) return <LockedChip id={attrs.id} label={lockedLabel(attrs)} />;
+  if (target.kind === "issue")
     return (
-      <LockedChip
-        id={attrs.id}
-        label={
-          attrs.kind === "issue"
-            ? attrs.label || "Private issue"
-            : attrs.kind === "project"
-              ? "Private project"
-              : "Private initiative"
-        }
-      />
+      <IssueMentionChip target={target} fallbackLabel={attrs.label} workspaceKey={workspaceKey} />
     );
+  return <ItemMentionChip target={target} workspaceKey={workspaceKey} />;
+}
 
-  if (target.kind === "issue") {
-    const { issue, team, state, states } = target;
-    const identifier = team ? `${team.key}-${issue.number}` : attrs.label;
-    const icon = <StateIcon state={state} states={states} className="size-3.5" />;
-    return (
-      <NodeViewWrapper as="span" data-id={issue.id}>
-        <ChipHover
-          trigger={
-            <ChipLink
-              href={`/${workspaceKey}/issue/${identifier}`}
-              label={`${identifier} ${issue.title}`}
-            >
-              {icon}
-              <span className="text-muted-foreground">{identifier}</span>
-              <span className="truncate">{issue.title}</span>
-            </ChipLink>
-          }
-        >
-          <div className="space-y-1 px-3 py-2.5">
-            <p className="text-[12px] text-muted-foreground">{identifier}</p>
-            <p className="font-medium">{issue.title}</p>
-          </div>
-          {state && (
-            <div className="flex items-center gap-2 border-t px-3 py-2.5 text-muted-foreground">
-              {icon}
-              {state.name}
-            </div>
-          )}
-        </ChipHover>
-      </NodeViewWrapper>
-    );
+type EntityAttrs = {
+  kind: EntityKind;
+  id: string | null;
+  label: string;
+  href: string | null;
+};
+
+function mentionTarget(s: typeof issuesStore.state, attrs: EntityAttrs) {
+  if (attrs.kind === "issue") {
+    const issue = s.issues.find((i) => i.id === attrs.id);
+    if (!issue) return null;
+    const team = s.teams.find((t) => t.id === issue.teamId);
+    const state = s.states.find((st) => st.id === issue.stateId);
+    return { kind: "issue" as const, issue, team, state, states: s.states };
   }
+  if (attrs.kind === "project") {
+    const project = s.projects.find((p) => p.id === attrs.id);
+    return project ? { kind: "project" as const, project } : null;
+  }
+  const initiative = s.initiatives.find((i) => i.id === attrs.id);
+  return initiative ? { kind: "initiative" as const, initiative } : null;
+}
 
+type MentionTarget = NonNullable<ReturnType<typeof mentionTarget>>;
+
+/** What a locked chip says: an issue keeps its identifier, anything else only its kind. */
+function lockedLabel(attrs: EntityAttrs): string {
+  if (attrs.kind === "issue") return attrs.label || "Private issue";
+  if (attrs.kind === "project") return "Private project";
+  return "Private initiative";
+}
+
+function IssueMentionChip({
+  target: { issue, team, state, states },
+  fallbackLabel,
+  workspaceKey,
+}: {
+  target: Extract<MentionTarget, { kind: "issue" }>;
+  fallbackLabel: string;
+  workspaceKey: string;
+}) {
+  const identifier = team ? `${team.key}-${issue.number}` : fallbackLabel;
+  const icon = <StateIcon state={state} states={states} className="size-3.5" />;
+  return (
+    <NodeViewWrapper as="span" data-id={issue.id}>
+      <ChipHover
+        trigger={
+          <ChipLink
+            href={`/${workspaceKey}/issue/${identifier}`}
+            label={`${identifier} ${issue.title}`}
+          >
+            {icon}
+            <span className="text-muted-foreground">{identifier}</span>
+            <span className="truncate">{issue.title}</span>
+          </ChipLink>
+        }
+      >
+        <div className="space-y-1 px-3 py-2.5">
+          <p className="text-[12px] text-muted-foreground">{identifier}</p>
+          <p className="font-medium">{issue.title}</p>
+        </div>
+        {state && (
+          <div className="flex items-center gap-2 border-t px-3 py-2.5 text-muted-foreground">
+            {icon}
+            {state.name}
+          </div>
+        )}
+      </ChipHover>
+    </NodeViewWrapper>
+  );
+}
+
+function ItemMentionChip({
+  target,
+  workspaceKey,
+}: {
+  target: Exclude<MentionTarget, { kind: "issue" }>;
+  workspaceKey: string;
+}) {
   const item = target.kind === "project" ? target.project : target.initiative;
   const icon =
     target.kind === "project" || item.icon ? (

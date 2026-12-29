@@ -30,15 +30,7 @@ const parts = (xs: [number, string][]) =>
     .map(([n, s]) => `${n} ${s}`)
     .join(" · ") || "None";
 
-export function SummaryStrip({
-  rows,
-  quick,
-  onToggle,
-}: {
-  rows: ProjectRow[];
-  quick: QuickFilter[];
-  onToggle: (q: QuickFilter) => void;
-}) {
+function summarize(rows: ProjectRow[]) {
   let started = 0;
   let planned = 0;
   let paused = 0;
@@ -67,6 +59,45 @@ export function SummaryStrip({
       done += r.stats.done;
     }
   }
+  return {
+    started,
+    planned,
+    paused,
+    atRisk,
+    offTrack,
+    overdue,
+    attention,
+    ending,
+    doneThisMonth,
+    open,
+    total,
+    done,
+  };
+}
+
+export function SummaryStrip({
+  rows,
+  quick,
+  onToggle,
+}: {
+  rows: ProjectRow[];
+  quick: QuickFilter[];
+  onToggle: (q: QuickFilter) => void;
+}) {
+  const {
+    started,
+    planned,
+    paused,
+    atRisk,
+    offTrack,
+    overdue,
+    attention,
+    ending,
+    doneThisMonth,
+    open,
+    total,
+    done,
+  } = summarize(rows);
 
   const counters: Counter[] = [
     {
