@@ -100,7 +100,8 @@ packages/<pkg>/src/
 - Outside a module, import it only through its `index.ts`; `types/` and `shared/` are open to all.
   dependency-cruiser enforces this (`package-module-public-api`).
 - Tests import the module through `../../index.ts` from `__tests__/unit/` or `__tests__/integration/`
-  (or `../../<module>.ts` for internals under test); older tests directly in `__tests__/` use `../`.
+  (or `../../<module>.ts` for internals under test). Helpers shared by both, such as a contract that
+  runs against each backend, sit directly in `__tests__/` and are not test files.
 - `shared/` must not import module folders, only `types/` and other `shared/` files.
 - Every package follows this layout. A move between folders must keep the package `index.ts` exports
   identical. In `commands`, `shared/` holds the command plumbing (context, errors, validate, models,
@@ -120,8 +121,8 @@ cover functions or branches. Follow the `write-tests` skill whenever you add, mo
 - `describe` names the capability; `it` states the rule as a sentence ("refuses guests outside the team").
   Files are named after the capability, not the source file.
 - A bug fix comes with a test that fails without the fix.
-- Older tests not yet in `unit/` or `integration/`, or next to the code in apps/web, move into the new
-  layout when you change them; don't move unrelated ones in the same change.
+- Some older tests still check functions rather than business rules, or carry a source file's name.
+  Rewrite one as business cases when you change it; don't rewrite unrelated ones in the same change.
 - Multi-page browser flows are Playwright specs in `/e2e`.
 
 ## Git
