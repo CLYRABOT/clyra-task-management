@@ -21,8 +21,9 @@ offline. A returning visit loads from the browser's storage and fetches only wha
 **Sources.** Linear doesn't publish its sync engine. Everything in §1 is secondhand:
 
 - [wzhudev/reverse-linear-sync-engine](https://github.com/wzhudev/reverse-linear-sync-engine)
-  (SUMMARY.md and README.md): one author's reading of Linear's minified client, and the source of
-  most names in §1.1–§1.8. The author says it may be inaccurate and dated.
+  (SUMMARY.md, README.md and the DevTools screenshots in `imgs/`): one author's reading of Linear's
+  minified client, and the source of most names in §1.1–§1.8 and §1.10. The author says it may be
+  inaccurate and dated.
 - [fujimon.com: Linear sync engine](https://www.fujimon.com/blog/linear-sync-engine): a summary of
   a 2024 talk by Tuomas Artman, Linear's co-founder. It confirms the object graph on MobX, the
   transaction queue persisted in IndexedDB, last writer wins for everything except issue
@@ -30,6 +31,7 @@ offline. A returning visit loads from the browser's storage and fetches only wha
 - [performance.dev: How is Linear so fast](https://performance.dev/how-is-linear-so-fast-a-technical-breakdown)
   (May 2026): an outside author's breakdown from the shipped app, partly reconstructed. It is the
   source of §1.9.
+- The architecture diagram from the same talk (shared by the project owner), in §1.10.
 
 We copy the approach, not code.
 
@@ -176,6 +178,60 @@ From the performance.dev breakdown. It is unverified, but consistent with the so
 - **Keyboard first:** single keys edit the focused issue, two-key sequences navigate, and Cmd+K
   searches the local pool.
 
+### 1.10 What the screenshots show
+
+The talk diagram and the repository's screenshots of Linear's DevTools (`imgs/`) add these details.
+They're observed values from one build, early 2025.
+
+**The talk's architecture diagram** (Tuomas Artman): View (React components) ← Object graph (MobX
+observables: Team → Issues → Assignee) ← **Object pool** (proxy objects). A change creates a
+transaction in the **Transaction queue**, which is persisted to a **Tx store** (and bootstraps from
+it after a reload), sent to the backend, and accepted or rolled back. The backend's sync updates
+(insert, update, delete) go to a **Sync resolver**, which writes the **Object store** (IndexedDB)
+and updates the object pool. The object store bootstraps the pool.
+
+**`linear_databases`** has one row per workspace database: `name` (`linear_<hash>`),
+`schemaHash`, `schemaVersion`, `userId`, `userVersion`, `version` (53 in that build) and
+`createdAt`.
+
+**Each workspace database** has 80 object stores, one per model, named by a hash of the model.
+Partial models get a second store, `<hash>_partial`. The Issue store has an IndexedDB index on
+every foreign key, among them `teamId`, `stateId`, `cycleId`, `projectId`,
+`projectMilestoneId`, `parentId`, `labelIds`, `creatorId`, `assigneeId`, `subscriberIds`
+and `number`.
+
+**`_meta`** has one row per model, `{persisted: true|false}`. `Comment`, `Customer` and
+`Webhook` are `false`: they aren't held in full. A final `meta` row holds `databaseId`,
+`backendDatabaseVersion`, `bootstrappedAt`, `firstSyncId`, `lastSyncId`, `updatedAt` and
+`userSyncGroups` (`{all: [...], optimized: [...]}`).
+
+**Partial stores** list the subsets already loaded, one row per key:
+
+- the Issue `_partial` store held one team id, meaning "all issues of this team are here". So in
+  that build **issues themselves are loaded per team**, not all at once.
+- the Comment `_partial` store held a team id and `issueId-<id>`: all comments of one team, and
+  all comments of one issue.
+
+**Partial index keys** are `<field>-<value>`, or the bare value for `teamId`. When an issue is
+hydrated, the client works out every key that would already cover its comments: `issueId-<id>`,
+the team id, `issue.cycleId-<id>`, `issue.creatorId-<id>`, `issue.assigneeId-<id>`,
+`issue.subscriberIds-<id>` and `issue.stateId-<id>`. If any of them is stored, the comments are
+local. Otherwise `hydrateModelsByIndexedKey` gets "needs_network_hydration" and hands the request to
+the `batchModelLoader`. A model's dependencies are declared with `archiveType` and `deleteType`
+(`CASCADE`) and `isOptional`. Issue alone has 117 of these transient keys.
+
+**A stored transaction** (`_transactions`, auto-increment key) looks like
+`{id: 1, type: "update", batchIndex: 0, modelClass: "Issue", modelId, changeSnapshot, additionalUpdateArgs, options}`.
+`changeSnapshot.changes` holds per field `{original, updatedFrom, updated, unoptimizedUpdated}`,
+built from the model's `modifiedProperties`.
+
+**IndexedDB writes** for sync actions use `durability: "relaxed"`, which is faster and safe here,
+since the server can always resend.
+
+**One global `lastSyncId`:** the diagram shows a client's transaction response and the delta
+packets carrying the same id (23466457). The next change in the same workspace can be several ids
+later (23466463), because other workspaces' changes take the ids in between.
+
 ## 2. Clyra today compared with Linear
 
 | Area                      | Linear                                                                                                   | Clyra today                                                                                                                                                                                                                  | Gap                                                  |
@@ -230,7 +286,8 @@ in bootstrap:
 ```ts
 export const MODELS = defineModels({
   issue: {
-    load: "instant", // with a window for closed issues: see §6
+    load: "partial", // by team, with a window for closed issues: see §6
+    partialBy: "teamId",
     group: "team", // which sync group its rows belong to
     indexes: ["teamId", "stateId", "assigneeId", "projectId", "cycleId", "parentId"],
     references: {
@@ -278,16 +335,18 @@ Either way, these rules hold:
 
 ## 6. Load strategies for Clyra's models
 
-| Strategy              | Models                                                                                                                                                                                                                                                                               |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `instant`             | workspace, user, team, team_member, team_resource, workflow_state, label, project and its milestones, dependencies, labels and updates, cycle, initiative and its links, view, favorites, subscriptions, notifications, documents (metadata), reminders, issue_label, issue_relation |
-| `instant`, windowed   | issue: open issues, plus those closed or canceled in the last 30 days (`EAGER_CLOSED_ISSUE_DAYS`) and those your notifications are about                                                                                                                                             |
-| `partial`             | **comment** and **comment_reaction** (by issue or document), **issue_reaction** (by issue), **issues closed before the window** (by team, paged), document body                                                                                                                      |
-| `explicitlyRequested` | issue_history, project_history, document versions                                                                                                                                                                                                                                    |
-| `local`               | drafts not yet sent, UI state worth keeping (open panels, last view per team)                                                                                                                                                                                                        |
+| Strategy              | Models                                                                                                                                                                                                                                                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `instant`             | workspace, user, team, team_member, team_resource, workflow_state, label, project and its milestones, dependencies, labels and updates, cycle, initiative and its links, view, favorites, subscriptions, notifications, documents (metadata), reminders, issue_label, issue_relation                                |
+| `partial` by team     | issue, as Linear does (§1.10): **the teams you're a member of load at bootstrap**, other teams you can see (public teams you haven't joined) load when you open them. Within a team, open issues plus those closed in the last 30 days (`EAGER_CLOSED_ISSUE_DAYS`); issues your notifications are about always load |
+| `partial`             | **comment** and **comment_reaction** (by issue or document), **issue_reaction** (by issue), **issues closed before the window** (by team, paged), document body                                                                                                                                                     |
+| `explicitlyRequested` | issue_history, project_history, document versions                                                                                                                                                                                                                                                                   |
+| `local`               | drafts not yet sent, UI state worth keeping (open panels, last view per team)                                                                                                                                                                                                                                       |
 
 - The **comment count** for list rows stays available without loading comments: a `commentCount`
   on the issue row, kept current by the comment commands.
+- A team's issues, once loaded, are recorded as the partial key `issue:team:<teamId>` and kept
+  current by deltas, as Linear's Issue `_partial` store does.
 - **Older closed issues** load page by page when a list needs them, for example the Done tab, a
   filter on completed or canceled issues, or scrolling to the end of a list grouped by status. The
   list shows "Load older" while more exist.
@@ -296,17 +355,26 @@ Either way, these rules hold:
 
 One database per (user, workspace), named `clyra_<hash of userId+workspaceId>`:
 
-| Store           | Contents                                                                                                                                  |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| one per model   | confirmed rows only, keyed by id, with the model's indexes as IndexedDB indexes                                                           |
-| `_meta`         | `schemaHash`, `lastSyncId`, `firstSyncId`, `syncGroups`, `userId`, the bootstrap time, and per model `complete` (all rows of it are here) |
-| `_partial`      | partial index keys already loaded, e.g. `comment:issueId:<id>`, `issue:closedBefore:<teamId>:<page>`                                      |
-| `_transactions` | the outbox: pending changes in order, with `clientTxId`                                                                                   |
+| Store             | Contents                                                                                                                                                                                          |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| one per model     | confirmed rows only, keyed by id, with the model's indexes as IndexedDB indexes                                                                                                                   |
+| `_meta`           | per model `{complete: boolean}` (Linear's `persisted`), and one `meta` row: `databaseId`, `schemaHash`, `serverVersion`, `bootstrappedAt`, `firstSyncId`, `lastSyncId`, `updatedAt`, `syncGroups` |
+| `<model>_partial` | for each partial model, the keys already loaded, e.g. `team:<id>`, `issueId:<id>`, `closedBefore:<teamId>:<page>`                                                                                 |
+| `_transactions`   | the outbox, auto-increment key: `{clientTxId, batchIndex, ops, createdAt}`, each op with the fields it changes and their previous values                                                          |
+
+A registry database, `clyra_databases`, lists the workspace databases (`name`, `userId`,
+`workspaceId`, `schemaHash`, `createdAt`), so signing out can delete them all and a schema change
+can find stale ones.
 
 - **Who writes:** only the leader tab writes (we already elect one with Web Locks). Others read, and
   receive changes over the BroadcastChannel as today.
 - **When:** each applied delta packet is written in one IndexedDB transaction, before the cursor
-  advances, so the stored rows and the stored `lastSyncId` always match.
+  advances, so the stored rows and the stored `lastSyncId` always match. These writes use
+  `durability: "relaxed"`, as Linear's do: if one is lost in a crash, the cursor is lost with it
+  and the server resends. The outbox uses the default durability, since it can't be resent.
+- **Covering keys:** a subset is local if any key that covers it is stored. Comments of an issue are
+  local if `comment_partial` has `issueId:<id>` or the issue's `team:<id>`. The registry (§4)
+  declares which keys cover which, so the check is generated, not hand-written.
 - **Signing out** deletes the user's databases. Losing access to a team removes its rows, as the
   replica already does in memory.
 - **Size:** a 10k-issue workspace without comments is about 10–20 MB, well within browser quotas.
@@ -441,7 +509,9 @@ the rest can run between its stages.
 3. **Encrypting IndexedDB at rest:** browsers don't, and Linear reportedly doesn't either. Is that
    acceptable for self-hosters with strict rules, or should storing data in the browser be a
    workspace setting?
-4. **Hydrating issues on demand:** Linear reportedly reads Issue and Comment rows from IndexedDB
-   only when needed. We plan to read all stored issue rows at startup (fast for tens of thousands)
-   and make only comments partial. Revisit if SE1's numbers show startup growing with issue count.
+4. **Issues per team (§6):** Linear's screenshots show issues loaded per team. We follow that:
+   your teams load at bootstrap, other teams when opened. Should "your teams" also include teams you
+   recently opened, or favourited? From IndexedDB we then read all stored issue rows at startup,
+   which is fast for tens of thousands. Revisit if SE1's numbers show startup growing with issue
+   count.
 5. **Cacheable bootstrap (§9):** worth it only with a CDN in front. Defer until we have one.
