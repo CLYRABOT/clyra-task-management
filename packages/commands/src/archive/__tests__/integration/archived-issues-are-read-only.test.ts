@@ -11,6 +11,7 @@ import {
   deleteComment,
   deleteCommentReaction,
   deleteReaction,
+  findIssueByIdentifier,
   resolveCommentThread,
   setIssueLabels,
   unarchiveIssue,
@@ -122,6 +123,17 @@ describe.skipIf(!url)(
       expect(await outcome(reactToComment)).toBe("conflict");
       expect(await outcome(deleteReaction(as, ws, reaction.id))).toBe("conflict");
       expect(await outcome(deleteCommentReaction(as, ws, commentReaction.id))).toBe("conflict");
+    });
+
+    it("still opens from its identifier, marked archived, so a link to it can offer Restore (IS12)", async () => {
+      const { issue } = await anArchivedIssue();
+      const found = await findIssueByIdentifier(
+        world.owner.as,
+        world.workspaceId,
+        `ENG-${issue.number}`,
+      );
+      expect(found.id).toBe(issue.id);
+      expect(found.archivedAt).toEqual(expect.any(String));
     });
 
     it("accepts all of these again once it is restored", async () => {

@@ -72,7 +72,7 @@ import { IssueRelations } from "../components/relations.tsx";
 import { SlaBadge, SlaPicker, useSlaEnabled } from "../components/sla.tsx";
 import { SubIssueComposer } from "../components/sub-issue-composer.tsx";
 import { SubscribeButton } from "../components/subscribe-button.tsx";
-import { archiveIssue } from "../data/archive.ts";
+import { archiveIssue, unarchiveIssue } from "../data/archive.ts";
 import { useCycle, useTeamCycles } from "../data/cycles.ts";
 import { createDocument, useDocumentTemplates } from "../data/documents.ts";
 import {
@@ -92,6 +92,7 @@ import { deleteIssue, duplicateIssue, setIssueLabels, updateIssue } from "../dat
 import { useMilestones, useProject, useProjects } from "../data/project-hooks.ts";
 import { LazyCommentComposer, LazyCommentThread } from "../editor/lazy-comments.tsx";
 import { LazyDescriptionEditor } from "../editor/lazy-description.tsx";
+import { relativeTime } from "../lib/format.ts";
 import { useIssueLookups } from "../lib/lookups.ts";
 
 export function IssuePage({ identifier }: { identifier: string }) {
@@ -105,6 +106,7 @@ export function IssuePage({ identifier }: { identifier: string }) {
     if (issueId) pushRecent("issues", me.user.id, workspace.id, issueId);
   }, [issueId, me.user.id, workspace.id]);
   if (!issue) {
+    if (typeof moved === "object") return <ArchivedIssue issue={moved.archived} />;
     if (moved !== "missing") return null;
     return (
       <>
@@ -122,30 +124,36 @@ export function IssuePage({ identifier }: { identifier: string }) {
   return <IssueDetail key={issue.id} issue={issue} />;
 }
 
+type ArchivedSyncedIssue = SyncedIssue & { archivedAt: string | null };
+type Lookup = "checking" | "missing" | "found" | { archived: ArchivedSyncedIssue };
+
 /**
  * An identifier the replica doesn't know may be an old one: the issue moved to another team
  * (T12), whose aliases only the server keeps. Ask it, and go to the issue's current address.
+ * It may also be archived, which keeps it out of the replica: then it's shown read-only.
  */
 function useMovedIssue(
   workspace: { id: string; urlKey: string },
   identifier: string,
   enabled: boolean,
-): "checking" | "missing" | "found" {
+): Lookup {
   const navigate = useNavigate();
   const teams = useTeams(workspace.id);
-  const [state, setState] = useState<"checking" | "missing" | "found">("checking");
+  const [state, setState] = useState<Lookup>("checking");
   useEffect(() => {
     if (!enabled) return;
     let live = true;
     setState("checking");
-    api<{ issue: SyncedIssue }>(
+    api<{ issue: ArchivedSyncedIssue }>(
       `/api/v1/workspaces/${workspace.id}/resolve-issue/${encodeURIComponent(identifier)}`,
     )
       .then(({ issue }) => {
         const team = teams.find((t) => t.id === issue.teamId);
         const now = team && issueIdentifier(team.key, issue.number);
         if (!live) return;
-        if (!now || now.toUpperCase() === identifier.toUpperCase()) return setState("missing");
+        if (!now) return setState("missing");
+        if (now.toUpperCase() === identifier.toUpperCase())
+          return setState(issue.archivedAt ? { archived: issue } : "missing");
         setState("found");
         void navigate({
           to: "/$workspace/issue/$identifier",
@@ -159,6 +167,69 @@ function useMovedIssue(
     };
   }, [enabled, identifier, workspace.id, workspace.urlKey, teams, navigate]);
   return state;
+}
+
+/**
+ * An archived issue (T16) is read-only until restored (IS4), so it gets no editors, pickers or
+ * comment box (IS3): what it says, and a way back. Restoring brings it into the replica, and the
+ * page turns into the usual one.
+ */
+function ArchivedIssue({ issue }: { issue: ArchivedSyncedIssue }) {
+  const workspace = useCurrentWorkspace();
+  const team = useTeam(issue.teamId);
+  const states = useWorkflowStates(issue.teamId);
+  const users = useUsers(workspace.id);
+  const [restoring, setRestoring] = useState(false);
+  const identifier = issueIdentifier(team?.key ?? "?", issue.number);
+  const state = states.find((s) => s.id === issue.stateId);
+  const assignee = users.find((u) => u.id === issue.assigneeId);
+  const restore = () => {
+    setRestoring(true);
+    unarchiveIssue(workspace.id, issue.id)
+      .then(() => toast.success(`Restored ${identifier}`))
+      .catch((e: unknown) => {
+        setRestoring(false);
+        toast.error(e instanceof Error ? e.message : "Couldn't restore");
+      });
+  };
+  return (
+    <>
+      <PageHeader>
+        <h1 className="font-medium">{identifier}</h1>
+      </PageHeader>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-5 py-8 md:px-10">
+          <div
+            role="status"
+            className="flex flex-wrap items-center gap-3 rounded-lg border bg-subtle px-4 py-3 text-[13px]"
+          >
+            <Archive className="size-4 text-muted-foreground" aria-hidden="true" />
+            <span className="flex-1">
+              This issue is archived. It's read-only until you restore it.
+            </span>
+            <Button size="sm" variant="outline" disabled={restoring} onClick={restore}>
+              Restore
+            </Button>
+          </div>
+          <h2 className="text-2xl font-semibold">{issue.title}</h2>
+          <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-[13px]">
+            <dt className="text-muted-foreground">Status</dt>
+            <dd>{state?.name ?? "Unknown"}</dd>
+            <dt className="text-muted-foreground">Assignee</dt>
+            <dd>{assignee?.name ?? "No assignee"}</dd>
+            <dt className="text-muted-foreground">Archived</dt>
+            <dd>{issue.archivedAt ? relativeTime(issue.archivedAt) : ""}</dd>
+          </dl>
+          {issue.description && (
+            <p className="whitespace-pre-wrap text-[14px] leading-relaxed">{issue.description}</p>
+          )}
+          <p className="text-[13px] text-muted-foreground">
+            Comments and activity show again once the issue is restored.
+          </p>
+        </div>
+      </div>
+    </>
+  );
 }
 
 function IssueDetail({ issue }: { issue: SyncedIssue }) {

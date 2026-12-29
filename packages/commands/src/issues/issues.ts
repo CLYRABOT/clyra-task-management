@@ -1439,7 +1439,11 @@ export async function deleteIssueRelation(
   });
 }
 
-/** Resolve ENG-123 (or an alias from before a team move) to an issue the actor can see. */
+/**
+ * Resolve ENG-123 (or an alias from before a team move) to an issue the actor can see. Archived
+ * issues resolve too, marked by `archivedAt`: they aren't in the replica, so a link to one
+ * needs the server to show it read-only (IS12).
+ */
 export async function findIssueByIdentifier(
   ctx: CommandContext,
   workspaceId: string,
@@ -1480,5 +1484,5 @@ export async function findIssueByIdentifier(
   }
   if (!issue || !actor.teamIds.has(issue.teamId))
     throw new CommandError("not_found", "Issue not found");
-  return toSyncedIssue(issue);
+  return { ...toSyncedIssue(issue), archivedAt: issue.archivedAt?.toISOString() ?? null };
 }

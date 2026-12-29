@@ -28,7 +28,7 @@ IDs: `IS1`, `IS2`… Each item names where the problem is, so it can be picked u
 - [x] **IS2 Comment text is lost when the server refuses it.** `comments.tsx:103-107` clears the editor
       before the server answers; a refusal rolls back the optimistic row and the text is gone. Keep the
       text until the comment is accepted, restore it on refusal.
-- [ ] **IS3 The comment box shows on archived issues**, which the server refuses ("conflict",
+- [x] **IS3 The comment box shows on archived issues**, which the server refuses ("conflict",
       `comments.ts:111`); with IS2 the comment silently vanishes. Hide it or make the issue read-only.
 - [x] **IS4 Archived issues are half read-only.** `updateIssue` refuses them, but `setIssueLabels`,
       `createIssueRelation`, comment edit/delete/resolve (`visibleComment`) and `createReaction` don't
@@ -49,7 +49,7 @@ IDs: `IS1`, `IS2`… Each item names where the problem is, so it can be picked u
       dropped (`issues.ts:835-838`); labels inherited from an ancestor team stay.
 - [x] **IS11 `#` restore in the team archive never fires** (`chordOf` gives `shift+3`, the page registers
       `#`) and would restore the newest item, not the focused one.
-- [ ] **IS12 Opening an archived issue by its ID shows "Issue not found"** (`useMovedIssue`,
+- [x] **IS12 Opening an archived issue by its ID shows "Issue not found"** (`useMovedIssue`,
       `issue-page.tsx:148`). Show a read-only archived view with Restore.
 - [ ] **IS13 Due date and SLA can both be set.** Applying an SLA (manual or rule) must clear the due
       date, as in Linear.
