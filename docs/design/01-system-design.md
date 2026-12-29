@@ -218,7 +218,8 @@ erDiagram
 
 ## 5. The sync engine
 
-This is the most important and riskiest part of the system. [ADR-0002](../adr/0002-custom-sync-engine.md) records the build-vs-adopt decision. We build a server-authoritative, local-first engine in the Linear style, scoped narrowly, and validate it with a spike in week 1.
+This is the most important and riskiest part of the system. The target design for the browser side,
+compared with Linear's engine, is in [03-sync-engine.md](03-sync-engine.md). [ADR-0002](../adr/0002-custom-sync-engine.md) records the build-vs-adopt decision. We build a server-authoritative, local-first engine in the Linear style, scoped narrowly, and validate it with a spike in week 1.
 
 ### 5.1 Principles
 
