@@ -810,6 +810,15 @@ export async function updateIssue(
       set.slaStartedAt = patch.slaBreachesAt ? now : null;
       set.slaNotified = 0;
     }
+    // An issue has an SLA or a due date, never both (IS13, as in Linear): an SLA clears the due
+    // date, and a due date can't be set while an SLA runs.
+    if (set.slaBreachesAt) set.dueDate = null;
+    else if (patch.dueDate && set.slaBreachesAt === undefined && prev.slaBreachesAt)
+      throw new CommandError(
+        "validation",
+        "This issue has an SLA: remove it to set a due date",
+        "dueDate",
+      );
 
     const actions: PendingAction[] = [];
     let oldIdentifier: string | null = null;
@@ -873,6 +882,7 @@ export async function updateIssue(
     // Rules run on the issue as it is about to be stored (labels already moved with the team).
     const sla = await slaChange(tx, { ...prev, ...set }, state.type, slaConfig, now);
     if (sla) Object.assign(set, sla, sla.slaBreachesAt !== undefined ? { slaNotified: 0 } : {});
+    if (sla?.slaBreachesAt) set.dueDate = null;
 
     const [next] = await tx
       .update(schema.issue)

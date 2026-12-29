@@ -51,7 +51,7 @@ IDs: `IS1`, `IS2`… Each item names where the problem is, so it can be picked u
       `#`) and would restore the newest item, not the focused one.
 - [x] **IS12 Opening an archived issue by its ID shows "Issue not found"** (`useMovedIssue`,
       `issue-page.tsx:148`). Show a read-only archived view with Restore.
-- [ ] **IS13 Due date and SLA can both be set.** Applying an SLA (manual or rule) must clear the due
+- [x] **IS13 Due date and SLA can both be set.** Applying an SLA (manual or rule) must clear the due
       date, as in Linear.
 
 ## Stage 2: browser and server disagree, or rules are unclear

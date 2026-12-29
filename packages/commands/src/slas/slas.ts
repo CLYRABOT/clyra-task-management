@@ -87,7 +87,10 @@ export async function slaChange(
   });
 }
 
-/** Store a rule-driven SLA change and sync it. A new deadline resets the notifications. */
+/**
+ * Store a rule-driven SLA change and sync it. A new deadline resets the notifications, and an SLA
+ * clears the due date: an issue has one or the other (IS13).
+ */
 export async function writeSlaChange(
   tx: Tx,
   issue: Pick<IssueRow, "id" | "workspaceId" | "teamId"> & SlaFields,
@@ -97,9 +100,15 @@ export async function writeSlaChange(
   const deadlineChanged =
     change.slaBreachesAt !== undefined &&
     change.slaBreachesAt?.getTime() !== issue.slaBreachesAt?.getTime();
+  const clearsDueDate = Boolean(change.slaBreachesAt);
   const [row] = await tx
     .update(schema.issue)
-    .set({ ...change, ...(deadlineChanged ? { slaNotified: 0 } : {}), updatedAt: now })
+    .set({
+      ...change,
+      ...(deadlineChanged ? { slaNotified: 0 } : {}),
+      ...(clearsDueDate ? { dueDate: null } : {}),
+      updatedAt: now,
+    })
     .where(eq(schema.issue.id, issue.id))
     .returning();
   if (!row) throw new Error("update failed");
@@ -114,6 +123,7 @@ export async function writeSlaChange(
       data: {
         slaStartedAt: synced.slaStartedAt,
         slaBreachesAt: synced.slaBreachesAt,
+        ...(clearsDueDate ? { dueDate: null } : {}),
         updatedAt: synced.updatedAt,
       },
     },

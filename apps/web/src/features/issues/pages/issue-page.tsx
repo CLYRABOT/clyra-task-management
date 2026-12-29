@@ -435,7 +435,13 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
       </Field>
       <Field variant={variant} label="Due date">
         <DueDatePicker value={issue.dueDate} onChange={(dueDate) => update({ dueDate })}>
-          <FieldButton variant={variant} aria-label={`Due date: ${issue.dueDate ?? "None"}`}>
+          <FieldButton
+            variant={variant}
+            aria-label={`Due date: ${issue.dueDate ?? "None"}`}
+            // An issue has an SLA or a due date, never both (IS13).
+            disabled={Boolean(issue.slaBreachesAt)}
+            title={issue.slaBreachesAt ? "Remove the SLA to set a due date" : undefined}
+          >
             {issue.dueDate ? (
               <DueDate
                 dueDate={issue.dueDate}

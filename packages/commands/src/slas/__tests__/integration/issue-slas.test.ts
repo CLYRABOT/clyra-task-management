@@ -145,6 +145,49 @@ describe.skipIf(!url)("SLAs on issues", () => {
     });
   });
 
+  describe("an SLA or a due date, never both (IS13)", () => {
+    const DUE = "2027-03-01";
+
+    it("drops the due date when a rule gives the issue an SLA", async () => {
+      // Given a High issue (no rule) due on a date
+      const { anIssueOf, update } = await aWorkspaceWithSlaRules();
+      const created = await anIssueOf(2);
+      await update(created.id, { dueDate: DUE });
+      // When it becomes Urgent, which the 24h rule matches
+      const raised = await update(created.id, { priority: 1 });
+      // Then it has the SLA and no due date
+      expect(raised.slaBreachesAt).not.toBeNull();
+      expect(raised.dueDate).toBeNull();
+    });
+
+    it("drops the due date when an SLA is set by hand", async () => {
+      const { anIssueOf, update } = await aWorkspaceWithSlaRules();
+      const created = await anIssueOf(2);
+      await update(created.id, { dueDate: DUE });
+      const by = new Date(Date.now() + 5 * HOUR).toISOString();
+      const manual = await update(created.id, { slaBreachesAt: by });
+      expect(manual.dueDate).toBeNull();
+    });
+
+    it("refuses a due date while an SLA runs", async () => {
+      const { anIssueOf, update } = await aWorkspaceWithSlaRules();
+      const created = await anIssueOf(1);
+      await expect(update(created.id, { dueDate: DUE })).rejects.toMatchObject({
+        code: "validation",
+        field: "dueDate",
+      });
+    });
+
+    it("accepts a due date once the SLA is gone", async () => {
+      // Given an Urgent issue whose SLA is removed by lowering it to Medium
+      const { anIssueOf, update } = await aWorkspaceWithSlaRules();
+      const created = await anIssueOf(1);
+      await update(created.id, { priority: 3 });
+      // Then it can be given a due date
+      expect((await update(created.id, { dueDate: DUE })).dueDate).toBe(DUE);
+    });
+  });
+
   describe("warning the assignee", () => {
     const at = (h: number) => new Date(Date.now() + h * HOUR);
 

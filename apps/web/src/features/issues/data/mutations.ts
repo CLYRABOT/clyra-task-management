@@ -261,6 +261,8 @@ export async function updateIssue(
       Object.assign(draft, patch, { updatedAt: now });
       // A hand-set SLA starts now, as the server will record it.
       if (patch.slaBreachesAt !== undefined) draft.slaStartedAt = patch.slaBreachesAt ? now : null;
+      // An SLA replaces the due date, as on the server (IS13).
+      if (patch.slaBreachesAt) draft.dueDate = null;
       if (patch.stateId && patch.stateId !== prev?.stateId)
         Object.assign(draft, lifecycle(patch.stateId, prev, now));
       // Mirrors the server: a new project clears the milestone, and moving to a team the
