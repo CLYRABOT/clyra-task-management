@@ -5,10 +5,12 @@ import {
   issueIdentifier,
   newId,
   PRIORITIES,
+  type SyncedIssue,
   type SyncedProject,
   type SyncedTeam,
 } from "@clyra/domain";
 import type { JSONContent } from "@clyra/richtext";
+import { useRowsByIds } from "@clyra/sync-react";
 import { Button } from "@clyra/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@clyra/ui/components/dialog";
 import {
@@ -24,7 +26,6 @@ import { Switch } from "@clyra/ui/components/switch";
 import { cn } from "@clyra/ui/lib/utils";
 import { useStore } from "@tanstack/react-form";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { useSelector } from "@tanstack/react-store";
 import { ChevronRight, Link2, Maximize2, Minimize2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { FormAlert, toErrors, useAppForm } from "#/shared/form/index.ts";
@@ -33,13 +34,14 @@ import { useCycle, useTeamCycles } from "../data/cycles.ts";
 import {
   useActiveTeams,
   useAssignableUsers,
+  useIssue,
   useLabels,
   useUsers,
   useWorkflowStates,
 } from "../data/hooks.ts";
 import { createIssue } from "../data/mutations.ts";
 import { useProjects } from "../data/project-hooks.ts";
-import { issuesStore } from "../data/store.ts";
+import { useSource } from "../data/sync.ts";
 import { RichEditor, type RichEditorHandle } from "../editor/rich-editor.tsx";
 import { orderedStates } from "../lib/view.ts";
 import {
@@ -378,9 +380,7 @@ function CreateIssueHeader({
   expanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
 }) {
-  const parent = useSelector(issuesStore, (s) =>
-    parentId ? s.issues.find((i) => i.id === parentId) : undefined,
-  );
+  const parent = useIssue(parentId);
   const parentKey = parent && teams.find((t) => t.id === parent.teamId)?.key;
   return (
     <div className="flex items-center gap-1.5 px-4 pt-4 text-[13px]">
@@ -535,11 +535,10 @@ function RelatedIssuesMenu({
   teams: SyncedTeam[];
   onRemove: (issueId: string) => void;
 }) {
-  const allIssues = useSelector(issuesStore, (s) => s.issues);
-  const relatedIssues = related.flatMap((id) => {
-    const issue = allIssues.find((i) => i.id === id);
-    const key = issue && teams.find((t) => t.id === issue.teamId)?.key;
-    return issue && key ? [{ issue, identifier: issueIdentifier(key, issue.number) }] : [];
+  const found = useRowsByIds(useSource<SyncedIssue>("issue"), related);
+  const relatedIssues = found.flatMap((issue) => {
+    const key = teams.find((t) => t.id === issue.teamId)?.key;
+    return key ? [{ issue, identifier: issueIdentifier(key, issue.number) }] : [];
   });
   if (relatedIssues.length === 0) return null;
   return (

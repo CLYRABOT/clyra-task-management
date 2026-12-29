@@ -1,7 +1,7 @@
 import { type CollectionLike, type RowSource, rowSource } from "@clyra/sync-client";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { useRow, useRows, useRowsBy } from "../../index.ts";
+import { sameFields, sameMap, useRow, useRows, useRowsBy, useRowsByIds } from "../../index.ts";
 
 type Issue = { id: string; teamId: string; title: string };
 type Source = RowSource<Issue>;
@@ -110,5 +110,38 @@ describe("Components wake only for the rows they show", () => {
     render(<TeamList issues={issues} teamId="eng" />);
     change({ ...des1, title: "Newer icons" });
     expect(renders.count).toBe(1);
+  });
+});
+
+function Related({ issues, ids }: { issues: Source; ids: string[] }) {
+  renders.count++;
+  return (
+    <p>
+      {useRowsByIds(issues, ids)
+        .map((r) => r.title)
+        .join(", ")}
+    </p>
+  );
+}
+
+describe("Related issues by id", () => {
+  it("shows the related issues in order and wakes only when one of them changes", () => {
+    const { issues, change } = aPool([eng1, eng2, des1]);
+    render(<Related issues={issues} ids={["d1", "e1", "missing"]} />);
+    expect(screen.getByText("New icons, Fix login")).toBeTruthy();
+    change({ ...eng2, title: "Add SAML" });
+    expect(renders.count).toBe(1);
+    change({ ...des1, title: "Newer icons" });
+    expect(screen.getByText("Newer icons, Fix login")).toBeTruthy();
+  });
+});
+
+describe("Comparing computed results", () => {
+  it("treats count maps with the same counts as unchanged", () => {
+    const a = new Map([["p1", { total: 3, done: 1 }]]);
+    const b = new Map([["p1", { total: 3, done: 1 }]]);
+    const c = new Map([["p1", { total: 3, done: 2 }]]);
+    expect(sameMap(a, b, sameFields)).toBe(true);
+    expect(sameMap(a, c, sameFields)).toBe(false);
   });
 });

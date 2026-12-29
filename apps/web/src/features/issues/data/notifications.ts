@@ -1,10 +1,16 @@
 /** The inbox: the viewer's notifications, read and changed through the synced store. */
-import { isNotificationVisible, type MutateOp, type SyncedNotification } from "@clyra/domain";
+import {
+  isNotificationVisible,
+  type MutateOp,
+  type SyncedIssue,
+  type SyncedNotification,
+} from "@clyra/domain";
+import { useRows } from "@clyra/sync-react";
 import { useSelector } from "@tanstack/react-store";
 import { useMemo } from "react";
 import { useNow } from "#/shared/hooks/use-now.ts";
 import { issuesStore } from "./store.ts";
-import { engineFor } from "./sync.ts";
+import { engineFor, useSource } from "./sync.ts";
 
 type Draft = Record<string, unknown>;
 
@@ -37,23 +43,28 @@ export function notificationSubject(n: SyncedNotification): string | null {
  */
 export function useUnreadNotificationCount(workspaceId: string): number {
   const notifications = useNotifications(workspaceId);
-  const issues = useSelector(issuesStore, (s) => s.issues);
+  const source = useSource<SyncedIssue>("issue", workspaceId);
   const projects = useSelector(issuesStore, (s) => s.projects);
   const initiatives = useSelector(issuesStore, (s) => s.initiatives);
   const now = useNow();
-  return useMemo(() => {
-    const known = new Set([
-      ...issues.map((i) => `issue:${i.id}`),
-      ...projects.map((p) => `project:${p.id}`),
-      ...initiatives.map((i) => `initiative:${i.id}`),
-    ]);
-    const unread = new Set<string>();
-    for (const n of notifications) {
-      const key = notificationSubject(n);
-      if (key && !n.readAt && isNotificationVisible(n, now) && known.has(key)) unread.add(key);
-    }
-    return unread.size;
-  }, [notifications, issues, projects, initiatives, now]);
+  // A count: the sidebar badge re-renders only when the number changes, not on every issue edit.
+  return useRows(
+    source,
+    (issues) => {
+      const known = new Set([
+        ...issues.map((i) => `issue:${i.id}`),
+        ...projects.map((p) => `project:${p.id}`),
+        ...initiatives.map((i) => `initiative:${i.id}`),
+      ]);
+      const unread = new Set<string>();
+      for (const n of notifications) {
+        const key = notificationSubject(n);
+        if (key && !n.readAt && isNotificationVisible(n, now) && known.has(key)) unread.add(key);
+      }
+      return unread.size;
+    },
+    [notifications, projects, initiatives, now],
+  );
 }
 
 function chunks<T>(items: readonly T[]): T[][] {

@@ -1,1 +1,9 @@
-export { sameItems, useRow, useRows, useRowsBy } from "./hooks.ts";
+export {
+  sameFields,
+  sameItems,
+  sameMap,
+  useRow,
+  useRows,
+  useRowsBy,
+  useRowsByIds,
+} from "./hooks.ts";

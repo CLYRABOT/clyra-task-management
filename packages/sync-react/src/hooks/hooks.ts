@@ -120,3 +120,67 @@ export function useRowsBy<R extends AnyRow>(
   );
   return useSyncExternalStore(subscribe, read, read);
 }
+
+/**
+ * The rows with these ids, in this order, skipping ones the pool doesn't hold (a related issue, a
+ * parent): wakes only when one of them changes.
+ */
+export function useRowsByIds<R extends AnyRow>(
+  source: RowSource<R>,
+  ids: readonly string[],
+): readonly R[] {
+  const key = ids.join(",");
+  const cache = useRef<{ source: RowSource<R>; key: string; rows: readonly R[]; stale: boolean }>(
+    null,
+  );
+  const read = () => {
+    const c = cache.current;
+    if (c && !c.stale && c.source === source && c.key === key) return c.rows;
+    const rows: R[] = [];
+    for (const id of ids) {
+      const row = source.get(id);
+      if (row) rows.push(row);
+    }
+    const kept = c && sameItems(c.rows, rows) ? c.rows : rows;
+    cache.current = { source, key, rows: kept, stale: false };
+    return kept;
+  };
+  const subscribe = useCallback(
+    (wake: () => void) => {
+      const wanted = new Set(key ? key.split(",") : []);
+      return source.subscribe((changed) => {
+        for (const id of changed)
+          if (wanted.has(id)) {
+            if (cache.current) cache.current.stale = true;
+            wake();
+            return;
+          }
+      });
+    },
+    [source, key],
+  );
+  return useSyncExternalStore(subscribe, read, read);
+}
+
+/** Same keys with equal values (`isEqual`, by default Object.is): for count and lookup maps. */
+export function sameMap<K, V>(
+  a: ReadonlyMap<K, V>,
+  b: ReadonlyMap<K, V>,
+  isEqual: (x: V, y: V) => boolean = Object.is,
+): boolean {
+  if (a === b) return true;
+  if (a.size !== b.size) return false;
+  for (const [k, v] of a) {
+    if (!b.has(k)) return false;
+    if (!isEqual(v, b.get(k) as V)) return false;
+  }
+  return true;
+}
+
+/** Two flat objects with the same own fields and values, e.g. `{ total, done }` counts. */
+export function sameFields<T extends object>(a: T, b: T): boolean {
+  if (a === b) return true;
+  const ka = Object.keys(a);
+  if (ka.length !== Object.keys(b).length) return false;
+  return ka.every((k) => Object.is(a[k as keyof T], b[k as keyof T]));
+}

@@ -1,4 +1,9 @@
-import { documentSlug, type SyncedDocument, type SyncedUser } from "@clyra/domain";
+import {
+  documentSlug,
+  type SyncedDocument,
+  type SyncedIssue,
+  type SyncedUser,
+} from "@clyra/domain";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@clyra/ui/components/hover-card";
 import { useRouter } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
@@ -10,6 +15,7 @@ import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { StateIcon, TeamIcon } from "../components/bits.tsx";
 import { ProjectIcon } from "../components/project-bits.tsx";
 import { UserCard, UserHoverCard } from "../components/user-hover-card.tsx";
+import { useIssue } from "../data/hooks.ts";
 import { issuesStore } from "../data/store.ts";
 import { assignableUsers } from "../lib/assignable.ts";
 import {
@@ -377,7 +383,9 @@ export function DocumentMentionView({ node }: ReactNodeViewProps) {
  */
 export function EntityMentionView({ node }: ReactNodeViewProps) {
   const attrs = node.attrs as EntityAttrs;
-  const target = useSelector(issuesStore, (s) => mentionTarget(s, attrs));
+  // The issue through its own row: the chip wakes when that issue changes, not on every edit.
+  const issue = useIssue(attrs.kind === "issue" ? attrs.id : null);
+  const target = useSelector(issuesStore, (s) => mentionTarget(s, attrs, issue));
   const workspaceKey = attrs.href?.split("/")[1] ?? "";
 
   if (!target) return <LockedChip id={attrs.id} label={lockedLabel(attrs)} />;
@@ -395,9 +403,12 @@ type EntityAttrs = {
   href: string | null;
 };
 
-function mentionTarget(s: typeof issuesStore.state, attrs: EntityAttrs) {
+function mentionTarget(
+  s: typeof issuesStore.state,
+  attrs: EntityAttrs,
+  issue: SyncedIssue | undefined,
+) {
   if (attrs.kind === "issue") {
-    const issue = s.issues.find((i) => i.id === attrs.id);
     if (!issue) return null;
     const team = s.teams.find((t) => t.id === issue.teamId);
     const state = s.states.find((st) => st.id === issue.stateId);

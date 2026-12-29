@@ -232,6 +232,19 @@ since the server can always resend.
 packets carrying the same id (23466457). The next change in the same workspace can be several ids
 later (23466463), because other workspaces' changes take the ids in between.
 
+#### Browser storage (DevTools → Application, 2026-12-30)
+
+| Where                                                                            | What it holds                                                                                     |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| IndexedDB `linear_databases`, `linear_<hash>`                                    | The registry of local databases and one database per workspace (§1.4)                             |
+| Cache storage `linear-sw-v16`                                                    | The service worker's app shell cache, versioned                                                   |
+| localStorage `splashScreenConfig` (`sidebarWidth`, `navigationRail`…)            | Read by the boot script, so the first paint already has the right layout                          |
+| localStorage `ApplicationStore` (`currentUserId`…), `userSettings`               | Who is signed in and UI settings (`myIssuesLastTab`…), so the app renders before it authenticates |
+| sessionStorage `ephemeral_listItems_<route>`, `ephemeral_keyboardActive_<route>` | Per tab and per route: the list's focused item and keyboard mode, restored on back and forward    |
+| sessionStorage `linear_tab_id`, `breadcrumbTrail…`, `linear_first_location_key`  | Which tab this is, and the navigation trail for back and breadcrumbs                              |
+
+Only small UI state goes in localStorage and sessionStorage; workspace data is only in IndexedDB.
+
 ## 2. Clyra today compared with Linear
 
 | Area                      | Linear                                                                                                   | Clyra today                                                                                                                                                                                                                  | Gap                                                  |

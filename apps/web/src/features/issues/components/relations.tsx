@@ -1,4 +1,5 @@
 import { issueIdentifier, type RelationType, type SyncedIssue } from "@clyra/domain";
+import { useRows, useRowsByIds } from "@clyra/sync-react";
 import {
   Picker,
   PickerContent,
@@ -16,6 +17,7 @@ import { useMemo, useState } from "react";
 import { topMatches } from "#/shared/lib/top-matches.ts";
 import { createIssueRelation, deleteIssueRelation } from "../data/mutations.ts";
 import { issuesStore } from "../data/store.ts";
+import { useSource } from "../data/sync.ts";
 import { StateIcon } from "./bits.tsx";
 import { IssuePreview } from "./picker-previews.tsx";
 
@@ -40,6 +42,8 @@ function toRow(kind: Kind, me: string, other: string) {
     : { issueId: other, relatedIssueId: me, type };
 }
 
+const NO_ISSUES: SyncedIssue[] = [];
+
 /**
  * The issue's links to other issues, grouped (Blocks, Blocked by, Related, Duplicate of…), each
  * opening the other issue, with remove on hover and an "Add relation" menu.
@@ -52,7 +56,7 @@ export function IssueRelations({
   workspaceKey: string;
 }) {
   const relations = useSelector(issuesStore, (s) => s.relations);
-  const issues = useSelector(issuesStore, (s) => s.issues);
+  const source = useSource<SyncedIssue>("issue", issue.workspaceId);
   const teams = useSelector(issuesStore, (s) => s.teams);
   const states = useSelector(issuesStore, (s) => s.states);
   const [open, setOpen] = useState(false);
@@ -63,11 +67,22 @@ export function IssueRelations({
     return (i: SyncedIssue) => issueIdentifier(keys.get(i.teamId) ?? "?", i.number);
   }, [teams]);
 
+  // Only this issue's links and the issues on their other end: an edit elsewhere wakes nothing.
+  const links = useMemo(
+    () => relations.filter((r) => r.issueId === issue.id || r.relatedIssueId === issue.id),
+    [relations, issue.id],
+  );
+  const others = useRowsByIds(
+    source,
+    useMemo(
+      () => links.map((r) => (r.issueId === issue.id ? r.relatedIssueId : r.issueId)),
+      [links, issue.id],
+    ),
+  );
   const groups = useMemo(() => {
-    const byId = new Map(issues.map((i) => [i.id, i]));
+    const byId = new Map(others.map((i) => [i.id, i]));
     const out = new Map<Kind, { relationId: string; other: SyncedIssue }[]>();
-    for (const r of relations) {
-      if (r.issueId !== issue.id && r.relatedIssueId !== issue.id) continue;
+    for (const r of links) {
       const mine = r.issueId === issue.id;
       const other = byId.get(mine ? r.relatedIssueId : r.issueId);
       if (!other) continue;
@@ -84,15 +99,19 @@ export function IssueRelations({
       out.set(kind, [...(out.get(kind) ?? []), { relationId: r.id, other }]);
     }
     return out;
-  }, [relations, issues, issue.id]);
+  }, [links, others, issue.id]);
 
   // Issues it can link to: the same workspace, not itself, not linked already.
-  const candidates = useMemo(() => {
-    const linked = new Set([...groups.values()].flat().map((g) => g.other.id));
-    return issues.filter(
-      (i) => i.workspaceId === issue.workspaceId && i.id !== issue.id && !linked.has(i.id),
-    );
-  }, [issues, groups, issue.id, issue.workspaceId]);
+  // Read only while the picker is open: a closed issue page doesn't follow every issue.
+  const candidates = useRows(
+    source,
+    (issues) => {
+      if (!open) return NO_ISSUES;
+      const linked = new Set([...groups.values()].flat().map((g) => g.other.id));
+      return issues.filter((i) => i.id !== issue.id && !linked.has(i.id));
+    },
+    [open, groups, issue.id],
+  );
 
   const add = (other: string) => {
     if (!adding) return;

@@ -9,10 +9,11 @@ import {
   type SyncedTeam,
   todayIn,
 } from "@clyra/domain";
+import { useRows } from "@clyra/sync-react";
 import { useSelector } from "@tanstack/react-store";
 import { useMemo } from "react";
 import { issuesStore } from "./store.ts";
-import { engineFor } from "./sync.ts";
+import { engineFor, useSource } from "./sync.ts";
 
 type Draft = Record<string, unknown>;
 
@@ -51,10 +52,10 @@ export function useCycle(cycleId: string | null | undefined): SyncedCycle | unde
 }
 
 export function useCycleIssues(cycleId: string | undefined): SyncedIssue[] {
-  const issues = useSelector(issuesStore, (s) => s.issues);
-  return useMemo(
-    () => (cycleId ? issues.filter((i) => i.cycleId === cycleId) : []),
-    [issues, cycleId],
+  return useRows(
+    useSource<SyncedIssue>("issue"),
+    (issues) => (cycleId ? issues.filter((i) => i.cycleId === cycleId) : []),
+    [cycleId],
   );
 }
 

@@ -50,8 +50,10 @@ IDs: `CE1`, `CE2`… The design 03 item each one comes from is given in brackets
       `@clyra/sync-react` exists (`useRow`, `useRows`, `useRowsBy`) over row sources from
       `sync-client/pool` (`engine.source(model)`, with field indexes), with the dependency-cruiser
       rules from design 04 §3.2. `useIssue`, `useIssues`, `useSubIssues`, `useIssueByIdentifier` and
-      `useIssueCountsByTeam` read it. _Next:_ the other hooks that read `s.issues` (projects, cycles,
-      notifications, relations, pickers, editor), then the other models, then removing the mirror.
+      `useIssueCountsByTeam` read it, and so do project and cycle issues and stats, the unread
+      count, relations, picker previews, the create dialog and mention chips (`useRowsByIds`).
+      _Next:_ the other models (states, teams, labels, users, comments…), the issue lookups object,
+      then removing the mirror.
 - [ ] **CE3 Model registry** [SE3]. `packages/domain/src/models/`: `defineModels` with load strategy,
       sync group, indexes, references and covering keys per model, and `SCHEMA_HASH`. Bootstrap,
       `/sync/batch`, the client collections and (later) the IndexedDB layout are built from it. Drop
@@ -114,7 +116,11 @@ IDs: `CE1`, `CE2`… The design 03 item each one comes from is given in brackets
       or `/api`, `/sync`, `/graphql`. Check Vite 8 support of vite-plugin-pwa first; otherwise a small
       hand-written worker built by Vite. A new version activates on the next reload, with a "new
       version" prompt (`useAppUpdate`). Playwright specs for the offline table in design 04 §9.
-- [ ] **CE16 Startup** [SE12]. Inline boot script that sets the theme from `localStorage` before the
+- [ ] **CE16 Startup** [SE12]. As Linear does (03 §1.10, browser storage): a `splashScreenConfig`-like
+      entry in `localStorage` (theme, sidebar width) read by the boot script, the signed-in user id
+      so the app renders before it authenticates, and per-tab list state in `sessionStorage`
+      (focused row, keyboard mode per route) restored on back and forward.
+      Inline boot script that sets the theme from `localStorage` before the
       first paint; render from IndexedDB before authenticating, and authenticate on the first sync
       call; `modulepreload` for the entry chunks; font preload. Motion audit: only `transform` and
       `opacity`.

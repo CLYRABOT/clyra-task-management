@@ -46,7 +46,7 @@ import { copyText } from "#/shared/lib/clipboard.ts";
 import { ReactionList } from "../components/reactions.tsx";
 import { subIssueDefaults } from "../components/sub-issue-composer.tsx";
 import { UserHoverCard } from "../components/user-hover-card.tsx";
-import { type CommentThread as Thread, useCommentReactions } from "../data/hooks.ts";
+import { type CommentThread as Thread, useCommentReactions, useIssue } from "../data/hooks.ts";
 import {
   createComment,
   deleteComment,
@@ -405,7 +405,7 @@ function Comment({
   const mine = comment.userId === viewerId;
   const name = author?.name ?? "Someone";
   const react = (emoji: string) => void toggleCommentReaction(workspaceId, comment.id, emoji);
-  const issue = useSelector(issuesStore, (s) => s.issues.find((i) => i.id === issueId));
+  const issue = useIssue(issueId);
   const link = () => {
     const url = new URL(window.location.href);
     url.hash = commentAnchor(comment.id);

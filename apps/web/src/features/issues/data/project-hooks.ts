@@ -9,12 +9,13 @@ import type {
   SyncedProjectUpdate,
   WorkflowStateType,
 } from "@clyra/domain";
+import { sameFields, sameMap, useRows } from "@clyra/sync-react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useSelector } from "@tanstack/react-store";
 import { useMemo } from "react";
 import { groupReactions, type ReactionGroup } from "./hooks.ts";
 import { issuesStore } from "./store.ts";
-import { engineFor } from "./sync.ts";
+import { engineFor, useSource } from "./sync.ts";
 
 /** The workspace's projects, in manual order (newest first by default). */
 export function useProjects(workspaceId: string): SyncedProject[] {
@@ -59,23 +60,28 @@ export function useProjectLabels(workspaceId: string): SyncedProjectLabel[] {
 export function useProjectProgress(
   workspaceId: string,
 ): Map<string, { total: number; done: number }> {
-  const issues = useSelector(issuesStore, (s) => s.issues);
+  const source = useSource<SyncedIssue>("issue", workspaceId);
   const states = useSelector(issuesStore, (s) => s.states);
-  return useMemo(() => {
-    const typeOf = new Map(states.map((s) => [s.id, s.type]));
-    const map = new Map<string, { total: number; done: number }>();
-    for (const i of issues) {
-      if (i.workspaceId !== workspaceId || !i.projectId) continue;
-      const type = typeOf.get(i.stateId);
-      // Canceled work doesn't count toward the total, as in Linear.
-      if (type === "canceled") continue;
-      const p = map.get(i.projectId) ?? { total: 0, done: 0 };
-      p.total++;
-      if (type === "completed") p.done++;
-      map.set(i.projectId, p);
-    }
-    return map;
-  }, [issues, states, workspaceId]);
+  const typeOf = useMemo(() => new Map(states.map((s) => [s.id, s.type])), [states]);
+  return useRows(
+    source,
+    (issues) => {
+      const map = new Map<string, { total: number; done: number }>();
+      for (const i of issues) {
+        if (!i.projectId) continue;
+        const type = typeOf.get(i.stateId);
+        // Canceled work doesn't count toward the total, as in Linear.
+        if (type === "canceled") continue;
+        const p = map.get(i.projectId) ?? { total: 0, done: 0 };
+        p.total++;
+        if (type === "completed") p.done++;
+        map.set(i.projectId, p);
+      }
+      return map;
+    },
+    [typeOf],
+    (a, b) => sameMap(a, b, sameFields),
+  );
 }
 
 /** A project's updates, newest first. The first one is the project's current health. */
@@ -132,8 +138,11 @@ export function useProjectDependencies(projectId: string): {
 }
 
 export function useProjectIssues(projectId: string): SyncedIssue[] {
-  const issues = useSelector(issuesStore, (s) => s.issues);
-  return useMemo(() => issues.filter((i) => i.projectId === projectId), [issues, projectId]);
+  return useRows(
+    useSource<SyncedIssue>("issue"),
+    (issues) => issues.filter((i) => i.projectId === projectId),
+    [projectId],
+  );
 }
 
 export type ProgressCounts = {
@@ -216,46 +225,55 @@ export type ProjectIssueStats = {
 
 /** Issue counts per project, for list views that show many projects at once. */
 export function useProjectIssueStats(workspaceId: string): Map<string, ProjectIssueStats> {
-  const issues = useSelector(issuesStore, (s) => s.issues);
+  const source = useSource<SyncedIssue>("issue", workspaceId);
   const states = useSelector(issuesStore, (s) => s.states);
-  return useMemo(() => {
-    const typeOf = new Map(states.map((s) => [s.id, s.type]));
-    const now = new Date();
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
-    const today = now.toISOString().slice(0, 10);
-    const map = new Map<string, ProjectIssueStats>();
-    for (const i of issues) {
-      if (i.workspaceId !== workspaceId || !i.projectId) continue;
-      const type = typeOf.get(i.stateId);
-      if (type === "canceled") continue;
-      let p = map.get(i.projectId);
-      if (!p) {
-        p = { total: 0, done: 0, open: 0, doneThisMonth: 0, overdue: 0 };
-        map.set(i.projectId, p);
+  const typeOf = useMemo(() => new Map(states.map((s) => [s.id, s.type])), [states]);
+  return useRows(
+    source,
+    (issues) => {
+      const now = new Date();
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+      const today = now.toISOString().slice(0, 10);
+      const map = new Map<string, ProjectIssueStats>();
+      for (const i of issues) {
+        if (!i.projectId) continue;
+        const type = typeOf.get(i.stateId);
+        if (type === "canceled") continue;
+        let p = map.get(i.projectId);
+        if (!p) {
+          p = { total: 0, done: 0, open: 0, doneThisMonth: 0, overdue: 0 };
+          map.set(i.projectId, p);
+        }
+        p.total++;
+        if (type === "completed") {
+          p.done++;
+          if (i.completedAt && i.completedAt >= monthStart) p.doneThisMonth++;
+        } else {
+          p.open++;
+          if (i.dueDate && i.dueDate < today) p.overdue++;
+        }
       }
-      p.total++;
-      if (type === "completed") {
-        p.done++;
-        if (i.completedAt && i.completedAt >= monthStart) p.doneThisMonth++;
-      } else {
-        p.open++;
-        if (i.dueDate && i.dueDate < today) p.overdue++;
-      }
-    }
-    return map;
-  }, [issues, states, workspaceId]);
+      return map;
+    },
+    [typeOf],
+    (a, b) => sameMap(a, b, sameFields),
+  );
 }
 
 /** Open (not completed or canceled) issues that belong to a project: the workload view's input. */
 export function useOpenProjectIssues(workspaceId: string): SyncedIssue[] {
-  const issues = useSelector(issuesStore, (s) => s.issues);
+  const source = useSource<SyncedIssue>("issue", workspaceId);
   const states = useSelector(issuesStore, (s) => s.states);
-  return useMemo(() => {
-    const closed = new Set(
-      states.filter((s) => s.type === "completed" || s.type === "canceled").map((s) => s.id),
-    );
-    return issues.filter(
-      (i) => i.workspaceId === workspaceId && i.projectId !== null && !closed.has(i.stateId),
-    );
-  }, [issues, states, workspaceId]);
+  const closed = useMemo(
+    () =>
+      new Set(
+        states.filter((s) => s.type === "completed" || s.type === "canceled").map((s) => s.id),
+      ),
+    [states],
+  );
+  return useRows(
+    source,
+    (issues) => issues.filter((i) => i.projectId !== null && !closed.has(i.stateId)),
+    [closed],
+  );
 }

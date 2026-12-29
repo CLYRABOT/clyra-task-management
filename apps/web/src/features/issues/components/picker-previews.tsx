@@ -18,6 +18,7 @@ import {
   type SyncedTeam,
   type SyncedWorkflowState,
 } from "@clyra/domain";
+import { useRows } from "@clyra/sync-react";
 import { useSelector } from "@tanstack/react-store";
 import { Building2, CalendarDays, Copy, Diamond, Users } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
@@ -25,6 +26,7 @@ import { PriorityIcon } from "#/shared/components/status-icon.tsx";
 import { UserAvatar } from "#/shared/components/user-avatar.tsx";
 import { STATE_TYPE_LABELS } from "#/shared/constants/workflow-states.ts";
 import { issuesStore } from "../data/store.ts";
+import { useSource } from "../data/sync.ts";
 import { shortDate } from "../lib/format.ts";
 import { StateIcon, TeamIcon } from "./bits.tsx";
 import { ProjectIcon, ProjectStatusIcon } from "./project-bits.tsx";
@@ -66,8 +68,11 @@ export function PreviewCard({
 
 /** Issues in the replica (which holds no deleted ones) whose `field` is `id`. */
 function useIssueCount(field: "stateId" | "projectId" | "milestoneId" | "cycleId", id: string) {
-  const issues = useSelector(issuesStore, (s) => s.issues);
-  return useMemo(() => issues.filter((i) => i[field] === id).length, [issues, field, id]);
+  return useRows(
+    useSource<SyncedIssue>("issue"),
+    (issues) => issues.filter((i) => i[field] === id).length,
+    [field, id],
+  );
 }
 
 export function LabelPreview({
@@ -78,12 +83,13 @@ export function LabelPreview({
   title: string;
 }) {
   const joins = useSelector(issuesStore, (s) => s.issueLabels);
-  const issues = useSelector(issuesStore, (s) => s.issues);
+  const source = useSource<SyncedIssue>("issue");
   const team = useSelector(issuesStore, (s) => s.teams.find((t) => t.id === label.teamId));
-  const count = useMemo(() => {
-    const live = new Set(issues.map((i) => i.id));
-    return joins.filter((j) => j.labelId === label.id && live.has(j.issueId)).length;
-  }, [joins, issues, label.id]);
+  const count = useRows(
+    source,
+    () => joins.filter((j) => j.labelId === label.id && source.get(j.issueId)).length,
+    [joins, label.id],
+  );
   return (
     <PreviewCard
       icon={
