@@ -27,13 +27,16 @@ const sync = () =>
     [...handlers.values()].map(({ id, keys, label, group }) => ({ id, keys, label, group })),
   );
 
+const PUNCTUATION: Record<string, string> = { Period: ".", Comma: "," };
+
 /** "Alt+Shift+Q" from a key event, using the physical key so Alt on macOS doesn't change it. */
 export function chordOf(e: KeyboardEvent): string {
+  // Shift turns "." into ">" on most layouts, so these keys go by their physical position too.
   const code = e.code.startsWith("Key")
     ? e.code.slice(3).toLowerCase()
     : e.code.startsWith("Digit")
       ? e.code.slice(5)
-      : e.key.toLowerCase();
+      : (PUNCTUATION[e.code] ?? e.key.toLowerCase());
   const mods = [e.ctrlKey && "ctrl", e.metaKey && "meta", e.altKey && "alt", e.shiftKey && "shift"];
   return [...mods.filter(Boolean), code].join("+");
 }

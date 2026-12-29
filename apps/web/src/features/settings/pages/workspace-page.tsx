@@ -3,6 +3,7 @@ import { Input } from "@clyra/ui/components/input";
 import { SettingsFrame, SettingsSection } from "#/shared/components/settings-frame.tsx";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
 import { AdminOnly } from "../components/admin-only.tsx";
+import { GitBranchFormatSection } from "../components/git-branch-format.tsx";
 
 export function WorkspaceSettingsPage() {
   const workspace = useCurrentWorkspace();
@@ -23,6 +24,7 @@ export function WorkspaceSettingsPage() {
             </Field>
           </div>
         </SettingsSection>
+        <GitBranchFormatSection />
       </SettingsFrame>
     </AdminOnly>
   );

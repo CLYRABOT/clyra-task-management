@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_GIT_BRANCH_FORMAT, GIT_BRANCH_FORMATS } from "../issue/index.ts";
 import { WORK_WEEKS } from "../sla/index.ts";
 
 /**
@@ -29,6 +30,8 @@ export const workspaceFeaturesSchema = z.object({
   slaWorkWeek: z.enum(WORK_WEEKS).default("mon-fri"),
   /** Set once the default rules were added, so deleting them all later doesn't bring them back. */
   slaDefaultsAdded: z.boolean().default(false),
+  /** How "Copy git branch name" names branches, the same for everyone in the workspace. */
+  gitBranchFormat: z.enum(GIT_BRANCH_FORMATS).default(DEFAULT_GIT_BRANCH_FORMAT),
 });
 export type WorkspaceFeatures = z.infer<typeof workspaceFeaturesSchema>;
 
@@ -36,6 +39,7 @@ export type WorkspaceFeatures = z.infer<typeof workspaceFeaturesSchema>;
 export const updateFeaturesSchema = z.object({
   initiatives: z.boolean().optional(),
   teamCreation: z.enum(TEAM_CREATION).optional(),
+  gitBranchFormat: z.enum(GIT_BRANCH_FORMATS).optional(),
 });
 
 /** Stored switches, tolerant of rows written before a field existed. */

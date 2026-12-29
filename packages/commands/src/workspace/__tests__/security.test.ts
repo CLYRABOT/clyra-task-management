@@ -136,4 +136,16 @@ describe.skipIf(!url)("workspace security: restrict login methods", () => {
       teamCreation: "members",
     });
   });
+
+  it("lets admins pick the git branch format", async () => {
+    expect(
+      await updateWorkspaceFeatures(as(people.admin), ws, { gitBranchFormat: "identifier-title" }),
+    ).toMatchObject({ gitBranchFormat: "identifier-title" });
+    expect(
+      await code(updateWorkspaceFeatures(as(people.admin), ws, { gitBranchFormat: "nope" })),
+    ).toBe("validation");
+    expect(
+      await code(updateWorkspaceFeatures(as(people.member), ws, { gitBranchFormat: "identifier" })),
+    ).toBe("forbidden");
+  });
 });

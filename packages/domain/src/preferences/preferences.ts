@@ -46,6 +46,11 @@ export const preferencesSchema = z.object({
   documentAuthors: z.boolean(),
   /** Documents (DOC10): the "Pinned documents" explainer on Recent was dismissed. */
   documentPinsHintDismissed: z.boolean(),
+  /**
+   * Copying an issue's git branch name means starting on it: move it to the team's first started
+   * status, and assign it to you if nobody has it. Alt skips this for one copy.
+   */
+  branchCopyStarts: z.boolean(),
 });
 export type Preferences = z.infer<typeof preferencesSchema>;
 
@@ -59,6 +64,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   teamOrder: [],
   documentAuthors: false,
   documentPinsHintDismissed: false,
+  branchCopyStarts: false,
 };
 
 export const preferencesPatchSchema = preferencesSchema.partial();

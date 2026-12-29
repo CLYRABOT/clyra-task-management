@@ -33,7 +33,6 @@ import {
   FilePlus,
   FileQuestion,
   Flame,
-  Link2,
   Plus,
   Tag,
   Trash2,
@@ -55,6 +54,7 @@ import { ContainerDocuments } from "../components/container-documents.tsx";
 import { CycleIcon, CyclePicker, cycleElapsed } from "../components/cycle-bits.tsx";
 import { EmptyState } from "../components/empty-state.tsx";
 import { IssueRow } from "../components/issue-card.tsx";
+import { IssueCopyButtons, IssueCopyMenu, useIssueCopy } from "../components/issue-copy.tsx";
 import {
   AssigneePicker,
   DueDatePicker,
@@ -190,6 +190,7 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
   const update = (patch: Parameters<typeof updateIssue>[2]) =>
     void updateIssue(workspace.id, issue.id, patch);
   useIssuePickerShortcuts();
+  const copy = useIssueCopy({ issue, identifier, states });
 
   const doneCount = subIssues.filter((i) => i.completedAt).length;
 
@@ -433,15 +434,7 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuItem
-                  className="text-[13px]"
-                  onSelect={() => {
-                    void navigator.clipboard?.writeText(window.location.href);
-                    toast("Link copied");
-                  }}
-                >
-                  <Link2 aria-hidden="true" /> Copy link
-                </DropdownMenuItem>
+                <IssueCopyMenu copy={copy} title={issue.title} />
                 <DropdownMenuItem className="text-[13px]" onSelect={() => void duplicate(false)}>
                   <CopyPlus aria-hidden="true" /> Duplicate
                 </DropdownMenuItem>
@@ -662,6 +655,9 @@ function IssueDetail({ issue }: { issue: SyncedIssue }) {
           aria-label="Properties"
           className="hidden shrink-0 border-l bg-subtle/50 px-4 py-5 lg:block lg:w-72 lg:overflow-y-auto"
         >
+          <div className="mb-4">
+            <IssueCopyButtons copy={copy} />
+          </div>
           <dl className="flex flex-col gap-1">{properties("list")}</dl>
           <div className="mt-5 border-t pt-4">
             <IssueRelations issue={issue} workspaceKey={workspace.urlKey} />

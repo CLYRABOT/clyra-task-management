@@ -1,4 +1,4 @@
-import type { Preferences, PublishPolicy, WorkWeek } from "@clyra/domain";
+import type { GitBranchFormat, Preferences, PublishPolicy, WorkWeek } from "@clyra/domain";
 import { queryOptions } from "@tanstack/react-query";
 import { ApiError, api } from "./api.ts";
 
@@ -49,6 +49,8 @@ export type Me = {
       /** SLAs on issues, and which days count as business days. */
       slas: boolean;
       slaWorkWeek: WorkWeek;
+      /** How "Copy git branch name" names branches. */
+      gitBranchFormat: GitBranchFormat;
     };
     /** Set when this workspace refuses the way the current session signed in. */
     loginBlocked: { allowedMethods: string[] } | null;

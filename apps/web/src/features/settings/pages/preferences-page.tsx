@@ -28,6 +28,24 @@ export function PreferencesPage() {
           />
         </div>
       </SettingsSection>
+      <SettingsSection title="Workflow">
+        <div className="flex items-center justify-between gap-4 rounded-lg border px-4 py-3">
+          <div>
+            <label htmlFor="pref-branch-starts" className="text-[13px] font-medium">
+              Start issues when copying the branch name
+            </label>
+            <p className="text-[12px] text-muted-foreground">
+              Copying an issue's git branch name moves it to its team's first started status and
+              assigns it to you if nobody has it. Hold Alt while copying to skip this once.
+            </p>
+          </div>
+          <Switch
+            id="pref-branch-starts"
+            checked={prefs.branchCopyStarts}
+            onCheckedChange={(branchCopyStarts) => setPreferences({ branchCopyStarts })}
+          />
+        </div>
+      </SettingsSection>
       <SettingsSection
         title="Theme"
         actions={
