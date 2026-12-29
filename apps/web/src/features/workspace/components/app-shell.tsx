@@ -20,6 +20,7 @@ import { useReportTimeZone } from "../time-zone.ts";
 import { useLiveInvitations } from "../use-live-invitations.ts";
 import { LiveBar } from "./live-bar.tsx";
 import { Sidebar, WorkspaceShortcuts } from "./sidebar.tsx";
+import { SidebarFrame } from "./sidebar-frame.tsx";
 import { TeamShortcuts } from "./team-shortcuts.tsx";
 
 /**
@@ -62,12 +63,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const nav = settings ? <SettingsSidebar /> : null;
   return (
     <div className="flex h-dvh overflow-hidden bg-sidebar text-sidebar-foreground">
-      <aside
-        aria-label="Sidebar"
-        className={cn("hidden w-60 shrink-0 md:block", collapsed && !settings && "md:hidden")}
-      >
-        {nav ?? <Sidebar onCollapse={() => setShell({ sidebarCollapsed: true })} />}
-      </aside>
+      <SidebarFrame collapsible={!settings}>{nav ?? <Sidebar />}</SidebarFrame>
       <Sheet open={mobileOpen} onOpenChange={(o) => setShell({ mobileNavOpen: o })}>
         <SheetContent side="left" showCloseButton={false} className="w-72 bg-sidebar p-0">
           <SheetTitle className="sr-only">Navigation</SheetTitle>

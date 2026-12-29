@@ -1,4 +1,6 @@
 import { Button } from "@clyra/ui/components/button";
+import { Kbd } from "@clyra/ui/components/kbd";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@clyra/ui/components/tooltip";
 import { cn } from "@clyra/ui/lib/utils";
 import { Menu, PanelLeft } from "lucide-react";
 import type { ReactNode } from "react";
@@ -34,15 +36,22 @@ export function PageHeader({
         <Menu className="size-4" aria-hidden="true" />
       </Button>
       {collapsed && (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="-ml-1 hidden size-7 text-muted-foreground md:inline-flex"
-          aria-label="Expand sidebar"
-          onClick={() => setShell({ sidebarCollapsed: false })}
-        >
-          <PanelLeft className="size-4" aria-hidden="true" />
-        </Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="-ml-1 hidden size-7 text-muted-foreground md:inline-flex"
+              aria-label="Expand sidebar"
+              onClick={() => setShell({ sidebarCollapsed: false })}
+            >
+              <PanelLeft className="size-4" aria-hidden="true" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" className="flex items-center gap-1.5">
+            Expand sidebar <Kbd>[</Kbd>
+          </TooltipContent>
+        </Tooltip>
       )}
       <div className="flex min-w-0 flex-1 items-center gap-1.5 text-[13px]">{children}</div>
       {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}

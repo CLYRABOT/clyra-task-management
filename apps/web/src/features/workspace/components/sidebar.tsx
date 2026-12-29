@@ -19,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "@clyra/ui/components/dropdown-menu";
 import { Kbd } from "@clyra/ui/components/kbd";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@clyra/ui/components/tooltip";
 import { cn } from "@clyra/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
@@ -37,7 +38,6 @@ import {
   Inbox,
   Layers,
   LogOut,
-  PanelLeft,
   Plus,
   RefreshCw,
   Search,
@@ -183,7 +183,7 @@ function WorkspaceMenu() {
         <button
           type="button"
           aria-label={`Workspace: ${workspace.name}`}
-          className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 text-left outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring/50 data-[state=open]:bg-sidebar-accent"
+          className="mr-auto flex h-8 min-w-0 items-center gap-2 rounded-md px-1.5 text-left outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring/50 data-[state=open]:bg-sidebar-accent"
         >
           <WorkspaceLogo workspace={workspace} />
           <span className="truncate text-[13px] font-semibold">{workspace.name}</span>
@@ -438,8 +438,37 @@ function TeamNav({ team, workspace }: { team: SyncedTeam; workspace: CurrentWork
   );
 }
 
+/** A round icon button in the sidebar header (search, new issue), with its shortcut on hover. */
+function HeaderButton({
+  label,
+  shortcut,
+  children,
+}: {
+  label: string;
+  shortcut: string;
+  children: React.ReactElement;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          asChild
+          variant="ghost"
+          size="icon-sm"
+          className="size-7 shrink-0 rounded-full bg-foreground/[0.06] text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
+        >
+          {children}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" className="flex items-center gap-1.5">
+        {label} <Kbd>{shortcut}</Kbd>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 /** Sidebar body; the shell renders it fixed on desktop and inside a sheet on mobile. */
-export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
+export function Sidebar() {
   const me = useMe();
   const workspace = useCurrentWorkspace();
   // Like Linear, the sidebar lists the teams you're on; others are a join away.
@@ -457,40 +486,19 @@ export function Sidebar({ onCollapse }: { onCollapse?: () => void }) {
 
   return (
     <div className="flex h-full flex-col gap-3 px-2 pt-2 pb-2">
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1.5">
         <WorkspaceMenu />
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="size-7 text-muted-foreground"
-          aria-label="New issue"
-          onClick={() => openCreateIssue()}
-        >
-          <SquarePen className="size-4" aria-hidden="true" />
-        </Button>
-        {onCollapse && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="size-7 text-muted-foreground"
-            aria-label="Collapse sidebar"
-            onClick={onCollapse}
-          >
-            <PanelLeft className="size-4" aria-hidden="true" />
-          </Button>
-        )}
+        <HeaderButton label="Search" shortcut="/">
+          <Link to="/$workspace/search" params={ws} aria-label="Search">
+            <Search className="size-4" aria-hidden="true" />
+          </Link>
+        </HeaderButton>
+        <HeaderButton label="New issue" shortcut="C">
+          <button type="button" aria-label="New issue" onClick={() => openCreateIssue()}>
+            <SquarePen className="size-4" aria-hidden="true" />
+          </button>
+        </HeaderButton>
       </div>
-
-      <Link
-        to="/$workspace/search"
-        params={ws}
-        className="flex h-8 items-center gap-2 rounded-md border bg-background px-2 text-[13px] text-muted-foreground shadow-xs outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
-        aria-label="Search"
-      >
-        <Search className="size-3.5" aria-hidden="true" />
-        Search
-        <Kbd className="ml-auto h-[18px] border bg-subtle px-1 text-[10px]">/</Kbd>
-      </Link>
 
       <nav
         aria-label="Main"
