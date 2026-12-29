@@ -17,7 +17,7 @@ IDs: `IS1`, `IS2`… Each item names where the problem is, so it can be picked u
 
 ## Stage 1: bugs that lose data, move the wrong thing or break rules
 
-- [ ] **IS1 Team issue move runs twice and moves the wrong issues.** `runTeamIssueMove`
+- [x] **IS1 Team issue move runs twice and moves the wrong issues.** `runTeamIssueMove`
       (`packages/commands/src/teams/team-issue-move.ts`) never claims its run, so a retry (pg-boss
       `expireInSeconds` 3600 + `retryLimit` 3) or a second worker runs the same move at once. Effects:
       `moved` double-counts; an issue moved by hand to a third team meanwhile is pulled into the target;

@@ -51,7 +51,8 @@ function progressText(move: TeamIssueMove) {
 }
 
 function MoveProgress({ move }: { move: TeamIssueMove }) {
-  const pct = move.total ? Math.round(((move.moved + move.failed) / move.total) * 100) : 0;
+  const done = move.moved + move.failed;
+  const pct = move.total ? Math.min(100, Math.round((done / move.total) * 100)) : 0;
   return (
     <div className="flex flex-col gap-2" aria-live="polite">
       <div

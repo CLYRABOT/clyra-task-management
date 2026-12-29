@@ -95,4 +95,39 @@ describe.skipIf(!url)("Teams: moving all of a team's issues to another team", ()
       expect((await getTeamIssueMove(world.owner.as, world.workspaceId, started.id)).moved).toBe(2);
     });
   });
+
+  it("counts each issue once when two runs of the same move overlap", async () => {
+    // Given a team with three issues and a started move (a retry or a second worker runs it too)
+    const a = (await world.aTeam("Twice", "TWC")).id;
+    const b = (await world.aTeam("Twice target", "TWT")).id;
+    for (const title of ["One", "Two", "Three"]) await world.anIssue(a, { title });
+    const move = await startMove(a, b);
+    // When two runs go at once
+    await Promise.all([runTeamIssueMove(db, move.id, 1), runTeamIssueMove(db, move.id, 1)]);
+    // Then the move reports three moved issues out of three
+    expect(await getTeamIssueMove(world.owner.as, world.workspaceId, move.id)).toMatchObject({
+      status: "done",
+      total: 3,
+      moved: 3,
+      failed: 0,
+    });
+  });
+
+  it("leaves issues created after the move started in their team", async () => {
+    // Given a move started with one issue in the team
+    const a = (await world.aTeam("Late", "LTE")).id;
+    const b = (await world.aTeam("Late target", "LTT")).id;
+    await world.anIssue(a, { title: "Before" });
+    const move = await startMove(a, b);
+    // When an issue is created before the job runs
+    const late = await world.anIssue(a, { title: "After" });
+    await runTeamIssueMove(db, move.id);
+    // Then only the first issue moved
+    const [row] = await db.select().from(schema.issue).where(eq(schema.issue.id, late.id));
+    expect(row?.teamId).toBe(a);
+    expect(await getTeamIssueMove(world.owner.as, world.workspaceId, move.id)).toMatchObject({
+      total: 1,
+      moved: 1,
+    });
+  });
 });

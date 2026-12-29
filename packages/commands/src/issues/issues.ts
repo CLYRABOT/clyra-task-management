@@ -688,6 +688,8 @@ export async function updateIssue(
   workspaceId: string,
   issueId: string,
   input: UpdateIssueInput,
+  /** Internal: refuse unless the issue is still in this team once locked (team issue moves). */
+  expect?: { teamId: string },
 ) {
   const patch = parse(updateIssueSchema, input);
   return run(ctx, async (tx) => {
@@ -710,6 +712,8 @@ export async function updateIssue(
     authorize(actor, "issue.write", { teamId: prev.teamId });
     // Archived issues (T16) are read-only until unarchived.
     if (prev.archivedAt) throw new CommandError("conflict", "Issue is archived");
+    if (expect && prev.teamId !== expect.teamId)
+      throw new CommandError("conflict", "The issue left the team", "teamId");
     if (lockedTeams && !lockedTeams.includes(prev.teamId))
       throw new CommandError("conflict", "The issue moved to another team meanwhile; try again");
 

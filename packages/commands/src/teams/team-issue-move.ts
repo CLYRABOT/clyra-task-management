@@ -6,7 +6,7 @@
  */
 import { type Database, schema } from "@clyra/db";
 import { newId } from "@clyra/domain";
-import { and, eq, isNull, notInArray, sql } from "drizzle-orm";
+import { and, eq, isNull, lte, notInArray, sql, TransactionRollbackError } from "drizzle-orm";
 import { z } from "zod";
 import { audit } from "../audit/index.ts";
 import { updateIssue } from "../issues/index.ts";
@@ -111,8 +111,11 @@ export async function getTeamIssueMove(
 
 /**
  * The job's work: move what is still in the source team, in small batches, recording progress.
- * Safe to rerun (a retry only finds what's left); an issue that can't move is counted and
- * skipped, not retried forever.
+ * Two runs of one move can overlap (a pg-boss retry after expiry, or a second worker), so each
+ * issue moves in its own transaction together with its count, and only while it is still in the
+ * source team once locked: an issue moved by hand meanwhile stays where it was put, and nothing
+ * is counted twice. Issues created after the move started stay too. An issue that can't move is
+ * counted and skipped, not retried forever.
  */
 export async function runTeamIssueMove(db: Database, moveId: string, batch = 25): Promise<void> {
   const [run] = await db
@@ -120,7 +123,6 @@ export async function runTeamIssueMove(db: Database, moveId: string, batch = 25)
     .from(schema.teamIssueMove)
     .where(eq(schema.teamIssueMove.id, moveId));
   if (run?.status !== "running") return;
-  const ctx = { db, principalId: run.requestedBy };
   const skipped: string[] = [];
   let firstError: string | null = null;
   for (;;) {
@@ -130,6 +132,7 @@ export async function runTeamIssueMove(db: Database, moveId: string, batch = 25)
       .where(
         and(
           liveIssuesOf(run.fromTeamId),
+          lte(schema.issue.createdAt, run.createdAt),
           skipped.length ? notInArray(schema.issue.id, skipped) : undefined,
         ),
       )
@@ -137,11 +140,10 @@ export async function runTeamIssueMove(db: Database, moveId: string, batch = 25)
       .orderBy(sql`${schema.issue.parentId} nulls first`, schema.issue.number)
       .limit(batch);
     if (issues.length === 0) break;
-    let moved = 0;
     for (const { id } of issues) {
+      let result: MoveResult;
       try {
-        await moveOne(ctx, run.workspaceId, id, run.toTeamId);
-        moved++;
+        result = await moveOne(db, run, id);
       } catch (e) {
         // Access lost midway (the person was removed, a team was deleted): stop cleanly.
         if (e instanceof CommandError && (e.code === "forbidden" || e.code === "not_found")) {
@@ -150,29 +152,72 @@ export async function runTeamIssueMove(db: Database, moveId: string, batch = 25)
         }
         skipped.push(id);
         firstError ??= e instanceof Error ? e.message : String(e);
+        await db
+          .update(schema.teamIssueMove)
+          .set({ failed: sql`greatest(${schema.teamIssueMove.failed}, ${skipped.length})` })
+          .where(and(eq(schema.teamIssueMove.id, moveId), isRunning));
+        continue;
       }
+      if (result === "stopped") return;
+      if (result === "gone") skipped.push(id);
     }
-    await db
-      .update(schema.teamIssueMove)
-      .set({
-        moved: sql`${schema.teamIssueMove.moved} + ${moved}`,
-        failed: skipped.length,
-      })
-      .where(eq(schema.teamIssueMove.id, moveId));
   }
   await finish(db, moveId, "done", firstError);
 }
 
-/** Someone who can't be assigned in the new team (a private one) leaves the issue unassigned. */
-async function moveOne(ctx: CommandContext, workspaceId: string, id: string, teamId: string) {
-  try {
-    await updateIssue(ctx, workspaceId, id, { teamId });
-  } catch (e) {
-    if (!(e instanceof CommandError) || e.field !== "assigneeId") throw e;
-    await updateIssue(ctx, workspaceId, id, { teamId, assigneeId: null });
-  }
+type MoveResult = "moved" | "gone" | "stopped";
+type Run = typeof schema.teamIssueMove.$inferSelect;
+
+const isRunning = eq(schema.teamIssueMove.status, "running");
+
+/**
+ * Moves one issue and counts it, atomically. "gone": it left the source team (moved by hand, or
+ * by an overlapping run); "stopped": the run already ended elsewhere, so nothing is changed.
+ * Someone who can't be assigned in the new team (a private one) leaves the issue unassigned.
+ */
+async function moveOne(db: Database, run: Run, id: string): Promise<MoveResult> {
+  const expect = { teamId: run.fromTeamId };
+  const outcome = await db
+    .transaction(async (tx) => {
+      const ctx: CommandContext = { db: tx as unknown as Database, principalId: run.requestedBy };
+      try {
+        try {
+          await updateIssue(ctx, run.workspaceId, id, { teamId: run.toTeamId }, expect);
+        } catch (e) {
+          if (!(e instanceof CommandError) || e.field !== "assigneeId") throw e;
+          await updateIssue(
+            ctx,
+            run.workspaceId,
+            id,
+            { teamId: run.toTeamId, assigneeId: null },
+            expect,
+          );
+        }
+      } catch (e) {
+        if (e instanceof CommandError && e.code === "conflict" && e.field === "teamId")
+          return "gone";
+        throw e;
+      }
+      const counted = await tx
+        .update(schema.teamIssueMove)
+        .set({
+          moved: sql`${schema.teamIssueMove.moved} + 1`,
+          // An issue moved into the source team after the start still moves; keep "n of total" true.
+          total: sql`greatest(${schema.teamIssueMove.total}, ${schema.teamIssueMove.moved} + 1)`,
+        })
+        .where(and(eq(schema.teamIssueMove.id, run.id), isRunning))
+        .returning({ id: schema.teamIssueMove.id });
+      if (counted.length === 0) tx.rollback();
+      return "moved" as const;
+    })
+    .catch((e: unknown) => {
+      if (e instanceof TransactionRollbackError) return "stopped" as const;
+      throw e;
+    });
+  return outcome;
 }
 
+/** Only a running move ends, so a late overlapping run can't turn "done" into "failed". */
 async function finish(
   db: Database,
   moveId: string,
@@ -182,5 +227,5 @@ async function finish(
   await db
     .update(schema.teamIssueMove)
     .set({ status, error, finishedAt: new Date() })
-    .where(eq(schema.teamIssueMove.id, moveId));
+    .where(and(eq(schema.teamIssueMove.id, moveId), isRunning));
 }
