@@ -2,12 +2,11 @@ import { getSchema } from "@tiptap/core";
 import { prosemirrorJSONToYDoc, yXmlFragmentToProseMirrorRootNode } from "@tiptap/y-tiptap";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
-import { FRAGMENT } from "../../../convert/index.ts";
-import { editorExtensions } from "../../../schema/index.ts";
-import { authorRanges, clientAuthors } from "../../authors.ts";
+import { authorRanges, clientAuthors, editorExtensions, FRAGMENT } from "../../../index.ts";
 
 const schema = getSchema(editorExtensions());
 
+/** Records in the document that `client` (a Yjs client id) types for `userId`. */
 function mapUser(doc: Y.Doc, userId: string, client: number) {
   const users = doc.getMap<Y.Map<unknown>>("users");
   const user = new Y.Map<unknown>();
@@ -16,8 +15,8 @@ function mapUser(doc: Y.Doc, userId: string, client: number) {
   users.set(userId, user);
 }
 
-describe("author ranges", () => {
-  // Alice writes two paragraphs (one with a mention); Bob adds bold text to the first.
+/** Alice writes two paragraphs (one with a mention); Bob adds bold text to the first. */
+function aDocumentByAliceAndBob() {
   const alice = prosemirrorJSONToYDoc(
     schema,
     {
@@ -42,22 +41,31 @@ describe("author ranges", () => {
   mapUser(bob, "alice", alice.clientID);
   mapUser(bob, "bob", bob.clientID);
   const fragment = bob.getXmlFragment(FRAGMENT);
-  const pm = yXmlFragmentToProseMirrorRootNode(fragment, schema);
+  return { doc: bob, fragment, pm: yXmlFragmentToProseMirrorRootNode(fragment, schema) };
+}
 
+describe("Rich text: who wrote which text", () => {
   it("attributes each run of text to the user whose client typed it", () => {
-    expect(authorRanges(fragment, pm, clientAuthors(bob))).toEqual([
+    const { doc, fragment, pm } = aDocumentByAliceAndBob();
+    expect(authorRanges(fragment, pm, clientAuthors(doc))).toEqual([
       { from: 1, to: 6, userId: "alice" },
       { from: 6, to: 12, userId: "bob" },
       { from: 15, to: 18, userId: "alice" },
     ]);
+    // The ranges cover Bob's insertion and Alice's text after the mention
     expect(pm.textBetween(6, 12)).toBe(" world");
     expect(pm.textBetween(15, 18)).toBe(" hi");
   });
 
-  it("skips unmapped clients and gives up when the documents disagree", () => {
-    const onlyBob = (c: number) => (c === bob.clientID ? "bob" : null);
+  it("leaves out text from clients no user is known for", () => {
+    const { doc, fragment, pm } = aDocumentByAliceAndBob();
+    const onlyBob = (c: number) => (c === doc.clientID ? "bob" : null);
     expect(authorRanges(fragment, pm, onlyBob)).toEqual([{ from: 6, to: 12, userId: "bob" }]);
+  });
+
+  it("gives up when the editor's document doesn't match the stored one", () => {
+    const { doc, fragment } = aDocumentByAliceAndBob();
     const other = schema.node("doc", null, [schema.node("paragraph", null, schema.text("x"))]);
-    expect(authorRanges(fragment, other, onlyBob)).toBeNull();
+    expect(authorRanges(fragment, other, clientAuthors(doc))).toBeNull();
   });
 });

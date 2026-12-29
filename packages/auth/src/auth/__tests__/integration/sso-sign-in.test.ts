@@ -34,7 +34,7 @@ function identity() {
   }
 }
 
-describe.skipIf(!url)("SSO sign-in", () => {
+describe.skipIf(!url)("SSO: signing in through the identity provider", () => {
   const { db, pool } = createDb(url || "postgres://unused");
   const tag = `${Date.now()}${Math.floor(Math.random() * 1e4)}`;
   const domain = `sso${tag}.test`;
@@ -227,75 +227,108 @@ describe.skipIf(!url)("SSO sign-in", () => {
         .where(eq(schema.session.userId, userId))
     ).map((s) => s.m);
 
-  it("OIDC: creates a verified account, records the method, and signs in again", async () => {
-    const email = `ann@${domain}`;
-    const who = { sub: "ann", email, name: "Ann Lee" };
-    expect(await oidc(who)).toMatchObject({ location: "/login?redirect=%2F", signedIn: true });
-    const user = await userOf(email);
-    expect(user).toMatchObject({ name: "Ann Lee", emailVerified: true });
-    expect(mailer.sent.filter((m) => m.to === email)).toEqual([]);
-    expect((await oidc(who)).signedIn).toBe(true);
-    expect(await methodsOf(user?.id ?? "")).toEqual(["oidc", "oidc"]);
-  });
-
-  it("SAML: creates a verified account from a signed assertion and records the method", async () => {
-    const email = `sam@${domain}`;
-    expect(await saml(email)).toMatchObject({ status: 302, signedIn: true });
-    const user = await userOf(email);
-    expect(user).toMatchObject({ name: "Sam Lee", emailVerified: true });
-    expect(await methodsOf(user?.id ?? "")).toEqual(["saml"]);
-  });
-
-  it("refuses emails outside the listed domains", async () => {
-    const outside = `eve@other${tag}.test`;
-    // Claiming the address is verified doesn't help: the domain decides.
-    const o = await oidc({ sub: "eve", email: outside, email_verified: true });
-    expect(o.signedIn).toBe(false);
-    expect(o.location).toMatch(/error=/);
-    expect((await saml(outside)).signedIn).toBe(false);
-    expect(await userOf(outside)).toBeUndefined();
-  });
-
-  it("links an existing account only when the domain is listed and its email is verified", async () => {
-    const password = "correct-horse-battery";
-    const signUp = (email: string) =>
-      auth.api.signUpEmail({ body: { name: "Existing", email, password } });
-    const [mine, unverified, outside] = [
-      `bob@${domain}`,
-      `squat@${domain}`,
-      `carl@other${tag}.test`,
-    ];
-    for (const email of [mine, unverified, outside]) await signUp(email);
-    for (const email of [mine, outside])
+  /** A password account in `email`, verified when `verified`. */
+  async function anExistingAccount(email: string, verified: boolean) {
+    await auth.api.signUpEmail({
+      body: { name: "Existing", email, password: "correct-horse-battery" },
+    });
+    if (verified)
       await db.update(schema.user).set({ emailVerified: true }).where(eq(schema.user.email, email));
+  }
 
-    expect((await oidc({ sub: "bob", email: mine })).signedIn).toBe(true);
-    expect((await saml(mine)).signedIn).toBe(true);
+  describe("OIDC", () => {
+    it("creates a verified account from the provider's claims, without a verification email", async () => {
+      const email = `ann@${domain}`;
+      expect(await oidc({ sub: "ann", email, name: "Ann Lee" })).toMatchObject({
+        location: "/login?redirect=%2F",
+        signedIn: true,
+      });
+      expect(await userOf(email)).toMatchObject({ name: "Ann Lee", emailVerified: true });
+      expect(mailer.sent.filter((m) => m.to === email)).toEqual([]);
+    });
+
+    it("signs the same person in again, recording OIDC as the method each time", async () => {
+      const email = `amy@${domain}`;
+      const who = { sub: "amy", email, name: "Amy Lee" };
+      await oidc(who);
+      expect((await oidc(who)).signedIn).toBe(true);
+      expect(await methodsOf((await userOf(email))?.id ?? "")).toEqual(["oidc", "oidc"]);
+    });
+
+    it("refuses an email outside the listed domains, even one the provider calls verified", async () => {
+      const outside = `eve@other${tag}.test`;
+      const res = await oidc({ sub: "eve", email: outside, email_verified: true });
+      expect(res.signedIn).toBe(false);
+      expect(res.location).toMatch(/error=/);
+      expect(await userOf(outside)).toBeUndefined();
+    });
+  });
+
+  describe("SAML", () => {
+    it("creates a verified account from a signed assertion", async () => {
+      const email = `sam@${domain}`;
+      expect(await saml(email)).toMatchObject({ status: 302, signedIn: true });
+      expect(await userOf(email)).toMatchObject({ name: "Sam Lee", emailVerified: true });
+    });
+
+    it("records SAML as the session's sign-in method", async () => {
+      const email = `sal@${domain}`;
+      await saml(email);
+      expect(await methodsOf((await userOf(email))?.id ?? "")).toEqual(["saml"]);
+    });
+
+    it("refuses an email outside the listed domains", async () => {
+      const outside = `eli@other${tag}.test`;
+      expect((await saml(outside)).signedIn).toBe(false);
+      expect(await userOf(outside)).toBeUndefined();
+    });
+
+    it.each<[string, (name: string) => SamlTweaks]>([
+      ["signed with another key (forged)", () => ({ key: identity().key })],
+      ["altered after signing", (name) => ({ tamper: (xml) => xml.replace(`${name}@`, "admin@") })],
+      ["unsigned", () => ({ sign: false })],
+      ["addressed to another app", () => ({ audience: "https://another-app.test" })],
+      ["unsolicited (answers no request)", () => ({ inResponseTo: null })],
+      ["answering a request that was never sent", () => ({ inResponseTo: "_never-sent" })],
+    ])("refuses a response %s, and creates no account", async (_case, tweaks) => {
+      const name = `mallory${Math.floor(Math.random() * 1e6)}`;
+      const email = `${name}@${domain}`;
+      expect((await saml(email, tweaks(name))).signedIn).toBe(false);
+      expect(await userOf(email)).toBeUndefined();
+    });
+
+    it("refuses a response replayed after it signed someone in", async () => {
+      const first = await saml(`replay@${domain}`);
+      expect(first.signedIn).toBe(true);
+      expect((await postAcs(auth, first.response, first.relay)).signedIn).toBe(false);
+    });
+  });
+
+  describe("existing accounts", () => {
+    it("links a verified account in a listed domain, through OIDC and SAML", async () => {
+      const email = `bob@${domain}`;
+      await anExistingAccount(email, true);
+      expect((await oidc({ sub: "bob", email })).signedIn).toBe(true);
+      expect((await saml(email)).signedIn).toBe(true);
+    });
+
     // Someone else may have registered this address first: they must not end up sharing it.
-    expect((await oidc({ sub: "squat", email: unverified })).signedIn).toBe(false);
-    expect((await saml(unverified)).signedIn).toBe(false);
-    const taken = await oidc({ sub: "carl", email: outside, email_verified: true });
-    expect(taken.signedIn).toBe(false);
-    expect((await saml(outside)).signedIn).toBe(false);
+    it("doesn't link an account whose email was never verified", async () => {
+      const email = `squat@${domain}`;
+      await anExistingAccount(email, false);
+      expect((await oidc({ sub: "squat", email })).signedIn).toBe(false);
+      expect((await saml(email)).signedIn).toBe(false);
+    });
+
+    it("doesn't link a verified account outside the listed domains", async () => {
+      const email = `carl@other${tag}.test`;
+      await anExistingAccount(email, true);
+      expect((await oidc({ sub: "carl", email, email_verified: true })).signedIn).toBe(false);
+      expect((await saml(email)).signedIn).toBe(false);
+    });
   });
 
-  it("SAML: refuses forged, altered, unsigned, misaddressed, unsolicited and replayed responses", async () => {
-    const email = `mallory@${domain}`;
-    const refused = async (t: SamlTweaks) => expect((await saml(email, t)).signedIn).toBe(false);
-    await refused({ key: identity().key });
-    await refused({ tamper: (xml) => xml.replace("mallory@", "admin@") });
-    await refused({ sign: false });
-    await refused({ audience: "https://another-app.test" });
-    await refused({ inResponseTo: null });
-    await refused({ inResponseTo: "_never-sent" });
-    expect(await userOf(email)).toBeUndefined();
-
-    const first = await saml(email);
-    expect(first.signedIn).toBe(true);
-    expect((await postAcs(auth, first.response, first.relay)).signedIn).toBe(false);
-  });
-
-  it("keeps invite-only servers invite-only", async () => {
+  it("keeps an invite-only server invite-only", async () => {
     const email = `uninvited@${domain}`;
     const res = await oidc({ sub: "uninvited", email }, inviteOnly);
     expect(res.signedIn).toBe(false);
@@ -304,26 +337,40 @@ describe.skipIf(!url)("SSO sign-in", () => {
     expect(await userOf(email)).toBeUndefined();
   });
 
-  it("closes the plugin's provider management, even to signed-in users", async () => {
-    const signedIn = await post(auth, "/sign-up/email", {
-      name: "Reg",
-      email: `reg@other${tag}.test`,
-      password: "correct-horse-battery",
-    });
-    const cookie = signedIn.headers
-      .getSetCookie()
-      .map((c) => c.split(";")[0])
-      .join("; ");
-    for (const path of ["/sso/register", "/sso/update-provider", "/sso/delete-provider"])
-      expect((await post(auth, path, { providerId: "x" }, { cookie })).status, path).toBe(404);
-    expect((await post(auth, "/sign-in/sso", { providerId: "x", callbackURL: "/" })).status).toBe(
-      404,
-    );
-    const get = (path: string) =>
+  describe("providers come from the server's config only", () => {
+    /** The session cookie of someone signed in with a password. */
+    async function aSignedInCookie(name: string) {
+      const res = await post(auth, "/sign-up/email", {
+        name,
+        email: `${name.toLowerCase()}@other${tag}.test`,
+        password: "correct-horse-battery",
+      });
+      return res.headers
+        .getSetCookie()
+        .map((c) => c.split(";")[0])
+        .join("; ");
+    }
+    const get = (path: string, cookie = "") =>
       auth.handler(new Request(`${BASE}/api/auth${path}`, { headers: { cookie } }));
-    expect((await get("/sso/providers")).status).toBe(404);
-    expect((await get("/sso/saml2/sp/metadata?providerId=x")).status).toBe(404);
-    const metadata = await get("/sso/saml2/sp/metadata?providerId=saml");
-    expect(await metadata.text()).toContain(`${BASE}/api/auth/sso/saml2/sp/acs/saml`);
+
+    it("hides the plugin's provider management, even from signed-in users", async () => {
+      const cookie = await aSignedInCookie("Reg");
+      for (const path of ["/sso/register", "/sso/update-provider", "/sso/delete-provider"])
+        expect((await post(auth, path, { providerId: "x" }, { cookie })).status, path).toBe(404);
+      expect((await get("/sso/providers", cookie)).status).toBe(404);
+    });
+
+    it("knows no provider that isn't configured", async () => {
+      const cookie = await aSignedInCookie("Rex");
+      expect((await post(auth, "/sign-in/sso", { providerId: "x", callbackURL: "/" })).status).toBe(
+        404,
+      );
+      expect((await get("/sso/saml2/sp/metadata?providerId=x", cookie)).status).toBe(404);
+    });
+
+    it("publishes the configured SAML provider's metadata with its assertion URL", async () => {
+      const metadata = await get("/sso/saml2/sp/metadata?providerId=saml");
+      expect(await metadata.text()).toContain(`${BASE}/api/auth/sso/saml2/sp/acs/saml`);
+    });
   });
 });
