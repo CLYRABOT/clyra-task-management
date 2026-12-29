@@ -24,7 +24,7 @@ import type { CommandContext, Tx } from "../shared/context.ts";
 import { CommandError } from "../shared/errors.ts";
 import { MODELS, toSyncedComment, toSyncedCommentReaction } from "../shared/models.ts";
 import { emit } from "../shared/outbox.ts";
-import { type Actor, can, loadActor, refuseRetired } from "../shared/policy.ts";
+import { type Actor, can, loadActor, refuseArchived, refuseRetired } from "../shared/policy.ts";
 import { appendSyncActions, groups, type PendingAction } from "../shared/sync.ts";
 import { parse } from "../shared/validate.ts";
 
@@ -108,7 +108,7 @@ async function visibleIssue(tx: Tx, actor: Actor, workspaceId: string, issueId: 
   if (!issue || !can(actor, "issue.read", { teamId: issue.teamId }))
     throw new CommandError("not_found", "Issue not found");
   refuseRetired(actor, issue.teamId);
-  if (issue.archivedAt) throw new CommandError("conflict", "Issue is archived");
+  refuseArchived(issue);
   return issue;
 }
 
@@ -134,7 +134,11 @@ async function visibleComment(
     }
   }
   const [row] = await tx
-    .select({ comment: schema.comment, teamId: schema.issue.teamId })
+    .select({
+      comment: schema.comment,
+      teamId: schema.issue.teamId,
+      archivedAt: schema.issue.archivedAt,
+    })
     .from(schema.comment)
     .innerJoin(schema.issue, eq(schema.issue.id, schema.comment.issueId))
     .where(
@@ -148,6 +152,7 @@ async function visibleComment(
   if (!row || !can(actor, "issue.read", { teamId: row.teamId }))
     throw new CommandError("not_found", "Comment not found");
   refuseRetired(actor, row.teamId);
+  refuseArchived(row);
   const teamId = row.teamId;
   return {
     comment: row.comment,

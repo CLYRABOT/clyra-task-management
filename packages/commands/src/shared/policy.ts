@@ -140,6 +140,11 @@ export function refuseRetired(actor: Actor, teamId: string) {
   if (actor.retiredTeamIds?.has(teamId)) throw new CommandError("conflict", "Team is retired");
 }
 
+/** An archived issue (T16) is read-only: it changes only by being restored. */
+export function refuseArchived(issue: { archivedAt: Date | null }) {
+  if (issue.archivedAt) throw new CommandError("conflict", "Issue is archived");
+}
+
 /** Options for a check: `allowRetired` for the few commands that act on a retired team itself. */
 export type CheckOptions = { allowRetired?: boolean };
 

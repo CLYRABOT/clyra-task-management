@@ -30,10 +30,10 @@ IDs: `IS1`, `IS2`… Each item names where the problem is, so it can be picked u
       text until the comment is accepted, restore it on refusal.
 - [ ] **IS3 The comment box shows on archived issues**, which the server refuses ("conflict",
       `comments.ts:111`); with IS2 the comment silently vanishes. Hide it or make the issue read-only.
-- [ ] **IS4 Archived issues are half read-only.** `updateIssue` refuses them, but `setIssueLabels`,
+- [x] **IS4 Archived issues are half read-only.** `updateIssue` refuses them, but `setIssueLabels`,
       `createIssueRelation`, comment edit/delete/resolve (`visibleComment`) and `createReaction` don't
       check `archivedAt`. One rule: an archived issue changes only by being restored.
-- [ ] **IS5 `deleteReaction` checks almost nothing** (`reactions.ts:66-82`): no `issue.read`, retired
+- [x] **IS5 `deleteReaction` checks almost nothing** (`reactions.ts:66-82`): no `issue.read`, retired
       team or deleted issue check, while `createReaction` has all three.
 - [ ] **IS6 A triage status can be created through the API and its issues vanish** from every list
       (`createStateSchema` accepts `type: "triage"`; the web hides triage). Refuse it until triage

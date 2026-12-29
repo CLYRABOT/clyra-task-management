@@ -42,7 +42,7 @@ import {
   toSyncedRelation,
 } from "../shared/models.ts";
 import { emit } from "../shared/outbox.ts";
-import { type Actor, authorize, can, loadActor } from "../shared/policy.ts";
+import { type Actor, authorize, can, loadActor, refuseArchived } from "../shared/policy.ts";
 import { appendSyncActions, groups, type PendingAction } from "../shared/sync.ts";
 import { parse } from "../shared/validate.ts";
 import { loadSlaConfig, slaChange, writeSlaChange } from "../slas/index.ts";
@@ -710,8 +710,7 @@ export async function updateIssue(
       : null;
     const prev = await lockIssue(tx, workspaceId, issueId);
     authorize(actor, "issue.write", { teamId: prev.teamId });
-    // Archived issues (T16) are read-only until unarchived.
-    if (prev.archivedAt) throw new CommandError("conflict", "Issue is archived");
+    refuseArchived(prev);
     if (expect && prev.teamId !== expect.teamId)
       throw new CommandError("conflict", "The issue left the team", "teamId");
     if (lockedTeams && !lockedTeams.includes(prev.teamId))
@@ -1262,6 +1261,7 @@ export async function setIssueLabels(
     const actor = await loadActor(tx, workspaceId, ctx);
     const issue = await lockIssue(tx, workspaceId, issueId);
     authorize(actor, "issue.write", { teamId: issue.teamId });
+    refuseArchived(issue);
     const wanted = new Set(labelIds);
     const current = await tx
       .select()
@@ -1350,6 +1350,9 @@ export async function createIssueRelation(
       const b = locked.get(data.relatedIssueId) as IssueRow;
       authorize(actor, "issue.write", { teamId: a.teamId });
       authorize(actor, "issue.read", { teamId: b.teamId });
+      // A link shows on both issues, so neither may be archived.
+      refuseArchived(a);
+      refuseArchived(b);
       await requireRelationAllowed(tx, workspaceId, a.id, b.id, data.type);
       const [rel] = await tx
         .insert(schema.issueRelation)
