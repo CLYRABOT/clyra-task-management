@@ -1,42 +1,60 @@
 /**
- * The inbox: notifications grouped per issue, project or initiative on the left, the selected
- * one on the right (below md, one or the other). Opening a row marks it read. Keys: J/K or the
- * arrows to move, U read/unread, Alt+U all read, Backspace delete, Shift+Backspace delete read,
- * H snooze.
+ * The inbox: notifications grouped per issue, project or initiative on the left, split into
+ * Priority and Other tabs, the selected one on the right (below xl, one or the other). Opening a
+ * row marks it read. Keys: J/K or the arrows to move, U read/unread, Alt+U all read, Backspace
+ * delete, Shift+Backspace delete read, H snooze, F filter.
  */
 import { issueIdentifier } from "@clyra/domain";
 import { Button } from "@clyra/ui/components/button";
 import { cn } from "@clyra/ui/lib/utils";
 import { useNavigate } from "@tanstack/react-router";
 import { defaultRangeExtractor, type Range, useVirtualizer } from "@tanstack/react-virtual";
-import { ArrowLeft, BellOff, MailOpen, Trash2 } from "lucide-react";
+import { ArrowLeft, BellOff, FileText, Inbox, MailOpen, Target, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { InboxInvitations } from "#/features/invitations/index.ts";
 import {
+  deleteAllNotifications,
   deleteNotifications,
   deleteReadNotifications,
   markAllNotificationsRead,
   markNotificationsRead,
+  ProjectIcon,
   relativeTime,
+  StateIcon,
   snoozeNotifications,
   useDocuments,
   useInitiatives,
   useIssueLookups,
   useIssues,
   useMinuteClock,
+  useMyTeams,
   useNotifications,
   useProjects,
 } from "#/features/issues/index.ts";
 import { PageHeader } from "#/shared/components/page-header.tsx";
+import { PriorityIcon } from "#/shared/components/status-icon.tsx";
 import { HeaderSlotProvider } from "#/shared/lib/header-slot.tsx";
 import { useMe } from "#/shared/lib/use-me.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
+import { InboxActionsMenu } from "../components/inbox-actions-menu.tsx";
 import { InboxDetail } from "../components/inbox-detail.tsx";
-import { InboxOptionsMenu } from "../components/inbox-options-menu.tsx";
-import { InboxRow } from "../components/inbox-row.tsx";
+import { InboxDisplayMenu } from "../components/inbox-display-menu.tsx";
+import { InboxFilterBar } from "../components/inbox-filter-bar.tsx";
+import { InboxFilterMenu } from "../components/inbox-filter-menu.tsx";
+import { InboxRow, NotificationAvatar } from "../components/inbox-row.tsx";
 import { SnoozeMenu } from "../components/snooze-menu.tsx";
-import { buildInboxRows, describeNotification, type InboxRow as Row } from "../model/rows.ts";
-import { useInboxView } from "../store.ts";
+import { useInboxFacets } from "../components/use-inbox-facets.tsx";
+import { hasFilters, INBOX_TABS, type InboxFilters } from "../model/filters.ts";
+import {
+  buildInboxRows,
+  describeNotification,
+  type InboxSubject,
+  type InboxRow as Row,
+} from "../model/rows.ts";
+import { setInboxView, useInboxView } from "../store.ts";
+
+const TAB_LABELS = { priority: "Priority", other: "Other" } as const;
+const setFilters = (filters: InboxFilters) => setInboxView({ filters });
 
 /**
  * Inbox keys act only from the list pane or with nothing focused: in the embedded issue, Backspace
@@ -54,7 +72,9 @@ export function InboxPage({ selected }: { selected?: string | undefined }) {
   const workspace = useCurrentWorkspace();
   const navigate = useNavigate();
   const view = useInboxView();
-  const invitations = useMe().pendingInvitations;
+  const me = useMe();
+  const invitations = me.pendingInvitations;
+  const myTeams = useMyTeams(workspace.id, me.user.id);
   const now = useMinuteClock();
   const notifications = useNotifications(workspace.id);
   const lookups = useIssueLookups(workspace.id);
@@ -63,28 +83,54 @@ export function InboxPage({ selected }: { selected?: string | undefined }) {
   const initiatives = useInitiatives(workspace.id);
   const documents = useDocuments(workspace.id);
   const [snoozeOpen, setSnoozeOpen] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
   const listPane = useRef<HTMLElement>(null);
 
   const issueById = useMemo(() => new Map(issues.map((i) => [i.id, i])), [issues]);
-  const rows = useMemo(() => {
+  const exists = useMemo(() => {
     const projectIds = new Set(projects.map((p) => p.id));
     const initiativeIds = new Set(initiatives.map((i) => i.id));
     const documentIds = new Set(documents.map((d) => d.id));
-    return buildInboxRows(notifications, {
-      ...view,
-      now,
-      // The open row keeps its place while it's read, so "unread first" doesn't move it away.
-      stickyKey: selected,
-      exists: (s) =>
-        s.kind === "issue"
-          ? issueById.has(s.id)
-          : s.kind === "project"
-            ? projectIds.has(s.id)
-            : s.kind === "document"
-              ? documentIds.has(s.id)
-              : initiativeIds.has(s.id),
-    });
-  }, [notifications, view, now, issueById, projects, initiatives, documents, selected]);
+    return (s: InboxSubject) =>
+      s.kind === "issue"
+        ? issueById.has(s.id)
+        : s.kind === "project"
+          ? projectIds.has(s.id)
+          : s.kind === "document"
+            ? documentIds.has(s.id)
+            : initiativeIds.has(s.id);
+  }, [issueById, projects, initiatives, documents]);
+  const tab = view.tabs ? view.tab : null;
+  const facets = useInboxFacets({
+    workspaceId: workspace.id,
+    notifications,
+    filters: view.filters,
+    tab,
+    showSnoozed: view.showSnoozed,
+    now,
+    exists,
+    issueById,
+    projects,
+    initiatives,
+    documents,
+    myTeams,
+  });
+  const rows = useMemo(
+    () =>
+      buildInboxRows(notifications, {
+        showSnoozed: view.showSnoozed,
+        unreadFirst: view.unreadFirst,
+        unreadOnly: view.unreadOnly,
+        tab,
+        match: facets.match,
+        now,
+        // The open row keeps its place while it's read, so "unread first" doesn't move it away.
+        stickyKey: selected,
+        exists,
+      }),
+    [notifications, view, tab, facets.match, now, selected, exists],
+  );
+  const narrowed = view.unreadOnly || hasFilters(view.filters);
 
   const current = rows.find((r) => r.key === selected);
   const select = useCallback(
@@ -163,7 +209,20 @@ export function InboxPage({ selected }: { selected?: string | undefined }) {
       },
       issue?.teamId ?? null,
     );
-    return { title, detail };
+    return { title, detail, issue };
+  };
+
+  /** Right of the row: the issue's status, or what kind of thing it is. */
+  const subjectIcon = (row: Row, issue: ReturnType<typeof text>["issue"]) => {
+    if (issue) {
+      if (!view.showStatus || !issue.stateId) return null;
+      const state = lookups.states.get(issue.stateId);
+      return <StateIcon state={state} states={lookups.statesByTeam.get(issue.teamId) ?? []} />;
+    }
+    if (row.subject.kind === "document") return <FileText aria-hidden="true" />;
+    if (row.subject.kind === "initiative") return <Target aria-hidden="true" />;
+    const project = lookups.projects.get(row.subject.id);
+    return project ? <ProjectIcon project={project} /> : null;
   };
 
   /** After the current row goes away (deleted), select the one that took its place. */
@@ -225,6 +284,10 @@ export function InboxPage({ selected }: { selected?: string | undefined }) {
             setSnoozeOpen(true);
           }
           return;
+        case "f":
+          e.preventDefault();
+          setFilterOpen(true);
+          return;
         case "Backspace":
         case "Delete":
           if (e.shiftKey) {
@@ -251,7 +314,7 @@ export function InboxPage({ selected }: { selected?: string | undefined }) {
         aria-label="Notifications"
         className={cn(
           "flex min-h-0 w-full flex-col",
-          rows.length > 0 && "xl:w-96 xl:shrink-0 xl:border-r",
+          "xl:w-[420px] xl:shrink-0 xl:border-r",
           current && "hidden xl:flex",
         )}
       >
@@ -260,57 +323,96 @@ export function InboxPage({ selected }: { selected?: string | undefined }) {
           <PageHeader
             actions={
               <>
-                <SnoozeMenu
-                  open={snoozeOpen}
-                  onOpenChange={setSnoozeOpen}
-                  disabled={!current}
-                  snoozed={Boolean(current?.snoozedUntil)}
-                  onSnooze={(until) => current && snooze(current, until)}
-                />
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  className="size-7 text-muted-foreground"
-                  aria-label={current?.unread ? "Mark as read" : "Mark as unread"}
-                  title="Read or unread (U)"
-                  disabled={!current}
-                  onClick={() => current && toggleRead(current)}
+                  className={cn(
+                    "relative size-7 text-muted-foreground",
+                    view.unreadOnly && "bg-accent text-foreground",
+                  )}
+                  aria-label="Show unreads only"
+                  aria-pressed={view.unreadOnly}
+                  title="Show unreads only"
+                  onClick={() => setInboxView({ unreadOnly: !view.unreadOnly })}
                 >
-                  <MailOpen className="size-4" aria-hidden="true" />
+                  <Inbox className="size-4" aria-hidden="true" />
+                  <span
+                    className="absolute top-1 right-1 size-1.5 rounded-full bg-current ring-2 ring-background"
+                    aria-hidden="true"
+                  />
                 </Button>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="size-7 text-muted-foreground"
-                  aria-label="Delete notification"
-                  title="Delete (Backspace)"
-                  disabled={!current}
-                  onClick={() => current && remove(current)}
-                >
-                  <Trash2 className="size-4" aria-hidden="true" />
-                </Button>
-                <InboxOptionsMenu
-                  onMarkAllRead={() => void markAllNotificationsRead(workspace.id).catch(() => {})}
-                  onDeleteRead={() => void deleteReadNotifications(workspace.id).catch(() => {})}
+                <InboxFilterMenu
+                  open={filterOpen}
+                  onOpenChange={setFilterOpen}
+                  options={facets.options}
+                  counts={facets.counts}
+                  filters={view.filters}
+                  onChange={setFilters}
                 />
+                <InboxDisplayMenu />
               </>
             }
           >
             <h1 className="font-medium">Inbox</h1>
+            <InboxActionsMenu
+              onMarkAllRead={() => void markAllNotificationsRead(workspace.id).catch(() => {})}
+              onDeleteAll={() => {
+                select(undefined);
+                void deleteAllNotifications(workspace.id).catch(() => {});
+              }}
+              onDeleteRead={() => void deleteReadNotifications(workspace.id).catch(() => {})}
+            />
           </PageHeader>
         </HeaderSlotProvider>
+        {view.tabs && (
+          <div role="tablist" aria-label="Inbox tabs" className="flex gap-1.5 px-4 pt-2.5 pb-2">
+            {INBOX_TABS.map((t) => {
+              const count = facets.tabUnread[t];
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  role="tab"
+                  aria-selected={view.tab === t}
+                  onClick={() => setInboxView({ tab: t })}
+                  className={cn(
+                    "flex h-7 items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors",
+                    view.tab === t
+                      ? "bg-accent font-medium text-foreground"
+                      : "border-transparent bg-subtle text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {TAB_LABELS[t]}
+                  {count > 0 && view.tab !== t && <span className="tabular-nums">{count}</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <InboxFilterBar filters={view.filters} options={facets.options} onChange={setFilters} />
         {invitations.length > 0 && <InboxInvitations invitations={invitations} />}
         {rows.length === 0 && invitations.length > 0 ? null : rows.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
             <div className="flex size-10 items-center justify-center rounded-full bg-subtle text-muted-foreground">
               <BellOff className="size-5" aria-hidden="true" />
             </div>
-            <div>
-              <h2 className="text-sm font-semibold">You're all caught up</h2>
-              <p className="mt-1 max-w-xs text-[13px] text-muted-foreground">
-                Mentions, assignments and changes on issues you follow show up here.
-              </p>
-            </div>
+            {narrowed ? (
+              <div>
+                <h2 className="text-sm font-semibold">No notifications match</h2>
+                <p className="mt-1 max-w-xs text-[13px] text-muted-foreground">
+                  Clear the filters or show read notifications to see more.
+                </p>
+              </div>
+            ) : (
+              <div>
+                <h2 className="text-sm font-semibold">You're all caught up</h2>
+                <p className="mt-1 max-w-xs text-[13px] text-muted-foreground">
+                  {tab === "priority"
+                    ? "Assignments, mentions and anything that needs you show up here."
+                    : "Mentions, assignments and changes on issues you follow show up here."}
+                </p>
+              </div>
+            )}
           </div>
         ) : (
           <div
@@ -319,13 +421,13 @@ export function InboxPage({ selected }: { selected?: string | undefined }) {
             aria-activedescendant={current ? `inbox-row-${current.key}` : undefined}
             tabIndex={0}
             ref={listRef}
-            className="min-h-0 flex-1 overflow-y-auto outline-none"
+            className="min-h-0 flex-1 overflow-y-auto pb-2 outline-none"
           >
             {before > 0 && <div style={{ height: before }} />}
             {visible.map((v) => {
               const row = rows[v.index];
               if (!row) return null;
-              const { title, detail } = text(row);
+              const { title, detail, issue } = text(row);
               const actor = row.latest.actorId ? lookups.users.get(row.latest.actorId) : undefined;
               return (
                 <InboxRow
@@ -336,9 +438,20 @@ export function InboxPage({ selected }: { selected?: string | undefined }) {
                   title={title}
                   detail={detail}
                   time={relativeTime(row.latest.createdAt, now)}
-                  actorId={row.latest.actorId}
-                  actorName={actor?.name ?? (row.latest.actorId ? "Someone" : "Clyra")}
-                  actorImage={actor?.image ?? null}
+                  avatar={
+                    <NotificationAvatar
+                      type={row.latest.type}
+                      actorId={row.latest.actorId}
+                      actorName={actor?.name ?? (row.latest.actorId ? "Someone" : "Clyra")}
+                      actorImage={actor?.image ?? null}
+                    />
+                  }
+                  subjectIcon={subjectIcon(row, issue)}
+                  priorityIcon={
+                    view.showPriority && issue && issue.priority > 0 ? (
+                      <PriorityIcon level={issue.priority} className="size-3.5" />
+                    ) : null
+                  }
                   selected={row.key === current?.key}
                   onSelect={() => select(row.key)}
                 />
@@ -350,23 +463,55 @@ export function InboxPage({ selected }: { selected?: string | undefined }) {
       </section>
       <section
         aria-label="Notification details"
-        className={cn(
-          "min-w-0 flex-1 flex-col",
-          current ? "flex" : rows.length > 0 ? "hidden xl:flex" : "hidden",
-        )}
+        className={cn("min-w-0 flex-1 flex-col", current ? "flex" : "hidden xl:flex")}
       >
         {current ? (
           <>
-            <div className="flex h-10 shrink-0 items-center border-b px-2 xl:hidden">
-              <Button variant="ghost" size="sm" onClick={() => select(undefined)}>
+            <div className="flex h-10 shrink-0 items-center gap-1 border-b px-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="xl:hidden"
+                onClick={() => select(undefined)}
+              >
                 <ArrowLeft aria-hidden="true" /> Inbox
               </Button>
+              <div className="ml-auto flex items-center gap-1">
+                <SnoozeMenu
+                  open={snoozeOpen}
+                  onOpenChange={setSnoozeOpen}
+                  disabled={false}
+                  snoozed={Boolean(current.snoozedUntil)}
+                  onSnooze={(until) => snooze(current, until)}
+                />
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="size-7 text-muted-foreground"
+                  aria-label={current.unread ? "Mark as read" : "Mark as unread"}
+                  title="Read or unread (U)"
+                  onClick={() => toggleRead(current)}
+                >
+                  <MailOpen className="size-4" aria-hidden="true" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="size-7 text-muted-foreground"
+                  aria-label="Delete notification"
+                  title="Delete (Backspace)"
+                  onClick={() => remove(current)}
+                >
+                  <Trash2 className="size-4" aria-hidden="true" />
+                </Button>
+              </div>
             </div>
             <InboxDetail subject={current.subject} />
           </>
         ) : (
-          <div className="flex flex-1 items-center justify-center text-[13px] text-muted-foreground">
-            {rows.length > 0 ? "Select a notification (J and K move through them)" : null}
+          <div className="flex flex-1 flex-col items-center justify-center gap-5 text-muted-foreground">
+            <Inbox className="size-24 stroke-[1.1]" aria-hidden="true" />
+            <p className="text-[14px]">No notification selected</p>
           </div>
         )}
       </section>

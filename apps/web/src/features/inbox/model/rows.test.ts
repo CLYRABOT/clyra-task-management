@@ -29,7 +29,6 @@ const NOW = Date.parse("2026-01-02T00:00:00Z");
 const opts = (over: Partial<InboxOptions> = {}): InboxOptions => ({
   showSnoozed: false,
   unreadFirst: false,
-  filter: "all",
   now: NOW,
   exists: () => true,
   ...over,
@@ -64,13 +63,30 @@ describe("inbox rows", () => {
     ]);
   });
 
-  it("filters by category and can put unread rows first", () => {
+  it("splits Priority from Other, filters, and shows unreads only", () => {
+    const mention = n({ issueId: "m", type: "issue_mentioned", readAt: "2026-01-01T01:00:00Z" });
+    const sla = n({ issueId: "s", type: "issue_sla_breached" });
+    const reminder = n({ documentId: "d", type: "reminder" });
+    const all = [mention, sla, reminder];
+    expect(buildInboxRows(all, opts({ tab: "priority" })).map((r) => r.key)).toEqual([
+      "issue:s",
+      "issue:m",
+    ]);
+    expect(buildInboxRows(all, opts({ tab: "other" })).map((r) => r.key)).toEqual(["document:d"]);
+    expect(buildInboxRows(all, opts({ match: (x) => x.type === "reminder" })).length).toBe(1);
+    expect(buildInboxRows(all, opts({ unreadOnly: true })).map((r) => r.key)).toEqual([
+      "document:d",
+      "issue:s",
+    ]);
+    expect(
+      buildInboxRows(all, opts({ unreadOnly: true, stickyKey: "issue:m" })).map((r) => r.key),
+    ).toContain("issue:m");
+  });
+
+  it("can put unread rows first", () => {
     const read = n({ issueId: "r", type: "issue_mentioned", readAt: "2026-01-01T01:00:00Z" });
     const unread = n({ issueId: "u", type: "issue_assigned" });
     const newest = n({ issueId: "x", type: "issue_mentioned", readAt: "2026-01-01T02:00:00Z" });
-    expect(
-      buildInboxRows([read, unread, newest], opts({ filter: "mentions" })).map((r) => r.key),
-    ).toEqual(["issue:x", "issue:r"]);
     expect(buildInboxRows([read, unread, newest], opts({ unreadFirst: true }))[0]?.key).toBe(
       "issue:u",
     );

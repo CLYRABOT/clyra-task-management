@@ -3,12 +3,8 @@
  * project or initiative, as in Linear), with the newest notification on top. Pure, so the list,
  * the badge and the tests agree.
  */
-import {
-  isNotificationVisible,
-  NOTIFICATION_CATEGORY,
-  type NotificationCategory,
-  type SyncedNotification,
-} from "@clyra/domain";
+import { isNotificationVisible, type SyncedNotification } from "@clyra/domain";
+import { type InboxTab, inboxTabOf } from "./filters.ts";
 
 export type InboxSubject =
   | { kind: "issue"; id: string }
@@ -28,12 +24,15 @@ export type InboxRow = {
   snoozedUntil: string | null;
 };
 
-export type InboxFilter = "all" | NotificationCategory;
-
 export type InboxOptions = {
   showSnoozed: boolean;
   unreadFirst: boolean;
-  filter: InboxFilter;
+  /** Only rows with something unread (the open row stays, so reading it doesn't drop it). */
+  unreadOnly?: boolean;
+  /** Priority or Other; null or left out: every notification. */
+  tab?: InboxTab | null;
+  /** The filter menu's facets, as a predicate. */
+  match?: (n: SyncedNotification) => boolean;
   now: number;
   /** A row sorted as unread whatever its state (the open one, so reading it doesn't move it). */
   stickyKey?: string | undefined;
@@ -61,7 +60,8 @@ export function buildInboxRows(
   for (const n of sorted) {
     const showing = isNotificationVisible(n, opts.now);
     if (!showing && !opts.showSnoozed) continue;
-    if (opts.filter !== "all" && NOTIFICATION_CATEGORY[n.type] !== opts.filter) continue;
+    if (opts.tab && inboxTabOf(n.type) !== opts.tab) continue;
+    if (opts.match && !opts.match(n)) continue;
     const subject = subjectOf(n);
     if (!subject || !opts.exists(subject)) continue;
     const key = `${subject.kind}:${subject.id}`;
@@ -80,7 +80,9 @@ export function buildInboxRows(
       snoozedUntil: showing ? null : n.snoozedUntil,
     });
   }
-  const list = [...rows.values()];
+  const list = opts.unreadOnly
+    ? [...rows.values()].filter((r) => r.unread || r.key === opts.stickyKey)
+    : [...rows.values()];
   if (opts.unreadFirst) {
     const unread = (r: InboxRow) => Number(r.unread || r.key === opts.stickyKey);
     list.sort((a, b) => unread(b) - unread(a));

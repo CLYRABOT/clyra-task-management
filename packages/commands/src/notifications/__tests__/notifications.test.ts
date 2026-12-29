@@ -174,6 +174,8 @@ describe.skipIf(!url)("notifications", () => {
     expect((await mine()).filter((n) => n.readAt).length).toBe(2);
     expect(await bulkNotifications(as(member), ws, { action: "deleteRead" })).toEqual({ count: 2 });
     expect((await mine()).map((n) => n.id)).toEqual([snoozed.id]);
+    expect(await bulkNotifications(as(member), ws, { action: "deleteAll" })).toEqual({ count: 1 });
+    expect(await mine()).toEqual([]);
   });
 
   it("prunes old and excess notifications with delete actions", async () => {

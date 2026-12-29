@@ -285,7 +285,7 @@ export async function deleteNotification(ctx: CommandContext, workspaceId: strin
 
 /**
  * Whole-inbox actions on your own notifications: mark every showing one read (snoozed ones stay
- * as they are, like the list), or delete every read one.
+ * as they are, like the list), delete every read one, or delete them all.
  */
 export async function bulkNotifications(
   ctx: CommandContext,
@@ -327,7 +327,7 @@ export async function bulkNotifications(
     } else {
       const rows = await tx
         .delete(schema.notification)
-        .where(and(mine, isNotNull(schema.notification.readAt)))
+        .where(action === "deleteAll" ? mine : and(mine, isNotNull(schema.notification.readAt)))
         .returning({ id: schema.notification.id });
       actions = rows.map((r) => ({
         model: MODELS.notification,

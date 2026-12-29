@@ -144,6 +144,18 @@ export function markAllNotificationsRead(workspaceId: string): Promise<void> {
   });
 }
 
+/** "Delete all" in the inbox menu: every notification goes, snoozed ones too. */
+export function deleteAllNotifications(workspaceId: string): Promise<void> {
+  const engine = engineFor(workspaceId);
+  const targets = issuesStore.state.notifications.filter((n) => n.workspaceId === workspaceId);
+  return engine.mutate(
+    [{ op: "bulk", model: "notification", data: { action: "deleteAll" } }],
+    () => {
+      for (const n of targets) engine.collections.notification.delete(n.id);
+    },
+  );
+}
+
 /** Shift+Backspace: every read notification goes. */
 export function deleteReadNotifications(workspaceId: string): Promise<void> {
   const engine = engineFor(workspaceId);

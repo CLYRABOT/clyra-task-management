@@ -1,21 +1,47 @@
 /**
- * Inbox display options, kept in localStorage so a reload keeps them. Read back through Zod;
- * anything that doesn't parse takes its default.
+ * Inbox display options, tab and filters, kept in localStorage so a reload keeps them. Read back
+ * through Zod; anything that doesn't parse takes its default.
  */
-import { NOTIFICATION_CATEGORIES } from "@clyra/domain";
 import { Store, useSelector } from "@tanstack/react-store";
 import { z } from "zod";
-import type { InboxFilter } from "./model/rows.ts";
+import { INBOX_FACETS, INBOX_TABS, type InboxFilters, type InboxTab } from "./model/filters.ts";
 
-export type InboxView = { showSnoozed: boolean; unreadFirst: boolean; filter: InboxFilter };
+export type InboxView = {
+  showSnoozed: boolean;
+  unreadFirst: boolean;
+  unreadOnly: boolean;
+  /** Priority and Other tabs; off shows every notification in one list. */
+  tabs: boolean;
+  tab: InboxTab;
+  filters: InboxFilters;
+  /** Row properties: the issue's status and priority icons. */
+  showStatus: boolean;
+  showPriority: boolean;
+};
 
-const DEFAULT_VIEW: InboxView = { showSnoozed: false, unreadFirst: false, filter: "all" };
+const DEFAULT_VIEW: InboxView = {
+  showSnoozed: false,
+  unreadFirst: false,
+  unreadOnly: false,
+  tabs: true,
+  tab: "priority",
+  filters: {},
+  showStatus: true,
+  showPriority: true,
+};
 const KEY = "clyra.inbox.view";
+
+const filtersSchema = z.partialRecord(z.enum(INBOX_FACETS), z.array(z.string()));
 
 const viewSchema = z.object({
   showSnoozed: z.boolean().catch(DEFAULT_VIEW.showSnoozed),
   unreadFirst: z.boolean().catch(DEFAULT_VIEW.unreadFirst),
-  filter: z.enum(["all", ...NOTIFICATION_CATEGORIES]).catch(DEFAULT_VIEW.filter),
+  unreadOnly: z.boolean().catch(DEFAULT_VIEW.unreadOnly),
+  tabs: z.boolean().catch(DEFAULT_VIEW.tabs),
+  tab: z.enum(INBOX_TABS).catch(DEFAULT_VIEW.tab),
+  filters: filtersSchema.catch(DEFAULT_VIEW.filters),
+  showStatus: z.boolean().catch(DEFAULT_VIEW.showStatus),
+  showPriority: z.boolean().catch(DEFAULT_VIEW.showPriority),
 });
 
 function load(): InboxView {

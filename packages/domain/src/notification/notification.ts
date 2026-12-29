@@ -197,8 +197,13 @@ export const updateNotificationSchema = z
   .refine((v) => v.readAt !== undefined || v.snoozedUntil !== undefined, "Nothing to change");
 export type UpdateNotificationInput = z.input<typeof updateNotificationSchema>;
 
-/** Whole-inbox actions: Alt+U marks everything read, Shift+Backspace deletes what's read. */
-export const bulkNotificationSchema = z.object({ action: z.enum(["readAll", "deleteRead"]) });
+/**
+ * Whole-inbox actions: Alt+U marks everything read, Shift+Backspace deletes what's read, and
+ * "Delete all" (inbox menu) empties the inbox, snoozed ones included.
+ */
+export const bulkNotificationSchema = z.object({
+  action: z.enum(["readAll", "deleteRead", "deleteAll"]),
+});
 export type BulkNotificationInput = z.input<typeof bulkNotificationSchema>;
 
 /** Showing now: not snoozed, or the snooze ran out. */

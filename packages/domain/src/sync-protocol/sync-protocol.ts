@@ -177,7 +177,7 @@ export type MutateOp =
   | { op: "archive"; model: "label"; id: string; data: { archived: boolean } }
   | { op: "merge"; model: "label"; id: string; data: { sourceIds: string[] } }
   | { op: "convertToGroup"; model: "label"; id: string }
-  | { op: "bulk"; model: "notification"; data: { action: "readAll" | "deleteRead" } }
+  | { op: "bulk"; model: "notification"; data: { action: "readAll" | "deleteRead" | "deleteAll" } }
   | { op: "move"; model: "document"; id: string; data: Record<string, unknown> }
   | { op: "restore"; model: "document" | "view"; id: string }
   | { op: "move"; model: "view"; id: string; data: { scope: string; teamId?: string | null } }
