@@ -8,7 +8,7 @@ import { toast } from "@clyra/ui/components/sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Archive, ChevronRight, Layers } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import { PageHeader } from "#/shared/components/page-header.tsx";
 import { useShortcut } from "#/shared/lib/shortcuts.ts";
 import { useCurrentWorkspace } from "#/shared/lib/use-workspace.ts";
@@ -52,13 +52,16 @@ function ArchiveView({ team }: { team: SyncedTeam }) {
         return refresh();
       })
       .catch((e) => toast.error(errorText(e)));
-  const first = data?.archivedIssues[0] ?? data?.deletedIssues[0];
-  // # restores the newest item, the way Linear's archive does for the focused one.
-  useShortcut({ id: "archive-restore", keys: "#", label: "Restore", group: "Archive" }, () => {
-    if (!first) return;
-    if (data?.archivedIssues[0])
-      void run(unarchiveIssue(workspace.id, first.id), "Restored to the team");
-    else void run(restoreIssue(workspace.id, first.id), "Restored");
+  // # restores the item under the pointer or holding focus, as in Linear; nothing otherwise.
+  const current = useRef<(() => void) | null>(null);
+  useShortcut({ id: "archive-restore", keys: "#", label: "Restore", group: "Archive" }, () =>
+    current.current?.(),
+  );
+  const rowProps = (restore: () => void) => ({
+    restore,
+    onActive: (active: boolean) => {
+      current.current = active ? restore : null;
+    },
   });
   const id = (number: number) => issueIdentifier(team.key, number);
 
@@ -87,18 +90,10 @@ function ArchiveView({ team }: { team: SyncedTeam }) {
                 }
                 title={i.title}
                 meta="Archived · read-only"
-                action={
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    aria-label={`Restore ${id(i.number)}`}
-                    onClick={() =>
-                      void run(unarchiveIssue(workspace.id, i.id), `Restored ${id(i.number)}`)
-                    }
-                  >
-                    Restore
-                  </Button>
-                }
+                restoreLabel={`Restore ${id(i.number)}`}
+                {...rowProps(
+                  () => void run(unarchiveIssue(workspace.id, i.id), `Restored ${id(i.number)}`),
+                )}
               />
             ))}
           </Section>
@@ -137,18 +132,10 @@ function ArchiveView({ team }: { team: SyncedTeam }) {
                 }
                 title={i.title}
                 meta="Deleted issue"
-                action={
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    aria-label={`Restore ${id(i.number)}`}
-                    onClick={() =>
-                      void run(restoreIssue(workspace.id, i.id), `Restored ${id(i.number)}`)
-                    }
-                  >
-                    Restore
-                  </Button>
-                }
+                restoreLabel={`Restore ${id(i.number)}`}
+                {...rowProps(
+                  () => void run(restoreIssue(workspace.id, i.id), `Restored ${id(i.number)}`),
+                )}
               />
             ))}
             {data?.deletedProjects.map((p) => (
@@ -157,18 +144,10 @@ function ArchiveView({ team }: { team: SyncedTeam }) {
                 lead={<ProjectIcon project={p} />}
                 title={p.name}
                 meta="Deleted project"
-                action={
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    aria-label={`Restore ${p.name}`}
-                    onClick={() =>
-                      void run(restoreProject(workspace.id, p.id), `Restored ${p.name}`)
-                    }
-                  >
-                    Restore
-                  </Button>
-                }
+                restoreLabel={`Restore ${p.name}`}
+                {...rowProps(
+                  () => void run(restoreProject(workspace.id, p.id), `Restored ${p.name}`),
+                )}
               />
             ))}
           </Section>
@@ -221,21 +200,40 @@ function Row({
   lead,
   title,
   meta,
-  action,
+  restoreLabel,
+  restore,
+  onActive,
 }: {
   lead: ReactNode;
   title: string;
   meta: string;
-  action: ReactNode;
+  restoreLabel: string;
+  restore: () => void;
+  /** Pointer over the row or focus in it: the # shortcut acts on this row. */
+  onActive: (active: boolean) => void;
 }) {
   return (
-    <li className="flex items-center gap-3 px-4 py-2.5 text-[13px]">
+    <li
+      className="flex items-center gap-3 px-4 py-2.5 text-[13px]"
+      onMouseEnter={() => onActive(true)}
+      onMouseLeave={() => onActive(false)}
+      onFocus={() => onActive(true)}
+      onBlur={() => onActive(false)}
+    >
       {lead}
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{title}</span>
         <span className="block text-xs text-muted-foreground">{meta}</span>
       </span>
-      {action}
+      <Button
+        size="sm"
+        variant="outline"
+        aria-label={restoreLabel}
+        aria-keyshortcuts="#"
+        onClick={restore}
+      >
+        Restore
+      </Button>
     </li>
   );
 }

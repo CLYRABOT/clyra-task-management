@@ -41,6 +41,17 @@ export function chordOf(e: KeyboardEvent): string {
   return [...mods.filter(Boolean), code].join("+");
 }
 
+/**
+ * The names a key event can match: its chord, and for a symbol typed with at most Shift ("#",
+ * "?") the symbol itself, since which physical key types it depends on the keyboard layout.
+ */
+export function chordsOf(e: KeyboardEvent): string[] {
+  const chord = chordOf(e);
+  const symbol =
+    e.key.length === 1 && !/[\p{L}\p{N}\s]/u.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey;
+  return symbol && e.key !== chord ? [chord, e.key] : [chord];
+}
+
 /** Checkboxes, radios and buttons take focus but aren't typed into, so shortcuts still work. */
 const NOT_TYPED = ["checkbox", "radio", "button", "submit", "reset", "range", "color", "file"];
 
@@ -63,13 +74,14 @@ function onKeyDown(e: KeyboardEvent) {
     return;
   }
   if (["Shift", "Alt", "Control", "Meta"].includes(e.key)) return;
-  const chord = chordOf(e);
+  const names = chordsOf(e);
+  const chord = names[0] as string;
   const entries = [...handlers.values()];
   const now = Date.now();
-  const candidate = pending && now - pending.at < SEQUENCE_MS ? `${pending.key} ${chord}` : null;
+  const live = pending && now - pending.at < SEQUENCE_MS ? pending.key : null;
   const hit =
-    (candidate && entries.find((s) => s.keys === candidate)) ||
-    entries.find((s) => s.keys === chord);
+    (live && entries.find((s) => names.some((n) => s.keys === `${live} ${n}`))) ||
+    entries.find((s) => names.includes(s.keys));
   if (hit) {
     pending = null;
     e.preventDefault();

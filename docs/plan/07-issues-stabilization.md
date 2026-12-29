@@ -47,7 +47,7 @@ IDs: `IS1`, `IS2`… Each item names where the problem is, so it can be picked u
 - [x] **IS9 New labels can go under archived groups** (`checkParent`, `labels.ts:29-51`).
 - [x] **IS10 Moving an issue keeps labels the new team can't use.** Only labels of the old team are
       dropped (`issues.ts:835-838`); labels inherited from an ancestor team stay.
-- [ ] **IS11 `#` restore in the team archive never fires** (`chordOf` gives `shift+3`, the page registers
+- [x] **IS11 `#` restore in the team archive never fires** (`chordOf` gives `shift+3`, the page registers
       `#`) and would restore the newest item, not the focused one.
 - [ ] **IS12 Opening an archived issue by its ID shows "Issue not found"** (`useMovedIssue`,
       `issue-page.tsx:148`). Show a read-only archived view with Restore.
