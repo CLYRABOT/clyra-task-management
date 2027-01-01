@@ -17,10 +17,12 @@ use sqlx::{PgConnection, PgPool, Postgres};
 use tokio::sync::mpsc;
 use uuid::Uuid;
 
-use crate::actor::{Actor, SignIn, load_actor, sync_groups};
 use crate::documents::visible_root_ids;
 use crate::error::SyncError;
-use crate::lines::{self, Model};
+use clyra_commands::models::Model;
+use clyra_commands::{Actor, SignIn, Who, load_actor, sync_groups_for};
+
+use crate::lines;
 
 /// Chunks of about this size go to the socket; small enough to start sending early.
 const CHUNK: usize = 64 * 1024;
@@ -47,7 +49,12 @@ pub async fn bootstrap(
     sqlx::query("set transaction isolation level repeatable read, read only")
         .execute(&mut *tx)
         .await?;
-    let actor = load_actor(&mut tx, workspace_id, principal_id, sign_in).await?;
+    let actor = load_actor(
+        &mut tx,
+        workspace_id,
+        &Who::with_sign_in(principal_id, sign_in.clone()),
+    )
+    .await?;
     let (sender, receiver) = mpsc::channel(4);
     tokio::spawn(async move {
         let mut out = Out {
@@ -158,7 +165,7 @@ async fn write_all(
     scope: &Scope,
     out: &mut Out,
 ) -> Result<(), Stop> {
-    use lines::{
+    use clyra_commands::models::{
         COMMENT, COMMENT_REACTION, CYCLE, DOCUMENT, DOCUMENT_MEMBER, DOCUMENT_PIN, DOCUMENT_VIEW,
         FAVORITE, FAVORITE_FOLDER, INITIATIVE, INITIATIVE_PARENT, INITIATIVE_PROJECT,
         INITIATIVE_UPDATE, INITIATIVE_UPDATE_REACTION, ISSUE, ISSUE_LABEL, ISSUE_REACTION,
@@ -397,7 +404,7 @@ async fn write_all(
 
     let mut meta = serde_json::json!({
         "lastSyncId": last_sync_id,
-        "groups": sync_groups(actor),
+        "groups": sync_groups_for(actor),
         "schemaVersion": SYNC_SCHEMA_VERSION,
         "principalId": me,
     });

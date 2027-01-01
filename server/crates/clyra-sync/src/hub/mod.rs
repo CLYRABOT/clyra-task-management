@@ -18,8 +18,8 @@ use sqlx::postgres::PgListener;
 use tokio::sync::{Mutex as AsyncMutex, mpsc};
 use uuid::Uuid;
 
-use crate::actor::{SignIn, load_actor, sync_groups};
-use crate::error::{ErrorCode, SyncError};
+use clyra_commands::ErrorCode as CommandCode;
+use clyra_commands::{SignIn, Who, load_actor, sync_groups_for};
 
 /// Ping interval: under Cloudflare's ~100 s idle timeout, and finds dead peers.
 pub const PING_EVERY: Duration = Duration::from_secs(25);
@@ -465,12 +465,22 @@ impl Hub {
     /// The groups for this person, or the close code that ends their socket.
     async fn groups_of(&self, ws: Uuid, who: &Opener) -> Result<HashSet<String>, u16> {
         let mut conn = self.0.pool.acquire().await.map_err(|_| close::ERROR)?;
-        match load_actor(&mut conn, ws, who.principal, &who.sign_in).await {
-            Ok(actor) => Ok(sync_groups(&actor).into_iter().collect()),
-            Err(SyncError::Refused {
-                code: ErrorCode::NotFound | ErrorCode::LoginMethodNotAllowed,
-                ..
-            }) => Err(close::NOT_A_MEMBER),
+        match load_actor(
+            &mut conn,
+            ws,
+            &Who::with_sign_in(who.principal, who.sign_in.clone()),
+        )
+        .await
+        {
+            Ok(actor) => Ok(sync_groups_for(&actor).into_iter().collect()),
+            Err(err)
+                if matches!(
+                    err.code(),
+                    Some(CommandCode::NotFound | CommandCode::LoginMethodNotAllowed)
+                ) =>
+            {
+                Err(close::NOT_A_MEMBER)
+            }
             Err(err) => {
                 tracing::error!(error = %err, "sync connection failed");
                 Err(close::ERROR)

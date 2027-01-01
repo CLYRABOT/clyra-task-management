@@ -1,4 +1,7 @@
-//! The constants both servers and the browser must agree on, read from the TypeScript source.
+//! The constants and lists both servers and the browser must agree on, read from the TypeScript
+//! source: a value one side writes, the other must read.
+
+use clyra_domain::{AuditEventType, SubscriptionReason};
 
 fn ts_number(file: &str, name: &str) -> i64 {
     let path = format!("{}/../../../packages/{file}", env!("CARGO_MANIFEST_DIR"));
@@ -41,4 +44,78 @@ fn sends_closed_issues_for_the_same_number_of_days() {
 fn keeps_the_same_number_of_notifications_per_person() {
     let ts = ts_number("commands/src/notifications/notifications.ts", "maxPerUser");
     assert_eq!(clyra_domain::NOTIFICATIONS_PER_USER, ts);
+}
+
+/// The quoted keys of a `const NAME = { "a": …, "b": … }` or `[ "a", "b" ]` in a TypeScript file.
+fn typescript_list(file: &str, start: &str) -> Vec<String> {
+    let path = format!(
+        "{}/../../../packages/domain/src/{file}",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let text = std::fs::read_to_string(&path).expect("the TypeScript domain package is there");
+    let from = text.find(start).expect("the list is in the file");
+    let body = &text[from..];
+    let end = body
+        .find("] as const")
+        .or_else(|| body.find("} as const"))
+        .expect("list end");
+    body[..end]
+        .lines()
+        .skip(1)
+        .filter_map(|line| {
+            let line = line.trim();
+            let rest = line.strip_prefix('"')?;
+            let key = &rest[..rest.find('"')?];
+            Some(key.to_owned())
+        })
+        .collect()
+}
+
+#[test]
+fn knows_every_audit_event_type_the_typescript_domain_has_in_the_same_order() {
+    let ours: Vec<&str> = AuditEventType::ALL.iter().map(|t| t.as_str()).collect();
+    assert_eq!(
+        ours,
+        typescript_list("audit/audit.ts", "AUDIT_EVENT_TYPES = {")
+    );
+}
+
+#[test]
+fn knows_every_subscription_reason_the_typescript_domain_has() {
+    let ours: Vec<&str> = SubscriptionReason::ALL.iter().map(|r| r.as_str()).collect();
+    assert_eq!(
+        ours,
+        typescript_list("notification/notification.ts", "SUBSCRIPTION_REASONS = [")
+    );
+}
+
+#[test]
+fn reads_back_every_audit_event_type_it_writes() {
+    for t in AuditEventType::ALL {
+        assert_eq!(AuditEventType::parse(t.as_str()), Some(*t));
+    }
+    assert_eq!(AuditEventType::parse("user.teleported"), None);
+}
+
+#[test]
+fn hides_only_sign_in_events_behind_the_sign_in_toggle() {
+    let hidden: Vec<&str> = AuditEventType::ALL
+        .iter()
+        .filter(|t| t.is_sign_in())
+        .map(|t| t.as_str())
+        .collect();
+    assert_eq!(hidden, ["user.login", "user.logout", "session.revoked"]);
+}
+
+#[test]
+fn limits_sub_team_depth_as_the_typescript_domain_does() {
+    let file = "domain/src/team-hierarchy/team-hierarchy.ts";
+    assert_eq!(
+        i64::from(clyra_domain::COMMUNITY_MAX_TEAM_DEPTH),
+        ts_number(file, "COMMUNITY_MAX_TEAM_DEPTH")
+    );
+    assert_eq!(
+        i64::from(clyra_domain::MAX_TEAM_DEPTH),
+        ts_number(file, "MAX_TEAM_DEPTH")
+    );
 }

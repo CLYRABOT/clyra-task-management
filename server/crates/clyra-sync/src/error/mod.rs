@@ -4,6 +4,7 @@
 use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use clyra_commands::{CommandError, ErrorCode as CommandCode};
 use serde_json::json;
 
 /// Why a refused request was refused. The codes are the wire codes clients branch on.
@@ -84,6 +85,29 @@ impl SyncError {
             ErrorCode::LoginMethodNotAllowed,
             "This workspace doesn't allow the way you signed in. Sign in with an allowed method.",
         )
+    }
+}
+
+impl From<CommandError> for SyncError {
+    fn from(err: CommandError) -> Self {
+        match err {
+            CommandError::Refused {
+                code,
+                message,
+                field,
+            } => Self::Refused {
+                code: match code {
+                    CommandCode::Validation => ErrorCode::Validation,
+                    CommandCode::Forbidden => ErrorCode::Forbidden,
+                    CommandCode::NotFound => ErrorCode::NotFound,
+                    CommandCode::Conflict => ErrorCode::Conflict,
+                    CommandCode::LoginMethodNotAllowed => ErrorCode::LoginMethodNotAllowed,
+                },
+                message,
+                field,
+            },
+            CommandError::Database(err) => Self::Database(err),
+        }
     }
 }
 

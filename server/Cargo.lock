@@ -213,6 +213,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "clyra-commands"
+version = "0.0.0"
+dependencies = [
+ "clyra-db",
+ "clyra-domain",
+ "clyra-testing",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "thiserror",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "clyra-config"
 version = "0.0.0"
 dependencies = [
@@ -240,6 +255,7 @@ name = "clyra-domain"
 version = "0.0.0"
 dependencies = [
  "serde_json",
+ "uuid",
 ]
 
 [[package]]
@@ -268,6 +284,7 @@ dependencies = [
  "base64",
  "bytes",
  "clyra-auth",
+ "clyra-commands",
  "clyra-db",
  "clyra-domain",
  "clyra-testing",
@@ -292,7 +309,12 @@ dependencies = [
 name = "clyra-testing"
 version = "0.0.0"
 dependencies = [
+ "clyra-commands",
+ "clyra-db",
+ "clyra-domain",
+ "serde_json",
  "sqlx",
+ "tokio",
  "uuid",
 ]
 

@@ -6,8 +6,10 @@ use clyra_domain::EAGER_CLOSED_ISSUE_DAYS;
 use sqlx::PgConnection;
 use uuid::Uuid;
 
-use crate::actor::Actor;
-use crate::lines::{self, ISSUE, ISSUE_HISTORY, PROJECT_HISTORY};
+use clyra_commands::Actor;
+use clyra_commands::models::{ISSUE, ISSUE_HISTORY, PROJECT_HISTORY};
+
+use crate::lines;
 
 /// The newest this many project history entries load.
 const PROJECT_HISTORY_LIMIT: u32 = 1000;

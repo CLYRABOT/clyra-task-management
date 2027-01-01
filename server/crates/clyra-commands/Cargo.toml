@@ -1,0 +1,24 @@
+[package]
+name = "clyra-commands"
+description = "Every write and permission check: policy, sync actions, outbox events, audit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+clyra-domain.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+clyra-db.workspace = true
+clyra-testing.workspace = true
+tokio.workspace = true
+
+[lints]
+workspace = true

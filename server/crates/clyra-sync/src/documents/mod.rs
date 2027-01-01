@@ -10,7 +10,7 @@ use clyra_domain::{
 use sqlx::PgConnection;
 use uuid::Uuid;
 
-use crate::actor::Actor;
+use clyra_commands::Actor;
 
 type RootRow = (
     Uuid,

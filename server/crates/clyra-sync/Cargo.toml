@@ -11,6 +11,7 @@ publish.workspace = true
 axum.workspace = true
 bytes.workspace = true
 clyra-auth.workspace = true
+clyra-commands.workspace = true
 clyra-domain.workspace = true
 futures-util.workspace = true
 serde.workspace = true

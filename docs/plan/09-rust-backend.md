@@ -61,10 +61,15 @@ IDs: `R0`, `R1`… Plan 08 items that move here are named.
       A parity case migrates one fresh database with Node and one with Rust and compares columns,
       indexes and records. Node still migrates at start; Rust does from the cut-over of R4.
       `/readyz` waits for every migration.
-- [ ] **R1.4 Test kit.** `clyra-testing`: a Postgres database per test run, a transaction or schema per
-      test, and `a_world()` / `outcome()` like the TypeScript kit. **So far:** `clyra-testing` with
-      `FreshDatabase` (an empty `clyra_test_<uuid>` database per test, dropped at the end); the
-      world and outcome helpers come with the first commands (R3.1).
+- [x] **R1.4 Test kit.** `clyra-testing`: a Postgres database per test run, a transaction or schema per
+      test, and `a_world()` / `outcome()` like the TypeScript kit.
+      **Done:** a database per test instead of a transaction or schema: `FreshDatabase::migrated()`
+      clones a template migrated once per set of migrations (`clyra_test_tpl_<count>_<hash>`, made
+      under an advisory lock, older ones dropped), so a test costs a copy, not 58 migrations.
+      `a_world()` gives an owner, people in roles, suspension, sign-in restrictions, teams (private,
+      sub-teams, settings, retired, deleted), issues, the sync log and the outbox; it writes rows
+      directly for now and moves onto the ported commands in R3.2 and R3.3. `outcome()` names the
+      refusal code.
 - [ ] **R1.5 Domain and codegen.** `clyra-domain` with the types and validation; ts-rs and schemars
       output into `packages/domain/src/generated/`; a fixture format both test suites run. Port the
       323 domain tests. **So far:** `clyra-domain` with the rules the sync reads need (roles, workspace
@@ -124,6 +129,14 @@ those routes over. Order follows dependencies:
 
 - [ ] **R3.1 Shared plumbing:** context, errors, validation, policy, access, sync actions, outbox,
       auto-subscribe, issue history, audit.
+      **So far:** `clyra-commands` with all of it but input validation: `CommandError` and its
+      codes, `CommandContext`/`Who` (sessions, jobs, API keys), `active_role`/`require_role`,
+      the whole policy (`load_actor`, `can`, `authorize`, sync groups), `append_sync_actions`,
+      `emit` with every Node event, `auto_subscribe`, issue history, `audit`, capabilities
+      (passed in, not global), and the model registry moved down from `clyra-sync`, which now
+      reads through the same policy. 61 business cases, including the team-permission matrix; two
+      rules broken on purpose fail them. Left: validating command inputs, which comes with the first
+      inputs (R3.2) and R1.5's generated schemas, so messages match the Zod ones.
 - [ ] **R3.2 Workspace, profile, teams, team hierarchy, states, labels.**
 - [ ] **R3.3 Issues** (create, update, move, archive, relations, labels, SLAs, search).
 - [ ] **R3.4 Comments, reactions, rich docs, attachments.**

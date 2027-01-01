@@ -7,8 +7,9 @@
 
 use std::collections::BTreeMap;
 
+use clyra_commands::{SignIn, Who, load_actor};
 use clyra_db::migrate;
-use clyra_sync::{Batch, Scope, SignIn, batch, bootstrap, load_actor};
+use clyra_sync::{Batch, Scope, batch, bootstrap};
 use clyra_testing::FreshDatabase;
 use serde_json::Value;
 use uuid::Uuid;
@@ -131,7 +132,7 @@ async fn sends_each_person_what_the_node_server_sends() {
             other => panic!("unknown batch {other:?}"),
         };
         let mut conn = pool.acquire().await.expect("connection");
-        let actor = load_actor(&mut conn, ws, uuid(&entry["who"]), &SignIn::Unchecked)
+        let actor = load_actor(&mut conn, ws, &Who::principal(uuid(&entry["who"])))
             .await
             .expect("a member");
         let rust: Vec<Value> = batch(&mut conn, &actor, what)

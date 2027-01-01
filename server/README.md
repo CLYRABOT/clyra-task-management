@@ -21,15 +21,16 @@ need the same `CLYRA_SECRET_KEY` and `CLYRA_URL`. Vite sends it the routes that 
 script only says so and Node answers everything. On Windows, stop it before `cargo test`: a
 running `clyra.exe` can't be rebuilt.
 
-| Crate           | Replaces                    | Has so far                                                                     |
-| --------------- | --------------------------- | ------------------------------------------------------------------------------ |
-| `clyra-config`  | `packages/config`           | every env variable and rule; JSON or pretty logs                               |
-| `clyra-db`      | `packages/db`               | lazy pool; the Drizzle migrations, applied as Drizzle applies them             |
-| `clyra-domain`  | `packages/domain` (rules)   | roles, sign-in restrictions, document access, sync protocol constants          |
-| `clyra-auth`    | `packages/auth` (reading)   | Better Auth session cookie and session row                                     |
-| `clyra-sync`    | `packages/sync`             | `/sync/bootstrap` (streamed NDJSON), `/sync/batch`, the `/sync/ws` hub         |
-| `clyra-testing` | `packages/commands/testing` | a fresh database per test                                                      |
-| `clyra-server`  | `apps/server`               | roles, `/healthz`, `/readyz`, security headers, request ids, graceful shutdown |
+| Crate            | Replaces                    | Has so far                                                                     |
+| ---------------- | --------------------------- | ------------------------------------------------------------------------------ |
+| `clyra-config`   | `packages/config`           | every env variable and rule; JSON or pretty logs                               |
+| `clyra-db`       | `packages/db`               | lazy pool; the Drizzle migrations, applied as Drizzle applies them             |
+| `clyra-domain`   | `packages/domain` (rules)   | roles, sign-in restrictions, document access, API keys, audit types, teams     |
+| `clyra-commands` | `packages/commands`         | the shared plumbing: policy, access, sync log, outbox, audit, model registry   |
+| `clyra-auth`     | `packages/auth` (reading)   | Better Auth session cookie and session row                                     |
+| `clyra-sync`     | `packages/sync`             | `/sync/bootstrap` (streamed NDJSON), `/sync/batch`, the `/sync/ws` hub         |
+| `clyra-testing`  | `packages/commands/testing` | a migrated database per test (from a template), `a_world()`, `outcome()`       |
+| `clyra-server`   | `apps/server`               | roles, `/healthz`, `/readyz`, security headers, request ids, graceful shutdown |
 
 Each crate keeps `lib.rs` to re-exports and one folder per module. Tests are business cases, as in
 the TypeScript packages, in each crate's `tests/` folder.

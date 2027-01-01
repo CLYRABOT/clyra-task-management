@@ -15,11 +15,11 @@ use sqlx::PgPool;
 use tokio_stream::wrappers::ReceiverStream;
 use uuid::Uuid;
 
-use crate::actor::{SignIn, load_actor};
 use crate::batch::{Batch, batch};
 use crate::bootstrap::{Scope, bootstrap};
 use crate::error::SyncError;
 use crate::hub::{Hub, Opener};
+use clyra_commands::{SignIn, Who, load_actor};
 
 /// What the sync routes need from the server.
 #[derive(Debug, Clone)]
@@ -109,7 +109,7 @@ async fn batch_route(
     } = signed_in(&state, &headers).await?;
     let workspace = required(&params, "workspaceId")?;
     let mut conn = state.pool.acquire().await?;
-    let actor = load_actor(&mut conn, workspace, principal, &sign_in).await?;
+    let actor = load_actor(&mut conn, workspace, &Who::with_sign_in(principal, sign_in)).await?;
     let what = match params.get("model").map(String::as_str) {
         Some("issue_history") => Some(Batch::IssueHistory(required(&params, "issueId")?)),
         Some("project_history") => Some(Batch::ProjectHistory(required(&params, "projectId")?)),
