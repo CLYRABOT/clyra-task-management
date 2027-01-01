@@ -75,8 +75,8 @@ IDs: `R0`, `R1`… Plan 08 items that move here are named.
       323 domain tests. **So far:** `clyra-domain` with the rules the sync reads need (roles, workspace
       sign-in restrictions, document access, the sync protocol constants), the workspace and team
       input rules with Zod's exact messages (URLs, names, keys, colors, time zones from a bundled
-      tz database, enum values), the team tree rules and team creation, their business cases
-      ported (67 tests), and a check that the shared constants and lists (audit types, reserved
+      tz database, usernames, email addresses, enum values, list sizes), the team tree rules and
+      team creation, their business cases ported (75 tests), and a check that the shared constants and lists (audit types, reserved
       URLs…) still match the TypeScript source.
 - [ ] **R1.6 Server skeleton.** `clyra-server` with roles, health, graceful shutdown and the static SPA.
       Caddy routes by path, so each family can move on its own. **So far:** roles, `/healthz`,
@@ -151,7 +151,15 @@ those routes over. Order follows dependencies:
         broken on purpose fail them. Not ported from those suites: the admin team list
         (`listWorkspaceTeams`), the audit list, and identifiers after a key change, which need
         issues (R3.3).
-  - [ ] Invitations; members (roles, suspend, remove); security and feature settings; profile.
+  - [x] Invitations: inviting by address or `@username` (links valid a week, only their hash
+        stored, refreshed rather than repeated, members skipped), the token preview, pending
+        invitations with whether they can be answered in the app, accepting (public and named
+        teams, the teams above a named sub-team, the address verified only by an emailed link),
+        declining, the admins' list, revoking, and searching the server for people without
+        their addresses. 45 business cases; three rules broken on purpose fail them.
+  - [x] Members: changing roles (only owners make owners), suspending and letting back in,
+        leaving, the last active owner, and the admins' member list. 19 business cases.
+  - [ ] Security and feature settings; profile.
   - [ ] Team delete and restore, retire, visibility, convert to sub-team, resources, moving a
         team's issues; setting a parent, sub-team access and inheritance.
   - [ ] Workflow states and labels.

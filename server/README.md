@@ -26,7 +26,7 @@ running `clyra.exe` can't be rebuilt.
 | `clyra-config`   | `packages/config`           | every env variable and rule; JSON or pretty logs                               |
 | `clyra-db`       | `packages/db`               | lazy pool; the Drizzle migrations, applied as Drizzle applies them             |
 | `clyra-domain`   | `packages/domain` (rules)   | roles, sign-in restrictions, document access, workspace and team input, trees  |
-| `clyra-commands` | `packages/commands`         | the shared plumbing; workspace and team commands (create, settings, members)   |
+| `clyra-commands` | `packages/commands`         | the shared plumbing; workspaces, invitations, members, teams and their members |
 | `clyra-auth`     | `packages/auth` (reading)   | Better Auth session cookie and session row                                     |
 | `clyra-sync`     | `packages/sync`             | `/sync/bootstrap` (streamed NDJSON), `/sync/batch`, the `/sync/ws` hub         |
 | `clyra-testing`  | `packages/commands/testing` | a migrated database per test (from a template), `a_world()`, `outcome()`       |

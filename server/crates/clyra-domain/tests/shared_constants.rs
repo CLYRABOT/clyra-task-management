@@ -129,3 +129,17 @@ fn reserves_the_same_workspace_urls_as_the_web_form() {
         typescript_list("onboarding/onboarding.ts", "RESERVED_URL_KEYS = new Set([")
     );
 }
+
+#[test]
+fn announces_invitation_changes_on_the_same_channel() {
+    let path = format!(
+        "{}/../../../packages/domain/src/sync-protocol/sync-protocol.ts",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let text = std::fs::read_to_string(&path).expect("the TypeScript sync protocol");
+    let declared = format!(
+        "INVITATIONS_CHANNEL = \"{}\"",
+        clyra_domain::INVITATIONS_CHANNEL
+    );
+    assert!(text.contains(&declared), "{declared} not in {path}");
+}

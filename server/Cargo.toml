@@ -25,6 +25,7 @@ serde_json = "1"
 sha2 = "0.10"
 hmac = "0.12"
 http = "1"
+getrandom = "0.4"
 # Time zones from a bundled tz database, so a slim container image needs no tzdata.
 jiff = { version = "1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 percent-encoding = "2"

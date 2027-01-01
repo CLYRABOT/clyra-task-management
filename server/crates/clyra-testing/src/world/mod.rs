@@ -2,8 +2,9 @@
 //! named roles, teams with their settings, issues, and what was synced.
 //!
 //! Workspaces and teams are made by the real commands, so a case sees exactly what a person
-//! would. People join, and issues are written, directly for now, shaped as the Node commands
-//! write them, until invitations (R3.2) and issues (R3.3) are ported.
+//! would. People join directly, as in the TypeScript kit: accepting an invitation would also
+//! put them on every public team, which most cases don't want. Issues are written directly,
+//! shaped as the Node commands write them, until issues are ported (R3.3).
 //!
 //! Every helper panics when the database refuses: a setup problem, which should fail the test.
 #![expect(
@@ -156,19 +157,13 @@ impl World {
     }
 
     async fn join(&self, p: &Person, role: Role) {
-        let role = match role {
-            Role::Owner => "owner",
-            Role::Admin => "admin",
-            Role::Member => "member",
-            Role::Guest => "guest",
-        };
         sqlx::query(
             "insert into member (id, workspace_id, principal_id, role) values ($1, $2, $3, $4::member_role)",
         )
         .bind(Uuid::now_v7())
         .bind(self.workspace_id)
         .bind(p.id)
-        .bind(role)
+        .bind(role.as_str())
         .execute(&self.pool)
         .await
         .expect("a member");

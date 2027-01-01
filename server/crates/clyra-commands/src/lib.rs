@@ -2,8 +2,8 @@
 //! here. A command validates its input, checks membership and role through the policy, runs in
 //! one transaction, appends its sync actions and emits its domain events.
 //!
-//! So far: the shared plumbing every command builds on (plan 09 R3.1), workspaces, and teams with
-//! their members (the first part of R3.2).
+//! So far: the shared plumbing every command builds on (plan 09 R3.1), workspaces with their
+//! invitations and members, and teams with their members (R3.2 so far).
 
 mod access;
 mod audit;
@@ -11,6 +11,8 @@ mod capabilities;
 mod context;
 mod error;
 mod history;
+mod invitations;
+mod members;
 pub mod models;
 mod outbox;
 mod policy;
@@ -26,6 +28,17 @@ pub use capabilities::Capabilities;
 pub use context::{CommandContext, RequestInfo, SignIn, Who};
 pub use error::{CommandError, ErrorCode};
 pub use history::{HistoryEntry, record_issue_history};
+pub use invitations::{
+    Accepted, InvitablePerson, InvitationPreview, InvitationRef, InvitationUser, InviteInput,
+    InviteToken, Invited, InvitedUser, InvitesInput, JoinedWorkspace, ListedInvitation,
+    PendingInvitation, PreviewWorkspace, accept_invitation, decline_invitation,
+    get_invitation_by_token, invite_members, list_invitations, pending_invitations_for,
+    revoke_invitation, search_invitable,
+};
+pub use members::{
+    ListedMember, Member, change_member_role, leave_workspace, list_members, suspend_member,
+    unsuspend_member,
+};
 pub use outbox::{Change, DomainEvent, emit};
 pub use policy::{
     Action, Actor, CheckOptions, Resource, TeamRules, authorize, can, load_actor, refuse_archived,

@@ -62,6 +62,11 @@ impl Model {
     }
 }
 
+/// A timestamp as JavaScript's `toISOString()` writes it (UTC, milliseconds, `Z`).
+pub fn iso(expr: &str) -> String {
+    format!("to_char({expr} at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"')")
+}
+
 macro_rules! model {
     ($id:ident, $name:literal, [$($f:literal),* $(,)?]) => {
         pub const $id: Model = Model { name: $name, fields: &[$($f),*] };

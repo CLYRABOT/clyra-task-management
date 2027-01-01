@@ -216,11 +216,14 @@ dependencies = [
 name = "clyra-commands"
 version = "0.0.0"
 dependencies = [
+ "base64",
  "clyra-db",
  "clyra-domain",
  "clyra-testing",
+ "getrandom 0.4.4",
  "serde",
  "serde_json",
+ "sha2",
  "sqlx",
  "thiserror",
  "tokio",
