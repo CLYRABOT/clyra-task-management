@@ -75,8 +75,9 @@ IDs: `R0`, `R1`… Plan 08 items that move here are named.
       323 domain tests. **So far:** `clyra-domain` with the rules the sync reads need (roles, workspace
       sign-in restrictions, document access, the sync protocol constants), the workspace and team
       input rules with Zod's exact messages (URLs, names, keys, colors, time zones from a bundled
-      tz database, usernames, email addresses, enum values, list sizes), the team tree rules and
-      team creation, their business cases ported (75 tests), and a check that the shared constants and lists (audit types, reserved
+      tz database, usernames, email addresses, people's names, enum values, list sizes, UUIDs), the
+      stored feature switches, security settings and appearance settings, the team tree rules and
+      team creation, their business cases ported (87 tests), and a check that the shared constants and lists (audit types, reserved
       URLs…) still match the TypeScript source.
 - [ ] **R1.6 Server skeleton.** `clyra-server` with roles, health, graceful shutdown and the static SPA.
       Caddy routes by path, so each family can move on its own. **So far:** roles, `/healthz`,
@@ -159,7 +160,13 @@ those routes over. Order follows dependencies:
         their addresses. 45 business cases; three rules broken on purpose fail them.
   - [x] Members: changing roles (only owners make owners), suspending and letting back in,
         leaving, the last active owner, and the admins' member list. 19 business cases.
-  - [ ] Security and feature settings; profile.
+  - [x] Security and feature settings: which sign-in methods a workspace allows (kept once each,
+        in order), the admins' exemption, refusing an admin settings that would sign them out,
+        every open connection re-checking its access after a change, the feature switches (a
+        switch other settings own is kept), and the audit entries with what changed. 24 cases.
+  - [x] Profile: name and picture (the onboarding step), time zone, appearance settings (each
+        stored setting falls back on its own) and usernames, each change sent to every workspace
+        the person is in. 19 cases. Three rules broken on purpose fail these suites.
   - [ ] Team delete and restore, retire, visibility, convert to sub-team, resources, moving a
         team's issues; setting a parent, sub-team access and inheritance.
   - [ ] Workflow states and labels.

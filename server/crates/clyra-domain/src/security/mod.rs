@@ -1,30 +1,19 @@
+use serde_json::{Value, json};
+
 use crate::Role;
+use crate::shared::string_enum;
 
-/// Ways to sign in that a workspace can allow or refuse (W2).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum LoginMethod {
-    Password,
-    Email,
-    Google,
-    Passkey,
-    Oidc,
-    Saml,
-}
-
-impl LoginMethod {
-    /// A method as stored (`session.login_method`, `workspace.security`), or None if unknown.
-    pub fn parse(s: &str) -> Option<Self> {
-        match s {
-            "password" => Some(Self::Password),
-            "email" => Some(Self::Email),
-            "google" => Some(Self::Google),
-            "passkey" => Some(Self::Passkey),
-            "oidc" => Some(Self::Oidc),
-            "saml" => Some(Self::Saml),
-            _ => None,
-        }
+string_enum!(
+    /// Ways to sign in that a workspace can allow or refuse (W2), in the order settings list them.
+    LoginMethod {
+        Password = "password",
+        Email = "email",
+        Google = "google",
+        Passkey = "passkey",
+        Oidc = "oidc",
+        Saml = "saml",
     }
-}
+);
 
 /// A workspace's sign-in settings, stored as `workspace.security`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -49,6 +38,16 @@ impl WorkspaceSecurity {
     /// valid setting as a whole reads as no restriction, as `readWorkspaceSecurity` does.
     pub fn read(raw: Option<&serde_json::Value>) -> Self {
         Self::parse(raw.unwrap_or(&serde_json::Value::Null)).unwrap_or_default()
+    }
+
+    /// The settings as stored and returned: `{ allowedLoginMethods, adminsBypassLoginRestriction }`.
+    pub fn to_json(&self) -> Value {
+        json!({
+            "allowedLoginMethods": self.allowed_login_methods.as_ref().map(|list| {
+                list.iter().map(|m| m.as_str()).collect::<Vec<_>>()
+            }),
+            "adminsBypassLoginRestriction": self.admins_bypass_login_restriction,
+        })
     }
 
     fn parse(raw: &serde_json::Value) -> Option<Self> {
@@ -81,6 +80,15 @@ impl WorkspaceSecurity {
             admins_bypass_login_restriction: bypass,
         })
     }
+}
+
+/// The methods picked, once each and in the order settings list them.
+pub fn ordered_login_methods(picked: &[LoginMethod]) -> Vec<LoginMethod> {
+    LoginMethod::ALL
+        .iter()
+        .copied()
+        .filter(|m| picked.contains(m))
+        .collect()
 }
 
 /// May a member whose session used `method` enter the workspace? Owners always may (lockout

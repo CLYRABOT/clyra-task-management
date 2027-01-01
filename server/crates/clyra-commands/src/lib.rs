@@ -3,7 +3,8 @@
 //! one transaction, appends its sync actions and emits its domain events.
 //!
 //! So far: the shared plumbing every command builds on (plan 09 R3.1), workspaces with their
-//! invitations and members, and teams with their members (R3.2 so far).
+//! invitations, members, security and feature settings, people's own profiles, and teams with
+//! their members (R3.2 so far).
 
 mod access;
 mod audit;
@@ -16,6 +17,8 @@ mod members;
 pub mod models;
 mod outbox;
 mod policy;
+mod profile;
+mod settings;
 mod subscriptions;
 mod sync_actions;
 mod team_hierarchy;
@@ -43,6 +46,14 @@ pub use outbox::{Change, DomainEvent, emit};
 pub use policy::{
     Action, Actor, CheckOptions, Resource, TeamRules, authorize, can, load_actor, refuse_archived,
     refuse_retired, restricted_for, sync_groups_for, team_row_groups,
+};
+pub use profile::{
+    PreferencesPatch, Profile, ProfileInput, TimeZoneInput, UsernameChange, UsernameCheck,
+    check_username, update_preferences, update_profile, update_time_zone, update_username,
+};
+pub use settings::{
+    FeaturesPatch, SecurityPatch, security_settings, update_security_settings,
+    update_workspace_features,
 };
 pub use subscriptions::{Subscriber, auto_subscribe};
 pub use sync_actions::{ActionKind, PendingAction, append_sync_actions, groups};

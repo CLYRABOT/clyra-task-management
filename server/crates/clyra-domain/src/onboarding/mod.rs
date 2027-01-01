@@ -82,6 +82,26 @@ pub fn team_name(raw: &str) -> Result<String, Refusal> {
     sized(raw, 2, 48, "At least 2 characters", "At most 48 characters")
 }
 
+/// A person's first or last name: 1 to 60 characters after trimming.
+pub fn person_name(raw: &str) -> Result<String, Refusal> {
+    sized(raw, 1, 60, "Required", "Keep it under 60 characters")
+}
+
+/// A time zone as a browser reports it: 1 to 64 characters naming one this server knows. It is
+/// not trimmed, so a stray space makes it unknown, as it does for `Intl`.
+pub fn time_zone(raw: &str) -> Result<&str, String> {
+    if js_len(raw) < 1 {
+        return Err(too_small(1));
+    }
+    if js_len(raw) > 64 {
+        return Err(too_big(64));
+    }
+    if !is_time_zone(raw) {
+        return Err("Unknown time zone".to_owned());
+    }
+    Ok(raw)
+}
+
 /// A workspace URL (`acme` in `/acme/...`): 3 to 32 lowercase letters, digits and single dashes,
 /// not one of the app's own paths. Returned lowercased.
 pub fn url_key(raw: &str) -> Result<String, Refusal> {

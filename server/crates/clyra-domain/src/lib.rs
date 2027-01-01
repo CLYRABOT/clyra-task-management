@@ -7,6 +7,7 @@ mod audit;
 mod document;
 mod features;
 mod onboarding;
+mod preferences;
 mod role;
 mod security;
 mod shared;
@@ -24,13 +25,19 @@ pub use document::{
     DocumentAccess, DocumentAccessContext, DocumentContainer, DocumentLinkAccess,
     DocumentMemberRole, DocumentRoot, document_access,
 };
-pub use features::{TeamCreation, can_create_team, read_team_creation};
+pub use features::{
+    GitBranchFormat, PublishPolicy, TeamCreation, WorkWeek, WorkspaceFeatures, can_create_team,
+    read_team_creation,
+};
 pub use onboarding::{
-    RESERVED_URL_KEYS, Refusal, hex_color, is_time_zone, js_len, js_trim, team_key, team_name,
-    too_big, too_small, url_key, workspace_name,
+    RESERVED_URL_KEYS, Refusal, hex_color, is_time_zone, js_len, js_trim, person_name, team_key,
+    team_name, time_zone, too_big, too_small, url_key, workspace_name,
+};
+pub use preferences::{
+    Accent, Appearance, Density, Font, Layout, Preferences, TEAM_ORDER_MAX, is_uuid,
 };
 pub use role::{MemberStatus, Role};
-pub use security::{LoginMethod, WorkspaceSecurity, login_method_allowed};
+pub use security::{LoginMethod, WorkspaceSecurity, login_method_allowed, ordered_login_methods};
 pub use subscription::{SubscriptionReason, SubscriptionTarget};
 pub use sync_protocol::{
     EAGER_CLOSED_ISSUE_DAYS, INVITATIONS_CHANNEL, NOTIFICATIONS_PER_USER, SYNC_SCHEMA_VERSION,
