@@ -4,12 +4,13 @@
 //!
 //! So far: the shared plumbing every command builds on (plan 09 R3.1), workspaces with their
 //! invitations, members, security and feature settings, people's own profiles, and teams
-//! (their members, visibility, deleting and restoring; R3.2 so far).
+//! (their members, visibility, pins, retiring, converting, deleting and restoring; R3.2 so far).
 
 mod access;
 mod audit;
 mod capabilities;
 mod context;
+mod cycles;
 mod error;
 mod history;
 mod invitations;
@@ -29,6 +30,7 @@ pub use access::{active_role, is_unique_violation, is_unique_violation_of, requi
 pub use audit::audit;
 pub use capabilities::Capabilities;
 pub use context::{CommandContext, RequestInfo, SignIn, Who};
+pub use cycles::{effective_cycles_team, fold_team_cycles, open_cycle};
 pub use error::{CommandError, ErrorCode};
 pub use history::{HistoryEntry, record_issue_history};
 pub use invitations::{
@@ -62,10 +64,13 @@ pub use team_hierarchy::{
     restricted_sub_team_ids, team_nodes,
 };
 pub use teams::{
-    CreateTeamInput, DeleteTeamInput, Patch, TEAM_RESTORE_DAYS, UpdateTeamInput, VisibilityInput,
-    add_team_member, create_team, delete_team, group_change, insert_team_member, join_team,
-    list_workspace_teams, purge_deleted_teams, refuse_taken_key, remove_team_member, restore_team,
-    set_team_member_role, set_team_visibility, update_team,
+    ClashingLabel, ConvertInput, Converted, CreateTeamInput, DeleteTeamInput, MissingMember,
+    ParentState, Patch, PinInput, PlanCycle, PlanCycles, PlanParent, PlanState, RetireInput,
+    SubTeamPlan, TEAM_RESTORE_DAYS, UpdateTeamInput, VisibilityInput, add_team_member,
+    convert_to_sub_team, create_team, delete_team, group_change, insert_team_member, join_team,
+    list_workspace_teams, pin_team_resource, plan_sub_team_conversion, purge_deleted_teams,
+    refuse_taken_key, remove_team_member, restore_team, retire_team, set_team_member_role,
+    set_team_visibility, unpin_team_resource, unretire_team, update_team,
 };
 pub use workspace::{
     CreatedWorkspace, UrlKeyCheck, WorkspaceInput, check_url_key, create_workspace,

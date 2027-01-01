@@ -28,6 +28,33 @@ pub fn team_ancestors(teams: &[TeamNode], team_id: Uuid) -> Vec<Uuid> {
     out
 }
 
+/// A team with whether it runs its own cycles, for working out whose schedule it follows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CyclingTeam {
+    pub id: Uuid,
+    pub parent_id: Option<Uuid>,
+    pub cycles_enabled: bool,
+}
+
+/// Whose cycles a team's issues use (T22): the topmost team above it that runs cycles, since
+/// sub-teams follow their parent's schedule; the team itself otherwise.
+pub fn cycles_team_id(teams: &[CyclingTeam], team_id: Uuid) -> Uuid {
+    let nodes: Vec<TeamNode> = teams
+        .iter()
+        .map(|t| TeamNode {
+            id: t.id,
+            parent_id: t.parent_id,
+        })
+        .collect();
+    let mut id = team_id;
+    for up in team_ancestors(&nodes, team_id) {
+        if teams.iter().any(|t| t.id == up && t.cycles_enabled) {
+            id = up;
+        }
+    }
+    id
+}
+
 /// Every team below `team_id`, at any depth, nearest levels first.
 pub fn team_descendants(teams: &[TeamNode], team_id: Uuid) -> Vec<Uuid> {
     let mut out: Vec<Uuid> = Vec::new();

@@ -44,6 +44,19 @@ pub fn js_len(s: &str) -> usize {
     s.encode_utf16().count()
 }
 
+/// The first `max` UTF-16 units of a string, as JavaScript's `slice` cuts it (never splitting a
+/// character).
+pub fn js_slice(s: &str, max: usize) -> &str {
+    let mut units = 0;
+    for (i, c) in s.char_indices() {
+        units += c.len_utf16();
+        if units > max {
+            return &s[..i];
+        }
+    }
+    s
+}
+
 /// Zod's own message for a string that is too short, when a schema gives none.
 pub fn too_small(min: usize) -> String {
     format!("Too small: expected string to have >={min} characters")
@@ -159,6 +172,22 @@ pub fn hex_color(raw: &str) -> Result<String, Refusal> {
 /// in any case (`Europe/Berlin`, `utc`) or a UTC offset (`+05:00`, `-0330`, `+05`).
 pub fn is_time_zone(value: &str) -> bool {
     is_utc_offset(value) || jiff::tz::TimeZone::get(value).is_ok()
+}
+
+/// The zone a name or UTC offset (`+05:00`) stands for, or None when it's unknown.
+pub(crate) fn time_zone_of(value: &str) -> Option<jiff::tz::TimeZone> {
+    if is_utc_offset(value) {
+        let sign: i32 = if value.starts_with('-') { -1 } else { 1 };
+        let digits: String = value[1..].chars().filter(char::is_ascii_digit).collect();
+        let (hours, minutes) = digits.split_at(2);
+        let minutes = if minutes.is_empty() { "0" } else { minutes };
+        let seconds =
+            sign * (hours.parse::<i32>().ok()? * 3600 + minutes.parse::<i32>().ok()? * 60);
+        return jiff::tz::Offset::from_seconds(seconds)
+            .ok()
+            .map(jiff::tz::TimeZone::fixed);
+    }
+    jiff::tz::TimeZone::get(value).ok()
 }
 
 fn is_utc_offset(value: &str) -> bool {

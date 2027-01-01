@@ -1,4 +1,4 @@
-use clyra_domain::{AuditEventType, Role, js_len, js_trim};
+use clyra_domain::{AuditEventType, Role, js_len, js_slice, js_trim};
 use serde::Serialize;
 use serde_json::json;
 use sqlx::{PgConnection, PgPool};
@@ -156,19 +156,6 @@ fn escape_like(s: &str) -> String {
         out.push(c);
     }
     out
-}
-
-/// The first `max` UTF-16 units of a string, as JavaScript's `slice` cuts it (never splitting a
-/// character).
-fn js_slice(s: &str, max: usize) -> &str {
-    let mut units = 0;
-    for (i, c) in s.char_indices() {
-        units += c.len_utf16();
-        if units > max {
-            return &s[..i];
-        }
-    }
-    s
 }
 
 /// Up to eight people on this server to invite, by the start of their `@username` or of a word

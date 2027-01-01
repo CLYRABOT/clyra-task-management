@@ -221,6 +221,7 @@ dependencies = [
  "clyra-domain",
  "clyra-testing",
  "getrandom 0.4.4",
+ "jiff",
  "serde",
  "serde_json",
  "sha2",
@@ -259,6 +260,7 @@ version = "0.0.0"
 dependencies = [
  "jiff",
  "serde_json",
+ "url",
  "uuid",
 ]
 

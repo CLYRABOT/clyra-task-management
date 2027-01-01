@@ -76,8 +76,9 @@ IDs: `R0`, `R1`… Plan 08 items that move here are named.
       sign-in restrictions, document access, the sync protocol constants), the workspace and team
       input rules with Zod's exact messages (URLs, names, keys, colors, time zones from a bundled
       tz database, usernames, email addresses, people's names, enum values, list sizes, UUIDs), the
-      stored feature switches, security settings and appearance settings, the team tree rules and
-      team creation, their business cases ported (87 tests), and a check that the shared constants and lists (audit types, reserved
+      stored feature switches, security settings and appearance settings, pinned links, whose
+      cycle schedule a team follows and its local date, the team tree rules and team creation,
+      their business cases ported (96 tests), and a check that the shared constants and lists (audit types, reserved
       URLs…) still match the TypeScript source.
 - [ ] **R1.6 Server skeleton.** `clyra-server` with roles, health, graceful shutdown and the static SPA.
       Caddy routes by path, so each family can move on its own. **So far:** roles, `/healthz`,
@@ -175,8 +176,20 @@ those routes over. Order follows dependencies:
         15 cases; the Node cases that need issue and project commands (assigning in a private
         team, shared projects) wait for R3.3 and R5. Three rules broken on purpose fail these
         suites.
-  - [ ] Retire, convert to sub-team, resources, moving a team's issues; setting a parent,
-        sub-team access and inheritance.
+  - [x] Retire and bring back: a retired team's settings freeze, it can't be retired twice and
+        can still be deleted; not with live sub-teams. 14 cases. Canceling open issues while
+        retiring runs each through the issue update command, so until R3.3 Rust refuses a team
+        that has open issues to cancel (Node does it).
+  - [x] Convert to sub-team: the dry run (blockers, members missing from the parent, suggested
+        statuses, labels clashing by name, open cycles and the parent cycle they join) and the
+        conversion (members added down the chain, statuses remapped, labels merged or renamed,
+        cycles folded into the parent's: the running one closed today, upcoming ones dropped).
+        19 cases. The cycle pieces it needs (the open cycle, folding) start `clyra-commands`'
+        cycles module, which R3.5 completes.
+  - [x] Pinned resources: links (https added, only http(s)), the team's own issues and projects,
+        in order, once each, up to 50, synced to the team; unpinning. 13 cases. Four rules
+        broken on purpose fail these suites.
+  - [ ] Moving a team's issues; setting a parent, sub-team access and inheritance.
   - [ ] Workflow states and labels.
   - [ ] The family's REST routes on Rust, then cut over (needs the `clyra-api` crate). Until then
         Node serves them; the commands take typed inputs whose serde shapes match the JSON bodies.
