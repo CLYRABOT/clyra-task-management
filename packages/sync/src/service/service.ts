@@ -52,10 +52,16 @@ export function createSyncService(deps: {
   });
 
   const uuid = z.uuid();
+  // A malformed id is the client's mistake: a 400 naming the field, as the Rust server answers.
+  const id = (raw: string | undefined, field: string) => {
+    const parsed = uuid.safeParse(raw);
+    if (!parsed.success) throw new CommandError("validation", `Invalid ${field}`, field);
+    return parsed.data;
+  };
 
   // NDJSON: one model per line, the meta line (cursor, groups, schema version) last.
   routes.get("/sync/bootstrap", async (c) => {
-    const workspaceId = uuid.parse(c.req.query("workspaceId"));
+    const workspaceId = id(c.req.query("workspaceId"), "workspaceId");
     const teamsParam = c.req.query("teams");
     const teams =
       teamsParam === undefined
@@ -68,16 +74,16 @@ export function createSyncService(deps: {
   });
 
   routes.get("/sync/batch", async (c) => {
-    const workspaceId = uuid.parse(c.req.query("workspaceId"));
+    const workspaceId = id(c.req.query("workspaceId"), "workspaceId");
     const actor = await loadActor(db, workspaceId, c.get("actor"));
     const model = c.req.query("model");
     const lines =
       model === "issue_history"
-        ? await batch(db, actor, { model, issueId: uuid.parse(c.req.query("issueId")) })
+        ? await batch(db, actor, { model, issueId: id(c.req.query("issueId"), "issueId") })
         : model === "project_history"
-          ? await batch(db, actor, { model, projectId: uuid.parse(c.req.query("projectId")) })
+          ? await batch(db, actor, { model, projectId: id(c.req.query("projectId"), "projectId") })
           : model === "closed_issues"
-            ? await batch(db, actor, { model, teamId: uuid.parse(c.req.query("teamId")) })
+            ? await batch(db, actor, { model, teamId: id(c.req.query("teamId"), "teamId") })
             : [];
     c.header("cache-control", "no-store");
     return c.json({ lines });
