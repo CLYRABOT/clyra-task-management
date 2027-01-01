@@ -19,7 +19,7 @@ export default defineConfig({
     tanstackStart({ spa: { enabled: true } }), // must come before react()
     react(),
     tailwindcss(),
-    rustFirst(rust),
+    rustFirst(rust, api),
   ],
   // The SPA-shell prerender step runs a temporary preview server. Bind it to an explicit
   // IPv4 address: inside containers "localhost" can resolve differently for server and client.
@@ -29,7 +29,8 @@ export default defineConfig({
     allowedHosts: ["clyra.geeks-soft.uz"],
     proxy: {
       "/api": api,
-      "/sync": { target: api, ws: true },
+      // Its WebSocket (/sync/ws) goes through rustFirst, which falls back to this same API.
+      "/sync": api,
       "/collab": { target: api, ws: true },
       "/healthz": api,
       "/uploads": api,

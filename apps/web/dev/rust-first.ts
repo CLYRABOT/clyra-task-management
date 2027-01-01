@@ -4,10 +4,14 @@
  * or on a machine without Cargo. Production does the same in Caddy.
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { connect } from "node:net";
+import type { Duplex } from "node:stream";
 import type { Plugin } from "vite";
 
 /** Paths the Rust server answers. Each family moves here when its parity tests pass. */
 export const RUST_ROUTES = ["/sync/bootstrap", "/sync/batch"];
+/** WebSocket paths the Rust server answers. */
+export const RUST_SOCKETS = ["/sync/ws"];
 
 // Hop-by-hop headers, and ones fetch sets itself.
 const SKIP = new Set(["host", "connection", "keep-alive", "transfer-encoding", "upgrade"]);
@@ -40,12 +44,45 @@ export function rustFirstMiddleware(rustUrl: string, routes = RUST_ROUTES) {
   };
 }
 
+/**
+ * WebSocket upgrades for the paths that moved: the request goes on, byte for byte, to Rust, or to
+ * Node when Rust isn't listening. Returns whether it took the upgrade.
+ */
+export function rustFirstUpgrade(rustUrl: string, nodeUrl: string, paths = RUST_SOCKETS) {
+  return (req: IncomingMessage, client: Duplex, head: Buffer): boolean => {
+    const path = (req.url ?? "").split("?")[0] ?? "";
+    if (!paths.includes(path)) return false;
+    const forward = (target: string, otherwise: () => void) => {
+      const { hostname, port } = new URL(target);
+      const upstream = connect(Number(port), hostname);
+      upstream.once("error", otherwise);
+      upstream.once("connect", () => {
+        upstream.off("error", otherwise);
+        upstream.on("error", () => client.destroy());
+        client.on("error", () => upstream.destroy());
+        const lines = [`${req.method} ${req.url} HTTP/${req.httpVersion}`];
+        for (let i = 0; i < req.rawHeaders.length; i += 2)
+          lines.push(`${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}`);
+        upstream.write(`${lines.join("\r\n")}\r\n\r\n`);
+        if (head.length) upstream.write(head);
+        upstream.pipe(client);
+        client.pipe(upstream);
+      });
+    };
+    forward(rustUrl, () => forward(nodeUrl, () => client.destroy()));
+    return true;
+  };
+}
+
 /** The Vite plugin: runs before Vite's proxy, so the routes that moved never reach Node first. */
-export function rustFirst(rustUrl: string): Plugin {
+export function rustFirst(rustUrl: string, nodeUrl: string): Plugin {
   return {
     name: "clyra-rust-first",
     apply: "serve",
     configureServer(server) {
+      // Vite's proxy doesn't take these upgrades (vite.config.ts), so this is their only handler.
+      const upgrade = rustFirstUpgrade(rustUrl, nodeUrl);
+      server.httpServer?.on("upgrade", upgrade);
       const handle = rustFirstMiddleware(rustUrl);
       server.middlewares.use((req, res, next) => {
         handle(req, res, next).catch((err: unknown) => {

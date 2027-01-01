@@ -1,8 +1,8 @@
 // @vitest-environment node
-import { createServer, type Server } from "node:http";
+import { createServer, request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
-import { rustFirstMiddleware } from "../../rust-first.ts";
+import { rustFirstMiddleware, rustFirstUpgrade } from "../../rust-first.ts";
 
 /** A server on a free port; `handle` answers each request. */
 async function listen(handle: Parameters<typeof createServer>[1]): Promise<Server> {
@@ -71,5 +71,76 @@ describe("Dev routing during the move to Rust", () => {
     const dev = await devServer(await rustServer());
     expect(await (await fetch(`${dev}/api/v1/me`)).text()).toBe("node");
     expect(await (await fetch(`${dev}/sync/mutate`, { method: "POST" })).text()).toBe("node");
+  });
+});
+
+/** A stand-in server that accepts WebSocket upgrades and says who it is. */
+async function upgradingServer(name: string) {
+  const server = await listen((_req, res) => res.end());
+  server.on("upgrade", (req, socket) => {
+    socket.end(
+      `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n` +
+        `X-Served-By: ${name}\r\nX-Path: ${req.url}\r\nX-Cookie: ${req.headers.cookie}\r\n\r\n`,
+    );
+  });
+  servers.push(server);
+  return urlOf(server);
+}
+
+/** The dev server taking upgrades with the Rust-first routing; anything else is refused. */
+async function devUpgrades(rustUrl: string, nodeUrl: string) {
+  const upgrade = rustFirstUpgrade(rustUrl, nodeUrl);
+  const dev = await listen((_req, res) => res.end());
+  dev.on("upgrade", (req, socket, head) => {
+    if (!upgrade(req, socket, head)) socket.end("HTTP/1.1 404 Not Found\r\n\r\n");
+  });
+  servers.push(dev);
+  return urlOf(dev);
+}
+
+/** Opens a WebSocket upgrade and returns the headers of the server that answered it. */
+function upgradeAt(url: string): Promise<Record<string, string | string[] | undefined>> {
+  return new Promise((done, fail) => {
+    const req = request(url, {
+      headers: {
+        connection: "Upgrade",
+        upgrade: "websocket",
+        cookie: "better-auth.session_token=abc",
+      },
+    });
+    req.on("upgrade", (res, socket) => {
+      socket.destroy();
+      done(res.headers);
+    });
+    req.on("response", (res) => fail(new Error(`no upgrade: ${res.statusCode}`)));
+    req.on("error", fail);
+    req.end();
+  });
+}
+
+async function aClosedPort() {
+  const gone = await listen(() => undefined);
+  const url = urlOf(gone);
+  await new Promise((done) => gone.close(done));
+  return url;
+}
+
+describe("Dev routing of the live socket during the move to Rust", () => {
+  it("hands the live socket to the Rust server, with its query and the session cookie", async () => {
+    const dev = await devUpgrades(await upgradingServer("rust"), await upgradingServer("node"));
+    const headers = await upgradeAt(`${dev}/sync/ws?workspaceId=w1&cursor=4`);
+    expect(headers["x-served-by"]).toBe("rust");
+    expect(headers["x-path"]).toBe("/sync/ws?workspaceId=w1&cursor=4");
+    expect(headers["x-cookie"]).toBe("better-auth.session_token=abc");
+  });
+
+  it("hands it to Node when the Rust server isn't running", async () => {
+    const dev = await devUpgrades(await aClosedPort(), await upgradingServer("node"));
+    expect((await upgradeAt(`${dev}/sync/ws?workspaceId=w1`))["x-served-by"]).toBe("node");
+  });
+
+  it("leaves other sockets alone", async () => {
+    const dev = await devUpgrades(await upgradingServer("rust"), await upgradingServer("node"));
+    await expect(upgradeAt(`${dev}/collab`)).rejects.toThrow("404");
   });
 });

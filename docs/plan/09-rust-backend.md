@@ -105,8 +105,9 @@ IDs: `R0`, `R1`… Plan 08 items that move here are named.
       parameters). Each socket is a task with a bounded inbox; one that falls 256 deliveries behind
       is closed and resumes from its cursor. Presence uses the Node payloads, so Rust and Node
       nodes see each other's users. Shutdown closes sockets with 1001. 15 business cases run a real
-      server and socket against the log as Node writes it. Left: the cut-over (WebSocket routing
-      in Vite and Caddy).
+      server and socket against the log as Node writes it. **Cut over in development:** the Vite
+      plugin hands `/sync/ws` upgrades to Rust, or to Node while Rust isn't listening. Left: Docker
+      and Caddy, with R2.1's.
 
 ## R3: commands, module by module
 
