@@ -52,6 +52,52 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  # The Rust backend (ADR-0017, plan 09). Node still migrates the database until R1.3.
+  rust:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: clyra
+          POSTGRES_PASSWORD: clyra
+          POSTGRES_DB: clyra
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U clyra -d clyra"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://clyra:clyra@localhost:5432/clyra
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        working-directory: .
+      - run: pnpm db:migrate
+        working-directory: .
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server
+      - run: cargo fmt --all --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: server/Cargo.toml
+
   docker:
     runs-on: ubuntu-latest
     needs: check

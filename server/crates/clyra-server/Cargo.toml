@@ -1,0 +1,28 @@
+[package]
+name = "clyra-server"
+description = "The clyra binary: roles, router, health, graceful shutdown"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "clyra"
+path = "src/main.rs"
+
+[dependencies]
+axum.workspace = true
+clyra-config.workspace = true
+clyra-db.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+http-body-util.workspace = true
+tower.workspace = true
+
+[lints]
+workspace = true

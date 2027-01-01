@@ -1,6 +1,8 @@
 # ADR-0017: The backend is Rust; Node leaves the runtime
 
-**Status:** Proposed · 2027-01-01. If accepted, it supersedes [ADR-0001](0001-typescript-modular-monolith.md)
+**Status:** Accepted · 2027-01-01, by the project owner's decision to start the port now; the R0
+spikes in plan 09 still run, as risk checks along the way rather than a gate. Once the port is
+complete it supersedes [ADR-0001](0001-typescript-modular-monolith.md)
 (TypeScript modular monolith) and [ADR-0005](0005-auth-better-auth.md) (Better Auth), and changes how
 [ADR-0015](0015-graphql-api.md) is built (async-graphql instead of graphql-yoga and Pothos).
 

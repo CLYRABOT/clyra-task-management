@@ -51,6 +51,7 @@ packages/cache  Cache interface: Redis/Valkey (REDIS_URL) or in-memory fallback 
 packages/email  Mailer (SMTP via nodemailer, log fallback) + email templates. Server only
 packages/ui     Design system: shadcn/ui + Tailwind v4 + Radix. See packages/ui/README.md
 ee/             Commercial code. Core must never import it
+server/         The Rust backend replacing the Node server route by route (ADR-0017, plan 09). See server/README.md
 spikes/         Throwaway experiments (sync spike results in spikes/sync/RESULTS.md)
 ```
 

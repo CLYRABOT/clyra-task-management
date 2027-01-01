@@ -1,6 +1,6 @@
 # Rust backend: plan
 
-**Status:** Draft for approval
+**Status:** In progress (ADR-0017 accepted 2027-01-01)
 **Date:** 2027-01-01
 **Based on:** [ADR-0017](../adr/0017-rust-backend.md) (Proposed) and [design 05](../design/05-rust-backend.md).
 
@@ -40,24 +40,32 @@ IDs: `R0`, `R1`… Plan 08 items that move here are named.
 - [ ] **R0.6 Bootstrap spike.** Stream a 20,000-issue bootstrap with sqlx; compare with R0.1.
 - [ ] **R0.7 Job queue choice.** apalis's Postgres backend or our own thin queue, judged on retries,
       expiry, singleton keys and cron.
-- [ ] **R0.8 Decision.** Results in design 05 §7; ADR-0017 accepted or rejected. Nothing below starts
-      before this.
+- [x] **R0.8 Decision.** ADR-0017 accepted by the owner on 2027-01-01 without waiting for the
+      spikes; R0.1–R0.7 now run alongside R1–R2 as risk checks, and their results go in design 05 §7.
 
 ## R1: foundations
 
 - [ ] **R1.1 Workspace.** `server/` Cargo workspace with the crates of design 05 §3, the module
       layout rules, and workspace lints. CI jobs for fmt, clippy, nextest, deny, sqlx.
-- [ ] **R1.2 Config and logging.** `clyra-config`: the same environment variables as today, validated at
-      start; JSON logs with tracing; request ids.
+      **So far:** the workspace, lints (clippy pedantic), `deny.toml`, and a CI job (fmt, clippy
+      `-D warnings`, tests, cargo-deny). The other crates are added as their step starts; nextest and
+      `sqlx prepare` come with the first compile-checked queries.
+- [x] **R1.2 Config and logging.** `clyra-config`: the same environment variables as today, validated at
+      start; JSON logs with tracing; request ids. **Done:** every variable and rule of
+      `packages/config`, with its business cases ported (22 tests); `RUST_LOG` refines the level.
 - [ ] **R1.3 Database.** `clyra-db`: pool and advisory-locked migrator. It adopts the 58 Drizzle
       migrations (records them as applied) and owns new ones; `pnpm db:generate` is retired in R10.
+      **So far:** the pool (lazy, so the process starts before Postgres) and a schema check against
+      Drizzle's journal built into the binary; `/readyz` waits for every migration. Node still migrates.
 - [ ] **R1.4 Test kit.** `clyra-testing`: a Postgres database per test run, a transaction or schema per
       test, and `a_world()` / `outcome()` like the TypeScript kit.
 - [ ] **R1.5 Domain and codegen.** `clyra-domain` with the types and validation; ts-rs and schemars
       output into `packages/domain/src/generated/`; a fixture format both test suites run. Port the
       323 domain tests.
 - [ ] **R1.6 Server skeleton.** `clyra-server` with roles, health, graceful shutdown and the static SPA.
-      Caddy routes by path, so each family can move on its own.
+      Caddy routes by path, so each family can move on its own. **So far:** roles, `/healthz`,
+      `/readyz` (same JSON as Node), Hono's security headers, request ids, graceful shutdown on
+      Ctrl+C or SIGTERM. The SPA and Caddy routes come with the first family that moves.
 - [ ] **R1.7 Sessions, read only.** Every Rust route can read the current session and API key from
       the existing tables and cookie (from R0.2). Sign-in itself stays on Node until R8.
 - [ ] **R1.8 Parity suite.** Black-box HTTP and WebSocket cases in `server/parity/`, run against
