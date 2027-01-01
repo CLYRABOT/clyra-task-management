@@ -3,8 +3,8 @@
 //! one transaction, appends its sync actions and emits its domain events.
 //!
 //! So far: the shared plumbing every command builds on (plan 09 R3.1), workspaces with their
-//! invitations, members, security and feature settings, people's own profiles, and teams with
-//! their members (R3.2 so far).
+//! invitations, members, security and feature settings, people's own profiles, and teams
+//! (their members, visibility, deleting and restoring; R3.2 so far).
 
 mod access;
 mod audit;
@@ -62,9 +62,10 @@ pub use team_hierarchy::{
     restricted_sub_team_ids, team_nodes,
 };
 pub use teams::{
-    CreateTeamInput, Patch, UpdateTeamInput, add_team_member, create_team, group_change,
-    insert_team_member, join_team, refuse_taken_key, remove_team_member, set_team_member_role,
-    update_team,
+    CreateTeamInput, DeleteTeamInput, Patch, TEAM_RESTORE_DAYS, UpdateTeamInput, VisibilityInput,
+    add_team_member, create_team, delete_team, group_change, insert_team_member, join_team,
+    list_workspace_teams, purge_deleted_teams, refuse_taken_key, remove_team_member, restore_team,
+    set_team_member_role, set_team_visibility, update_team,
 };
 pub use workspace::{
     CreatedWorkspace, UrlKeyCheck, WorkspaceInput, check_url_key, create_workspace,

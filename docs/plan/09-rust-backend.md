@@ -149,9 +149,8 @@ those routes over. Order follows dependencies:
         sub-teams with the tree lock, depth cap and parent membership), changing its settings and
         key (old keys kept and reserved), joining, adding, leaving (down the sub-teams), and team
         roles with the last-owner rule. 72 business cases from the Node suites; three rules
-        broken on purpose fail them. Not ported from those suites: the admin team list
-        (`listWorkspaceTeams`), the audit list, and identifiers after a key change, which need
-        issues (R3.3).
+        broken on purpose fail them. Not ported from those suites: the audit list, and
+        identifiers after a key change, which need issues (R3.3).
   - [x] Invitations: inviting by address or `@username` (links valid a week, only their hash
         stored, refreshed rather than repeated, members skipped), the token preview, pending
         invitations with whether they can be answered in the app, accepting (public and named
@@ -167,8 +166,17 @@ those routes over. Order follows dependencies:
   - [x] Profile: name and picture (the onboarding step), time zone, appearance settings (each
         stored setting falls back on its own) and usernames, each change sent to every workspace
         the person is in. 19 cases. Three rules broken on purpose fail these suites.
-  - [ ] Team delete and restore, retire, visibility, convert to sub-team, resources, moving a
-        team's issues; setting a parent, sub-team access and inheritance.
+  - [x] Team delete and restore: the key typed to confirm, the last team kept, sub-teams first,
+        restore by admins or the team's owners within 30 days, the prune (with delete actions
+        for the favorites and notifications it removes), and the admins' team list with deleted
+        teams. 22 cases.
+  - [x] Visibility: private (outsiders unassigned with history, unsubscribed and regrouped, the
+        one closing it made an owner, invite-only) and public again, with the sub-team rules.
+        15 cases; the Node cases that need issue and project commands (assigning in a private
+        team, shared projects) wait for R3.3 and R5. Three rules broken on purpose fail these
+        suites.
+  - [ ] Retire, convert to sub-team, resources, moving a team's issues; setting a parent,
+        sub-team access and inheritance.
   - [ ] Workflow states and labels.
   - [ ] The family's REST routes on Rust, then cut over (needs the `clyra-api` crate). Until then
         Node serves them; the commands take typed inputs whose serde shapes match the JSON bodies.
