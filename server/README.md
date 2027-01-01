@@ -14,9 +14,12 @@ cargo fmt --all
 cargo deny check                   # licences: free and AGPL-compatible only
 ```
 
-In development, run it next to `pnpm dev` on another port, e.g. `CLYRA_PORT=3001 cargo run`. It
-checks the cookies Better Auth signs, so give it the same `CLYRA_SECRET_KEY` and `CLYRA_URL` as
-the Node server, or every sync request is a 401.
+`pnpm dev` starts it on :3001 (`scripts/dev.ts`) with the repo's `.env`, like the Node server;
+variables already set win over the file. It checks the cookies Better Auth signs, so both servers
+need the same `CLYRA_SECRET_KEY` and `CLYRA_URL`. Vite sends it the routes that moved
+(`/sync/bootstrap`, `/sync/batch`) and fall back to Node while it is down. Without Cargo, the
+script only says so and Node answers everything. On Windows, stop it before `cargo test`: a
+running `clyra.exe` can't be rebuilt.
 
 | Crate           | Replaces                    | Has so far                                                                     |
 | --------------- | --------------------------- | ------------------------------------------------------------------------------ |

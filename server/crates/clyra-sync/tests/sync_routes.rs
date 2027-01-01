@@ -4,7 +4,7 @@
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use clyra_auth::SessionCookie;
-use clyra_sync::{SyncState, router};
+use clyra_sync::{Hub, SyncState, router};
 use clyra_testing::FreshDatabase;
 use http_body_util::BodyExt as _;
 use serde_json::{Value, json};
@@ -94,6 +94,8 @@ async fn get(
     let app = router(SyncState {
         pool: place.pool.clone(),
         cookie: SessionCookie::new("http://localhost:5183", SECRET),
+        hub: Hub::new(place.pool.clone()),
+        allowed_origin: "http://localhost:5183".into(),
     });
     let mut req = Request::get(path);
     if let Some(cookie) = cookie {

@@ -3,9 +3,11 @@
 //! readable list of problems.
 
 mod env;
+mod env_file;
 mod logging;
 
 pub use env::{
     AppEnv, Config, ConfigError, Emails, Oidc, Role, Saml, Signup, Source, load, load_from,
 };
+pub use env_file::{environment_with_file, parse_env_file};
 pub use logging::init_logging;

@@ -9,7 +9,7 @@ Read before larger changes: `docs/design/01-system-design.md` (architecture), `d
 ## Commands
 
 ```sh
-pnpm dev            # API on :3000 (node --watch) + web on :5183 (Vite, proxies /api and /sync)
+pnpm dev            # API on :3000 (node --watch) + Rust on :3001 (cargo run) + web on :5183 (Vite proxy)
 pnpm db:up          # Postgres + Valkey (Redis) + Mailpit in Docker (use `sg docker -c "…"` if docker needs the group)
 pnpm docker:up      # The whole app in Docker: frontend (Caddy, :5183) + backend + the db:up services. Not with pnpm dev
 pnpm lint           # Biome (format + lint). `pnpm format` to fix formatting
@@ -51,7 +51,8 @@ packages/cache  Cache interface: Redis/Valkey (REDIS_URL) or in-memory fallback 
 packages/email  Mailer (SMTP via nodemailer, log fallback) + email templates. Server only
 packages/ui     Design system: shadcn/ui + Tailwind v4 + Radix. See packages/ui/README.md
 ee/             Commercial code. Core must never import it
-server/         The Rust backend replacing the Node server route by route (ADR-0017, plan 09). See server/README.md
+server/         The Rust backend replacing the Node server route by route (ADR-0017, plan 09). See server/README.md.
+                Routes that moved go to Rust first and to Node while Rust is down (Vite: apps/web/dev/rust-first.ts)
 spikes/         Throwaway experiments (sync spike results in spikes/sync/RESULTS.md)
 ```
 

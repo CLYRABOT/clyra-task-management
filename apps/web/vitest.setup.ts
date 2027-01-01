@@ -8,6 +8,7 @@ class ResizeObserverStub {
   disconnect() {}
 }
 globalThis.ResizeObserver ??= ResizeObserverStub as unknown as typeof ResizeObserver;
-Element.prototype.scrollIntoView ??= () => {};
+// Tests of dev tooling run in node, with no DOM.
+if (typeof Element !== "undefined") Element.prototype.scrollIntoView ??= () => {};
 
 afterEach(() => cleanup());

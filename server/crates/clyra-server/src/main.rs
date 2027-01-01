@@ -3,12 +3,29 @@ use std::process::ExitCode;
 
 use clyra_auth::SessionCookie;
 use clyra_config::AppEnv;
-use clyra_server::{AppState, router, shutdown_signal};
-use clyra_sync::SyncState;
+use clyra_server::{AppState, USAGE, parse_args, router, shutdown_signal};
+use clyra_sync::{Hub, SyncState};
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    let config = match clyra_config::load() {
+    let args = match parse_args(std::env::args().skip(1)) {
+        Ok(a) => a,
+        Err(err) => {
+            eprintln!("{err}\n{USAGE}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let loaded = match &args.env_file {
+        Some(path) => match clyra_config::environment_with_file(path) {
+            Ok(source) => clyra_config::load_from(&source),
+            Err(err) => {
+                eprintln!("could not read {}: {err}", path.display());
+                return ExitCode::FAILURE;
+            }
+        },
+        None => clyra_config::load(),
+    };
+    let mut config = match loaded {
         Ok(c) => c,
         Err(err) => {
             eprintln!("{err}");
@@ -20,7 +37,10 @@ async fn main() -> ExitCode {
 
     // `clyra migrate`: apply pending migrations and exit. Until the Rust server takes over
     // migrating at start (plan 09 R1.3), the Node server does that.
-    if std::env::args().nth(1).as_deref() == Some("migrate") {
+    if let Some(port) = args.port {
+        config.port = port;
+    }
+    if args.migrate {
         return match clyra_db::migrate(&config.database_url).await {
             Ok(applied) => {
                 tracing::info!(count = applied.len(), ?applied, "migrations up to date");
@@ -63,6 +83,15 @@ async fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
+    serve_web(&config, pool, version).await
+}
+
+/// The web role: HTTP and the live sync sockets until a shutdown signal.
+async fn serve_web(
+    config: &clyra_config::Config,
+    pool: clyra_db::PgPool,
+    version: String,
+) -> ExitCode {
     let addr = SocketAddr::from((Ipv4Addr::UNSPECIFIED, config.port));
     let listener = match tokio::net::TcpListener::bind(addr).await {
         Ok(l) => l,
@@ -72,9 +101,17 @@ async fn main() -> ExitCode {
         }
     };
     tracing::info!(%addr, "listening");
+    let hub = Hub::new(pool.clone());
+    hub.start();
+    // Validated at start, so it parses.
+    let allowed_origin = url::Url::parse(&config.url)
+        .map(|u| u.origin().ascii_serialization())
+        .unwrap_or_default();
     let sync = SyncState {
         pool: pool.clone(),
         cookie: SessionCookie::new(&config.url, &config.secret_key),
+        hub: hub.clone(),
+        allowed_origin,
     };
     let app = router(AppState {
         pool: pool.clone(),
@@ -82,7 +119,11 @@ async fn main() -> ExitCode {
         sync: Some(sync),
     });
     if let Err(err) = axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown_signal())
+        .with_graceful_shutdown(async move {
+            shutdown_signal().await;
+            // Live sockets would hold the shutdown open: close them (1001), clients reconnect.
+            hub.shutdown();
+        })
         .await
     {
         tracing::error!(%err, "server stopped");

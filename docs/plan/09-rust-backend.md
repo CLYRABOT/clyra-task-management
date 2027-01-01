@@ -92,10 +92,21 @@ IDs: `R0`, `R1`… Plan 08 items that move here are named.
       client discards. A malformed id is a 400 here (Node: 500). A parity case builds a workspace
       with the Node commands (`packages/sync/scripts/bootstrap-fixture.ts`) and checks that five
       bootstraps (owner, member, guest, two partial) and twelve batches equal Node's row for row.
-      Left: the cut-over (dev proxy and Caddy route to Rust).
+      **Cut over in development:** `pnpm dev` starts Rust on :3001 from the same `.env`
+      (`clyra --env-file-if-exists`), and the Vite dev server (`apps/web/dev/rust-first.ts`) sends
+      both routes to it first and to Node while it is down, so a broken Rust build degrades to
+      today's behaviour. Left: the same in Docker (a `rust` service, Caddy trying it first), which
+      waits on building the Rust image in reasonable time on a small server.
 - [ ] **R2.2 Hub.** `/sync/ws`: `LISTEN` on the same channels, per-workspace broadcast, group
       filtering, backpressure with `rebootstrap`, presence, session revocation (close 4401),
       invitations. Cut over; Node's `mutate` keeps writing, and its `NOTIFY` wakes the Rust hub.
+      **So far:** the hub in `clyra-sync` with Node's messages, close codes (4000 rebootstrap,
+      4001 schema, 4003 access lost, 4008 too far behind, 4401 revoked) and checks (origin, sign-in,
+      parameters). Each socket is a task with a bounded inbox; one that falls 256 deliveries behind
+      is closed and resumes from its cursor. Presence uses the Node payloads, so Rust and Node
+      nodes see each other's users. Shutdown closes sockets with 1001. 15 business cases run a real
+      server and socket against the log as Node writes it. Left: the cut-over (WebSocket routing
+      in Vite and Caddy).
 
 ## R3: commands, module by module
 
