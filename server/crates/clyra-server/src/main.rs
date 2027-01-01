@@ -15,6 +15,21 @@ async fn main() -> ExitCode {
     };
     clyra_config::init_logging(config.log_level, config.app_env == AppEnv::Development);
     let version = std::env::var("CLYRA_VERSION").unwrap_or_else(|_| "dev".into());
+
+    // `clyra migrate`: apply pending migrations and exit. Until the Rust server takes over
+    // migrating at start (plan 09 R1.3), the Node server does that.
+    if std::env::args().nth(1).as_deref() == Some("migrate") {
+        return match clyra_db::migrate(&config.database_url).await {
+            Ok(applied) => {
+                tracing::info!(count = applied.len(), ?applied, "migrations up to date");
+                ExitCode::SUCCESS
+            }
+            Err(err) => {
+                tracing::error!(error = %err, cause = ?std::error::Error::source(&err), "migrations failed");
+                ExitCode::FAILURE
+            }
+        };
+    }
     tracing::info!(role = config.role.as_str(), version, "starting clyra");
 
     let pool = match clyra_db::connect(&config.database_url, 10) {

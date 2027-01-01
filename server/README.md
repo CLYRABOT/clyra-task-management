@@ -7,7 +7,8 @@ serves it.
 
 ```sh
 cargo run                          # the clyra binary (reads the same env variables as Node)
-cargo test                         # DB tests run when DATABASE_URL is set (Node migrates it for now)
+cargo run -- migrate               # apply pending migrations and exit (same as pnpm db:migrate)
+cargo test                         # DB tests run when DATABASE_URL is set; each test makes its own database
 cargo clippy --all-targets -- -D warnings
 cargo fmt --all
 cargo deny check                   # licences: free and AGPL-compatible only
@@ -15,11 +16,12 @@ cargo deny check                   # licences: free and AGPL-compatible only
 
 In development, run it next to `pnpm dev` on another port, e.g. `CLYRA_PORT=3001 cargo run`.
 
-| Crate          | Replaces          | Has so far                                                                     |
-| -------------- | ----------------- | ------------------------------------------------------------------------------ |
-| `clyra-config` | `packages/config` | every env variable and rule; JSON or pretty logs                               |
-| `clyra-db`     | `packages/db`     | lazy pool; checks the Drizzle migrations are all applied                       |
-| `clyra-server` | `apps/server`     | roles, `/healthz`, `/readyz`, security headers, request ids, graceful shutdown |
+| Crate           | Replaces                    | Has so far                                                                     |
+| --------------- | --------------------------- | ------------------------------------------------------------------------------ |
+| `clyra-config`  | `packages/config`           | every env variable and rule; JSON or pretty logs                               |
+| `clyra-db`      | `packages/db`               | lazy pool; the Drizzle migrations, applied as Drizzle applies them             |
+| `clyra-testing` | `packages/commands/testing` | a fresh database per test                                                      |
+| `clyra-server`  | `apps/server`               | roles, `/healthz`, `/readyz`, security headers, request ids, graceful shutdown |
 
 Each crate keeps `lib.rs` to re-exports and one folder per module. Tests are business cases, as in
 the TypeScript packages, in each crate's `tests/` folder.

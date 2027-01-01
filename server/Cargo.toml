@@ -13,10 +13,12 @@ publish = false
 [workspace.dependencies]
 clyra-config = { path = "crates/clyra-config" }
 clyra-db = { path = "crates/clyra-db" }
+clyra-testing = { path = "crates/clyra-testing" }
 axum = "0.8"
 base64 = "0.22"
-serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.10"
+uuid = { version = "1", features = ["v7"] }
 sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "macros", "uuid", "time", "json", "migrate"] }
 thiserror = "2"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "net", "time"] }

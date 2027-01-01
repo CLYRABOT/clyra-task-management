@@ -53,12 +53,18 @@ IDs: `R0`, `R1`… Plan 08 items that move here are named.
 - [x] **R1.2 Config and logging.** `clyra-config`: the same environment variables as today, validated at
       start; JSON logs with tracing; request ids. **Done:** every variable and rule of
       `packages/config`, with its business cases ported (22 tests); `RUST_LOG` refines the level.
-- [ ] **R1.3 Database.** `clyra-db`: pool and advisory-locked migrator. It adopts the 58 Drizzle
+- [x] **R1.3 Database.** `clyra-db`: pool and advisory-locked migrator. It adopts the 58 Drizzle
       migrations (records them as applied) and owns new ones; `pnpm db:generate` is retired in R10.
-      **So far:** the pool (lazy, so the process starts before Postgres) and a schema check against
-      Drizzle's journal built into the binary; `/readyz` waits for every migration. Node still migrates.
+      **Done:** the pool (lazy, so the process starts before Postgres); the migrations built into the
+      binary from the journal; `clyra migrate` applies them exactly as Drizzle does (same table, hash,
+      lock, one transaction, pending by journal time, never by hash), so either server can migrate.
+      A parity case migrates one fresh database with Node and one with Rust and compares columns,
+      indexes and records. Node still migrates at start; Rust does from the cut-over of R4.
+      `/readyz` waits for every migration.
 - [ ] **R1.4 Test kit.** `clyra-testing`: a Postgres database per test run, a transaction or schema per
-      test, and `a_world()` / `outcome()` like the TypeScript kit.
+      test, and `a_world()` / `outcome()` like the TypeScript kit. **So far:** `clyra-testing` with
+      `FreshDatabase` (an empty `clyra_test_<uuid>` database per test, dropped at the end); the
+      world and outcome helpers come with the first commands (R3.1).
 - [ ] **R1.5 Domain and codegen.** `clyra-domain` with the types and validation; ts-rs and schemars
       output into `packages/domain/src/generated/`; a fixture format both test suites run. Port the
       323 domain tests.

@@ -1,6 +1,6 @@
 [package]
 name = "clyra-db"
-description = "Postgres pool, migration state and query helpers"
+description = "Postgres pool, the migrator and query helpers"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,12 +8,15 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-serde.workspace = true
-serde_json.workspace = true
+sha2.workspace = true
 sqlx.workspace = true
 thiserror.workspace = true
 
+[build-dependencies]
+serde_json.workspace = true
+
 [dev-dependencies]
+clyra-testing.workspace = true
 tokio.workspace = true
 
 [lints]

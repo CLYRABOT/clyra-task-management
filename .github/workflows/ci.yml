@@ -52,7 +52,8 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
-  # The Rust backend (ADR-0017, plan 09). Node still migrates the database until R1.3.
+  # The Rust backend (ADR-0017, plan 09). Tests make their own databases; Node runs only for the
+  # migration parity case.
   rust:
     runs-on: ubuntu-latest
     services:
@@ -82,8 +83,6 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-        working-directory: .
-      - run: pnpm db:migrate
         working-directory: .
       - uses: dtolnay/rust-toolchain@stable
         with:

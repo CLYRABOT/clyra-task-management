@@ -1,0 +1,15 @@
+[package]
+name = "clyra-testing"
+description = "Test kit: a fresh Postgres database per test, business-case helpers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sqlx.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

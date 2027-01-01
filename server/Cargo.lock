@@ -208,8 +208,9 @@ dependencies = [
 name = "clyra-db"
 version = "0.0.0"
 dependencies = [
- "serde",
+ "clyra-testing",
  "serde_json",
+ "sha2",
  "sqlx",
  "thiserror",
  "tokio",
@@ -228,6 +229,14 @@ dependencies = [
  "tower",
  "tower-http",
  "tracing",
+]
+
+[[package]]
+name = "clyra-testing"
+version = "0.0.0"
+dependencies = [
+ "sqlx",
+ "uuid",
 ]
 
 [[package]]
