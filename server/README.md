@@ -28,6 +28,7 @@ running `clyra.exe` can't be rebuilt.
 | `clyra-domain`   | `packages/domain` (rules)   | roles, sign-in restrictions, document access, workspace and team input, trees  |
 | `clyra-commands` | `packages/commands`         | plumbing; workspaces with settings and invitations, members, profiles, teams   |
 | `clyra-auth`     | `packages/auth` (reading)   | Better Auth session cookie and session row                                     |
+| `clyra-api`      | `packages/api`              | the `/api/v1` routes of R3.2, for sessions and API keys (not serving yet)      |
 | `clyra-sync`     | `packages/sync`             | `/sync/bootstrap` (streamed NDJSON), `/sync/batch`, the `/sync/ws` hub         |
 | `clyra-testing`  | `packages/commands/testing` | a migrated database per test (from a template), `a_world()`, `outcome()`       |
 | `clyra-server`   | `apps/server`               | roles, `/healthz`, `/readyz`, security headers, request ids, graceful shutdown |

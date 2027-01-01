@@ -197,6 +197,32 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
+name = "clyra-api"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "base64",
+ "bytes",
+ "clyra-auth",
+ "clyra-commands",
+ "clyra-db",
+ "clyra-domain",
+ "clyra-testing",
+ "hmac",
+ "http-body-util",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sqlx",
+ "tokio",
+ "tower",
+ "tracing",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "clyra-auth"
 version = "0.0.0"
 dependencies = [
@@ -269,6 +295,7 @@ name = "clyra-server"
 version = "0.0.0"
 dependencies = [
  "axum",
+ "clyra-api",
  "clyra-auth",
  "clyra-config",
  "clyra-db",

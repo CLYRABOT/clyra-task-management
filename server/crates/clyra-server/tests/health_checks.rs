@@ -16,6 +16,7 @@ fn without_database() -> AppState {
         pool: clyra_db::connect("postgres://clyra:clyra@127.0.0.1:1/clyra", 1).unwrap(),
         version: "1.2.3".into(),
         sync: None,
+        api: None,
     }
 }
 
@@ -92,6 +93,7 @@ async fn takes_traffic_once_the_database_has_every_migration() {
         pool: clyra_db::connect(&url, 1).unwrap(),
         version: "dev".into(),
         sync: None,
+        api: None,
     };
     let (status, _, body) = get(state, "/readyz").await;
     assert_eq!(status, StatusCode::OK, "{body}");

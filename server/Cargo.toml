@@ -11,6 +11,7 @@ license = "AGPL-3.0-only"
 publish = false
 
 [workspace.dependencies]
+clyra-api = { path = "crates/clyra-api" }
 clyra-auth = { path = "crates/clyra-auth" }
 clyra-config = { path = "crates/clyra-config" }
 clyra-db = { path = "crates/clyra-db" }

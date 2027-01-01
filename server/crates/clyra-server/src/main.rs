@@ -1,8 +1,10 @@
 use std::net::{Ipv4Addr, SocketAddr};
 use std::process::ExitCode;
 
+use clyra_api::ApiState;
 use clyra_auth::SessionCookie;
 use clyra_config::AppEnv;
+use clyra_config::Emails;
 use clyra_server::{AppState, USAGE, parse_args, router, shutdown_signal};
 use clyra_sync::{Hub, SyncState};
 
@@ -107,9 +109,16 @@ async fn serve_web(
     let allowed_origin = url::Url::parse(&config.url)
         .map(|u| u.origin().ascii_serialization())
         .unwrap_or_default();
+    let cookie = SessionCookie::new(&config.url, &config.secret_key);
+    let api = ApiState {
+        pool: pool.clone(),
+        cookie: cookie.clone(),
+        base_url: config.url.clone(),
+        invite_emails: config.emails != Emails::None,
+    };
     let sync = SyncState {
         pool: pool.clone(),
-        cookie: SessionCookie::new(&config.url, &config.secret_key),
+        cookie,
         hub: hub.clone(),
         allowed_origin,
     };
@@ -117,14 +126,19 @@ async fn serve_web(
         pool: pool.clone(),
         version,
         sync: Some(sync),
+        api: Some(api),
     });
-    if let Err(err) = axum::serve(listener, app)
-        .with_graceful_shutdown(async move {
-            shutdown_signal().await;
-            // Live sockets would hold the shutdown open: close them (1001), clients reconnect.
-            hub.shutdown();
-        })
-        .await
+    if let Err(err) = axum::serve(
+        listener,
+        // The peer address is the client IP of audit entries when nothing proxies the request.
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(async move {
+        shutdown_signal().await;
+        // Live sockets would hold the shutdown open: close them (1001), clients reconnect.
+        hub.shutdown();
+    })
+    .await
     {
         tracing::error!(%err, "server stopped");
         return ExitCode::FAILURE;

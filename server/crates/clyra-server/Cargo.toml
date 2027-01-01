@@ -13,6 +13,7 @@ path = "src/main.rs"
 
 [dependencies]
 axum.workspace = true
+clyra-api.workspace = true
 clyra-auth.workspace = true
 clyra-config.workspace = true
 clyra-db.workspace = true

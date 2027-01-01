@@ -3,6 +3,7 @@ use axum::http::{HeaderName, HeaderValue, StatusCode};
 use axum::response::IntoResponse;
 use axum::routing::get;
 use axum::{Json, Router};
+use clyra_api::ApiState;
 use clyra_db::{PgPool, SchemaState};
 use clyra_sync::SyncState;
 use serde_json::json;
@@ -16,6 +17,8 @@ pub struct AppState {
     pub version: String,
     /// The sync routes; None serves health checks only.
     pub sync: Option<SyncState>,
+    /// The REST routes taken over so far; None serves without them.
+    pub api: Option<ApiState>,
 }
 
 const REQUEST_ID: HeaderName = HeaderName::from_static("x-request-id");
@@ -41,12 +44,16 @@ const SECURE_HEADERS: [(&str, &str); 11] = [
 /// Every HTTP route this server has taken over so far. Caddy sends the rest to Node (plan 09).
 pub fn router(state: AppState) -> Router {
     let sync = state.sync.clone();
+    let api = state.api.clone();
     let mut app = Router::new()
         .route("/healthz", get(healthz))
         .route("/readyz", get(readyz))
         .with_state(state);
     if let Some(sync) = sync {
         app = app.merge(clyra_sync::router(sync));
+    }
+    if let Some(api) = api {
+        app = app.merge(clyra_api::router(api));
     }
     for (name, value) in SECURE_HEADERS {
         app = app.layer(SetResponseHeaderLayer::if_not_present(

@@ -11,6 +11,7 @@
  * `node scripts/run.ts` starts both servers and runs the suite against each.
  */
 import { createHmac, randomBytes } from "node:crypto";
+import { createApiKey } from "@clyra/commands";
 import { aWorld } from "@clyra/commands/testing";
 import { createDb, schema } from "@clyra/db";
 import { newId, type ServerMessage, SYNC_SCHEMA_VERSION } from "@clyra/domain";
@@ -94,6 +95,34 @@ export type Answer = { status: number; headers: Headers; text: string };
 export async function get(path: string, cookie?: string): Promise<Answer> {
   const res = await fetch(target + path, { headers: cookie ? { cookie } : {} });
   return { status: res.status, headers: res.headers, text: await res.text() };
+}
+
+/** Any request to the server under test, as a session (`cookie`) or with an API key (`key`). */
+export async function send(
+  method: string,
+  path: string,
+  opts: { cookie?: string; key?: string; body?: unknown; headers?: Record<string, string> } = {},
+): Promise<Answer> {
+  const headers: Record<string, string> = { ...opts.headers };
+  if (opts.cookie) headers.cookie = opts.cookie;
+  if (opts.key) headers.authorization = `Bearer ${opts.key}`;
+  if (opts.body !== undefined) headers["content-type"] = "application/json";
+  const res = await fetch(target + path, {
+    method,
+    headers,
+    body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+  });
+  return { status: res.status, headers: res.headers, text: await res.text() };
+}
+
+/** A personal API key of `person` in `workspaceId`: the secret to send. */
+export async function anApiKey(
+  person: Workspace["owner"],
+  workspaceId: string,
+  scope: "read" | "write" | "admin" = "write",
+) {
+  const { secret } = await createApiKey(person.as, workspaceId, { label: "Parity", scope });
+  return secret;
 }
 
 export const json = (a: Answer) => JSON.parse(a.text) as unknown;
