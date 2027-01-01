@@ -1,3 +1,4 @@
+import { deleteLocalDbs } from "@clyra/sync-client";
 import type { Me } from "#/shared/lib/queries.ts";
 import { issuesStore } from "./store.ts";
 import { engineFor, waitUntilReady } from "./sync.ts";
@@ -8,6 +9,8 @@ import { engineFor, waitUntilReady } from "./sync.ts";
  */
 export async function ensureWorkspaceData(workspaceId: string, me: Me): Promise<void> {
   issuesStore.setState((s) => ({ ...s, viewerId: { ...s.viewerId, [workspaceId]: me.user.id } }));
+  // A shared browser keeps nothing of the account that signed in before this one.
+  void deleteLocalDbs({ keepUserId: me.user.id }).catch(() => {});
   await waitUntilReady(engineFor(workspaceId));
   issuesStore.setState((s) => ({ ...s, loaded: { ...s.loaded, [workspaceId]: true } }));
 }

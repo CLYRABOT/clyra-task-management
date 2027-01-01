@@ -9,7 +9,7 @@ export function useSignOut() {
   return async () => {
     await authClient.signOut();
     // Nothing of this account stays in the browser: sync replicas and local document copies.
-    disposeEngines();
+    await disposeEngines();
     await clearLocalDocs();
     queryClient.clear();
     await navigate({ to: "/login" });

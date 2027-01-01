@@ -72,13 +72,22 @@ IDs: `CE1`, `CE2`… The design 03 item each one comes from is given in brackets
 
 ## Stage C: keep it in the browser
 
-- [ ] **CE6 IndexedDB persistence and local bootstrap** [SE6]. `sync-client/local-db` with the
+- [x] **CE6 IndexedDB persistence and local bootstrap** [SE6]. `sync-client/local-db` with the
       layout from ADR-0016: `clyra_databases`, one database per (user, workspace), model stores,
       `<model>_partial`, `_meta`. Model stores hold confirmed data only. Only the leader tab writes; delta
       writes use relaxed durability.
       A returning visit loads from IndexedDB, renders, then catches up from `lastSyncId`. A new
       `SCHEMA_HASH` or a server `databaseVersion` change rebuilds the database. Sign-out deletes it.
       Falls back to memory when storage is refused.
+      **Done:** `sync-client/local-db` (registry `clyra_databases`, one database `clyra_ws:<user>:<workspace>`
+      per user and workspace with a `rows` store keyed by [model, id] and `_meta`; one store instead of one
+      per model, so adding a model needs no IndexedDB upgrade). `engine/persist.ts` gathers the replica's
+      confirmed changes for 100 ms and writes them with the cursor in one relaxed transaction; a failed
+      write rewrites everything next time. The leader starts from the local copy and connects from its
+      cursor (the server's `rebootstrap` still covers a cursor that is too old); followers still take a
+      server snapshot, since the relay only carries what arrives after they open. A new
+      `SYNC_SCHEMA_VERSION` ignores the old copy. Sign-out deletes every copy; signing in as another user
+      deletes the previous account's. `<model>_partial` waits for CE4.
 - [ ] **CE7 Persisted transactions** [SE7]. `sync-client/transactions`: each transaction is written to
       `_transactions` before it is sent and removed when the server confirms it. On reload it is
       replayed with the same `clientTxId`, so the server runs it once. A refusal rolls back and tells

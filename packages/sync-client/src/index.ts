@@ -6,6 +6,7 @@ export {
   SyncRejectedError,
   type SyncStatus,
 } from "./engine/index.ts";
+export { deleteLocalDbs, type LocalDbEntry, listLocalDbs } from "./local-db/index.ts";
 export {
   type PerfName,
   type PerfStat,

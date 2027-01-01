@@ -14,5 +14,8 @@
   "dependencies": {
     "@clyra/domain": "workspace:*",
     "@tanstack/db": "1.0.0-rc.1.10"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.9"
   }
 }

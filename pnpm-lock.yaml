@@ -711,6 +711,10 @@ importers:
       '@tanstack/db':
         specifier: 1.0.0-rc.1.10
         version: 1.0.0-rc.1.10(typescript@7.1.2)
+    devDependencies:
+      fake-indexeddb:
+        specifier: ^6.2.9
+        version: 6.2.9
 
   packages/sync-react:
     dependencies:

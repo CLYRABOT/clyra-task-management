@@ -6,6 +6,7 @@
 import {
   combineSources,
   createSyncEngine,
+  deleteLocalDbs,
   emptySource,
   type RowSource,
   type StoredModel,
@@ -158,6 +159,8 @@ export function engineFor(workspaceId: string): SyncEngine {
   if (engine) return engine;
   engine = createSyncEngine({
     workspaceId,
+    // Known once the workspace layout has loaded `me`; with it the engine keeps a local copy.
+    userId: issuesStore.state.viewerId[workspaceId],
     onUnauthorized: () => window.location.assign("/login"),
     onReloadRequired: () => window.location.reload(),
     // The app root sends the user on to another workspace they belong to, or to onboarding.
@@ -201,9 +204,10 @@ export function useSyncStatus(workspaceId: string | undefined): SyncStatus {
   );
 }
 
-/** Close every engine (sign-out): drops sockets and local data. */
-export function disposeEngines() {
+/** Close every engine and delete this browser's local copies (sign-out). */
+export async function disposeEngines() {
   for (const e of engines.values()) e.dispose();
   engines.clear();
   enginesChanged();
+  await deleteLocalDbs().catch(() => {});
 }

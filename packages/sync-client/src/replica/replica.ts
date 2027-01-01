@@ -59,7 +59,16 @@ export type Writer = {
   markReady: () => void;
 };
 
-type WriteMsg = Parameters<Writer["write"]>[0];
+export type WriteMsg = Parameters<Writer["write"]>[0];
+
+/**
+ * Hears every confirmed change, for the local database: `reset` after a full snapshot replaced
+ * everything, `changed` for each model's batch otherwise.
+ */
+export type ReplicaListener = {
+  reset(): void;
+  changed(model: StoredModel, msgs: WriteMsg[]): void;
+};
 type Batches = Map<StoredModel, WriteMsg[]>;
 const push = (b: Batches, m: StoredModel, msg: WriteMsg) => {
   const list = b.get(m);
@@ -71,6 +80,7 @@ export class Replica {
   readonly rows = new Map<StoredModel, Map<string, Row>>(STORED_MODELS.map((m) => [m, new Map()]));
   private writers = new Map<StoredModel, Writer>();
   private ready = false;
+  listener: ReplicaListener | null = null;
 
   /** A collection started syncing (again): hand it everything we have. */
   attach(model: StoredModel, writer: Writer) {
@@ -105,6 +115,7 @@ export class Replica {
     if (!teams) {
       for (const m of STORED_MODELS) this.rows.set(m, incoming.get(m) ?? new Map());
       this.ready = true;
+      this.listener?.reset();
       for (const m of STORED_MODELS) this.publishSnapshot(m);
       return;
     }
@@ -253,6 +264,7 @@ export class Replica {
   }
 
   private emit(model: StoredModel, msgs: WriteMsg[]) {
+    if (msgs.length) this.listener?.changed(model, msgs);
     const w = this.writers.get(model);
     if (!w || !this.ready || msgs.length === 0) return;
     w.begin();

@@ -8,6 +8,8 @@ export type PerfName =
   | "bootstrap.fetch"
   | "bootstrap.parse"
   | "bootstrap.load"
+  | "local.read"
+  | "local.load"
   | "delta.apply"
   | "mutate.roundtrip"
   | "mutate.settle"

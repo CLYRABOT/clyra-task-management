@@ -4,6 +4,8 @@
  * - Bootstrap over HTTP (NDJSON), then live deltas over one WebSocket from the bootstrap cursor.
  * - One tab per workspace is the leader (Web Locks): it owns the WebSocket and relays every
  *   message to the other tabs over a BroadcastChannel, so N tabs share one connection.
+ * - With a user id, the leader keeps the confirmed rows and cursor in IndexedDB (design 04 §4.4),
+ *   and a returning visit starts from them, then catches up over the socket from that cursor.
  * - Writes are optimistic TanStack DB transactions. Their server ops go through an ordered outbox
  *   (one request in flight, retried by clientTxId while offline) and settle only when the
  *   server's syncId has come back through the stream, so the UI never flickers.
@@ -29,6 +31,7 @@ import {
   type Writer,
 } from "../replica/index.ts";
 import { SyncRejectedError } from "./errors.ts";
+import { createPersister } from "./persist.ts";
 import type { Relay, SyncEngineOptions, SyncStatus } from "./types.ts";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -37,6 +40,17 @@ export function createSyncEngine(opts: SyncEngineOptions) {
   const base = opts.baseUrl ?? "";
   const replica = new Replica();
   let cursor = 0;
+  const persist =
+    opts.userId && opts.indexedDB !== null
+      ? createPersister({
+          userId: opts.userId,
+          workspaceId: opts.workspaceId,
+          schemaVersion: SYNC_SCHEMA_VERSION,
+          factory: opts.indexedDB,
+          replica,
+          cursor: () => cursor,
+        })
+      : null;
   let disposed = false;
   let status: SyncStatus = {
     ready: false,
@@ -259,6 +273,7 @@ export function createSyncEngine(opts: SyncEngineOptions) {
   // ---- leader election
   function becomeLeader() {
     setStatus({ isLeader: true });
+    persist?.activate(status.ready);
     // Before the first bootstrap the cursor is 0: start() connects once it knows the snapshot's
     // cursor. A tab that takes over later is already bootstrapped and connects now.
     if (status.ready) connect();
@@ -418,11 +433,29 @@ export function createSyncEngine(opts: SyncEngineOptions) {
     return ((await res.json()) as { lines: BootstrapLine[] }).lines;
   }
 
+  /** Render from what the last leader stored; the socket then streams what happened since. */
+  async function loadLocal() {
+    const read = startTimer("local.read");
+    const local = await persist?.load();
+    read();
+    if (!local || disposed) return;
+    const lines: BootstrapLine[] = [];
+    for (const [m, rows] of local.rows) for (const d of rows) lines.push({ m, d } as BootstrapLine);
+    timed("local.load", () => replica.loadSnapshot(lines));
+    cursor = local.lastSyncId;
+    setStatus({ ready: true });
+  }
+
   async function start() {
     // Followers subscribe to the channel (above) before bootstrapping, so nothing is missed.
     await elect();
     if (!status.isLeader) relay({ kind: "hello" });
-    for (let attempt = 0; !disposed; attempt++) {
+    // The leader starts from the local database when it has one. Followers take a snapshot from
+    // the server instead: the leader relays only what arrives from now on, and the stored cursor
+    // may be older than that.
+    if (status.isLeader && persist) await loadLocal();
+    if (persist) replica.listener = persist.listener;
+    for (let attempt = 0; !disposed && !status.ready; attempt++) {
       try {
         await fullBootstrap();
         break;
@@ -460,6 +493,10 @@ export function createSyncEngine(opts: SyncEngineOptions) {
     },
     /** Server-confirmed rows (no optimistic state). */
     confirmed: (model: StoredModel) => replica.rows.get(model) ?? new Map<string, Row>(),
+    /** Resolves once the changes so far are in the local database (tests, and before sign-out). */
+    localSaved: async () => {
+      await persist?.settled();
+    },
     dispose() {
       disposed = true;
       clearInterval(watchdog);
@@ -470,6 +507,7 @@ export function createSyncEngine(opts: SyncEngineOptions) {
       socket?.close(1000);
       channel?.close();
       releaseLock?.();
+      persist?.close();
       for (const s of sources.values()) s.dispose();
       for (const c of Object.values(collections)) void c.cleanup();
     },

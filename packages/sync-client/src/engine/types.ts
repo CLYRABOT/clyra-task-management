@@ -17,6 +17,13 @@ export type SyncEngineOptions = {
   workspaceId: string;
   /** Origin of the API, e.g. "" for same-origin or "https://clyra.example.com". */
   baseUrl?: string;
+  /**
+   * The signed-in user. With it, confirmed rows are kept in this browser's IndexedDB per user and
+   * workspace, and a returning visit starts from them (design 04 §4.4).
+   */
+  userId?: string;
+  /** The IndexedDB to keep them in; the browser's by default, `null` to keep nothing locally. */
+  indexedDB?: IDBFactory | null;
   /** Called when the server rejects a change (it has already been rolled back locally). */
   onReject?: (error: SyncRejectedError) => void;
   /** Session expired (HTTP 401): the app should send the user to sign in. */
