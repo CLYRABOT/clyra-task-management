@@ -1,0 +1,168 @@
+# Rust backend: plan
+
+**Status:** Draft for approval
+**Date:** 2027-01-01
+**Based on:** [ADR-0017](../adr/0017-rust-backend.md) (Proposed) and [design 05](../design/05-rust-backend.md).
+
+The goal: every server process in Rust, Node gone from the runtime, the same product rules and wire
+formats, and better numbers than today. The browser stays TypeScript and keeps following
+[plan 08](08-core-engines.md).
+
+**How we move.** Route by route. Both servers run against one database behind one entry point
+(Caddy routes by path), and each endpoint family moves to Rust only when its parity tests pass. Node
+is deleted at the end. Per-workspace sync ids keep ordering correct whichever server writes. Only one
+server runs jobs and the outbox relay at a time.
+
+**Rules for every step**
+
+- A module isn't ported until its business-case tests are ported (same sentences) and pass.
+- The black-box parity suite passes against the Rust server for every route that moved.
+- `cargo fmt`, `cargo clippy -D warnings`, `cargo nextest`, `cargo deny` (licences) and
+  `sqlx prepare --check` pass, alongside the existing web checks.
+- No new features are built on the Node side of a family once its port has started.
+
+IDs: `R0`, `R1`… Plan 08 items that move here are named.
+
+---
+
+## R0: decide, spike, measure (go/no-go)
+
+- [ ] **R0.1 Baselines.** Measure today's Node server on the targets in design 05 §6 (memory idle and at
+      1,000 sockets, mutate p99, 20,000-issue bootstrap, fan-out, image size, cold start). A load script
+      in `server/bench/` that runs against either server.
+- [ ] **R0.2 Auth compatibility spike.** In Rust: verify a Better Auth session cookie, a scrypt password
+      hash and a stored passkey assertion against the dev database.
+- [ ] **R0.3 Rich text spike.** Generate the fixture corpus from `@clyra/richtext` (JSON, Yjs update bytes,
+      markdown for every node and mark), and make JSON ↔ Yjs and JSON → markdown pass in Rust.
+- [ ] **R0.4 Collab spike.** A Rust server speaking the Hocuspocus protocol on yrs; edit a document from
+      the current web client with two tabs.
+- [ ] **R0.5 SAML spike.** One sign-in through a test IdP with samael.
+- [ ] **R0.6 Bootstrap spike.** Stream a 20,000-issue bootstrap with sqlx; compare with R0.1.
+- [ ] **R0.7 Job queue choice.** apalis's Postgres backend or our own thin queue, judged on retries,
+      expiry, singleton keys and cron.
+- [ ] **R0.8 Decision.** Results in design 05 §7; ADR-0017 accepted or rejected. Nothing below starts
+      before this.
+
+## R1: foundations
+
+- [ ] **R1.1 Workspace.** `server/` Cargo workspace with the crates of design 05 §3, the module
+      layout rules, and workspace lints. CI jobs for fmt, clippy, nextest, deny, sqlx.
+- [ ] **R1.2 Config and logging.** `clyra-config`: the same environment variables as today, validated at
+      start; JSON logs with tracing; request ids.
+- [ ] **R1.3 Database.** `clyra-db`: pool and advisory-locked migrator. It adopts the 58 Drizzle
+      migrations (records them as applied) and owns new ones; `pnpm db:generate` is retired in R10.
+- [ ] **R1.4 Test kit.** `clyra-testing`: a Postgres database per test run, a transaction or schema per
+      test, and `a_world()` / `outcome()` like the TypeScript kit.
+- [ ] **R1.5 Domain and codegen.** `clyra-domain` with the types and validation; ts-rs and schemars
+      output into `packages/domain/src/generated/`; a fixture format both test suites run. Port the
+      323 domain tests.
+- [ ] **R1.6 Server skeleton.** `clyra-server` with roles, health, graceful shutdown and the static SPA.
+      Caddy routes by path, so each family can move on its own.
+- [ ] **R1.7 Sessions, read only.** Every Rust route can read the current session and API key from
+      the existing tables and cookie (from R0.2). Sign-in itself stays on Node until R8.
+- [ ] **R1.8 Parity suite.** Black-box HTTP and WebSocket cases in `server/parity/`, run against
+      either server.
+
+## R2: sync reads
+
+- [ ] **R2.1 Bootstrap and batch.** `/sync/bootstrap` (streaming, one snapshot) and `/sync/batch` in
+      `clyra-sync`. Cut over.
+- [ ] **R2.2 Hub.** `/sync/ws`: `LISTEN` on the same channels, per-workspace broadcast, group
+      filtering, backpressure with `rebootstrap`, presence, session revocation (close 4401),
+      invitations. Cut over; Node's `mutate` keeps writing, and its `NOTIFY` wakes the Rust hub.
+
+## R3: commands, module by module
+
+Each item ports the module, its business-case tests and the REST routes of that family, then cuts
+those routes over. Order follows dependencies:
+
+- [ ] **R3.1 Shared plumbing:** context, errors, validation, policy, access, sync actions, outbox,
+      auto-subscribe, issue history, audit.
+- [ ] **R3.2 Workspace, profile, teams, team hierarchy, states, labels.**
+- [ ] **R3.3 Issues** (create, update, move, archive, relations, labels, SLAs, search).
+- [ ] **R3.4 Comments, reactions, rich docs, attachments.**
+- [ ] **R3.5 Projects, milestones, updates; initiatives; cycles.**
+- [ ] **R3.6 Documents, document access and versions; views.**
+- [ ] **R3.7 Notifications, subscriptions, favorites, reminders.**
+- [ ] **R3.8 API keys, audit log, archive, visibility.**
+
+## R4: writes
+
+- [ ] **R4.1 `/sync/mutate`.** Every op through the Rust commands, exactly-once by `client_transaction`.
+      Cut over once R3 is complete. From here on, every write happens in Rust.
+
+## R5: worker
+
+- [ ] **R5.1 Queue and outbox relay** (from R0.7), with idempotent handlers.
+- [ ] **R5.2 Jobs:** `notify.fanout`, `reminders.fire`, `slas.notify`, `cycles.schedule`,
+      `team.move_issues`, `documents.versions`, `richtext.snapshot`, `maintenance.prune`.
+- [ ] **R5.3 Email:** lettre and the templates, tested against Mailpit.
+- [ ] **R5.4 Cut over the worker role.** Stop the Node worker; pg-boss tables drained, then dropped
+      (expand → contract).
+
+## R6: rich text and collab
+
+- [ ] **R6.1 `clyra-richtext`** complete against the fixture corpus from R0.3.
+- [ ] **R6.2 `/collab`** on yrs with the Hocuspocus protocol, loading and saving through commands. Cut over.
+
+## R7: cache
+
+- [ ] **R7.1 `clyra-cache`:** Valkey through fred, moka when it's down, same keys and lifetimes.
+
+## R8: auth
+
+- [ ] **R8.1 Sessions and cookies** written by Rust, compatible with the ones Better Auth wrote.
+- [ ] **R8.2 Sign-in methods:** email code, password, Google, OIDC, SAML (ADR-0014), passkeys; rehash
+      passwords with argon2id on sign-in.
+- [ ] **R8.3 Rate limits** and the production/development settings of today.
+- [ ] **R8.4 Cut over `/api/auth`.** Better Auth removed; ADR-0005 superseded.
+
+## R9: GraphQL (replaces plan 08 CE9–CE14)
+
+- [ ] **R9.1 `clyra-graphql`** with async-graphql at `/graphql`: context from session or API key,
+      DataLoaders, depth and complexity limits, persisted queries, no anonymous introspection in
+      production.
+- [ ] **R9.2 Schema for what the store doesn't hold:** search, archive, history, audit log, settings;
+      keyset pagination with connections.
+- [ ] **R9.3 Public API:** mutations over the same commands; SDL exported for `@clyra/graphql-client`
+      (gql.tada); API docs. Security review with the `owasp-security` skill.
+
+## R10: remove Node from the server
+
+- [ ] **R10.1 Delete** `apps/server` and `packages/{commands,api,sync,auth,jobs,collab,email,cache,config,db}`.
+      `packages/domain` keeps only generated files and browser-only rules; `packages/richtext` keeps
+      the browser editor schema.
+- [ ] **R10.2 Image:** distroless or scratch, one binary and the SPA. `deploy/` and compose files updated.
+- [ ] **R10.3 Tooling:** `pnpm dev` runs `cargo watch` and Vite; husky runs `cargo fmt --check` and
+      clippy with Biome; `pnpm test` runs nextest and Vitest; dependency-cruiser rules for removed
+      packages dropped.
+- [ ] **R10.4 Docs:** CLAUDE.md, design 01, the skills (`new-command`, `db-migration`, `write-tests`)
+      rewritten for Rust; ADR-0001 marked superseded.
+
+## R11: prove it
+
+- [ ] **R11.1 Targets** from design 05 §6 measured with the R0.1 load script, and recorded.
+- [ ] **R11.2 Soak test:** 24 hours at steady load with no memory growth.
+
+---
+
+## Relation to plan 08
+
+- **Keep going in plan 08:** CE2 (re-renders), CE4–CE8 (partial loading, IndexedDB, persisted
+  transactions), CE15–CE18 (service worker, startup, workers, undo). They're browser work and fix
+  what users feel now.
+- **Moves here:** CE3's registry is declared in `clyra-domain` and generates the TypeScript side
+  (R1.5). CE9–CE14 become R9. CE10's auth context is R1.7 and R8.
+- **Order:** R0 can run while CE2 finishes. The server side of CE4, CE5 and CE8 (partial keys, closed
+  issues, archive ops) is built in Rust once R2 and R4 have moved those endpoints.
+
+## Open questions (yours to answer before R0.8)
+
+1. **Go/no-go criteria:** are the design 05 §6 targets the right bar, or is the single binary for
+   self-hosters reason enough on its own?
+2. **Product pace:** how much product work pauses while R3 runs? The plan assumes bug fixes only on
+   the Node side of a family that is being ported.
+3. **Rule duplication:** is generated types and schemas plus shared fixtures acceptable, or do you
+   want the domain compiled to WebAssembly and used in the browser despite the bundle cost?
+4. **SAML:** if R0.5 shows samael isn't good enough, is SAML through an external IdP bridge (OIDC to
+   the app) acceptable?
