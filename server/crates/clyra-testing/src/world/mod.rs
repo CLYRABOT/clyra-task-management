@@ -13,8 +13,8 @@
 )]
 
 use clyra_commands::{
-    CommandContext, CreateTeamInput, UpdateTeamInput, Who, WorkspaceInput, create_team,
-    create_workspace, update_team,
+    CommandContext, CreateTeamInput, SubAccessInput, UpdateTeamInput, Who, WorkspaceInput,
+    create_team, create_workspace, set_team_sub_access, update_team,
 };
 use clyra_domain::{Role, TeamMemberRole, TeamPermission};
 use serde_json::Value;
@@ -232,8 +232,12 @@ impl World {
             .await
             .expect("the team's rules");
         if setup.restricted_sub_team {
-            // Written directly until the sub-team access command is ported (R3.2).
-            self.set_team(id, "sub_access = 'restricted'").await;
+            let access = SubAccessInput {
+                sub_access: "restricted".to_owned(),
+            };
+            set_team_sub_access(&self.pool, &by.ctx(), self.workspace_id, id, &access)
+                .await
+                .expect("a restricted sub-team");
         }
         id
     }

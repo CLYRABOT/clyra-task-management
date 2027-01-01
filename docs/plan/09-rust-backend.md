@@ -77,8 +77,8 @@ IDs: `R0`, `R1`… Plan 08 items that move here are named.
       input rules with Zod's exact messages (URLs, names, keys, colors, time zones from a bundled
       tz database, usernames, email addresses, people's names, enum values, list sizes, UUIDs), the
       stored feature switches, security settings and appearance settings, pinned links, whose
-      cycle schedule a team follows and its local date, the team tree rules and team creation,
-      their business cases ported (96 tests), and a check that the shared constants and lists (audit types, reserved
+      cycle schedule a team follows and its local date, the team tree rules (whose statuses a
+      sub-team uses, its access setting) and team creation, their business cases ported (102 tests), and a check that the shared constants and lists (audit types, reserved
       URLs…) still match the TypeScript source.
 - [ ] **R1.6 Server skeleton.** `clyra-server` with roles, health, graceful shutdown and the static SPA.
       Caddy routes by path, so each family can move on its own. **So far:** roles, `/healthz`,
@@ -189,7 +189,17 @@ those routes over. Order follows dependencies:
   - [x] Pinned resources: links (https added, only http(s)), the team's own issues and projects,
         in order, once each, up to 50, synced to the team; unpinning. 13 cases. Four rules
         broken on purpose fail these suites.
-  - [ ] Moving a team's issues; setting a parent, sub-team access and inheritance.
+  - [x] Moving a team's issues: starting the move (not to the same team, not an empty team, one
+        at a time, by the team's owners into a team they can see; audited and handed to the worker)
+        and its progress, hidden from those who can't see the team. 12 cases. The job that moves
+        each issue runs them through the issue update command, so it stays on the Node worker until
+        R3.3.
+  - [x] The team tree: putting a team under a parent or back at the top level (its loops and depth,
+        a retired or private parent, members the parent must already have, guests aside), with what
+        leaving a parent undoes (inheritance, statuses, the parent's labels copied onto the team,
+        its open cycles); sub-team access (restricted opens a private sub-team to the parent's
+        members, everyone's access rechecked); inheritance (statuses remapped by kind, both ways).
+        17 + 11 + 15 cases. Four rules broken on purpose fail these suites.
   - [ ] Workflow states and labels.
   - [ ] The family's REST routes on Rust, then cut over (needs the `clyra-api` crate). Until then
         Node serves them; the commands take typed inputs whose serde shapes match the JSON bodies.

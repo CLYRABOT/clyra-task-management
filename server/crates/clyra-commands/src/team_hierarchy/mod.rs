@@ -1,11 +1,20 @@
 //! The team tree in the database (`team-hierarchy.ts` in `packages/commands`): locking it,
 //! reading it, and the checks every command that places a team or a member runs.
 
+mod placing;
+mod sharing;
+
 use clyra_domain::{TeamNode, team_ancestors, team_parent_problem};
 use sqlx::PgConnection;
 use uuid::Uuid;
 
 use crate::{CommandError, ErrorCode};
+
+pub use placing::{SetParentInput, set_team_parent};
+pub use sharing::{
+    InheritanceInput, SubAccessInput, effective_states_team, label_team_ids, set_team_inheritance,
+    set_team_sub_access,
+};
 
 /// A live team of the workspace, as tree checks need it.
 #[derive(Debug, Clone, PartialEq, Eq)]

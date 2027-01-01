@@ -47,9 +47,11 @@ pub use sync_protocol::{
 };
 pub use team::{
     COMMUNITY_MAX_TEAM_DEPTH, MAX_TEAM_DEPTH, TeamJoinPolicy, TeamMemberRole, TeamPermission,
+    TeamSubAccess,
 };
 pub use team_hierarchy::{
-    CyclingTeam, TeamNode, cycles_team_id, team_ancestors, team_descendants, team_parent_problem,
+    CyclingTeam, InheritingTeam, TeamNode, cycles_team_id, states_team_id, team_ancestors,
+    team_descendants, team_parent_problem,
 };
 pub use team_resource::{
     MAX_TEAM_RESOURCES, TeamResourceKind, UNKNOWN_RESOURCE_KIND, link_title, web_link,

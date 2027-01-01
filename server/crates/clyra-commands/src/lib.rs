@@ -4,7 +4,7 @@
 //!
 //! So far: the shared plumbing every command builds on (plan 09 R3.1), workspaces with their
 //! invitations, members, security and feature settings, people's own profiles, and teams
-//! (their members, visibility, pins, retiring, converting, deleting and restoring; R3.2 so far).
+//! (their members, visibility, pins, retiring, converting, nesting, moving their issues, deleting and restoring; R3.2 so far).
 
 mod access;
 mod audit;
@@ -60,17 +60,20 @@ pub use settings::{
 pub use subscriptions::{Subscriber, auto_subscribe};
 pub use sync_actions::{ActionKind, PendingAction, append_sync_actions, groups};
 pub use team_hierarchy::{
-    TreeTeam, lock_team_tree, require_parent_membership, require_team_parent,
-    restricted_sub_team_ids, team_nodes,
+    InheritanceInput, SetParentInput, SubAccessInput, TreeTeam, effective_states_team,
+    label_team_ids, lock_team_tree, require_parent_membership, require_team_parent,
+    restricted_sub_team_ids, set_team_inheritance, set_team_parent, set_team_sub_access,
+    team_nodes,
 };
 pub use teams::{
-    ClashingLabel, ConvertInput, Converted, CreateTeamInput, DeleteTeamInput, MissingMember,
-    ParentState, Patch, PinInput, PlanCycle, PlanCycles, PlanParent, PlanState, RetireInput,
-    SubTeamPlan, TEAM_RESTORE_DAYS, UpdateTeamInput, VisibilityInput, add_team_member,
-    convert_to_sub_team, create_team, delete_team, group_change, insert_team_member, join_team,
-    list_workspace_teams, pin_team_resource, plan_sub_team_conversion, purge_deleted_teams,
-    refuse_taken_key, remove_team_member, restore_team, retire_team, set_team_member_role,
-    set_team_visibility, unpin_team_resource, unretire_team, update_team,
+    ClashingLabel, ConvertInput, Converted, CreateTeamInput, DeleteTeamInput, IssueMoveInput,
+    MissingMember, ParentState, Patch, PinInput, PlanCycle, PlanCycles, PlanParent, PlanState,
+    RetireInput, SubTeamPlan, TEAM_RESTORE_DAYS, TeamIssueMove, UpdateTeamInput, VisibilityInput,
+    add_team_member, convert_to_sub_team, create_team, delete_team, group_change,
+    insert_team_member, join_team, list_workspace_teams, pin_team_resource,
+    plan_sub_team_conversion, purge_deleted_teams, refuse_taken_key, remove_team_member,
+    restore_team, retire_team, set_team_member_role, set_team_visibility, start_team_issue_move,
+    team_issue_move, unpin_team_resource, unretire_team, update_team,
 };
 pub use workspace::{
     CreatedWorkspace, UrlKeyCheck, WorkspaceInput, check_url_key, create_workspace,

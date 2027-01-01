@@ -55,6 +55,34 @@ pub fn cycles_team_id(teams: &[CyclingTeam], team_id: Uuid) -> Uuid {
     id
 }
 
+/// A team with whether it takes its parent's workflow states, for working out whose states it
+/// uses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InheritingTeam {
+    pub id: Uuid,
+    pub parent_id: Option<Uuid>,
+    pub inherit_states: bool,
+}
+
+/// Whose workflow states a team's issues use (T22): following `inherit_states` up the tree, the
+/// nearest team that doesn't inherit; the team itself when it doesn't.
+pub fn states_team_id(teams: &[InheritingTeam], team_id: Uuid) -> Uuid {
+    let by_id: HashMap<Uuid, &InheritingTeam> = teams.iter().map(|t| (t.id, t)).collect();
+    let mut seen = Vec::new();
+    let mut at = team_id;
+    while let Some(t) = by_id.get(&at) {
+        let Some(parent) = t.parent_id.filter(|_| t.inherit_states) else {
+            break;
+        };
+        if seen.contains(&at) || !by_id.contains_key(&parent) {
+            break;
+        }
+        seen.push(at);
+        at = parent;
+    }
+    at
+}
+
 /// Every team below `team_id`, at any depth, nearest levels first.
 pub fn team_descendants(teams: &[TeamNode], team_id: Uuid) -> Vec<Uuid> {
     let mut out: Vec<Uuid> = Vec::new();

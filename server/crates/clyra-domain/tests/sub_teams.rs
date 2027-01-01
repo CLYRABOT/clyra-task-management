@@ -1,6 +1,9 @@
 //! Sub-teams (T20): where a team may sit in the tree, and how deep the tree may go.
 
-use clyra_domain::{TeamNode, team_ancestors, team_descendants, team_parent_problem};
+use clyra_domain::{
+    InheritingTeam, TeamNode, TeamSubAccess, states_team_id, team_ancestors, team_descendants,
+    team_parent_problem,
+};
 use uuid::Uuid;
 
 /// Community edition: one level of sub-teams.
@@ -127,5 +130,79 @@ fn refuses_it_when_only_two_levels_are_allowed_naming_the_limit() {
     assert_eq!(
         problem(A, D, 2).as_deref(),
         Some("Teams nest at most 2 levels deep")
+    );
+}
+
+/// a → b → c, each taking its parent's states when `inherits` says so.
+fn inheriting(b_inherits: bool, c_inherits: bool) -> Vec<InheritingTeam> {
+    let team = |n, parent: Option<u128>, inherit_states| InheritingTeam {
+        id: id(n),
+        parent_id: parent.map(id),
+        inherit_states,
+    };
+    vec![
+        team(A, None, false),
+        team(B, Some(A), b_inherits),
+        team(C, Some(B), c_inherits),
+    ]
+}
+
+#[test]
+fn a_sub_team_uses_its_own_statuses_until_it_inherits() {
+    assert_eq!(states_team_id(&inheriting(false, false), id(B)), id(B));
+}
+
+#[test]
+fn an_inheriting_sub_team_uses_its_parents_statuses() {
+    assert_eq!(states_team_id(&inheriting(true, false), id(B)), id(A));
+}
+
+#[test]
+fn inheriting_follows_the_chain_up_to_the_first_team_with_its_own_statuses() {
+    assert_eq!(states_team_id(&inheriting(true, true), id(C)), id(A));
+    assert_eq!(states_team_id(&inheriting(false, true), id(C)), id(B));
+}
+
+#[test]
+fn a_top_level_team_uses_its_own_statuses_even_if_marked_as_inheriting() {
+    let teams = [InheritingTeam {
+        id: id(A),
+        parent_id: None,
+        inherit_states: true,
+    }];
+    assert_eq!(states_team_id(&teams, id(A)), id(A));
+}
+
+#[test]
+fn a_loop_in_the_tree_doesnt_hang_the_lookup() {
+    let teams = [
+        InheritingTeam {
+            id: id(A),
+            parent_id: Some(id(B)),
+            inherit_states: true,
+        },
+        InheritingTeam {
+            id: id(B),
+            parent_id: Some(id(A)),
+            inherit_states: true,
+        },
+    ];
+    let found = states_team_id(&teams, id(A));
+    assert!(found == id(A) || found == id(B));
+}
+
+#[test]
+fn sub_team_access_is_restricted_or_private_and_names_both_otherwise() {
+    assert_eq!(
+        TeamSubAccess::parse_input("restricted"),
+        Ok(TeamSubAccess::Restricted)
+    );
+    assert_eq!(
+        TeamSubAccess::parse_input("private"),
+        Ok(TeamSubAccess::Private)
+    );
+    assert_eq!(
+        TeamSubAccess::parse_input("open"),
+        Err("Invalid option: expected one of \"restricted\"|\"private\"".to_owned())
     );
 }

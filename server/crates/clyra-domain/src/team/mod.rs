@@ -31,3 +31,12 @@ string_enum!(
         Invite = "invite",
     }
 );
+
+string_enum!(
+    /// Who sees a private sub-team besides its members (T21, `team.sub_access`): `Restricted`
+    /// opens it to the parent's members, `Private` keeps it closed.
+    TeamSubAccess {
+        Restricted = "restricted",
+        Private = "private",
+    }
+);
