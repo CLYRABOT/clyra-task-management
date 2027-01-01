@@ -53,7 +53,9 @@ jobs:
           SSH_USER: ${{ secrets.DEPLOY_USER }}
           SSH_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
           APP_PATH: ${{ secrets.DEPLOY_PATH }}
+          RUST_IMAGE: ghcr.io/${{ github.repository_owner }}/clyra-rust
         run: |
+          RUST_IMAGE=${RUST_IMAGE,,}
           for name in SSH_KEY HOST SSH_USER APP_PATH; do
             [ -n "${!name}" ] || { echo "::error::The secret for $name is missing"; exit 1; }
           done
@@ -71,4 +73,4 @@ jobs:
           ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" \
             -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
             -o ServerAliveInterval=30 "$SSH_USER@$HOST" \
-            "bash -s -- '$APP_PATH' '$COMMIT'" < deploy/docker/deploy.sh
+            "bash -s -- '$APP_PATH' '$COMMIT' '$RUST_IMAGE'" < deploy/docker/deploy.sh

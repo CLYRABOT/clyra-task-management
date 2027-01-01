@@ -84,7 +84,7 @@ IDs: `R0`, `R1`… Plan 08 items that move here are named.
 
 ## R2: sync reads
 
-- [ ] **R2.1 Bootstrap and batch.** `/sync/bootstrap` (streaming, one snapshot) and `/sync/batch` in
+- [x] **R2.1 Bootstrap and batch.** `/sync/bootstrap` (streaming, one snapshot) and `/sync/batch` in
       `clyra-sync`. Cut over.
       **So far:** both routes, with Node's requests, answers and refusals (401, 403 sign-in method,
       404 outsider). Postgres builds each line's JSON and the body streams in 64 KB chunks from one
@@ -95,9 +95,11 @@ IDs: `R0`, `R1`… Plan 08 items that move here are named.
       **Cut over in development:** `pnpm dev` starts Rust on :3001 from the same `.env`
       (`clyra --env-file-if-exists`), and the Vite dev server (`apps/web/dev/rust-first.ts`) sends
       both routes to it first and to Node while it is down, so a broken Rust build degrades to
-      today's behaviour. Left: the same in Docker (a `rust` service, Caddy trying it first), which
-      waits on building the Rust image in reasonable time on a small server.
-- [ ] **R2.2 Hub.** `/sync/ws`: `LISTEN` on the same channels, per-workspace broadcast, group
+      today's behaviour. **In Docker:** a `rust` service (Dockerfile target `rust`, 123 MB), and
+      Caddy sends the moved routes to it first and to `backend` while it fails its `/readyz`. CI
+      builds the image (`rust-image` job) and publishes it to GHCR for main; the deploy pulls it by
+      commit and compiles Rust on the server only when the pull fails.
+- [x] **R2.2 Hub.** `/sync/ws`: `LISTEN` on the same channels, per-workspace broadcast, group
       filtering, backpressure with `rebootstrap`, presence, session revocation (close 4401),
       invitations. Cut over; Node's `mutate` keeps writing, and its `NOTIFY` wakes the Rust hub.
       **So far:** the hub in `clyra-sync` with Node's messages, close codes (4000 rebootstrap,
@@ -106,8 +108,8 @@ IDs: `R0`, `R1`… Plan 08 items that move here are named.
       is closed and resumes from its cursor. Presence uses the Node payloads, so Rust and Node
       nodes see each other's users. Shutdown closes sockets with 1001. 15 business cases run a real
       server and socket against the log as Node writes it. **Cut over in development:** the Vite
-      plugin hands `/sync/ws` upgrades to Rust, or to Node while Rust isn't listening. Left: Docker
-      and Caddy, with R2.1's.
+      plugin hands `/sync/ws` upgrades to Rust, or to Node while Rust isn't listening. Docker and Caddy
+      as R2.1's.
 
 ## R3: commands, module by module
 

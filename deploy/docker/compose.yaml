@@ -46,7 +46,32 @@ services:
         condition: service_healthy
     logging: *logging
 
-  # Not published: only the backend can reach it.
+  # The Rust server (plan 09): Caddy sends it the routes that moved, and Node answers them while it
+  # is down. The same settings as the backend; web role, so it never runs jobs.
+  rust:
+    # CI publishes this image (ci.yml, rust-image); deploy.sh pulls it and builds only if it can't.
+    image: ${CLYRA_RUST_IMAGE:-clyra-rust}:${CLYRA_VERSION:-dev}
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      target: rust
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      CLYRA_ROLE: web
+      CLYRA_PORT: "3000"
+      CLYRA_VERSION: ${CLYRA_VERSION:-dev}
+      CLYRA_URL: ${CLYRA_URL:?set it to the public address, e.g. https://clyra.example.com}
+      CLYRA_SECRET_KEY: ${CLYRA_SECRET_KEY:?generate one with openssl rand -hex 32}
+      CLYRA_SIGNUP: ${CLYRA_SIGNUP:-invite-only}
+      DATABASE_URL: postgres://clyra:${POSTGRES_PASSWORD}@postgres:5432/clyra
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *logging
+
+  # Not published: only the servers can reach it.
   postgres:
     image: pgvector/pgvector:pg17
     restart: unless-stopped

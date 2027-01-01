@@ -1,6 +1,6 @@
 # Clyra application image. Build from the repo root:
 #   docker build -f deploy/docker/Dockerfile -t clyra .
-# compose.dev.yaml builds two containers from it: --target frontend and --target backend.
+# The compose files build three containers from it: --target frontend, backend and rust.
 FROM node:26-slim AS base
 RUN npm install -g pnpm@12.23.0
 WORKDIR /app
@@ -17,6 +17,24 @@ COPY deploy/docker/Caddyfile /etc/caddy/Caddyfile
 COPY --from=web-build /app/apps/web/dist/client /srv
 EXPOSE 80
 HEALTHCHECK --interval=10s --timeout=3s CMD wget -q -O /dev/null http://127.0.0.1/ || exit 1
+
+# ---- rust: the Rust server (plan 09), for the routes that moved to it ----
+# The migrations are compiled in, so the Drizzle folder comes along. The caches keep rebuilds to
+# the crates that changed.
+FROM rust:1-slim-bookworm AS rust-build
+WORKDIR /src
+COPY server server
+COPY packages/db/drizzle packages/db/drizzle
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/src/server/target \
+    cargo build --release --locked --manifest-path server/Cargo.toml --bin clyra \
+    && cp server/target/release/clyra /usr/local/bin/clyra
+
+FROM debian:bookworm-slim AS rust
+COPY --from=rust-build /usr/local/bin/clyra /usr/local/bin/clyra
+USER nobody
+EXPOSE 3000
+CMD ["clyra"]
 
 # ---- backend (default): server runs TypeScript directly via Node type stripping ----
 FROM base AS backend

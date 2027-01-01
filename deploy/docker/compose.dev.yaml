@@ -65,6 +65,25 @@ services:
       valkey:
         condition: service_healthy
 
+  # The Rust server (plan 09): Caddy sends it the routes that moved, and Node answers them while it
+  # is down. Same settings as the backend; web role, so it never runs jobs.
+  rust:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      target: rust
+    env_file: ../../.env
+    environment:
+      NODE_ENV: production
+      CLYRA_ROLE: web
+      CLYRA_PORT: "3000"
+      DATABASE_URL: postgres://clyra:clyra@postgres:5432/clyra
+      REDIS_URL: redis://valkey:6379
+      SMTP_URL: smtp://mailpit:1025
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   # Caddy: serves the web app and proxies /api, /sync, /collab and /uploads to the backend.
   frontend:
     build:

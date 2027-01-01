@@ -3,10 +3,12 @@
 You need a Linux server (a small VPS is enough) with Docker and git, and a domain pointing to it.
 
 ```
-browser → your HTTPS proxy → frontend (127.0.0.1:5183) → backend → postgres
+browser → your HTTPS proxy → frontend (127.0.0.1:5183) → backend, rust → postgres
 ```
 
-Only your proxy is reachable from outside. The database and backend have no public ports.
+Only your proxy is reachable from outside. The database and the servers have no public ports.
+The server is moving from Node (`backend`) to Rust (`rust`) route by route; the frontend sends
+each route that moved to `rust`, and to `backend` while `rust` is down, so both must run.
 
 ## Install
 
@@ -107,6 +109,10 @@ gh workflow run deploy.yml && sleep 5 && gh run watch
 - Settings stay in `deploy/docker/.env` on the server; GitHub never sees them.
 - A user who can run docker can control the whole server, so treat the key like the root password.
 - Changing a tracked file on the server by hand stops the next deploy that touches that file.
+- CI publishes the Rust server's image to `ghcr.io/<owner>/clyra-rust`, and the deploy pulls it
+  instead of compiling Rust on the server. If the package is private, log the server in once
+  (`docker login ghcr.io` with a token that can read packages); otherwise the deploy builds Rust
+  there, which works but takes several minutes.
 
 ## Back up
 

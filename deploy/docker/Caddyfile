@@ -13,6 +13,22 @@
 :80 {
 	encode zstd gzip
 
+	# Routes that moved to the Rust server (plan 09). It is tried first; while it is down or not
+	# ready, Node still answers them, so a broken Rust build never takes sync down.
+	@rust path /sync/bootstrap /sync/batch /sync/ws
+	handle @rust {
+		reverse_proxy rust:3000 backend:3000 {
+			lb_policy first
+			lb_try_duration 5s
+			fail_duration 30s
+			health_uri /readyz
+			health_interval 5s
+			# Bootstrap streams: send each chunk on as it arrives.
+			flush_interval -1
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+
 	@backend path /api/* /sync/* /collab /collab/* /uploads/* /healthz /readyz
 	handle @backend {
 		reverse_proxy backend:3000 {
