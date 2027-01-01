@@ -4,12 +4,15 @@
 mod api_key;
 mod audit;
 mod document;
+mod features;
+mod onboarding;
 mod role;
 mod security;
 mod shared;
 mod subscription;
 mod sync_protocol;
 mod team;
+mod team_hierarchy;
 
 pub use api_key::{ApiKeyGrant, ApiKeyScope};
 pub use audit::AuditEventType;
@@ -17,8 +20,16 @@ pub use document::{
     DocumentAccess, DocumentAccessContext, DocumentContainer, DocumentLinkAccess,
     DocumentMemberRole, DocumentRoot, document_access,
 };
+pub use features::{TeamCreation, can_create_team, read_team_creation};
+pub use onboarding::{
+    RESERVED_URL_KEYS, Refusal, hex_color, is_time_zone, js_len, js_trim, team_key, team_name,
+    too_big, too_small, url_key, workspace_name,
+};
 pub use role::Role;
 pub use security::{LoginMethod, WorkspaceSecurity, login_method_allowed};
 pub use subscription::{SubscriptionReason, SubscriptionTarget};
 pub use sync_protocol::{EAGER_CLOSED_ISSUE_DAYS, NOTIFICATIONS_PER_USER, SYNC_SCHEMA_VERSION};
-pub use team::{COMMUNITY_MAX_TEAM_DEPTH, MAX_TEAM_DEPTH, TeamMemberRole, TeamPermission};
+pub use team::{
+    COMMUNITY_MAX_TEAM_DEPTH, MAX_TEAM_DEPTH, TeamJoinPolicy, TeamMemberRole, TeamPermission,
+};
+pub use team_hierarchy::{TeamNode, team_ancestors, team_descendants, team_parent_problem};

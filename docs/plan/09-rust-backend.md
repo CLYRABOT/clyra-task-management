@@ -67,14 +67,17 @@ IDs: `R0`, `R1`… Plan 08 items that move here are named.
       clones a template migrated once per set of migrations (`clyra_test_tpl_<count>_<hash>`, made
       under an advisory lock, older ones dropped), so a test costs a copy, not 58 migrations.
       `a_world()` gives an owner, people in roles, suspension, sign-in restrictions, teams (private,
-      sub-teams, settings, retired, deleted), issues, the sync log and the outbox; it writes rows
-      directly for now and moves onto the ported commands in R3.2 and R3.3. `outcome()` names the
-      refusal code.
+      sub-teams, settings, retired, deleted), issues, the sync log and the outbox. Workspaces and
+      teams are made by the real commands (R3.2); people joining and issues are still written
+      directly until invitations and issues are ported. `outcome()` names the refusal code.
 - [ ] **R1.5 Domain and codegen.** `clyra-domain` with the types and validation; ts-rs and schemars
       output into `packages/domain/src/generated/`; a fixture format both test suites run. Port the
       323 domain tests. **So far:** `clyra-domain` with the rules the sync reads need (roles, workspace
-      sign-in restrictions, document access, the sync protocol constants), their business cases
-      ported (28 tests), and a check that the shared constants still match the TypeScript source.
+      sign-in restrictions, document access, the sync protocol constants), the workspace and team
+      input rules with Zod's exact messages (URLs, names, keys, colors, time zones from a bundled
+      tz database, enum values), the team tree rules and team creation, their business cases
+      ported (67 tests), and a check that the shared constants and lists (audit types, reserved
+      URLs…) still match the TypeScript source.
 - [ ] **R1.6 Server skeleton.** `clyra-server` with roles, health, graceful shutdown and the static SPA.
       Caddy routes by path, so each family can move on its own. **So far:** roles, `/healthz`,
       `/readyz` (same JSON as Node), Hono's security headers, request ids, graceful shutdown on
@@ -127,17 +130,33 @@ IDs: `R0`, `R1`… Plan 08 items that move here are named.
 Each item ports the module, its business-case tests and the REST routes of that family, then cuts
 those routes over. Order follows dependencies:
 
-- [ ] **R3.1 Shared plumbing:** context, errors, validation, policy, access, sync actions, outbox,
+- [x] **R3.1 Shared plumbing:** context, errors, validation, policy, access, sync actions, outbox,
       auto-subscribe, issue history, audit.
-      **So far:** `clyra-commands` with all of it but input validation: `CommandError` and its
+      **Done:** `clyra-commands` with: `CommandError` and its
       codes, `CommandContext`/`Who` (sessions, jobs, API keys), `active_role`/`require_role`,
       the whole policy (`load_actor`, `can`, `authorize`, sync groups), `append_sync_actions`,
       `emit` with every Node event, `auto_subscribe`, issue history, `audit`, capabilities
       (passed in, not global), and the model registry moved down from `clyra-sync`, which now
       reads through the same policy. 61 business cases, including the team-permission matrix; two
-      rules broken on purpose fail them. Left: validating command inputs, which comes with the first
-      inputs (R3.2) and R1.5's generated schemas, so messages match the Zod ones.
+      rules broken on purpose fail them. Input validation comes with each command's inputs (from
+      R3.2): the rules live in `clyra-domain` and give the first message, and field, Zod would,
+      checked field by field in the schema's order. Generating them from the Zod schemas stays
+      with R1.5.
 - [ ] **R3.2 Workspace, profile, teams, team hierarchy, states, labels.**
+  - [x] Workspaces: checking a URL (with a free numbered suggestion) and creating one.
+  - [x] Teams: creating one (default workflow, private as invite-only, copying a team's setup,
+        sub-teams with the tree lock, depth cap and parent membership), changing its settings and
+        key (old keys kept and reserved), joining, adding, leaving (down the sub-teams), and team
+        roles with the last-owner rule. 72 business cases from the Node suites; three rules
+        broken on purpose fail them. Not ported from those suites: the admin team list
+        (`listWorkspaceTeams`), the audit list, and identifiers after a key change, which need
+        issues (R3.3).
+  - [ ] Invitations; members (roles, suspend, remove); security and feature settings; profile.
+  - [ ] Team delete and restore, retire, visibility, convert to sub-team, resources, moving a
+        team's issues; setting a parent, sub-team access and inheritance.
+  - [ ] Workflow states and labels.
+  - [ ] The family's REST routes on Rust, then cut over (needs the `clyra-api` crate). Until then
+        Node serves them; the commands take typed inputs whose serde shapes match the JSON bodies.
 - [ ] **R3.3 Issues** (create, update, move, archive, relations, labels, SLAs, search).
 - [ ] **R3.4 Comments, reactions, rich docs, attachments.**
 - [ ] **R3.5 Projects, milestones, updates; initiatives; cycles.**

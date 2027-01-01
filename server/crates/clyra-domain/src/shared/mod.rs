@@ -20,6 +20,15 @@ macro_rules! string_enum {
                 }
             }
 
+            /// A value a person sent, or the message Zod's `z.enum` gives for anything else.
+            pub fn parse_input(s: &str) -> Result<Self, String> {
+                Self::parse(s).ok_or_else(|| {
+                    let options: Vec<String> =
+                        Self::ALL.iter().map(|v| format!("\"{}\"", v.as_str())).collect();
+                    format!("Invalid option: expected one of {}", options.join("|"))
+                })
+            }
+
             pub fn as_str(self) -> &'static str {
                 match self {
                     $(Self::$variant => $text),+

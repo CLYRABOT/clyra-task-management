@@ -85,6 +85,19 @@ impl CommandError {
         )
     }
 
+    /// The same refusal, about `field` (no change to a failure on our side).
+    #[must_use]
+    pub fn on(self, field: impl Into<String>) -> Self {
+        match self {
+            Self::Refused { code, message, .. } => Self::Refused {
+                code,
+                message,
+                field: Some(field.into()),
+            },
+            db @ Self::Database(_) => db,
+        }
+    }
+
     /// The refusal's code, or None for a failure on our side.
     pub fn code(&self) -> Option<ErrorCode> {
         match self {

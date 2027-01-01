@@ -51,6 +51,11 @@ impl Model {
         sql
     }
 
+    /// The same object as `jsonb`, which decodes into a `serde_json::Value` (for sync actions).
+    pub fn value(&self) -> String {
+        format!("({})::jsonb", self.json())
+    }
+
     /// `select <json> from <from>`, where `from` names the table as `t` and filters it.
     pub fn select(&self, from: &str) -> String {
         format!("select {} from {from}", self.json())

@@ -22,3 +22,12 @@ string_enum!(
 pub const COMMUNITY_MAX_TEAM_DEPTH: u32 = 1;
 /// The most any edition allows; the code handles any depth up to it.
 pub const MAX_TEAM_DEPTH: u32 = 5;
+
+string_enum!(
+    /// Whether members may join a team themselves (`team.join_policy`). Private teams are
+    /// invite-only.
+    TeamJoinPolicy {
+        Open = "open",
+        Invite = "invite",
+    }
+);

@@ -1,7 +1,7 @@
 //! The constants and lists both servers and the browser must agree on, read from the TypeScript
 //! source: a value one side writes, the other must read.
 
-use clyra_domain::{AuditEventType, SubscriptionReason};
+use clyra_domain::{AuditEventType, RESERVED_URL_KEYS, SubscriptionReason};
 
 fn ts_number(file: &str, name: &str) -> i64 {
     let path = format!("{}/../../../packages/{file}", env!("CARGO_MANIFEST_DIR"));
@@ -46,7 +46,8 @@ fn keeps_the_same_number_of_notifications_per_person() {
     assert_eq!(clyra_domain::NOTIFICATIONS_PER_USER, ts);
 }
 
-/// The quoted keys of a `const NAME = { "a": …, "b": … }` or `[ "a", "b" ]` in a TypeScript file.
+/// The quoted keys of a `const NAME = { "a": …, "b": … }`, `[ "a", "b" ]` or `new Set([ "a" ])` in a
+/// TypeScript file, one per line.
 fn typescript_list(file: &str, start: &str) -> Vec<String> {
     let path = format!(
         "{}/../../../packages/domain/src/{file}",
@@ -58,6 +59,7 @@ fn typescript_list(file: &str, start: &str) -> Vec<String> {
     let end = body
         .find("] as const")
         .or_else(|| body.find("} as const"))
+        .or_else(|| body.find("]);"))
         .expect("list end");
     body[..end]
         .lines()
@@ -117,5 +119,13 @@ fn limits_sub_team_depth_as_the_typescript_domain_does() {
     assert_eq!(
         i64::from(clyra_domain::MAX_TEAM_DEPTH),
         ts_number(file, "MAX_TEAM_DEPTH")
+    );
+}
+
+#[test]
+fn reserves_the_same_workspace_urls_as_the_web_form() {
+    assert_eq!(
+        RESERVED_URL_KEYS,
+        typescript_list("onboarding/onboarding.ts", "RESERVED_URL_KEYS = new Set([")
     );
 }

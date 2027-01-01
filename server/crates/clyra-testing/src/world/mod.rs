@@ -1,9 +1,9 @@
 //! A workspace to state business cases in (`aWorld()` in the TypeScript kit): an owner, people in
 //! named roles, teams with their settings, issues, and what was synced.
 //!
-//! Rows are written directly for now, shaped as the Node commands write them; each helper moves
-//! onto the Rust command that makes the same thing once it is ported (R3.2 workspaces and teams,
-//! R3.3 issues).
+//! Workspaces and teams are made by the real commands, so a case sees exactly what a person
+//! would. People join, and issues are written, directly for now, shaped as the Node commands
+//! write them, until invitations (R3.2) and issues (R3.3) are ported.
 //!
 //! Every helper panics when the database refuses: a setup problem, which should fail the test.
 #![expect(
@@ -11,7 +11,10 @@
     reason = "a test kit fails the test on a setup error"
 )]
 
-use clyra_commands::Who;
+use clyra_commands::{
+    CommandContext, CreateTeamInput, UpdateTeamInput, Who, WorkspaceInput, create_team,
+    create_workspace, update_team,
+};
 use clyra_domain::{Role, TeamMemberRole, TeamPermission};
 use serde_json::Value;
 use sqlx::PgPool;
@@ -34,6 +37,11 @@ impl Person {
     /// This person signed in with a session recorded as `method` (`email`, `google`…).
     pub fn signed_in_with(&self, method: &str) -> Who {
         Who::session(self.id, Some(method.to_owned()))
+    }
+
+    /// A command run by this person, as [`Person::who`].
+    pub fn ctx(&self) -> CommandContext {
+        CommandContext::new(self.who())
     }
 }
 
@@ -84,27 +92,24 @@ pub struct World {
     tag: String,
 }
 
-/// A new workspace called `name`, owned by "Owner".
+/// A new workspace called `name`, created by "Owner".
 pub async fn a_world(pool: &PgPool, name: &str) -> World {
     let tag = Uuid::now_v7().simple().to_string()[20..].to_owned();
     let owner = person(pool, "Owner", &tag).await;
-    let workspace_id = Uuid::now_v7();
-    sqlx::query("insert into workspace (id, name, url_key, created_by) values ($1, $2, $3, $4)")
-        .bind(workspace_id)
-        .bind(name)
-        .bind(format!("t-{tag}"))
-        .bind(owner.id)
-        .execute(pool)
+    let input = WorkspaceInput {
+        name: name.to_owned(),
+        url_key: format!("t-{tag}"),
+        logo_url: None,
+    };
+    let workspace = create_workspace(pool, &owner.ctx(), &input)
         .await
         .expect("a workspace");
-    let world = World {
+    World {
         pool: pool.clone(),
-        workspace_id,
+        workspace_id: workspace.id,
         owner,
         tag,
-    };
-    world.join(&world.owner, Role::Owner).await;
-    world
+    }
 }
 
 async fn person(pool: &PgPool, name: &str, tag: &str) -> Person {
@@ -196,48 +201,45 @@ impl World {
             .expect("security settings");
     }
 
-    /// A public team, with the owner as its team owner and one Todo state.
+    /// A public team the owner created (so owns), with the default workflow.
     pub async fn a_team(&self, name: &str, key: &str) -> Uuid {
         self.a_team_with(name, key, &TeamSetup::default()).await
     }
 
-    /// A team set up as `setup` says, with the owner as its team owner and one Todo state.
+    /// A public team `by` created (so owns).
+    pub async fn a_team_by(&self, name: &str, key: &str, by: &Person) -> Uuid {
+        self.team(name, key, &TeamSetup::default(), by).await
+    }
+
+    /// A team the owner created as `setup` says.
     pub async fn a_team_with(&self, name: &str, key: &str, setup: &TeamSetup) -> Uuid {
-        let id = Uuid::now_v7();
-        sqlx::query(
-            "insert into team (id, workspace_id, name, key, private, parent_id, sub_access,
-                               member_manage, settings_manage)
-             values ($1, $2, $3, $4, $5, $6, $7::team_sub_access, $8::team_permission,
-                     $9::team_permission)",
-        )
-        .bind(id)
-        .bind(self.workspace_id)
-        .bind(name)
-        .bind(key)
-        .bind(setup.private)
-        .bind(setup.parent_id)
-        .bind(if setup.restricted_sub_team {
-            "restricted"
-        } else {
-            "private"
-        })
-        .bind(setup.member_manage.as_str())
-        .bind(setup.settings_manage.as_str())
-        .execute(&self.pool)
-        .await
-        .expect("a team");
-        sqlx::query(
-            "insert into workflow_state (id, workspace_id, team_id, name, type, color, position)
-             values ($1, $2, $3, 'Todo', 'unstarted', '#e2e2e2', 0)",
-        )
-        .bind(Uuid::now_v7())
-        .bind(self.workspace_id)
-        .bind(id)
-        .execute(&self.pool)
-        .await
-        .expect("a workflow state");
-        self.add_to_team(id, &self.owner, TeamMemberRole::Owner)
-            .await;
+        self.team(name, key, setup, &self.owner).await
+    }
+
+    async fn team(&self, name: &str, key: &str, setup: &TeamSetup, by: &Person) -> Uuid {
+        let input = CreateTeamInput {
+            name: name.to_owned(),
+            key: key.to_owned(),
+            private: Some(setup.private),
+            parent_id: setup.parent_id,
+            ..CreateTeamInput::default()
+        };
+        let team = create_team(&self.pool, &by.ctx(), self.workspace_id, &input)
+            .await
+            .expect("a team");
+        let id: Uuid = serde_json::from_value(team["id"].clone()).expect("the team's id");
+        let rules = UpdateTeamInput {
+            member_manage: Some(setup.member_manage.as_str().to_owned()),
+            settings_manage: Some(setup.settings_manage.as_str().to_owned()),
+            ..UpdateTeamInput::default()
+        };
+        update_team(&self.pool, &by.ctx(), self.workspace_id, id, &rules)
+            .await
+            .expect("the team's rules");
+        if setup.restricted_sub_team {
+            // Written directly until the sub-team access command is ported (R3.2).
+            self.set_team(id, "sub_access = 'restricted'").await;
+        }
         id
     }
 
