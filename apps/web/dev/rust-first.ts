@@ -8,30 +8,83 @@ import { connect } from "node:net";
 import type { Duplex } from "node:stream";
 import type { Plugin } from "vite";
 
-/** Paths the Rust server answers. Each family moves here when its parity tests pass. */
-export const RUST_ROUTES = ["/sync/bootstrap", "/sync/batch"];
+/**
+ * Paths the Rust server answers, as one anchored pattern. Each family moves here when its parity
+ * tests pass. `deploy/docker/Caddyfile` matches the same pattern (a test keeps them equal).
+ */
+export const RUST_ROUTE = [
+  "^(?:/sync/(?:bootstrap|batch|ws)",
+  "|/api/invitations/[^/]+",
+  "|/api/v1/me(?:/(?:preferences|time-zone|profile|username-available|username))?",
+  "|/api/v1/invitations/(?:accept|[^/]+/decline)",
+  "|/api/v1/workspaces(?:/check-url)?",
+  "|/api/v1/workspaces/[^/]+/(?:labels/usage|security|features|members(?:/[^/]+)?|leave" +
+    "|invitations(?:/[^/]+)?|invitable|teams|admin/teams|issue-moves/[^/]+)",
+  "|/api/v1/workspaces/[^/]+/teams/[^/]+/(?:members(?:/[^/]+)?|visibility|move-issues|parent" +
+    "|sub-access|inheritance|convert-plan|convert|retire|unretire|delete|restore" +
+    "|resources(?:/[^/]+)?|join)",
+  ")$",
+].join("");
+
+/** Requests on those paths that stay with Node: inviting sends email, which Rust can't yet. */
+export const NODE_ONLY: { method: string; path: string }[] = [
+  { method: "POST", path: "^/api/v1/workspaces/[^/]+/invitations$" },
+];
+
+const moved = new RegExp(RUST_ROUTE);
+const kept = NODE_ONLY.map((r) => ({ method: r.method, path: new RegExp(r.path) }));
+
+/** Whether Rust answers `method path` (the path without its query). */
+export function goesToRust(method: string, path: string) {
+  return moved.test(path) && !kept.some((k) => k.method === method && k.path.test(path));
+}
 /** WebSocket paths the Rust server answers. */
 export const RUST_SOCKETS = ["/sync/ws"];
 
 // Hop-by-hop headers, and ones fetch sets itself.
-const SKIP = new Set(["host", "connection", "keep-alive", "transfer-encoding", "upgrade"]);
+const SKIP = new Set([
+  "host",
+  "connection",
+  "keep-alive",
+  "transfer-encoding",
+  "upgrade",
+  "content-length",
+]);
 
 type Next = () => void;
 
-export function rustFirstMiddleware(rustUrl: string, routes = RUST_ROUTES) {
+async function bodyOf(req: IncomingMessage) {
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks);
+}
+
+/** Nothing listened, so nothing was sent: safe to ask Node instead, whatever the method. */
+const refused = (err: unknown) =>
+  (err as { cause?: { code?: string } } | undefined)?.cause?.code === "ECONNREFUSED";
+
+export function rustFirstMiddleware(rustUrl: string, nodeUrl: string) {
   return async (req: IncomingMessage, res: ServerResponse, next: Next) => {
+    const method = req.method ?? "GET";
     const path = (req.url ?? "").split("?")[0] ?? "";
-    if (req.method !== "GET" || !routes.includes(path)) return next();
+    if (!goesToRust(method, path)) return next();
     const headers = new Headers();
     for (const [key, value] of Object.entries(req.headers))
       if (!SKIP.has(key) && value !== undefined)
         headers.set(key, Array.isArray(value) ? value.join(", ") : value);
+    const reading = method === "GET" || method === "HEAD";
+    const body = reading ? undefined : await bodyOf(req);
+    const ask = (base: string) =>
+      fetch(new URL(req.url ?? "/", base), { method, headers, body, redirect: "manual" });
     let answer: Response;
     try {
-      answer = await fetch(new URL(req.url ?? "/", rustUrl), { headers, redirect: "manual" });
-    } catch {
-      // Not listening: Node answers. A GET can always be asked again.
-      return next();
+      answer = await ask(rustUrl);
+    } catch (err) {
+      // Not listening: Node answers. A read can always be asked again; a write only when Rust
+      // never took it. Its body is read already, so it goes to Node from here.
+      if (reading) return next();
+      if (!refused(err)) throw err;
+      answer = await ask(nodeUrl);
     }
     const out: Record<string, string> = {};
     // fetch already decoded the body, so its length and encoding no longer hold.
@@ -83,7 +136,7 @@ export function rustFirst(rustUrl: string, nodeUrl: string): Plugin {
       // Vite's proxy doesn't take these upgrades (vite.config.ts), so this is their only handler.
       const upgrade = rustFirstUpgrade(rustUrl, nodeUrl);
       server.httpServer?.on("upgrade", upgrade);
-      const handle = rustFirstMiddleware(rustUrl);
+      const handle = rustFirstMiddleware(rustUrl, nodeUrl);
       server.middlewares.use((req, res, next) => {
         handle(req, res, next).catch((err: unknown) => {
           // The answer broke off midway: end it, so the client sees a failed request.

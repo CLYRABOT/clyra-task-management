@@ -1,8 +1,9 @@
 // @vitest-environment node
+import { readFileSync } from "node:fs";
 import { createServer, request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
-import { rustFirstMiddleware, rustFirstUpgrade } from "../../rust-first.ts";
+import { RUST_ROUTE, rustFirstMiddleware, rustFirstUpgrade } from "../../rust-first.ts";
 
 /** A server on a free port; `handle` answers each request. */
 async function listen(handle: Parameters<typeof createServer>[1]): Promise<Server> {
@@ -17,9 +18,21 @@ afterEach(async () => {
   await Promise.all(servers.splice(0).map((s) => new Promise((done) => s.close(done))));
 });
 
+/** A stand-in Node server for writes the dev server sends on itself. */
+async function nodeServer() {
+  const node = await listen(async (req, res) => {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    res.writeHead(200, { "content-type": "text/plain" });
+    res.end(`node ${req.method} ${body}`);
+  });
+  servers.push(node);
+  return urlOf(node);
+}
+
 /** The dev server: the Rust-first routing, then "node" for anything passed on. */
-async function devServer(rustUrl: string) {
-  const handle = rustFirstMiddleware(rustUrl);
+async function devServer(rustUrl: string, nodeUrl = "http://127.0.0.1:1") {
+  const handle = rustFirstMiddleware(rustUrl, nodeUrl);
   const dev = await listen((req, res) => {
     void handle(req, res, () => {
       res.writeHead(200, { "content-type": "text/plain" });
@@ -30,11 +43,16 @@ async function devServer(rustUrl: string) {
   return urlOf(dev);
 }
 
-/** A stand-in Rust server that echoes the path and cookie it was sent. */
+/** A stand-in Rust server that echoes the request it was sent. */
 async function rustServer() {
-  const rust = await listen((req, res) => {
+  const rust = await listen(async (req, res) => {
+    let body = "";
+    for await (const chunk of req) body += chunk;
     res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store" });
-    res.write(`${JSON.stringify({ path: req.url, cookie: req.headers.cookie })}\n`);
+    const seen = { path: req.url, cookie: req.headers.cookie };
+    res.write(
+      `${JSON.stringify(req.method === "GET" ? seen : { ...seen, method: req.method, body })}\n`,
+    );
     res.end(`${JSON.stringify({ meta: {} })}\n`);
   });
   servers.push(rust);
@@ -69,8 +87,50 @@ describe("Dev routing during the move to Rust", () => {
 
   it("leaves routes that haven't moved with Node", async () => {
     const dev = await devServer(await rustServer());
-    expect(await (await fetch(`${dev}/api/v1/me`)).text()).toBe("node");
+    const documents = await fetch(`${dev}/api/v1/workspaces/w1/documents`);
+    expect(await documents.text()).toBe("node");
     expect(await (await fetch(`${dev}/sync/mutate`, { method: "POST" })).text()).toBe("node");
+  });
+
+  it("sends a write that moved to Rust with its body", async () => {
+    const dev = await devServer(await rustServer());
+    const res = await fetch(`${dev}/api/v1/workspaces/w1/teams/t1/members/p1`, {
+      method: "PATCH",
+      headers: { cookie: "better-auth.session_token=abc", "content-type": "application/json" },
+      body: JSON.stringify({ role: "owner" }),
+    });
+    const [first] = (await res.text()).trim().split("\n");
+    expect(JSON.parse(first ?? "")).toEqual({
+      path: "/api/v1/workspaces/w1/teams/t1/members/p1",
+      cookie: "better-auth.session_token=abc",
+      method: "PATCH",
+      body: '{"role":"owner"}',
+    });
+  });
+
+  it("sends a write to Node, body and all, when the Rust server isn't running", async () => {
+    const dev = await devServer(await aClosedPort(), await nodeServer());
+    const res = await fetch(`${dev}/api/v1/workspaces/w1/teams`, {
+      method: "POST",
+      body: JSON.stringify({ name: "Ops" }),
+    });
+    expect(await res.text()).toBe('node POST {"name":"Ops"}');
+  });
+
+  it("keeps inviting with Node, since Rust can't send the emails yet", async () => {
+    const dev = await devServer(await rustServer());
+    const invite = await fetch(`${dev}/api/v1/workspaces/w1/invitations`, { method: "POST" });
+    const list = await fetch(`${dev}/api/v1/workspaces/w1/invitations`);
+    expect(await invite.text()).toBe("node");
+    expect(await list.text()).not.toBe("node");
+  });
+
+  it("matches the same paths as the production proxy", () => {
+    const caddyfile = readFileSync(
+      new URL("../../../../../deploy/docker/Caddyfile", import.meta.url),
+      "utf8",
+    );
+    expect(caddyfile).toContain(`@rust path_regexp rust ${RUST_ROUTE}\n`);
   });
 });
 

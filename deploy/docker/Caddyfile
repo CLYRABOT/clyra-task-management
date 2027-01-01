@@ -13,9 +13,22 @@
 :80 {
 	encode zstd gzip
 
-	# Routes that moved to the Rust server (plan 09). It is tried first; while it is down or not
-	# ready, Node still answers them, so a broken Rust build never takes sync down.
-	@rust path /sync/bootstrap /sync/batch /sync/ws
+	# Inviting sends email, which the Rust server can't yet: it stays with Node.
+	@node_only {
+		method POST
+		path_regexp ^/api/v1/workspaces/[^/]+/invitations$
+	}
+	handle @node_only {
+		reverse_proxy backend:3000 {
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+
+	# Routes that moved to the Rust server (plan 09), the pattern RUST_ROUTE in
+	# apps/web/dev/rust-first.ts. It is tried first; while it is down or not ready, Node still
+	# answers them, so a broken Rust build never takes them down. A request Rust never received
+	# (it refused the connection) goes to Node whatever its method.
+	@rust path_regexp rust ^(?:/sync/(?:bootstrap|batch|ws)|/api/invitations/[^/]+|/api/v1/me(?:/(?:preferences|time-zone|profile|username-available|username))?|/api/v1/invitations/(?:accept|[^/]+/decline)|/api/v1/workspaces(?:/check-url)?|/api/v1/workspaces/[^/]+/(?:labels/usage|security|features|members(?:/[^/]+)?|leave|invitations(?:/[^/]+)?|invitable|teams|admin/teams|issue-moves/[^/]+)|/api/v1/workspaces/[^/]+/teams/[^/]+/(?:members(?:/[^/]+)?|visibility|move-issues|parent|sub-access|inheritance|convert-plan|convert|retire|unretire|delete|restore|resources(?:/[^/]+)?|join))$
 	handle @rust {
 		reverse_proxy rust:3000 backend:3000 {
 			lb_policy first

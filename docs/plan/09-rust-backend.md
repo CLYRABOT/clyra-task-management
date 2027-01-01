@@ -214,7 +214,7 @@ those routes over. Order follows dependencies:
         and usage counts for issue and project labels. 19 + 17 cases. Four rules broken on purpose
         fail these suites. Putting labels on issues comes with the issue commands (R3.3), project
         labels with projects (R3.5).
-  - [ ] The family's REST routes on Rust, then cut over. Until the cutover Node serves them.
+  - [x] The family's REST routes on Rust, then cut over.
     - [x] `clyra-api` crate with the family's routes, mounted in `clyra-server`: `/me` and the
           profile routes, workspace creation and settings, members, invitations (list, search,
           revoke, accept, decline, preview), teams with their members, visibility, tree, pins,
@@ -227,7 +227,10 @@ those routes over. Order follows dependencies:
           refused as "Invalid input" on that field (Zod names the expected type), an unreadable
           body reads as `{}` where some Node routes answer 500, and an id that isn't a uuid is
           answered as an unknown one (Node answers 500).
-    - [ ] Cut over: add the routes to `RUST_ROUTES` (dev) and Caddy. Needs a yes first.
+    - [x] Cut over: one path pattern, `RUST_ROUTE` in `apps/web/dev/rust-first.ts`, routes them to
+          Rust in dev and in Caddy (a test keeps the two equal); inviting stays with Node. Rust is
+          tried first and Node answers while it is down: a read always, a write when Rust refused
+          the connection, so no write is sent twice. Writes with bodies go through the dev proxy.
 - [ ] **R3.3 Issues** (create, update, move, archive, relations, labels, SLAs, search).
 - [ ] **R3.4 Comments, reactions, rich docs, attachments.**
 - [ ] **R3.5 Projects, milestones, updates; initiatives; cycles.**
