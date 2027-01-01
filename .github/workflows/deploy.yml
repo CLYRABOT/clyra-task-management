@@ -1,13 +1,11 @@
 name: Deploy
 
-# Deploys main to the server, only once every CI job has passed for that commit. Starting it by hand
-# from the Actions tab checks the same.
-# Off until the repository variable DEPLOY_ENABLED is "true". Setup: docs/self-hosting/docker.md.
+# Deploys main to the server, only once every CI job has passed for that commit.
+# Paused: it runs only when started by hand from the Actions tab, so pushes to main run CI and
+# nothing else. To deploy after every green CI again, put this trigger back under `on:`:
+#   workflow_run: { workflows: [CI], types: [completed], branches: [main] }
+# Also off until the repository variable DEPLOY_ENABLED is "true". Setup: docs/self-hosting/docker.md.
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
 
 permissions:
