@@ -3,8 +3,9 @@
 //! one transaction, appends its sync actions and emits its domain events.
 //!
 //! So far: the shared plumbing every command builds on (plan 09 R3.1), workspaces with their
-//! invitations, members, security and feature settings, people's own profiles, and teams
-//! (their members, visibility, pins, retiring, converting, nesting, moving their issues, deleting and restoring; R3.2 so far).
+//! invitations, members, security and feature settings, people's own profiles, teams (their
+//! members, visibility, pins, retiring, converting, nesting, moving their issues, deleting and
+//! restoring) and their workflow statuses and labels (R3.2).
 
 mod access;
 mod audit;
@@ -24,6 +25,7 @@ mod subscriptions;
 mod sync_actions;
 mod team_hierarchy;
 mod teams;
+mod workflow;
 mod workspace;
 
 pub use access::{active_role, is_unique_violation, is_unique_violation_of, require_role};
@@ -74,6 +76,12 @@ pub use teams::{
     plan_sub_team_conversion, purge_deleted_teams, refuse_taken_key, remove_team_member,
     restore_team, retire_team, set_team_member_role, set_team_visibility, start_team_issue_move,
     team_issue_move, unpin_team_resource, unretire_team, update_team,
+};
+pub use workflow::{
+    CreateStateInput, DeleteStateInput, LabelArchiveInput, LabelInput, LabelMergeInput, LabelPatch,
+    LabelUsage, LabelUsages, LabelsMerged, StatePatch, archive_label, convert_label_to_group,
+    create_label, create_workflow_state, delete_label, delete_workflow_state, label_usage,
+    merge_labels, update_label, update_workflow_state,
 };
 pub use workspace::{
     CreatedWorkspace, UrlKeyCheck, WorkspaceInput, check_url_key, create_workspace,

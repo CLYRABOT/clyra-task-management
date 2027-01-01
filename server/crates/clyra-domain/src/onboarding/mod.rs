@@ -68,7 +68,7 @@ pub fn too_big(max: usize) -> String {
 }
 
 /// A name of `min` to `max` characters after trimming.
-fn sized(
+pub(crate) fn sized(
     raw: &str,
     min: usize,
     max: usize,

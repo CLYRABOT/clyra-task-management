@@ -1,7 +1,7 @@
 //! The constants and lists both servers and the browser must agree on, read from the TypeScript
 //! source: a value one side writes, the other must read.
 
-use clyra_domain::{AuditEventType, RESERVED_URL_KEYS, SubscriptionReason};
+use clyra_domain::{AuditEventType, RESERVED_URL_KEYS, SubscriptionReason, WorkflowStateType};
 
 fn ts_number(file: &str, name: &str) -> i64 {
     let path = format!("{}/../../../packages/{file}", env!("CARGO_MANIFEST_DIR"));
@@ -88,6 +88,15 @@ fn knows_every_subscription_reason_the_typescript_domain_has() {
     assert_eq!(
         ours,
         typescript_list("notification/notification.ts", "SUBSCRIPTION_REASONS = [")
+    );
+}
+
+#[test]
+fn knows_every_kind_of_status_the_typescript_domain_has_in_the_same_order() {
+    let ours: Vec<&str> = WorkflowStateType::ALL.iter().map(|t| t.as_str()).collect();
+    assert_eq!(
+        ours,
+        typescript_list("issue/issue.ts", "WORKFLOW_STATE_TYPES = [")
     );
 }
 

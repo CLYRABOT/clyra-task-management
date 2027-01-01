@@ -78,7 +78,8 @@ IDs: `R0`, `R1`… Plan 08 items that move here are named.
       tz database, usernames, email addresses, people's names, enum values, list sizes, UUIDs), the
       stored feature switches, security settings and appearance settings, pinned links, whose
       cycle schedule a team follows and its local date, the team tree rules (whose statuses a
-      sub-team uses, its access setting) and team creation, their business cases ported (102 tests), and a check that the shared constants and lists (audit types, reserved
+      sub-team uses, its access setting), team creation, and the statuses and labels a team's
+      issues take (kinds, names, places in the order), their business cases ported (109 tests), and a check that the shared constants and lists (audit types, reserved
       URLs…) still match the TypeScript source.
 - [ ] **R1.6 Server skeleton.** `clyra-server` with roles, health, graceful shutdown and the static SPA.
       Caddy routes by path, so each family can move on its own. **So far:** roles, `/healthz`,
@@ -200,7 +201,19 @@ those routes over. Order follows dependencies:
         its open cycles); sub-team access (restricted opens a private sub-team to the parent's
         members, everyone's access rechecked); inheritance (statuses remapped by kind, both ways).
         17 + 11 + 15 cases. Four rules broken on purpose fail these suites.
-  - [ ] Workflow states and labels.
+  - [x] Workflow statuses: adding one (any kind but triage, at the end of the order), renaming,
+        recoloring and ordering (positions renumbered 0…n-1, past the end means last), deleting one
+        in favor of another of the team (a team keeps one of each kind). 17 cases. Moving a deleted
+        status's live issues runs each through the issue update command, so until R3.3 Rust refuses
+        a status that live issues are in (Node does it); deleted and archived issues move here.
+  - [x] Labels: workspace labels (admins) and team labels (the team's workflow managers), one name
+        per scope whatever the case, groups one level deep (same scope, not archived), changes
+        synced field by field, deleting (off every issue, a group's labels ungrouped), archiving
+        (groups with their labels, a restored label's group back), merging (once per issue, never
+        across teams or into a group, no two labels of one group), turning a label into a group,
+        and usage counts for issue and project labels. 19 + 17 cases. Four rules broken on purpose
+        fail these suites. Putting labels on issues comes with the issue commands (R3.3), project
+        labels with projects (R3.5).
   - [ ] The family's REST routes on Rust, then cut over (needs the `clyra-api` crate). Until then
         Node serves them; the commands take typed inputs whose serde shapes match the JSON bodies.
 - [ ] **R3.3 Issues** (create, update, move, archive, relations, labels, SLAs, search).

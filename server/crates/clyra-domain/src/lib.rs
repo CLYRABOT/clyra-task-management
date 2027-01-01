@@ -17,6 +17,7 @@ mod sync_protocol;
 mod team;
 mod team_hierarchy;
 mod team_resource;
+mod workflow;
 
 pub use account::{
     InviteRole, USERNAME_MAX, USERNAME_MIN, is_email, too_few_items, too_many_items, username,
@@ -55,4 +56,8 @@ pub use team_hierarchy::{
 };
 pub use team_resource::{
     MAX_TEAM_RESOURCES, TeamResourceKind, UNKNOWN_RESOURCE_KIND, link_title, web_link,
+};
+pub use workflow::{
+    MAX_LABEL_MERGE, WorkflowStateType, creatable_state_type, label_description, label_name,
+    state_name, state_position,
 };
