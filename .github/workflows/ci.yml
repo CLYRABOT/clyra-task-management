@@ -52,8 +52,8 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
-  # The Rust backend (ADR-0017, plan 09). Tests make their own databases; Node runs only for the
-  # migration parity case.
+  # The Rust backend (ADR-0017, plan 09). Tests make their own databases; Node runs for the
+  # migration and bootstrap parity cases and for the parity suite.
   rust:
     runs-on: ubuntu-latest
     services:
@@ -93,6 +93,9 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
+      # The same HTTP and WebSocket cases against the Node server and the Rust one (plan 09 R1.8).
+      - run: pnpm --filter @clyra/parity parity
+        working-directory: .
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
           manifest-path: server/Cargo.toml

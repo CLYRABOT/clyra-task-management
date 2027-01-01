@@ -1,0 +1,21 @@
+{
+  "name": "@clyra/parity",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests",
+    "parity": "node scripts/run.ts"
+  },
+  "dependencies": {
+    "@clyra/commands": "workspace:*",
+    "@clyra/db": "workspace:*",
+    "@clyra/domain": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2"
+  }
+}

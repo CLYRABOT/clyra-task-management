@@ -1,6 +1,5 @@
 //! `/sync/bootstrap` and `/sync/batch`, with the requests and answers of the Node routes
-//! (`packages/sync/src/service`). One deliberate difference: a malformed id is a 400
-//! `validation` here, where Node answers 500.
+//! (`packages/sync/src/service`). `server/parity` checks both servers against the same cases.
 
 use std::collections::HashMap;
 

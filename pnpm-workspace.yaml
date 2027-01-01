@@ -3,6 +3,7 @@ packages:
   - packages/*
   - ee
   - server
+  - server/parity
   - spikes/*
 allowBuilds:
   esbuild: true

@@ -79,8 +79,14 @@ IDs: `R0`, `R1`… Plan 08 items that move here are named.
       **So far:** `clyra-auth` reads Better Auth's session cookie (both names, the HMAC checked in
       constant time against a cookie Node signed) and the session row, so expired and revoked
       sessions are signed out. API keys come with the first route that accepts them (R3).
-- [ ] **R1.8 Parity suite.** Black-box HTTP and WebSocket cases in `server/parity/`, run against
+- [x] **R1.8 Parity suite.** Black-box HTTP and WebSocket cases in `server/parity/`, run against
       either server.
+      **Done:** 32 cases (health and security headers, bootstrap, batches, live sync: refusals,
+      reload, 4003, deltas, catch-up, private teams, presence, revocation with 4401). They set up
+      data with the Node commands and sign in with a signed session cookie, and
+      `scripts/run.ts` starts both servers on one database and runs every case against each
+      (in CI's Rust job). Writing them found Node answering a malformed id with 500; it is a 400
+      now, as in Rust. A broken Rust error message fails the suite.
 
 ## R2: sync reads
 
@@ -89,7 +95,7 @@ IDs: `R0`, `R1`… Plan 08 items that move here are named.
       **So far:** both routes, with Node's requests, answers and refusals (401, 403 sign-in method,
       404 outsider). Postgres builds each line's JSON and the body streams in 64 KB chunks from one
       repeatable-read snapshot; a failure mid-stream cuts the body before its meta line, which the
-      client discards. A malformed id is a 400 here (Node: 500). A parity case builds a workspace
+      client discards. A malformed id is a 400 (Node answered 500, fixed to match). A parity case builds a workspace
       with the Node commands (`packages/sync/scripts/bootstrap-fixture.ts`) and checks that five
       bootstraps (owner, member, guest, two partial) and twelve batches equal Node's row for row.
       **Cut over in development:** `pnpm dev` starts Rust on :3001 from the same `.env`
