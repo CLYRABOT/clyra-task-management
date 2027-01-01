@@ -13,8 +13,10 @@ path = "src/main.rs"
 
 [dependencies]
 axum.workspace = true
+clyra-auth.workspace = true
 clyra-config.workspace = true
 clyra-db.workspace = true
+clyra-sync.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 tower-http.workspace = true

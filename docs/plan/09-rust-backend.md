@@ -67,13 +67,18 @@ IDs: `R0`, `R1`… Plan 08 items that move here are named.
       world and outcome helpers come with the first commands (R3.1).
 - [ ] **R1.5 Domain and codegen.** `clyra-domain` with the types and validation; ts-rs and schemars
       output into `packages/domain/src/generated/`; a fixture format both test suites run. Port the
-      323 domain tests.
+      323 domain tests. **So far:** `clyra-domain` with the rules the sync reads need (roles, workspace
+      sign-in restrictions, document access, the sync protocol constants), their business cases
+      ported (28 tests), and a check that the shared constants still match the TypeScript source.
 - [ ] **R1.6 Server skeleton.** `clyra-server` with roles, health, graceful shutdown and the static SPA.
       Caddy routes by path, so each family can move on its own. **So far:** roles, `/healthz`,
       `/readyz` (same JSON as Node), Hono's security headers, request ids, graceful shutdown on
       Ctrl+C or SIGTERM. The SPA and Caddy routes come with the first family that moves.
 - [ ] **R1.7 Sessions, read only.** Every Rust route can read the current session and API key from
       the existing tables and cookie (from R0.2). Sign-in itself stays on Node until R8.
+      **So far:** `clyra-auth` reads Better Auth's session cookie (both names, the HMAC checked in
+      constant time against a cookie Node signed) and the session row, so expired and revoked
+      sessions are signed out. API keys come with the first route that accepts them (R3).
 - [ ] **R1.8 Parity suite.** Black-box HTTP and WebSocket cases in `server/parity/`, run against
       either server.
 
@@ -81,6 +86,13 @@ IDs: `R0`, `R1`… Plan 08 items that move here are named.
 
 - [ ] **R2.1 Bootstrap and batch.** `/sync/bootstrap` (streaming, one snapshot) and `/sync/batch` in
       `clyra-sync`. Cut over.
+      **So far:** both routes, with Node's requests, answers and refusals (401, 403 sign-in method,
+      404 outsider). Postgres builds each line's JSON and the body streams in 64 KB chunks from one
+      repeatable-read snapshot; a failure mid-stream cuts the body before its meta line, which the
+      client discards. A malformed id is a 400 here (Node: 500). A parity case builds a workspace
+      with the Node commands (`packages/sync/scripts/bootstrap-fixture.ts`) and checks that five
+      bootstraps (owner, member, guest, two partial) and twelve batches equal Node's row for row.
+      Left: the cut-over (dev proxy and Caddy route to Rust).
 - [ ] **R2.2 Hub.** `/sync/ws`: `LISTEN` on the same channels, per-workspace broadcast, group
       filtering, backpressure with `rebootstrap`, presence, session revocation (close 4401),
       invitations. Cut over; Node's `mutate` keeps writing, and its `NOTIFY` wakes the Rust hub.

@@ -1,8 +1,10 @@
 use std::net::{Ipv4Addr, SocketAddr};
 use std::process::ExitCode;
 
+use clyra_auth::SessionCookie;
 use clyra_config::AppEnv;
 use clyra_server::{AppState, router, shutdown_signal};
+use clyra_sync::SyncState;
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -70,9 +72,14 @@ async fn main() -> ExitCode {
         }
     };
     tracing::info!(%addr, "listening");
+    let sync = SyncState {
+        pool: pool.clone(),
+        cookie: SessionCookie::new(&config.url, &config.secret_key),
+    };
     let app = router(AppState {
         pool: pool.clone(),
         version,
+        sync: Some(sync),
     });
     if let Err(err) = axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())

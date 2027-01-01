@@ -1,0 +1,25 @@
+[package]
+name = "clyra-auth"
+description = "Who a request belongs to: Better Auth sessions, read from the same tables and cookie"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+base64.workspace = true
+hmac.workspace = true
+http.workspace = true
+percent-encoding.workspace = true
+sha2.workspace = true
+sqlx.workspace = true
+
+[dev-dependencies]
+clyra-db.workspace = true
+clyra-testing.workspace = true
+tokio.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

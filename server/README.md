@@ -14,12 +14,17 @@ cargo fmt --all
 cargo deny check                   # licences: free and AGPL-compatible only
 ```
 
-In development, run it next to `pnpm dev` on another port, e.g. `CLYRA_PORT=3001 cargo run`.
+In development, run it next to `pnpm dev` on another port, e.g. `CLYRA_PORT=3001 cargo run`. It
+checks the cookies Better Auth signs, so give it the same `CLYRA_SECRET_KEY` and `CLYRA_URL` as
+the Node server, or every sync request is a 401.
 
 | Crate           | Replaces                    | Has so far                                                                     |
 | --------------- | --------------------------- | ------------------------------------------------------------------------------ |
 | `clyra-config`  | `packages/config`           | every env variable and rule; JSON or pretty logs                               |
 | `clyra-db`      | `packages/db`               | lazy pool; the Drizzle migrations, applied as Drizzle applies them             |
+| `clyra-domain`  | `packages/domain` (rules)   | roles, sign-in restrictions, document access, sync protocol constants          |
+| `clyra-auth`    | `packages/auth` (reading)   | Better Auth session cookie and session row                                     |
+| `clyra-sync`    | `packages/sync`             | `/sync/bootstrap` (streamed NDJSON) and `/sync/batch`                          |
 | `clyra-testing` | `packages/commands/testing` | a fresh database per test                                                      |
 | `clyra-server`  | `apps/server`               | roles, `/healthz`, `/readyz`, security headers, request ids, graceful shutdown |
 
